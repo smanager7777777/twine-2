@@ -1,0 +1,15 @@
+name: test-release
+on:
+  push:
+    branches: [test-ci]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: zip test.zip test.html
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "test-${{ github.run_number }}" test.zip --target test-ci --title "Проверка сборки" --notes "Тестовый релиз, удалить" --prerelease
