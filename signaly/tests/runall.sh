@@ -3,7 +3,8 @@
 # Старые шаблоны: for c in a8b24b6~2 64321cf 5e0afed 30462fa 60c483a fa0a506 b6203c6 2e57ad0 b633a9d 8b80f1a c6bc328 4b9ae32;
 #   do git show $c:signaly/template/27_03_2025.twee > /tmp/run/t-${c/\~/_}.twee; done
 # Перед запуском: npx tsc -p signaly/tools/tsconfig.json (.signaly-tools — нужен наборам игры), сборка программы в electron-build.
-cd /home/claude/twine-signaly
+# twine-2 (Р1, 02.12.2026): папка клона; другая — SG_REPO=/путь bash runall.sh (копию скрипта можно запускать откуда угодно)
+cd "${SG_REPO:-/home/claude/twine-2}" || exit 1
 PW=/opt/npm-tools/node_modules/playwright
 SH=/opt/npm-tools/node_modules/sharp
 T=signaly/template/27_03_2025.twee
