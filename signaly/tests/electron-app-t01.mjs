@@ -98,6 +98,8 @@ const keys = x => Object.keys(x).sort().join(',');
 await tool('Приложение');
 await appWin().locator('input[type=file]').setInputFiles({name: 'СЕТЬ-ТЕСТ-v31.sgpack', mimeType: 'application/zip', buffer: fs.readFileSync(path.join(packs, 'app-test-net-pack-p31.sgpack'))});
 await appWin().locator('.signaly-app-pending').waitFor({timeout: 15000});
+check('пакет: в сводке — «14 мини-игр»', (await appWin().innerText()).includes('14 мини-игр') && !(await appWin().innerText()).includes('sections.'),
+	(await appWin().innerText()).slice(0, 1200));
 await appWin().getByRole('button', {name: 'Загрузить в историю'}).click();
 await win.waitForFunction(() => document.querySelector('.signaly-app-message')?.textContent.includes('Загружено'), null, {timeout: 15000});
 await win.waitForTimeout(2500);

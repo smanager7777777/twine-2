@@ -30,7 +30,7 @@ const cls = '/tmp/sg-real-phone-java';
 fs.rmSync(cls, {recursive: true, force: true});
 fs.mkdirSync(cls, {recursive: true});
 const javaSrc = path.join(appRepo, 'android/app/src/main/java/ru/signaly/net');
-execFileSync('javac', ['-encoding', 'UTF-8', '-Xlint:none', '-d', cls, ...['SgJson', 'SgWs', 'SgCenter', 'SgVad', 'SgVoiceCore', 'SgReplica'].map(n => path.join(javaSrc, n + '.java'))], {stdio: ['ignore', 'ignore', 'inherit']});
+execFileSync('javac', ['-encoding', 'UTF-8', '-Xlint:none', '-d', cls, ...['SgJson', 'SgWs', 'SgCenter', 'SgVad', 'SgVoiceCore', 'SgReplica', 'SgB64'].filter(n => fs.existsSync(path.join(javaSrc, n + '.java'))).map(n => path.join(javaSrc, n + '.java'))], {stdio: ['ignore', 'ignore', 'inherit']});
 const port = 19900 + Math.floor(Math.random() * 90);
 const center = spawn('java', ['-cp', cls, 'ru.signaly.net.SgCenter', String(port), ''], {stdio: ['ignore', 'pipe', 'ignore']});
 await new Promise((ok, fail) => {

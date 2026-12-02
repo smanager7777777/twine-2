@@ -2677,6 +2677,7 @@
 				"glitches": "glitches",
 				"rules": "rules",
 				"votes": "votes",
+				"games": "mini-games",
 				"shared": "shared variables",
 				"termWins": "terminal “in N min” windows"
 			},
