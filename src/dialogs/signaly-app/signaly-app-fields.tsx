@@ -7,6 +7,7 @@ import * as React from 'react';
 import {useTranslation} from 'react-i18next';
 import {IconButton} from '../../components/control/icon-button';
 import {AppGame} from '../../util/signaly/signaly-app';
+import {spyKindKeys} from '../../util/signaly/signaly-app-games';
 import {actionTypes, appModules, AppRefs, defaultPalette, defaultVoice} from '../../util/signaly/signaly-app-model';
 import {CheckField, ChoiceField, TextField} from '../signaly-appearance/signaly-appearance-fields';
 
@@ -23,6 +24,8 @@ export const AppRefsContext = React.createContext<AppRefs>({
 	votes: [],
 	palette: defaultPalette,
 	voice: defaultVoice,
+	games: [],
+	spy: {},
 	shared: []
 });
 
@@ -359,14 +362,87 @@ export const ItemList: React.FC<{
 	);
 };
 
+/**
+ * Условия «когда» по общим переменным (вынесено из формы кода телефона в Терминал-01: то же у шага
+ * кнопки и исхода развилки — whenCard(…, simple) редактора приложения).
+ */
+export const WhenList: React.FC<{
+	onChange: (when: AppGame[]) => void;
+	value: unknown;
+}> = ({onChange, value}) => {
+	const l = usePhoneL();
+	const refs = React.useContext(AppRefsContext);
+	const when: AppGame[] = Array.isArray(value) ? value : [];
+	const setWhen = (i: number, patch: AppGame) => onChange(when.map((w, k) => (k === i ? {...w, ...patch} : w)));
+
+	return (
+		<>
+			{when.map((w, i) => (
+				<fieldset className="signaly-block-row signaly-when-row" key={i}>
+					<legend>
+						{l('code.whenN', {n: i + 1})}{' '}
+						<button className="signaly-button" onClick={() => onChange(when.filter((_, k) => k !== i))} type="button">
+							{l('code.whenRemove')}
+						</button>
+					</legend>
+					<ChoiceField
+						label={l('rules.var')}
+						onChange={v => setWhen(i, {var: v})}
+						options={[
+							...refs.shared.map(v => ({label: `${v.label || v.name} ($${v.name})`, value: v.name})),
+							...(w.var && !refs.shared.some(v => v.name === w.var) ? [{label: `$${w.var} ?`, value: String(w.var)}] : [])
+						]}
+						value={String(w.var ?? '')}
+					/>
+					<ChoiceField
+						label={l('rules.op')}
+						onChange={op => setWhen(i, {op})}
+						options={['>=', '<=', '>', '<', '=', '!='].map(v => ({label: l(`rules.ops.${v}`), value: v}))}
+						value={String(w.op || '>=')}
+					/>
+					<TextField hint={l('code.whenValueHint')} label={l('rules.value')} onChange={value => setWhen(i, {value})} value={String(w.value ?? '')} />
+					{/* Сессия 40 (П-79): «за N мин» и чья личная (пусто — своя, у того, кто ввёл). */}
+					<NumField hint={l('rules.winHint')} label={l('rules.win')} max={720} onChange={win => setWhen(i, {win: Math.round(win) || undefined})} value={Number(w.win) || 0} />
+					{refs.shared.some(v => v.name === w.var && v.personal) && (
+						<ChoiceField
+							label={l('code.whenAcc')}
+							onChange={acc => setWhen(i, {acc: acc || undefined})}
+							options={[{label: l('code.whenAccOwn'), value: ''}, ...refs.accounts.map(a => ({label: accountLabel(a), value: a.id}))]}
+							value={String(w.acc ?? '')}
+						/>
+					)}
+				</fieldset>
+			))}
+			{refs.shared.length > 0 && (
+				<button
+					className="signaly-button"
+					onClick={() => onChange([...when, {var: refs.shared[0].name, op: '>=', value: ''}])}
+					type="button"
+				>
+					{l('code.whenAdd')}
+				</button>
+			)}
+		</>
+	);
+};
+
 /* ----- действия телефона (кода или правила) ----- */
 
 /** Новое действие с теми же начальными значениями, что у редактора приложения. */
 export function newAction(type: string, self: boolean, refs: AppRefs): AppGame {
 	const a: AppGame = {type};
 
-	if (['open', 'notify', 'glitch', 'fix', 'module', 'app', 'color', 'torch', 'beep', 'unticker'].includes(type)) {
+	if (['open', 'notify', 'glitch', 'fix', 'module', 'app', 'color', 'torch', 'beep', 'unticker', 'game'].includes(type)) {
 		a.to = self ? 'self' : [];
+	}
+	// Терминал-01 (К0): мини-игра — первая из окна «Мини-игры»; вид перехвата — открыть звук (как редактор приложения).
+	if (type === 'game' && refs.games[0]) {
+		a.game = refs.games[0].id;
+	}
+	if (type === 'spykind') {
+		a.on = true;
+		a.sound = true;
+		a.accs = [];
 	}
 	if (type === 'torch') {
 		a.n = 3;
@@ -409,6 +485,8 @@ const ToField: React.FC<{a: AppGame; hit?: boolean; self: boolean; set: (patch: 
 	const mode =
 		a.to === 'hit'
 			? 'hit'
+			: a.to === 'hands'
+			? 'hands'
 			: a.to === 'self' || (a.to == null && self)
 			? self
 				? 'self'
@@ -425,13 +503,15 @@ const ToField: React.FC<{a: AppGame; hit?: boolean; self: boolean; set: (patch: 
 				label={l('act.to')}
 				onChange={v => {
 					setSome(v === 'some');
-					set({to: v === 'self' ? 'self' : v === 'hit' ? 'hit' : []});
+					set({to: v === 'self' ? 'self' : v === 'hit' ? 'hit' : v === 'hands' ? 'hands' : []});
 				}}
 				options={[
 					...(self ? [{label: l('act.toSelf'), value: 'self'}] : []),
 					...(hit || mode === 'hit' ? [{label: l('act.toHit'), value: 'hit'}] : []),
 					{label: l('act.toAll'), value: 'all'},
-					{label: l('act.toSome'), value: 'some'}
+					{label: l('act.toSome'), value: 'some'},
+					// Терминал-01 (П25, 06 149): «тем, у кого телефон в руках» — решает сам телефон.
+					{label: l('act.toHands'), value: 'hands'}
 				]}
 				value={shown}
 			/>
@@ -663,6 +743,60 @@ const ActionBody: React.FC<{a: AppGame; hit?: boolean; self: boolean; set: (patc
 				</>
 			);
 		// Сессия 38 (П16, основа 2): вспышка и короткий сигнал
+		// Терминал-01 (К0, П25): запустить мини-игру.
+		case 'game':
+			return (
+				<>
+					<ChoiceField
+						label={l('act.game')}
+						onChange={game => set({game})}
+						options={[
+							...(a.game && !refs.games.some(x => x.id === a.game) ? [{label: `? ${a.game}`, value: String(a.game)}] : []),
+							...(a.game ? [] : [{label: l('act.gameNone'), value: ''}]),
+							...refs.games.map(x => ({label: x.name, value: x.id}))
+						]}
+						value={String(a.game ?? '')}
+					/>
+					<NumField label={l('act.gameLevel')} max={3} min={1} onChange={level => set({level: Math.round(level) || 1})} value={Number(a.level) || 1} />
+					{to}
+				</>
+			);
+		// Терминал-01 (К0, П28 — П-104): открыть или закрыть вид перехвата шпиону.
+		case 'spykind':
+			return (
+				<>
+					<ChoiceField
+						label={l('act.what')}
+						onChange={v => set({on: v === 'on'})}
+						options={[
+							{label: l('act.spyOn'), value: 'on'},
+							{label: l('act.spyOff'), value: 'off'}
+						]}
+						value={a.on === false ? 'off' : 'on'}
+					/>
+					<div className="signaly-field">
+						<div className="signaly-field-label">{l('act.spyKinds')}</div>
+						<div className="signaly-codes-people signaly-phone-checks" role="group" aria-label={l('act.spyKinds')}>
+							{spyKindKeys.map(k => (
+								<CheckField key={k} label={l(`spy.kinds.${k}`)} onChange={on => set({[k]: on})} value={!!a[k]} />
+							))}
+						</div>
+					</div>
+					<AccountsField
+						hint={l(self ? 'act.spyAccsSelf' : 'act.spyAccsHit')}
+						label={l('act.spyAccs')}
+						onChange={accs => set({accs})}
+						value={a.accs}
+					/>
+					{/* Как в редакторе приложения: текст окна — то же поле text, что и вид «текст» (непустой текст открывает и его). */}
+					<TextField
+						hint={l('act.spyTextHint')}
+						label={l('act.spyText')}
+						onChange={text => set({text: text || (a.text === true ? true : undefined)})}
+						value={typeof a.text === 'string' ? a.text : ''}
+					/>
+				</>
+			);
 		case 'torch':
 			return (
 				<>
@@ -711,11 +845,13 @@ const ActionBody: React.FC<{a: AppGame; hit?: boolean; self: boolean; set: (patc
 /** Список действий телефона; self — есть «тот, кто ввёл код» (у кода), у правила — нет. */
 export const AppActions: React.FC<{
 	actions: unknown;
+	/** Терминал-01 (К0, П30 — Т42-7 В): мини-игра «вдвоём и больше» — у действия галочка «у всех участников». */
+	co?: boolean;
 	/** Сессия 40: правило по личной переменной — есть «тому, у кого сработало». */
 	hit?: boolean;
 	onChange: (actions: AppGame[]) => void;
 	self: boolean;
-}> = ({actions, hit, onChange, self}) => {
+}> = ({actions, co, hit, onChange, self}) => {
 	const {t} = useTranslation();
 	const l = usePhoneL();
 	const refs = React.useContext(AppRefsContext);
@@ -727,6 +863,20 @@ export const AppActions: React.FC<{
 		next.splice(i + d, 0, x);
 		onChange(next);
 	};
+	const setAt = (i: number, patch: AppGame) =>
+		onChange(
+			list.map((x, k) => {
+				if (k !== i) {
+					return x;
+				}
+
+				const next: AppGame = {...x, ...patch};
+
+				// undefined — поле убрать (не писать «как было»).
+				Object.keys(patch).forEach(key => patch[key] === undefined && delete next[key]);
+				return next;
+			})
+		);
 
 	return (
 		<div className="signaly-action-list signaly-phone-actions">
@@ -756,26 +906,8 @@ export const AppActions: React.FC<{
 							onClick={() => onChange(list.filter((_, k) => k !== i))}
 						/>
 					</legend>
-					<ActionBody
-						a={a}
-						hit={hit}
-						self={self}
-						set={patch =>
-							onChange(
-								list.map((x, k) => {
-									if (k !== i) {
-										return x;
-									}
-
-									const next: AppGame = {...x, ...patch};
-
-									// undefined — поле убрать (не писать «как было»).
-									Object.keys(patch).forEach(key => patch[key] === undefined && delete next[key]);
-									return next;
-								})
-							)
-						}
-					/>
+					<ActionBody a={a} hit={hit} self={self} set={patch => setAt(i, patch)} />
+					{co && <CheckField label={l('act.co')} onChange={on => setAt(i, {co: on || undefined})} value={!!a.co} />}
 				</fieldset>
 			))}
 			<ChoiceField

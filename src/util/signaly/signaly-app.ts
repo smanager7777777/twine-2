@@ -34,6 +34,7 @@ import {
 } from './signaly-codes';
 import {arg, plain} from './signaly-link-form';
 import {scanArgs} from './signaly-screen-blocks';
+import {normBtn, normGame} from './signaly-app-games';
 import {sharedVariables, withShared} from './signaly-variables';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -62,7 +63,9 @@ export const appLists: Array<[string, string]> = [
 	['alarms', 'app-alarm'],
 	['glitches', 'app-glitch'],
 	['rules', 'app-rule'],
-	['votes', 'app-vote']
+	['votes', 'app-vote'],
+	// Терминал-01 (К0, П25): мини-игры — по строке на игру (окно «Мини-игры»); в старой истории — в <<app-general>>.
+	['games', 'app-game']
 ];
 const ownKeys = [
 	'accounts',
@@ -737,10 +740,14 @@ export function gameToStory(
 		return isObject(d) ? String(d.id ?? `n${p.id}`) : undefined;
 	};
 
+	// Терминал-01: номера, которые персонажи пакета просят сами (num), свободным номером не раздаются —
+	// иначе персонаж без номера раньше в списке забирал чужой (8 персонажей пакета П24: Психолог №7 → №8).
+	const wanted = new Set(accounts.map(a => String(a.num ?? '').trim()).filter(Boolean));
+
 	function freeNumber() {
 		let n = 1;
 
-		while (taken.has(String(n))) {
+		while (taken.has(String(n)) || wanted.has(String(n))) {
 			n++;
 		}
 		return String(n);
@@ -1009,6 +1016,8 @@ export const appSections: Array<[string, string, (x: AppGame) => string]> = [
 	['glitches', 'Сбои', x => x.name || x.id],
 	['rules', 'Правила', x => x.name || x.id],
 	['votes', 'Голосования', x => x.name || x.id],
+	// Терминал-01 (К0): мини-игры (окно «Мини-игры»).
+	['games', 'Мини-игры', x => x.name || x.id],
 	['shared', 'Общие переменные', x => `$${x.name}`],
 	// Сессия 42 (Т32-1 А): окна «за N мин» из условий терминала — центр считает их точно.
 	['termWins', 'Окна терминала «за N мин»', x => `$${x.var}${x.acc ? ` у ${x.acc}` : ''} — ${x.min} мин`]
@@ -1047,6 +1056,8 @@ export function withDefaults(game: AppGame): AppGame {
 			comment: '',
 			...c
 		})),
+		// Терминал-01 (К0): у пакета без мини-игр — пустой список (история пишет его всегда, как SG.normalize).
+		games: Array.isArray(game.games) ? game.games : [],
 		...(Array.isArray(game.shared) && game.shared.length
 			? {shared: game.shared.map((v: AppGame) => ({label: '', value: 0, ...v}))}
 			: {})
@@ -1085,7 +1096,10 @@ function diffDefaults(game: AppGame): AppGame {
 			whenText: '',
 			whenMode: '',
 			after: '',
+			// Терминал-01 (К0, П-107): кнопки у кода — пустые по умолчанию, у кнопок — поля шага.
+			buttons: [],
 			...c,
+			...(Array.isArray(c.buttons) ? {buttons: c.buttons.map((b: AppGame) => normBtn(b))} : {}),
 			...(Array.isArray(c.when) ? {when: c.when.map((w: AppGame) => ({win: 0, acc: '', ...w}))} : {})
 		})),
 		header: {
@@ -1126,7 +1140,20 @@ function diffDefaults(game: AppGame): AppGame {
 		),
 		blocks: g.blocks.map((b: AppGame) => ({hidden: false, ...b})),
 		apps: (Array.isArray(g.apps) ? g.apps : []).map((a: AppGame) => ({hidden: false, ...a})),
-		accounts: (Array.isArray(g.accounts) ? g.accounts : []).map((a: AppGame) => ({notes: [], secret: [], tester: false, ...a})),
+		// Терминал-01 (К0, П-104): поля шпионажа персонажа по умолчанию — не отличие.
+		accounts: (Array.isArray(g.accounts) ? g.accounts : []).map((a: AppGame) => ({
+			notes: [],
+			secret: [],
+			tester: false,
+			spyCode: '',
+			spyFake: '',
+			hackFreq: '',
+			spyCam: 'both',
+			spyCodes: [],
+			...a
+		})),
+		// Терминал-01 (К0): мини-игры — со всеми полями редактора приложения (normGame).
+		games: (Array.isArray(g.games) ? g.games : []).map((x: AppGame) => normGame(x)),
 		limits: Array.isArray(g.limits) ? g.limits : [],
 		// Сессия 40 (П-79): события у уведомлений, бегущая строка, личные переменные — по умолчанию не отличие.
 		notices: (Array.isArray(g.notices) ? g.notices : []).map((n: AppGame) => ({...eventDefaults, ...n})),

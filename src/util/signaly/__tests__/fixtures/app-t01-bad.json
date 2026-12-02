@@ -1,0 +1,10 @@
+{
+	"games": [
+		{"id": "tq2", "kind": "qr2", "name": "Т-Вдвоём"},
+		{"id": "tv", "kind": "voice2", "name": "Т-Пары", "stages": 5, "stageSec": 0, "pairs": [{"q": "", "ok": "да", "no": "да"}, {"q": "", "ok": "один", "no": ""}]},
+		{"id": "tf", "kind": "qr", "name": "Т-Развилка", "qrList": ["X"], "forks": [{"after": 99, "by": "each", "var": "nope", "branches": [{"name": ""}]}]},
+		{"id": "tw", "kind": "wires", "name": "Т-Провода"}
+	],
+	"codes": [{"id": "kt01", "code": "9911", "buttons": [{"label": "", "steps": [{"game": "missing"}, {"opens": ["nob"], "chapter": 9}]}]}],
+	"accounts": {"aT": {"spyCodes": [{"code": "7777", "text": false, "sound": false, "video": false}]}}
+}

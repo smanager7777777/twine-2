@@ -5,6 +5,7 @@
 import * as React from 'react';
 import {AppGame} from '../../util/signaly/signaly-app';
 import {appModules, moduleOff, newAccount, voiceModes} from '../../util/signaly/signaly-app-model';
+import {PhoneSpy} from './signaly-phone-spy';
 import {CheckField, ChoiceField, TextField} from '../signaly-appearance/signaly-appearance-fields';
 import {AppRefsContext, paletteOptions, usePhoneL} from '../signaly-app/signaly-app-fields';
 import {randomDigits} from '../../util/signaly/signaly-app-model';
@@ -217,6 +218,8 @@ export const PhonePersonForm: React.FC<{
 					))}
 				</tbody>
 			</table>
+			{/* Терминал-01 (К0, П-104): шпионаж — код прослушки, виды перехвата, свои коды. */}
+			<PhoneSpy data={data} set={set} usedCodes={usedCodes} />
 			<h5 className="signaly-block-subtitle">{l('person.notes')}</h5>
 			<div className="signaly-field-hint">{l('person.notesHint')}</div>
 			{notes.map((n, i) => (

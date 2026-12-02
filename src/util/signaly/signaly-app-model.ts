@@ -142,14 +142,14 @@ export const defaultPalette: AppGame[] = [
 	{id: 'white', name: 'Белый', color: '#dfe9df'}
 ];
 
-/** Функции приложения у персонажа (MODULES_ON; «Приём сигналов» убран — П-45). */
-export const appModules = ['chat', 'anon', 'delay', 'photo', 'notes', 'voice'];
+/** Функции приложения у персонажа (MODULES_ON; «Приём сигналов» убран — П-45; Терминал-01 — «Перехват» и «Взлом», П25). */
+export const appModules = ['chat', 'anon', 'delay', 'photo', 'notes', 'spy', 'hack', 'voice'];
 /** Что видно без функции (MOD_OFF). */
 export const moduleOff = ['hidden', 'denied', 'broken'];
 export const voiceModes = ['off', 'button', 'screen', 'always'];
 /** Действия кода и правила (ACTIONS). */
 /** Сессия 38 (П16, основа 2): события самого телефона (правило on: 'phone', как SG.PHONE_SENSORS приложения). */
-export const phoneSensors = ['shake', 'facedown', 'faceup', 'flip', 'locked', 'unlocked', 'away', 'photo', 'scan'];
+export const phoneSensors = ['shake', 'facedown', 'faceup', 'flip', 'locked', 'unlocked', 'away', 'photo', 'scan', 'hands'];
 /** Сессия 39 (П17, Т8-6 Б): когда работает правило «на телефоне» (следит служба Android — и в фоне). */
 export const phoneScreens = ['', 'on', 'off'];
 
@@ -171,7 +171,10 @@ export const actionTypes = [
 	'torch',
 	'beep',
 	// Сессия 40 (П-79, основа 4): убрать событие из бегущей строки
-	'unticker'
+	'unticker',
+	// Терминал-01 (К0): мини-игра (П25) и вид перехвата (П28, П-104)
+	'game',
+	'spykind'
 ];
 /** Эффекты сбоя «искажение экрана». */
 export const glitchEffects = [
@@ -345,6 +348,8 @@ export interface AppAccountRef {
 	/** Номер сотрудника (= «Номер на терминале»). */
 	num: string;
 	name: string;
+	/** Терминал-01: функции персонажа (есть ли в игре перехват и взлом). */
+	modules?: string[];
 }
 
 export interface AppRefs {
@@ -358,6 +363,9 @@ export interface AppRefs {
 	votes: AppGame[];
 	palette: AppGame[];
 	voice: AppGame;
+	/** Терминал-01 (К0): мини-игры (окно «Мини-игры») и общие настройки шпионажа (виды перехвата старого пакета). */
+	games: Array<{id: string; name: string}>;
+	spy: AppGame;
 	/** Сессия 35 (Т4-3): общие с телефонами переменные (StoryInit). */
 	shared: Array<{name: string; label: string; value: unknown; personal?: boolean; byAcc?: Record<string, unknown>; maxBy?: Record<string, number>}>;
 }
@@ -370,7 +378,8 @@ export function accountsOf(table: CodeTable): AppAccountRef[] {
 		.map(({p, data}) => ({
 			id: String(data!.id || `n${p.id}`),
 			num: p.id,
-			name: String(data!.name || '')
+			name: String(data!.name || ''),
+			modules: Array.isArray(data!.modules) ? data!.modules.map(String) : []
 		}));
 }
 
@@ -396,6 +405,10 @@ export function appRefs(passages: StoryPassage[], table: CodeTable, settings?: A
 		votes: list('votes'),
 		palette: Array.isArray(game.palette) && game.palette.length ? game.palette : defaultPalette,
 		voice: {...defaultVoice, ...(game.voice ?? {})},
+		games: list('games')
+			.filter((x: AppGame) => x && typeof x === 'object')
+			.map((x: AppGame) => ({id: String(x.id ?? ''), name: String(x.name || x.id || '')})),
+		spy: game.spy && typeof game.spy === 'object' ? game.spy : {},
 		shared: sharedVariables(passages.find(p => p.name === 'StoryInit')?.text ?? '')
 	};
 }

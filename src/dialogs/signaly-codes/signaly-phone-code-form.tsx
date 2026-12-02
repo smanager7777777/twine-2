@@ -7,9 +7,9 @@
 import * as React from 'react';
 import {AppGame} from '../../util/signaly/signaly-app';
 import {voiceHints} from '../../util/signaly/signaly-app-model';
+import {PhoneButtons} from './signaly-phone-buttons';
 import {CheckField, ChoiceField, TextField} from '../signaly-appearance/signaly-appearance-fields';
 import {
-	accountLabel,
 	AccountsField,
 	AppActions,
 	AppRefsContext,
@@ -18,7 +18,8 @@ import {
 	ChapterField,
 	NumField,
 	StringsField,
-	usePhoneL
+	usePhoneL,
+	WhenList
 } from '../signaly-app/signaly-app-fields';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -43,7 +44,6 @@ export const PhoneCodeForm: React.FC<{
 	const hints = voiceHints(refs.voice.unknown, str('voice'));
 	const variants = list('variants');
 	const when = list('when');
-	const setWhen = (i: number, patch: AppGame) => set({when: when.map((w, k) => (k === i ? {...w, ...patch} : w))});
 	const setVariant = (i: number, patch: AppGame) => set({variants: variants.map((v, k) => (k === i ? {...v, ...patch} : v))});
 
 	return (
@@ -114,51 +114,7 @@ export const PhoneCodeForm: React.FC<{
 			)}
 			<h5 className="signaly-block-subtitle">{l('code.whenTitle')}</h5>
 			<div className="signaly-field-hint">{l(refs.shared.length ? (when.length ? 'code.whenHint' : 'code.whenNone') : 'code.whenNoShared')}</div>
-			{when.map((w, i) => (
-				<fieldset className="signaly-block-row signaly-when-row" key={i}>
-					<legend>
-						{l('code.whenN', {n: i + 1})}{' '}
-						<button className="signaly-button" onClick={() => set({when: when.filter((_, k) => k !== i)})} type="button">
-							{l('code.whenRemove')}
-						</button>
-					</legend>
-					<ChoiceField
-						label={l('rules.var')}
-						onChange={v => setWhen(i, {var: v})}
-						options={[
-							...refs.shared.map(v => ({label: `${v.label || v.name} ($${v.name})`, value: v.name})),
-							...(w.var && !refs.shared.some(v => v.name === w.var) ? [{label: `$${w.var} ?`, value: String(w.var)}] : [])
-						]}
-						value={String(w.var ?? '')}
-					/>
-					<ChoiceField
-						label={l('rules.op')}
-						onChange={op => setWhen(i, {op})}
-						options={['>=', '<=', '>', '<', '=', '!='].map(v => ({label: l(`rules.ops.${v}`), value: v}))}
-						value={String(w.op || '>=')}
-					/>
-					<TextField hint={l('code.whenValueHint')} label={l('rules.value')} onChange={value => setWhen(i, {value})} value={String(w.value ?? '')} />
-					{/* Сессия 40 (П-79): «за N мин» и чья личная (пусто — своя, у того, кто ввёл). */}
-					<NumField hint={l('rules.winHint')} label={l('rules.win')} max={720} onChange={win => setWhen(i, {win: Math.round(win) || undefined})} value={Number(w.win) || 0} />
-					{refs.shared.some(v => v.name === w.var && v.personal) && (
-						<ChoiceField
-							label={l('code.whenAcc')}
-							onChange={acc => setWhen(i, {acc: acc || undefined})}
-							options={[{label: l('code.whenAccOwn'), value: ''}, ...refs.accounts.map(a => ({label: accountLabel(a), value: a.id}))]}
-							value={String(w.acc ?? '')}
-						/>
-					)}
-				</fieldset>
-			))}
-			{refs.shared.length > 0 && (
-				<button
-					className="signaly-button"
-					onClick={() => set({when: [...when, {var: refs.shared[0].name, op: '>=', value: ''}]})}
-					type="button"
-				>
-					{l('code.whenAdd')}
-				</button>
-			)}
+			<WhenList onChange={when => set({when})} value={when} />
 			{when.length > 0 && (
 				<ChoiceField
 					label={l('code.whenMode')}
@@ -240,6 +196,8 @@ export const PhoneCodeForm: React.FC<{
 			) : (
 				<div className="signaly-field-hint">{l('code.othersNone')}</div>
 			)}
+			{/* Терминал-01 (К0, П-107): кнопки на выбор после скана. */}
+			<PhoneButtons onChange={buttons => set({buttons})} value={data.buttons} />
 			<h5 className="signaly-block-subtitle">{l('code.actions')}</h5>
 			<div className="signaly-field-hint">{l('code.actionsHint')}</div>
 			{/* Сессия 40 (П-79, Т9-4 А): после ввода — окно ответа или сразу то, что открыл код. */}

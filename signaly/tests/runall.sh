@@ -94,4 +94,6 @@ el electron-app-t6 $T
 el electron-app-t7 $T
 el electron-app-t8 $T
 el electron-app-t9 $T
+# Терминал-01 (К0): формы механик П25–П31 — «Мини-игры», кнопки у кода, шпионаж персонажа, «Опубликовать пакет»
+el electron-app-t01 $T
 echo DONE >> $S

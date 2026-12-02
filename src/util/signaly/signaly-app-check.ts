@@ -4,6 +4,7 @@
 // и приборы, которые ничего не открывает, главы без кода, файлы профиля и блоков.
 
 import {AppGame, StoryPassage, storyToGame} from './signaly-app';
+import {gameQr, normBtn, normGame, spyKindKeys, spyKindsOf} from './signaly-app-games';
 import {blockEntries, voiceNorm} from './signaly-app-model';
 
 export interface AppProblem {
@@ -92,7 +93,34 @@ export function appProblems(game: AppGame, files?: Set<string>, blockPassage: (i
 			warn(`Код «${label}»: фраза голосом у прибора не срабатывает`);
 		}
 		claim(c.code, `код «${label}»${app ? ` (прибор «${app.name}»)` : ''}`, 'codes', c.app ? String(c.app) : undefined);
-		if (!arr(c.opens).length && !c.answer && !arr(c.actions).length && !arr(c.variants).length && !c.term) {
+		// Терминал-01 (К0, П-107): кнопки у кода — как SG.problems приложения.
+		arr(c.buttons).forEach((raw, bi) => {
+			const b = normBtn(raw);
+			const bl = `Код «${label}», кнопка ${b.label ? `«${b.label}»` : bi + 1}`;
+
+			if (!b.label) {
+				warn(`${bl}: без подписи`);
+			}
+			b.steps.forEach((st: AppGame, si: number) => {
+				const sl = bl + (b.steps.length > 1 ? `, шаг ${si + 1}` : '');
+
+				if (st.game && !arr(game.games).some(x => x.id === st.game)) {
+					err(`${sl}: мини-игра удалена`);
+				}
+				if (!st.game && !st.text && !st.opens.length && !st.actions.length) {
+					warn(`${sl}: ничего не делает`);
+				}
+				st.opens.forEach((id: string) => {
+					if (!blocks.some(x => x.id === id)) {
+						err(`${sl}: открывает удалённый блок`);
+					}
+				});
+				if (st.chapter > chapters.length) {
+					err(`${sl}: глава ${st.chapter} не существует`);
+				}
+			});
+		});
+		if (!arr(c.opens).length && !c.answer && !arr(c.actions).length && !arr(c.variants).length && !c.term && !arr(c.buttons).length) {
 			warn(`Код «${label}» ничего не открывает, без ответа и действий`);
 		}
 		[...arr(c.opens), ...arr(c.deniedOpens)].forEach(id => {
@@ -111,7 +139,13 @@ export function appProblems(game: AppGame, files?: Set<string>, blockPassage: (i
 				arr(c.opens).includes(id as never) ||
 				arr(c.deniedOpens).includes(id as never) ||
 				arr(c.variants).some(v => arr(v.opens).includes(id as never)) ||
-				arr(c.actions).some(a => a.type === 'open' && arr(a.blocks).includes(id as never))
+				arr(c.actions).some(a => a.type === 'open' && arr(a.blocks).includes(id as never)) ||
+				// Терминал-01 (П-107): блок открывает шаг кнопки кода.
+				arr(c.buttons).some(b =>
+					arr(b.steps).some(
+						st => arr(st.opens).includes(id as never) || arr(st.actions).some(a => a.type === 'open' && arr(a.blocks).includes(id as never))
+					)
+				)
 		) || rules.some(r => arr(r.actions).some(a => a.type === 'open' && arr(a.blocks).includes(id as never)));
 
 	// Сессия 35 (Т4-3): правило «общая переменная» без такой переменной (как SG.problems приложения).
@@ -222,6 +256,85 @@ export function appProblems(game: AppGame, files?: Set<string>, blockPassage: (i
 		});
 
 	accounts.forEach(a => items(a.items, `Профиль «${a.name || '?'}»`, 'codes'));
+
+	// Терминал-01 (К0, П25, П29, П30): мини-игры — как SG.problems приложения (окно «Мини-игры»).
+	arr(game.games).forEach(raw => {
+		const x = normGame(raw);
+		const name = `Мини-игра «${x.name}»`;
+		const pairs = arr(x.pairs).filter(p => p.ok && p.no);
+
+		if (gameQr(x) && !x.qrList.length && !Object.keys(x.qrBy).length) {
+			warn(`${name} (камера на QR): годится любой QR — лучше указать свои`, 'settings');
+		}
+		if (x.kind === 'qr2' && !x.partners.length) {
+			err(`${name} (вдвоём и больше): не отмечен ни один участник`, 'settings');
+		}
+		arr(x.forks).forEach((f, i) => {
+			const fn = `${name}, развилка ${i + 1}`;
+
+			if (arr(f.branches).length < 2) {
+				warn(`${fn}: меньше двух исходов — выбора не будет`, 'settings');
+			}
+			arr(f.branches).forEach((b, j) => {
+				if (!String(b.name).trim()) {
+					err(`${fn}, исход ${j + 1}: нет названия (кнопки)`, 'settings');
+				}
+			});
+			if (f.var && !shared.some(v => String(v.name).replace(/^\$/, '') === f.var)) {
+				warn(`${fn}: переменной «${f.var}» нет в общих — выбор получит только терминал`, 'settings');
+			}
+			if (f.by === 'each' && x.kind !== 'qr2') {
+				warn(`${fn}: «каждый сам себе» действует только вдвоём и больше`, 'settings');
+			}
+		});
+		if (x.kind !== 'voice2') {
+			if (x.kind === 'wires' && !x.partners.length) {
+				warn(`${name} (провода): нет напарника — схема будет на том же экране`, 'settings');
+			}
+			return;
+		}
+		if (!pairs.length) {
+			err(`${name}: нет ни одной пары вариантов`, 'settings');
+		} else if (pairs.length < x.stages) {
+			warn(`${name}: этапов ${x.stages}, а пар ${pairs.length} — пары будут повторяться`, 'settings');
+		}
+		arr(x.pairs).forEach((p, i) => {
+			if ((p.ok || p.no) && !(p.ok && p.no)) {
+				warn(`${name}, пара ${i + 1}: нужны оба варианта`, 'settings');
+			}
+			if (p.ok && p.no && voiceNorm(p.ok) === voiceNorm(p.no)) {
+				err(`${name}, пара ${i + 1}: варианты одинаковые`, 'settings');
+			}
+			[p.ok, p.no].forEach(t => {
+				if (t && !voiceNorm(t)) {
+					warn(`${name}: вариант «${t}» нельзя сказать (нет слов)`, 'settings');
+				}
+			});
+		});
+		if (!x.stageSec && !x.totalSec && !x.buttonsAfter) {
+			warn(`${name}: без времени и без кнопок — если телефон не расслышит, игра не кончится`, 'settings');
+		}
+	});
+
+	// Терминал-01 (К0, П25, П28): коды прослушки и виды перехвата — как SG.problems приложения.
+	if (accounts.some(a => arr(a.modules).includes('spy' as never))) {
+		const spykind = JSON.stringify([...codes, ...rules]).includes('"spykind"');
+
+		accounts.forEach(a => {
+			claim(a.spyCode, `код прослушки «${a.name || '?'}»`, 'codes');
+			arr(a.spyCodes).forEach(xc => {
+				const kinds = spyKindKeys.filter(k => xc[k]);
+
+				claim(xc.code, `код прослушки «${a.name || '?'}» (${kinds.length ? kinds.join(', ') : 'ничего'})`, 'codes');
+				if (String(xc.code ?? '').trim() && !kinds.length) {
+					warn(`Шпионаж: у кода прослушки «${xc.code}» не отмечен ни один вид — подключиться можно, но ничего не будет`);
+				}
+			});
+			if (arr(a.modules).includes('spy' as never) && !spyKindKeys.some(k => spyKindsOf(a, game.spy)[k]) && !spykind) {
+				warn(`Шпионаж: у «${a.name || '?'}» нет ни одного вида перехвата и нет действия «Вид перехвата» — слушать нечем`);
+			}
+		});
+	}
 	blocks.forEach(b => items(b.items, `Блок «${b.title || '?'}»`, blockPassage(String(b.id))));
 	return out;
 }

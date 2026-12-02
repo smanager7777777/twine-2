@@ -160,7 +160,9 @@ export const SignalyAppWindow: React.FC<SignalyAppWindowProps> = props => {
 			// Сессия 35 (Т4-4 А): правила правит окно «События» — берутся из истории, как есть сейчас.
 			const text = writeSettings({
 				...work.game,
-				rules: settingsPassage ? readSettings(settingsPassage.text).game.rules ?? [] : work.game.rules ?? []
+				rules: settingsPassage ? readSettings(settingsPassage.text).game.rules ?? [] : work.game.rules ?? [],
+				// Терминал-01 (К0): мини-игры правит окно «Мини-игры» — тоже из истории, как есть сейчас.
+				games: settingsPassage ? readSettings(settingsPassage.text).game.games ?? [] : work.game.games ?? []
 			});
 
 			if (settingsPassage) {
