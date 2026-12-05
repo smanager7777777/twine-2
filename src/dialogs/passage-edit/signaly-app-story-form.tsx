@@ -1,0 +1,96 @@
+// «Twine СИГНАЛЫ», Терминал-02 (блок К2 плана claude/21): часть формы «Блок приложения» — «Сюжетный файл».
+// Поля — как у сюжетного файла приложения (П32–П33): запись того же текста, вспышка (видео перед первым
+// чтением), «Прочтено» через N с, действия после «Прочтено» и их задержка, пара «М» (только по полю),
+// ожидаемая минута главы. Всё пишется в слово more первой строки <<app-block …>> (signaly-app-story.ts).
+
+import * as React from 'react';
+import {Story} from '../../store/stories';
+import {BlockHead} from '../../util/signaly/signaly-app-model';
+import {headMore, looksLikeM, normStoryBlock, storyToggle, withHeadMore} from '../../util/signaly/signaly-app-story';
+import {CheckField, ChoiceField} from '../signaly-appearance/signaly-appearance-fields';
+import {AppActions, AppRefsContext, NumField, usePhoneL} from '../signaly-app/signaly-app-fields';
+import {AppMediaPick} from '../signaly-app/signaly-app-media-pick';
+
+export const StoryFileFields: React.FC<{
+	head: BlockHead;
+	story: Story;
+	/** Название блока (из названия пассажа) — для подсказки о файле «М». */
+	title: string;
+	write: (head: BlockHead) => void;
+}> = ({head, story, title, write}) => {
+	const l = usePhoneL();
+	const refs = React.useContext(AppRefsContext);
+	const more = headMore(head);
+	const s = normStoryBlock(more);
+	const set = (patch: Record<string, unknown>) => write(withHeadMore(head, patch));
+	const pairName = refs.blocks.find(b => b.id === s.mOf)?.name;
+	const stray = !s.story && (s.audio || s.flash || s.readActions.length > 0);
+
+	return (
+		<div className="signaly-app-story-file">
+			<h5 className="signaly-block-subtitle">{l('storyFile.title')}</h5>
+			<CheckField hint={l('storyFile.onHint')} label={l('storyFile.on')} onChange={on => set(storyToggle(more, on))} value={s.story} />
+			{stray && <div className="signaly-notice">{l('storyFile.stray')}</div>}
+			{s.story && (
+				<>
+					{head.share && <div className="signaly-notice">{l('storyFile.noShare')}</div>}
+					<AppMediaPick
+						hint={l('storyFile.audioHint')}
+						label={l('storyFile.audio')}
+						onChange={audio => set({audio: audio || undefined})}
+						story={story}
+						type="audio"
+						value={s.audio}
+					/>
+					<AppMediaPick
+						hint={l('storyFile.flashHint')}
+						label={l('storyFile.flash')}
+						onChange={flash => set({flash: flash || undefined})}
+						story={story}
+						type="video"
+						value={s.flash}
+					/>
+					<NumField
+						hint={l('storyFile.readSecHint')}
+						label={l('storyFile.readSec')}
+						max={3600}
+						onChange={v => set({readSec: Math.round(v)})}
+						value={s.readSec}
+					/>
+					<div className="signaly-field">
+						<div className="signaly-field-label">{l('storyFile.after')}</div>
+						<div className="signaly-field-hint">{l('storyFile.afterHint')}</div>
+						<AppActions actions={s.readActions} onChange={readActions => set({readActions: readActions.length ? readActions : undefined})} self />
+					</div>
+					<NumField
+						hint={l('storyFile.readDelayHint')}
+						label={l('storyFile.readDelay')}
+						max={3600}
+						onChange={v => set({readDelay: Math.round(v)})}
+						value={s.readDelay}
+					/>
+					<ChoiceField
+						hint={l('storyFile.pairHint')}
+						label={l('storyFile.pair')}
+						onChange={mOf => set({mOf: mOf || undefined})}
+						options={[
+							{label: l('storyFile.pairNone'), value: ''},
+							...refs.blocks.filter(b => b.id !== head.id).map(b => ({label: b.name, value: b.id})),
+							...(s.mOf && !pairName ? [{label: l('storyFile.pairMissing', {id: s.mOf}), value: s.mOf}] : [])
+						]}
+						value={s.mOf}
+					/>
+					{!s.mOf && looksLikeM(title) && <div className="signaly-notice">{l('storyFile.pairByName')}</div>}
+					<NumField
+						hint={l('storyFile.expectMinHint')}
+						label={l('storyFile.expectMin')}
+						max={1440}
+						onChange={v => set({expectMin: Math.round(v) || undefined})}
+						value={s.expectMin}
+					/>
+					<div className="signaly-field-hint">{l('storyFile.folderHint')}</div>
+				</>
+			)}
+		</div>
+	);
+};

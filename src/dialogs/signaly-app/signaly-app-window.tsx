@@ -43,6 +43,7 @@ import {appRefs, newSettings} from '../../util/signaly/signaly-app-model';
 import {AppRefsContext, usePhoneL} from './signaly-app-fields';
 import {AppPreview} from './signaly-app-preview';
 import {BlocksTab} from './signaly-app-blocks';
+import {StoryTab} from './signaly-app-story-tab';
 import {QrTab, SstvTab} from './signaly-app-media-tabs';
 import {HeaderTab} from './signaly-app-header';
 import {addPassageEditors, useDialogsContext} from '../context';
@@ -589,13 +590,14 @@ export const SignalyAppWindow: React.FC<SignalyAppWindowProps> = props => {
 					))}
 				</div>
 				<AppRefsContext.Provider value={refs}>
-					{tab === 'general' && <GeneralTab {...tabProps} />}
+					{tab === 'general' && <GeneralTab {...tabProps} story={story} />}
 					{tab === 'header' && <HeaderTab {...tabProps} />}
 					{tab === 'chapters' && <ChaptersTab {...tabProps} />}
 					{tab === 'apps' && <DevicesTab {...tabProps} />}
 					{tab === 'events' && <EventsTab {...tabProps} setSub={setEvSub} story={story} sub={evSub} />}
 					{tab === 'voice' && <VoiceTab {...tabProps} />}
 					{tab === 'blocks' && <BlocksTab onOpen={openPassage} story={story} />}
+					{tab === 'story' && <StoryTab {...tabProps} story={story} />}
 					{tab === 'qr' && <QrTab folder={folder} game={work.game} table={work.table} />}
 					{tab === 'sstv' && <SstvTab folder={folder} story={story} />}
 				</AppRefsContext.Provider>

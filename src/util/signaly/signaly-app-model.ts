@@ -9,6 +9,7 @@ import {CodeTable} from './signaly-codes';
 import {arg, plain} from './signaly-link-form';
 import {scanArgs} from './signaly-screen-blocks';
 import {sharedVariables} from './signaly-variables';
+import {missingStoryVars} from './signaly-app-story';
 import {
 	AppGame,
 	appBlockTag,
@@ -409,8 +410,18 @@ export function appRefs(passages: StoryPassage[], table: CodeTable, settings?: A
 			.filter((x: AppGame) => x && typeof x === 'object')
 			.map((x: AppGame) => ({id: String(x.id ?? ''), name: String(x.name || x.id || '')})),
 		spy: game.spy && typeof game.spy === 'object' ? game.spy : {},
-		shared: sharedVariables(passages.find(p => p.name === 'StoryInit')?.text ?? '')
+		shared: withStoryVars(passages, sharedVariables(passages.find(p => p.name === 'StoryInit')?.text ?? ''))
 	};
+}
+
+/** Терминал-02 (К2, Т47-33 а): если есть сюжетный файл — в списках переменных и $storyOpened, $storyRead (их добавляет приложение). */
+function withStoryVars<T extends {name: string}>(passages: StoryPassage[], shared: T[]): T[] {
+	const blocks = passages
+		.filter(p => p.tags.includes(appBlockTag))
+		.map(p => readBlock(p.name, p.text, n => n))
+		.filter((b): b is AppGame => !!b);
+
+	return [...shared, ...(missingStoryVars(blocks, shared) as unknown as T[])];
 }
 
 /* ----- голос: подсказки к словам фразы (voiceWordHints приложения) ----- */

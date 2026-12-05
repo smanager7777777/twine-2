@@ -30,6 +30,7 @@ import {CheckField, ChoiceField, TextField} from '../signaly-appearance/signaly-
 import {withVoiceMode, voiceModeOf} from '../signaly-codes/signaly-phone-person-form';
 import {Story} from '../../store/stories';
 import {AppMediaPick} from './signaly-app-media-pick';
+import {SoundSetFields} from './signaly-app-sounds';
 import {
 	accountLabel,
 	AccountsField,
@@ -50,8 +51,9 @@ import {
 
 // Сессия 34: «Блоки» (Т3-11 А), «QR» и «SSTV» (Т3-8 А) — signaly-app-blocks.tsx, signaly-app-media-tabs.tsx.
 // Сессия 36 (Т4-6 Б): «Шапка и меню» — signaly-app-header.tsx.
-export type AppTab = 'pack' | 'general' | 'header' | 'chapters' | 'blocks' | 'apps' | 'events' | 'voice' | 'qr' | 'sstv';
-export const appTabs: AppTab[] = ['pack', 'general', 'header', 'chapters', 'blocks', 'apps', 'events', 'voice', 'qr', 'sstv'];
+// Терминал-02 (К2): «Сюжетные файлы» — signaly-app-story-tab.tsx.
+export type AppTab = 'pack' | 'general' | 'header' | 'chapters' | 'blocks' | 'story' | 'apps' | 'events' | 'voice' | 'qr' | 'sstv';
+export const appTabs: AppTab[] = ['pack', 'general', 'header', 'chapters', 'blocks', 'story', 'apps', 'events', 'voice', 'qr', 'sstv'];
 export type EventsSub = 'notices' | 'alarms' | 'glitches' | 'rules' | 'votes';
 export const eventsSubs: EventsSub[] = ['notices', 'alarms', 'glitches', 'rules', 'votes'];
 
@@ -83,7 +85,7 @@ function usedCodes(game: AppGame, table: CodeTable) {
 
 /* ----- Общее ----- */
 
-export const GeneralTab: React.FC<TabProps> = ({game, setGame, table}) => {
+export const GeneralTab: React.FC<TabProps & {story?: Story}> = ({game, setGame, story, table}) => {
 	const l = usePhoneL();
 	const set = (patch: AppGame) => setGame({...game, ...patch});
 	const sub = (key: string, defaults: AppGame) => ({...defaults, ...(game[key] ?? {})});
@@ -111,6 +113,8 @@ export const GeneralTab: React.FC<TabProps> = ({game, setGame, table}) => {
 			<TextField label={l('general.masterComment')} onChange={masterComment => set({masterComment})} value={String(game.masterComment ?? '')} />
 			<h3>{l('general.sounds')}</h3>
 			<CheckField label={l('general.soundsOn')} onChange={sounds => set({sounds})} value={game.sounds !== false} />
+			{/* Терминал-02 (К0-б, Т46-1): свои звуки и порог «в руках». */}
+			<SoundSetFields game={game} set={set} story={story} />
 			<TextField hint={l('general.settingsCodeHint')} label={l('general.settingsCode')} onChange={settingsCode => set({settingsCode})} value={String(game.settingsCode ?? '0000')} />
 			<h3>{l('general.chat')}</h3>
 			<TextField hint={l('general.masterHint')} label={l('general.master')} onChange={master => setSub('chat', {master})} value={String(chat.master)} />
@@ -606,6 +610,8 @@ export const EventsTab: React.FC<TabProps & {sub: EventsSub; setSub: (s: EventsS
 							<>
 								<AppMediaPick hint={l('notices.imgHint')} label={l('notices.img')} onChange={img => set({img})} story={story} type="image" value={str('img')} />
 								<AppMediaPick hint={l('notices.mp3Hint')} label={l('notices.mp3')} onChange={mp3 => set({mp3})} story={story} type="audio" value={str('mp3')} />
+								{/* Терминал-02 (К0-б): видео в окне события. */}
+								<AppMediaPick hint={l('notices.videoHint')} label={l('notices.video')} onChange={video => set({video})} story={story} type="video" value={str('video')} />
 							</>
 						) : (
 							<>

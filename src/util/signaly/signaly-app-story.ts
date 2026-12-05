@@ -1,0 +1,189 @@
+// «Twine СИГНАЛЫ», Терминал-02 (блок К2 плана claude/21): сюжетные файлы приложения в формах Twine.
+// Поля блока (как SG.normalize приложения, П32–П33): story — сюжетный файл; audio — запись того же текста;
+// flash — видео-вспышка перед первым чтением; readSec — «Прочтено» через N с; readActions — действия после
+// «Прочтено» через readDelay с; mOf — пара файла «М» (только по полю, без угадывания по названию);
+// expectMin — ожидаемая минута главы (для отставания от графика). В пассаже блока они живут в слове
+// more '{…}' первой строки <<app-block …>> — поэтому через историю проходят без потерь.
+// Общие настройки — game.story (пассаж «Приложение», <<app-general>>): напоминания, их тексты и записи,
+// повтор окна, папка «Видео», подпись кнопки, «тишина, мин».
+
+import {AppGame, jsonText} from './signaly-app';
+import type {BlockHead} from './signaly-app-model';
+import {jsonArg} from './signaly-codes';
+import {plain} from './signaly-link-form';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
+/** Общие настройки, которые приложение (build-111) уже знает, — его значения по умолчанию. */
+export const storyAppDefaults = {
+	remind1: 10,
+	remind1Text: 'У вас непрочитанный файл',
+	remind2: 20,
+	remind2Text: 'Откройте непрочитанный файл',
+	remind2Mp3: '',
+	remindTitle: 'НАПОМИНАНИЕ',
+	videoFolder: 'Видео',
+	readLabel: 'ПРОЧТЕНО',
+	quietMin: 10
+};
+
+/**
+ * Новые общие настройки (06, 645): приложение научится им в следующей сессии «Приложение».
+ * remindEvery — после второго напоминания окно повторяется каждые N мин, пока файл не открыт (0 — нет);
+ * remind2More — ещё записи голосового напоминания (первая — remind2Mp3); remind2Pick — по очереди или случайно.
+ */
+export const storyNewDefaults = {remindEvery: 15, remind2More: [] as string[], remind2Pick: 'seq'};
+
+export const storyDefaults = {...storyAppDefaults, ...storyNewDefaults};
+
+/** Поля блока, как их дополняет SG.normalize приложения (build-111): так пакеты сравниваются без ложных отличий. */
+export const storyBlockAppDefaults = {story: false, audio: '', flash: '', readSec: 120, readDelay: 60, readActions: [] as AppGame[], mOf: ''};
+
+/** Новый сюжетный файл в Twine: «Прочтено» через 2 мин (552), действия — через 15 с (06, 644; пишется явно). */
+export const storyBlockNew = {readSec: 120, readDelay: 15};
+
+/** Личные переменные «открыто / прочтено сюжетных файлов» (П32, Т47-33 а) — приложение добавляет их само. */
+export const storyVars = [
+	{name: 'storyOpened', label: 'Открыто сюжетных файлов'},
+	{name: 'storyRead', label: 'Прочтено сюжетных файлов'}
+];
+
+const num = (v: unknown, d: number, min: number, max: number) => {
+	const n = Number(v);
+
+	return v === '' || v === null || v === undefined || !isFinite(n) ? d : Math.min(max, Math.max(min, n));
+};
+const str = (v: unknown, d: string) => (typeof v === 'string' ? v : d);
+
+/** Общие настройки сюжетных файлов со всеми полями (как SG.normalize + новые поля). */
+export function normStorySettings(s: unknown): AppGame {
+	const x: AppGame = s && typeof s === 'object' && !Array.isArray(s) ? s : {};
+
+	return {
+		...storyDefaults,
+		...x,
+		remind1: num(x.remind1, 10, 0, 1440),
+		remind2: num(x.remind2, 20, 0, 1440),
+		quietMin: num(x.quietMin, 10, 0, 120),
+		remindEvery: num(x.remindEvery, 15, 0, 1440),
+		remind1Text: str(x.remind1Text, storyDefaults.remind1Text),
+		remind2Text: str(x.remind2Text, storyDefaults.remind2Text),
+		remindTitle: str(x.remindTitle, storyDefaults.remindTitle),
+		remind2Mp3: str(x.remind2Mp3, ''),
+		remind2More: Array.isArray(x.remind2More) ? x.remind2More.map(String).filter(Boolean) : [],
+		remind2Pick: x.remind2Pick === 'random' ? 'random' : 'seq',
+		videoFolder: str(x.videoFolder, storyDefaults.videoFolder),
+		readLabel: str(x.readLabel, storyDefaults.readLabel)
+	};
+}
+
+/** Все записи голосового напоминания по порядку (первая — remind2Mp3, её понимает и build-111). */
+export function remindVoices(s: AppGame): string[] {
+	const n = normStorySettings(s);
+
+	return [n.remind2Mp3, ...n.remind2More].filter(Boolean);
+}
+
+/** Записи напоминания → поля настроек (первая — remind2Mp3, остальные — remind2More). */
+export function withRemindVoices(s: AppGame, voices: string[]): AppGame {
+	const list = voices.map(v => v.trim()).filter(Boolean);
+
+	return {...s, remind2Mp3: list[0] ?? '', remind2More: list.slice(1)};
+}
+
+/** Поля блока со значениями по умолчанию приложения (для показа в форме). */
+export function normStoryBlock(more: AppGame): AppGame {
+	return {
+		...storyBlockAppDefaults,
+		...more,
+		story: !!more.story,
+		readSec: num(more.readSec, 120, 0, 3600),
+		readDelay: num(more.readDelay, 60, 0, 3600),
+		readActions: Array.isArray(more.readActions) ? more.readActions : [],
+		audio: str(more.audio, ''),
+		flash: str(more.flash, ''),
+		mOf: str(more.mOf, ''),
+		expectMin: num(more.expectMin, 0, 0, 1440)
+	};
+}
+
+/* ----- слово more '{…}' первой строки блока ----- */
+
+const val = (t: string | undefined) => (t === undefined ? undefined : (plain(t) ?? t));
+
+/** Лишние поля блока из слова more (нет — {}). */
+export function headMore(head: BlockHead): AppGame {
+	const i = head.rest.indexOf('more');
+
+	if (i === -1 || i + 1 >= head.rest.length) {
+		return {};
+	}
+	try {
+		const v = JSON.parse(String(val(head.rest[i + 1]) ?? ''));
+
+		return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+	} catch {
+		return {};
+	}
+}
+
+/** Голова блока с исправленными лишними полями: undefined — поле убрать; пусто — слова more нет. */
+export function withHeadMore(head: BlockHead, patch: AppGame): BlockHead {
+	const more: AppGame = {...headMore(head), ...patch};
+
+	Object.keys(patch).forEach(k => patch[k] === undefined && delete more[k]);
+
+	const rest = head.rest.slice();
+	const i = rest.indexOf('more');
+
+	if (i !== -1) {
+		rest.splice(i, 2);
+	}
+	if (Object.keys(more).length) {
+		rest.push('more', jsonArg(jsonText(more)));
+	}
+	return {...head, rest};
+}
+
+/**
+ * Включить или выключить «сюжетный файл»: при включении — время «Прочтено» и задержка, если их не было.
+ * Задержка 60 с у несюжетного блока — след SG.normalize (прежнее значение по умолчанию), а не выбор
+ * автора: при включении она становится 15 с (06, 644).
+ */
+export function storyToggle(more: AppGame, on: boolean): AppGame {
+	if (!on) {
+		return {story: undefined};
+	}
+	return {
+		story: true,
+		readSec: more.readSec ?? storyBlockNew.readSec,
+		readDelay:
+			more.readDelay === undefined || (!more.story && Number(more.readDelay) === storyBlockAppDefaults.readDelay)
+				? storyBlockNew.readDelay
+				: more.readDelay
+	};
+}
+
+/** Название похоже на файл «М» (кончается на русскую или латинскую «М»). */
+export const looksLikeM = (title: unknown) => /[МM]$/.test(String(title ?? '').trim());
+
+/** Пара «М» — только по полю mOf (06, 646); нет пары или блок удалён — undefined. */
+export function mPairOf(blocks: AppGame[], b: AppGame): AppGame | undefined {
+	if (!b || !b.mOf) {
+		return undefined;
+	}
+
+	const x = blocks.find(y => String(y.id) === String(b.mOf));
+
+	return x && x !== b ? x : undefined;
+}
+
+/** Личные переменные сюжетных файлов, которых нет среди общих (если в пакете есть сюжетный файл). */
+export function missingStoryVars(blocks: AppGame[], shared: AppGame[]): AppGame[] {
+	if (!blocks.some(b => b && b.story)) {
+		return [];
+	}
+	return storyVars
+		.filter(v => !shared.some(s => s && s.name === v.name))
+		.map(v => ({name: v.name, label: v.label, value: 0, personal: true, byAcc: {}, maxBy: {}}));
+}

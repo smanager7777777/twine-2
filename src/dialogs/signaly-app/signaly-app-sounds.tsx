@@ -1,0 +1,66 @@
+// «Twine СИГНАЛЫ», Терминал-02 (К0-б, Т46-1): свои звуки приложения (game.soundSet — mp3 из пакета на события
+// приложения, с главы, по желанию — у отдельных персонажей; как SG.normalize П25) и порог «в руках» (game.handsThr,
+// м/с², П26) — во вкладке «Общее» окна «Приложение».
+
+import * as React from 'react';
+import {Story} from '../../store/stories';
+import {AppGame} from '../../util/signaly/signaly-app';
+import {uid} from '../../util/signaly/signaly-app-model';
+import {ChoiceField, TextField} from '../signaly-appearance/signaly-appearance-fields';
+import {AppMediaPick} from './signaly-app-media-pick';
+import {AccountsField, ChapterField, NumField, usePhoneL} from './signaly-app-fields';
+
+/** События приложения, на которые ставится свой звук (SOUND_EVENTS приложения). */
+export const soundEvents = ['note', 'msg', 'ok', 'err', 'scan', 'glitch', 'win', 'lose'];
+/** Порог «в руках» по умолчанию (SG.normalize). */
+export const handsThrDefault = 0.08;
+
+export const SoundSetFields: React.FC<{game: AppGame; set: (patch: AppGame) => void; story?: Story}> = ({game, set, story}) => {
+	const l = usePhoneL();
+	const list: AppGame[] = Array.isArray(game.soundSet) ? game.soundSet : [];
+	const setAt = (i: number, patch: AppGame) => set({soundSet: list.map((x, k) => (k === i ? {...x, ...patch} : x))});
+
+	return (
+		<>
+			<div className="signaly-field">
+				<div className="signaly-field-label">{l('sounds.own', {n: list.length})}</div>
+				<div className="signaly-field-hint">{l('sounds.ownHint')}</div>
+				{list.map((x, i) => (
+					<fieldset className="signaly-block-row signaly-app-sound-row" key={String(x.id ?? i)}>
+						<legend>{l(`sounds.ev.${soundEvents.includes(x.ev) ? x.ev : 'note'}`)}</legend>
+						<ChoiceField
+							label={l('sounds.event')}
+							onChange={ev => setAt(i, {ev})}
+							options={soundEvents.map(ev => ({label: l(`sounds.ev.${ev}`), value: ev}))}
+							value={String(x.ev ?? 'note')}
+						/>
+						{story ? (
+							<AppMediaPick label={l('sounds.file')} onChange={file => setAt(i, {file})} story={story} type="audio" value={String(x.file ?? '')} />
+						) : (
+							<TextField label={l('sounds.file')} onChange={file => setAt(i, {file: file.trim()})} value={String(x.file ?? '')} />
+						)}
+						<ChapterField label={l('sounds.chapter')} onChange={chapter => setAt(i, {chapter})} value={Number(x.chapter) || 1} />
+						<AccountsField hint={l('sounds.whoHint')} label={l('sounds.who')} onChange={who => setAt(i, {who})} value={x.who} />
+						<button className="signaly-button" onClick={() => set({soundSet: list.filter((_, k) => k !== i)})} type="button">
+							{l('sounds.remove')}
+						</button>
+					</fieldset>
+				))}
+				<button
+					className="signaly-button"
+					onClick={() => set({soundSet: [...list, {id: uid('snd'), ev: 'note', file: '', chapter: 1, who: []}]})}
+					type="button"
+				>
+					{l('sounds.add')}
+				</button>
+			</div>
+			<NumField
+				hint={l('sounds.handsHint')}
+				label={l('sounds.hands')}
+				max={2}
+				onChange={v => set({handsThr: v > 0 ? v : undefined})}
+				value={Number(game.handsThr) > 0 ? Number(game.handsThr) : handsThrDefault}
+			/>
+		</>
+	);
+};

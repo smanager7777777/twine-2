@@ -6,6 +6,7 @@
 import {AppGame, StoryPassage, storyToGame} from './signaly-app';
 import {gameQr, normBtn, normGame, spyKindKeys, spyKindsOf} from './signaly-app-games';
 import {blockEntries, voiceNorm} from './signaly-app-model';
+import {looksLikeM, mPairOf, remindVoices} from './signaly-app-story';
 
 export interface AppProblem {
 	level: 'error' | 'warn';
@@ -235,8 +236,43 @@ export function appProblems(game: AppGame, files?: Set<string>, blockPassage: (i
 		if (Number(b.chapter) > chapters.length) {
 			err(`Блок «${name}»: глава ${b.chapter} не существует`, where);
 		}
-		if (!b.start && !b.share && !opensBlock(String(b.id))) {
+		// Терминал-02 (К2): пара «М» — только по полю (06, 646); остальное — как SG.problems приложения (П32).
+		const mp = mPairOf(blocks, b);
+
+		if (!b.start && !b.share && !mp && !opensBlock(String(b.id))) {
 			warn(`Блок «${name}» закрыт, но ни один код его не открывает`, where);
+		}
+		if (b.mOf && !mp) {
+			err(`Файл «${name}»: пары для «М» нет (блок удалён)`, where);
+		}
+		([['audio', 'запись'], ['flash', 'вспышка (видео)']] as const).forEach(([k, what]) => {
+			if (b[k] && files && !files.has(String(b[k]))) {
+				err(`Файл «${name}», ${what}: нет файла ${b[k]}`, where);
+			}
+		});
+		if (b.story && b.share) {
+			warn(`Сюжетный файл «${name}»: передать по QR нельзя — «Передавать» не действует`, where);
+		}
+		if ((b.audio || b.flash || arr(b.readActions).length) && !b.story) {
+			warn(`Блок «${name}»: запись, вспышка и «после прочтения» работают только у сюжетного файла`, where);
+		}
+		arr(b.readActions).forEach(a => {
+			if (a.type === 'open') {
+				arr(a.blocks).forEach(id => {
+					if (!blocks.some(x => x.id === (id as unknown))) {
+						err(`Файл «${name}», после «Прочтено»: открывает удалённый блок`, where);
+					}
+				});
+			}
+		});
+		// Только в Twine: «…М» без пары — подсказка автору (пару по названию приложение искать не будет).
+		if (b.story && !b.mOf && looksLikeM(b.title)) {
+			warn(`Сюжетный файл «${name}»: название кончается на «М», а поле «Пара для „М“» пусто — файл выдаётся сам по себе, не как пара`, where);
+		}
+	});
+	remindVoices(game.story ?? {}).forEach(f => {
+		if (files && !files.has(f)) {
+			err(`Сюжетные файлы, голосовое напоминание: нет файла ${f}`, 'settings');
 		}
 	});
 	apps.forEach(a => {

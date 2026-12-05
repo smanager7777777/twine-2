@@ -35,6 +35,7 @@ import {
 import {arg, plain} from './signaly-link-form';
 import {scanArgs} from './signaly-screen-blocks';
 import {normBtn, normGame} from './signaly-app-games';
+import {missingStoryVars, normStorySettings, storyBlockAppDefaults} from './signaly-app-story';
 import {sharedVariables, withShared} from './signaly-variables';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -1073,6 +1074,8 @@ const TAP0 = {kind: 'auto', title: '', text: '', block: ''};
 export const eventDefaults = {
 	img: '',
 	mp3: '',
+	// Терминал-02 (К0-б): видео в окне события (П25).
+	video: '',
 	playNow: false,
 	ticker: false,
 	open: true,
@@ -1138,7 +1141,9 @@ function diffDefaults(game: AppGame): AppGame {
 				? {win: 0, acc: '', ...r}
 				: r
 		),
-		blocks: g.blocks.map((b: AppGame) => ({hidden: false, ...b})),
+		// Терминал-02 (К2): поля сюжетного файла и общие настройки — по умолчанию не отличие (как SG.normalize).
+		blocks: g.blocks.map((b: AppGame) => ({hidden: false, ...storyBlockAppDefaults, ...b})),
+		story: normStorySettings(g.story),
 		apps: (Array.isArray(g.apps) ? g.apps : []).map((a: AppGame) => ({hidden: false, ...a})),
 		// Терминал-01 (К0, П-104): поля шпионажа персонажа по умолчанию — не отличие.
 		accounts: (Array.isArray(g.accounts) ? g.accounts : []).map((a: AppGame) => ({
@@ -1155,10 +1160,17 @@ function diffDefaults(game: AppGame): AppGame {
 		// Терминал-01 (К0): мини-игры — со всеми полями редактора приложения (normGame).
 		games: (Array.isArray(g.games) ? g.games : []).map((x: AppGame) => normGame(x)),
 		limits: Array.isArray(g.limits) ? g.limits : [],
+		// Терминал-02 (К0-б): свои звуки, звук вкл., порог «в руках» — по умолчанию не отличие (как SG.normalize).
+		sounds: g.sounds !== false,
+		soundSet: (Array.isArray(g.soundSet) ? g.soundSet : []).map((x: AppGame) => ({file: '', chapter: 1, who: [], ...x})),
+		handsThr: Number(g.handsThr) > 0 ? Math.min(2, Number(g.handsThr)) : 0.08,
 		// Сессия 40 (П-79): события у уведомлений, бегущая строка, личные переменные — по умолчанию не отличие.
 		notices: (Array.isArray(g.notices) ? g.notices : []).map((n: AppGame) => ({...eventDefaults, ...n})),
 		ticker: {...tickerDefaults, ...(isObject(g.ticker) ? g.ticker : {})},
-		shared: (Array.isArray(g.shared) ? g.shared : []).map((v: AppGame) => ({personal: false, byAcc: {}, maxBy: {}, ...v}))
+		// Терминал-02: «открыто / прочтено сюжетных файлов» приложение добавляет само — их отсутствие не отличие.
+		shared: [...(Array.isArray(g.shared) ? g.shared : []), ...missingStoryVars(g.blocks, Array.isArray(g.shared) ? g.shared : [])].map(
+			(v: AppGame) => ({personal: false, byAcc: {}, maxBy: {}, ...v})
+		)
 	};
 }
 

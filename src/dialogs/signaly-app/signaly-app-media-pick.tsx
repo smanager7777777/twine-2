@@ -12,12 +12,14 @@ import {usePhoneL} from './signaly-app-fields';
 
 export const isAppImage = (f: string) => /\.(png|jpe?g|gif|webp|svg|bmp)$/i.test(f);
 export const isAppAudio = (f: string) => /\.(mp3|wav|ogg|m4a|aac)$/i.test(f);
+// Терминал-02 (К2): вспышка сюжетного файла — видео.
+export const isAppVideo = (f: string) => /\.(mp4|webm|m4v|mov)$/i.test(f);
 
 function mimeOf(f: string) {
 	const e = (/\.([a-z0-9]+)$/i.exec(f)?.[1] ?? '').toLowerCase();
 
 	return (
-		{png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', bmp: 'image/bmp', mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', m4a: 'audio/mp4', aac: 'audio/aac'}[e] ??
+		{png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', bmp: 'image/bmp', mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', m4a: 'audio/mp4', aac: 'audio/aac', mp4: 'video/mp4', webm: 'video/webm', m4v: 'video/mp4', mov: 'video/quicktime'}[e] ??
 		'application/octet-stream'
 	);
 }
@@ -60,7 +62,7 @@ export function useMediaUrl(folder: string | undefined, file: string) {
 
 export const AppMediaPick: React.FC<{
 	story: Story;
-	type: 'image' | 'audio';
+	type: 'image' | 'audio' | 'video';
 	label: string;
 	hint?: string;
 	value: string;
@@ -79,7 +81,7 @@ export const AppMediaPick: React.FC<{
 		);
 	}
 
-	const list = files.filter(type === 'image' ? isAppImage : isAppAudio);
+	const list = files.filter(type === 'image' ? isAppImage : type === 'video' ? isAppVideo : isAppAudio);
 	const options = [
 		{label: l('block.noFile'), value: ''},
 		...list.map(f => ({label: f, value: f})),
@@ -96,6 +98,9 @@ export const AppMediaPick: React.FC<{
 				<img alt={value} className="signaly-app-media-preview" src={url} style={{display: 'block', maxWidth: 240, maxHeight: 180, marginTop: 6}} />
 			)}
 			{value !== '' && url !== '' && type === 'audio' && <audio className="signaly-app-media-preview" controls src={url} style={{display: 'block', marginTop: 6}} />}
+			{value !== '' && url !== '' && type === 'video' && (
+				<video className="signaly-app-media-preview" controls src={url} style={{display: 'block', maxWidth: 240, maxHeight: 240, marginTop: 6}} />
+			)}
 			{value !== '' && url === '' && !list.includes(value) && <div className="signaly-field-hint">{l('notices.fileMissing', {file: value})}</div>}
 		</div>
 	);

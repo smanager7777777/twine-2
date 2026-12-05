@@ -1,0 +1,57 @@
+{
+ "blocks": [
+  {
+   "id": "bx1",
+   "title": "Пробный М",
+   "story": true,
+   "mOf": "bgone",
+   "start": true,
+   "readSec": 30,
+   "items": [
+    {
+     "type": "text",
+     "text": "Мысли."
+    }
+   ]
+  },
+  {
+   "id": "bx2",
+   "title": "Пробная запись",
+   "story": true,
+   "audio": "nope.mp3",
+   "flash": "nope.mp4",
+   "start": true,
+   "share": true,
+   "items": [
+    {
+     "type": "text",
+     "text": "Текст."
+    }
+   ],
+   "readActions": [
+    {
+     "type": "open",
+     "blocks": [
+      "bgone2"
+     ],
+     "to": "self"
+    }
+   ]
+  },
+  {
+   "id": "bx3",
+   "title": "Обычный со вспышкой",
+   "flash": "ev.mp4",
+   "start": true,
+   "items": [
+    {
+     "type": "text",
+     "text": "Текст."
+    }
+   ]
+  }
+ ],
+ "story": {
+  "remind2Mp3": "no-voice.mp3"
+ }
+}
