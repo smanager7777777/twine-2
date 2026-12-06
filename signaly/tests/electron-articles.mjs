@@ -150,8 +150,8 @@ check('команда записана', t.startsWith('<<sg-article title "Ги�
 await unfocus();
 await panel().getByLabel('Раздел', {exact: true}).selectOption({label: 'Новый раздел…'});
 await win.waitForTimeout(300);
-await fill('Название раздела', 'ПЕРСЕФОНА, новая');
-check('новый раздел, запятая убрана', text('Цель').includes('section "ПЕРСЕФОНА  новая"'), text('Цель'));
+await fill('Название раздела', 'ОРБИТА, новая');
+check('новый раздел, запятая убрана', text('Цель').includes('section "ОРБИТА  новая"'), text('Цель'));
 await win.screenshot({path: shot('article')});
 
 /* Щелчок по команде открывает форму */
