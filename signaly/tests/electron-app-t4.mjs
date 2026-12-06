@@ -61,7 +61,7 @@ await win.locator('.dialog-card-header-controls button[aria-label="Закрыт�
 fs.mkdirSync(path.join(game, 'media/app'), {recursive: true});
 fs.writeFileSync(path.join(game, 'media/app/forms-test.png'), Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'));
 
-const libDir = path.join(await app.evaluate(({app}) => app.getPath('documents')), 'Twine СИГНАЛЫ', 'Истории');
+const libDir = path.join(await app.evaluate(({app}) => app.getPath('documents')), 'Twine СИГНАЛЫ 2', 'Истории');
 const storyFile = () =>
 	fs
 		.readFileSync(path.join(libDir, fs.readdirSync(libDir).find(f => f.startsWith('27_03_2025'))), 'utf8')

@@ -61,7 +61,7 @@ await btn(/Выбрать папку игры/).click();
 await win.waitForTimeout(800);
 await win.locator('.dialog-card-header-controls button[aria-label="Закрыть"]').first().click();
 
-const libDir = path.join(await app.evaluate(({app}) => app.getPath('documents')), 'Twine СИГНАЛЫ', 'Истории');
+const libDir = path.join(await app.evaluate(({app}) => app.getPath('documents')), 'Twine СИГНАЛЫ 2', 'Истории');
 const storyFile = () =>
 	fs
 		.readFileSync(path.join(libDir, fs.readdirSync(libDir).find(f => f.startsWith('27_03_2025'))), 'utf8')

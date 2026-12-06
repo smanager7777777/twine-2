@@ -1,5 +1,5 @@
 import {app, dialog, shell} from 'electron';
-import {copy, mkdirp, readdir, remove, stat} from 'fs-extra';
+import {copy, mkdirp, pathExists, readdir, remove, stat} from 'fs-extra';
 import {getAppPref, setAppPref} from '../app-prefs';
 import {showRelaunchDialog} from '../relaunch-dialog';
 import {
@@ -41,10 +41,10 @@ describe('backupStoryDirectory()', () => {
 		]);
 		statMock.mockImplementation((name: string) => {
 			switch (name) {
-				case 'mock-electron-app-path-documents/Twine СИГНАЛЫ/electron.backupsDirectoryName/mock-backup-1':
+				case 'mock-electron-app-path-documents/Twine СИГНАЛЫ 2/electron.backupsDirectoryName/mock-backup-1':
 				case 'test-app-pref-backup-directory/mock-backup-1':
 					return {mtimeMs: 1000};
-				case 'mock-electron-app-path-documents/Twine СИГНАЛЫ/electron.backupsDirectoryName/mock-backup-2':
+				case 'mock-electron-app-path-documents/Twine СИГНАЛЫ 2/electron.backupsDirectoryName/mock-backup-2':
 				case 'test-app-pref-backup-directory/mock-backup-2':
 					return {mtimeMs: 500};
 				default:
@@ -59,7 +59,7 @@ describe('backupStoryDirectory()', () => {
 		[
 			"isn't set",
 			undefined,
-			'mock-electron-app-path-documents/Twine СИГНАЛЫ/electron.backupsDirectoryName'
+			'mock-electron-app-path-documents/Twine СИГНАЛЫ 2/electron.backupsDirectoryName'
 		],
 		[
 			'is set',
@@ -81,7 +81,7 @@ describe('backupStoryDirectory()', () => {
 			await backupStoryDirectory();
 			expect(copyMock.mock.calls).toEqual([
 				[
-					'mock-electron-app-path-documents/Twine СИГНАЛЫ/electron.storiesDirectoryName',
+					'mock-electron-app-path-documents/Twine СИГНАЛЫ 2/electron.storiesDirectoryName',
 					expect.stringMatching(new RegExp(`${path}/.+`))
 				]
 			]);
@@ -196,8 +196,26 @@ describe('initStoryDirectoryPath()', () => {
 	it('returns the default path if no app pref is set', async () => {
 		await initStoryDirectory();
 		expect(getStoryDirectoryPath()).toBe(
-			'mock-electron-app-path-documents/Twine СИГНАЛЫ/electron.storiesDirectoryName'
+			'mock-electron-app-path-documents/Twine СИГНАЛЫ 2/electron.storiesDirectoryName'
 		);
+	});
+
+	// Терминал-03 (Т45-1 а): «Twine СИГНАЛЫ 2» при первом запуске копирует истории старой «Twine СИГНАЛЫ».
+	it('copies the old program library once, if the new one does not exist', async () => {
+		const pathExistsMock = pathExists as jest.Mock;
+		const copyMock = copy as jest.Mock;
+		const target = 'mock-electron-app-path-documents/Twine СИГНАЛЫ 2/electron.storiesDirectoryName';
+		const old = 'mock-electron-app-path-documents/Twine СИГНАЛЫ/electron.storiesDirectoryName';
+
+		copyMock.mockReset();
+		pathExistsMock.mockImplementation(async (p: string) => p === old);
+		await initStoryDirectory();
+		expect(copyMock.mock.calls).toEqual([[old, target]]);
+		copyMock.mockReset();
+		pathExistsMock.mockImplementation(async () => true);
+		await initStoryDirectory();
+		expect(copyMock).not.toHaveBeenCalled();
+		pathExistsMock.mockResolvedValue(false);
 	});
 
 	describe('When an app pref is set', () => {
@@ -270,7 +288,7 @@ describe('initStoryDirectoryPath()', () => {
 				showMessageBoxMock.mockResolvedValue({response: 0});
 				await initStoryDirectory();
 				expect(getStoryDirectoryPath()).toBe(
-					'mock-electron-app-path-documents/Twine СИГНАЛЫ/electron.storiesDirectoryName'
+					'mock-electron-app-path-documents/Twine СИГНАЛЫ 2/electron.storiesDirectoryName'
 				);
 				expect(quitMock).not.toHaveBeenCalled();
 			});
@@ -291,7 +309,7 @@ describe('revealStoryDirectoryPath()', () => {
 		await revealStoryDirectory();
 		expect(openPathSpy.mock.calls).toEqual([
 			[
-				'mock-electron-app-path-documents/Twine СИГНАЛЫ/electron.storiesDirectoryName'
+				'mock-electron-app-path-documents/Twine СИГНАЛЫ 2/electron.storiesDirectoryName'
 			]
 		]);
 	});

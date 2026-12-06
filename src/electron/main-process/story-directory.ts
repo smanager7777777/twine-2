@@ -1,8 +1,8 @@
 import {app, dialog, shell} from 'electron';
-import {copy, mkdirp, readdir, remove, stat} from 'fs-extra';
+import {copy, mkdirp, pathExists, readdir, remove, stat} from 'fs-extra';
 import {join} from 'path';
 import {i18n} from './locales';
-import {signalyAppFolderName} from './signaly-app-folder';
+import {signalyAppFolderName, signalyOldAppFolderName} from './signaly-app-folder';
 import {getAppPref, setAppPref} from './app-prefs';
 import {showRelaunchDialog} from './relaunch-dialog';
 
@@ -76,6 +76,24 @@ export async function initStoryDirectory() {
 		i18n.t('electron.storiesDirectoryName')
 	);
 	console.log(`Story library path initialized as ${storyDirectoryPath}`);
+	await copyOldLibrary(storyDirectoryPath);
+}
+
+/**
+ * «Twine СИГНАЛЫ 2» (Т45-1 а): при первом запуске — копия историй старой программы «Twine СИГНАЛЫ»
+ * (её папка не меняется). Папка новой программы уже есть — ничего не делает.
+ */
+async function copyOldLibrary(target: string) {
+	const old = join(app.getPath('documents'), signalyOldAppFolderName, i18n.t('electron.storiesDirectoryName'));
+
+	try {
+		if (!(await pathExists(target)) && (await pathExists(old))) {
+			await copy(old, target);
+			console.log(`Stories copied from ${old}`);
+		}
+	} catch (error) {
+		console.warn(`Could not copy stories from ${old}: ${(error as Error).message}`);
+	}
 }
 
 /**

@@ -75,7 +75,7 @@ await btn(/^Подробности$/).click();
 await win.waitForTimeout(500);
 const folderText = await win.locator('.signaly-game-folder').textContent();
 check('после перезапуска программы папка игры помнится', folderText.includes(game), folderText);
-const prefs = JSON.parse(fs.readFileSync(path.join(home, '.config', 'Twine СИГНАЛЫ', 'prefs.json'), 'utf8'));
+const prefs = JSON.parse(fs.readFileSync(path.join(home, '.config', 'Twine СИГНАЛЫ 2', 'prefs.json'), 'utf8'));
 check('папка записана по IFID истории', Object.keys(prefs.gameFolders).some(k => /^[0-9A-F-]{36}$/i.test(k)), JSON.stringify(prefs.gameFolders));
 await win.locator('.dialog-card-header-controls button[aria-label="Закрыть"]').first().click();
 if (process.env.MEDIA) {
@@ -106,7 +106,7 @@ await varWin.getByRole('button', {name: 'Найдено'}).count();
 await win.screenshot({path: shot('variables')});
 await varWin.getByRole('button', {name: 'Сохранить'}).click();
 await win.waitForTimeout(1500);
-const libDir = path.join(await app.evaluate(({app}) => app.getPath('documents')), 'Twine СИГНАЛЫ', 'Истории');
+const libDir = path.join(await app.evaluate(({app}) => app.getPath('documents')), 'Twine СИГНАЛЫ 2', 'Истории');
 const storyFile = () => fs.readFileSync(path.join(libDir, fs.readdirSync(libDir).find(f => f.startsWith('27_03_2025'))), 'utf8');
 const saved = storyFile();
 check(

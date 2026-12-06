@@ -5,11 +5,12 @@ import {loadAppPrefs} from './app-prefs';
 import {initHardwareAcceleration} from './hardware-acceleration';
 
 // «Twine СИГНАЛЫ»: своё имя программы — значит, свои настройки
-// (%APPDATA%\Twine СИГНАЛЫ) отдельно от обычного Twine. Должно стоять до
+// (%APPDATA%\Twine СИГНАЛЫ 2) отдельно от обычного Twine. Должно стоять до
 // первого обращения к app.getPath('userData').
 
-app.setName('Twine СИГНАЛЫ');
-app.setPath('userData', join(app.getPath('appData'), 'Twine СИГНАЛЫ'));
+// Терминал-03 (Т45-1 а): «Twine СИГНАЛЫ 2» — отдельно и от старой «Twine СИГНАЛЫ».
+app.setName('Twine СИГНАЛЫ 2');
+app.setPath('userData', join(app.getPath('appData'), 'Twine СИГНАЛЫ 2'));
 
 // We need to load prefs here *and block* because disabling hardware
 // acceleration has to happen before the app is ready.

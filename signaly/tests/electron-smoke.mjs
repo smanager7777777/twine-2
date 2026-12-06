@@ -29,11 +29,11 @@ await app.evaluate(({BrowserWindow}) => {
 });
 await win.waitForTimeout(4000);
 
-check('имя программы', (await app.evaluate(({app}) => app.getName())) === 'Twine СИГНАЛЫ');
+check('имя программы', (await app.evaluate(({app}) => app.getName())) === 'Twine СИГНАЛЫ 2');
 const userData = await app.evaluate(({app}) => app.getPath('userData'));
-check('свои настройки', userData.endsWith('Twine СИГНАЛЫ'), userData);
+check('свои настройки', userData.endsWith('Twine СИГНАЛЫ 2'), userData);
 const docs = await app.evaluate(({app}) => app.getPath('documents'));
-const lib = path.join(docs, 'Twine СИГНАЛЫ', 'Истории');
+const lib = path.join(docs, 'Twine СИГНАЛЫ 2', 'Истории');
 check('своя библиотека', fs.existsSync(lib), lib);
 check('обычная библиотека Twine не создана', !fs.existsSync(path.join(docs, 'Twine')));
 check('интерфейс по-русски', (await win.content()).includes('Пропустить'));

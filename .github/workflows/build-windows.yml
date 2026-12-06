@@ -100,11 +100,11 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: Twine СИГНАЛЫ — сборка ${{ github.run_number }}
+          name: Twine СИГНАЛЫ 2 — сборка ${{ github.run_number }}
           body: |
-            Программа «Twine СИГНАЛЫ» для Windows (основа — Twine 2.12.1).
-            Скачайте архив Twine-SIGNALY-…-Windows.zip, распакуйте и запустите «Twine СИГНАЛЫ.exe».
-            Тестовая история «Тест терминала»: test-terminal.twee — импорт в Twine СИГНАЛЫ, test-terminal.html — сразу открыть в Chrome (вместе с пакетом test-net-pack приложения). Список медиафайлов шаблона — MEDIA.md.
+            Программа «Twine СИГНАЛЫ 2» для Windows (основа — Twine 2.12.1). Отдельная от старой «Twine СИГНАЛЫ»: свои настройки и папка «Документы\Twine СИГНАЛЫ 2»; при первом запуске истории старой программы копируются в новую.
+            Скачайте архив Twine-SIGNALY-2-…-Windows.zip, распакуйте и запустите «Twine СИГНАЛЫ 2.exe».
+            Тестовая история «Тест терминала»: test-terminal.twee — импорт в Twine СИГНАЛЫ 2, test-terminal.html — сразу открыть в Chrome (вместе с пакетом test-net-pack приложения). Список медиафайлов шаблона — MEDIA.md.
             Коммит: ${{ github.sha }}
           files: release/*
           make_latest: true

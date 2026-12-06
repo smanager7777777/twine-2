@@ -62,16 +62,16 @@ module.exports = {
 	// 		);
 	// 	}
 	// },
-	// «Twine СИГНАЛЫ»: своё имя и id, чтобы не пересекаться с обычным Twine.
-	appId: 'ru.signaly.twine',
-	productName: 'Twine СИГНАЛЫ',
+	// «Twine СИГНАЛЫ 2»: своё имя и id, чтобы не пересекаться с обычным Twine и со старой «Twine СИГНАЛЫ» (Т45-1 а).
+	appId: 'ru.signaly.twine2',
+	productName: 'Twine СИГНАЛЫ 2',
 	directories: {
 		output: 'dist/electron'
 	},
 	extraMetadata: {
 		main: 'electron-build/main/src/electron/main-process/index.js',
-		name: 'twine-signaly',
-		productName: 'Twine СИГНАЛЫ'
+		name: 'twine-signaly-2',
+		productName: 'Twine СИГНАЛЫ 2'
 	},
 	files: ['electron-build/**/*', 'node_modules/**/*'],
 	linux: {
@@ -88,7 +88,7 @@ module.exports = {
 		allowToChangeInstallationDirectory: true
 	},
 	win: {
-		artifactName: `Twine-SIGNALY-${pkg.version}-Windows.\${ext}`,
+		artifactName: `Twine-SIGNALY-2-${pkg.version}-Windows.\${ext}`,
 		icon: `icons/app-${isPreview ? 'preview' : 'release'}-no-padding.ico`,
 		target: {arch: ['x64'], target: 'zip'}
 	}
