@@ -96,4 +96,6 @@ el electron-app-t8 $T
 el electron-app-t9 $T
 # Терминал-01 (К0): формы механик П25–П31 — «Мини-игры», кнопки у кода, шпионаж персонажа, «Опубликовать пакет»
 el electron-app-t01 $T
+# Терминал-03: поля П35, шпионаж, взлом, шкала; пакет — из последнего релиза signaly-app (signaly/tools/app-pack.mjs)
+el electron-app-t03 $T
 echo DONE >> $S
