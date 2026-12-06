@@ -13,13 +13,15 @@ import {AppBlockForm} from '../signaly-app-block-form';
 const L = (k: string) => `signaly.phone.${k}`;
 const more = (text: string) => headMore(readBlockHead(text)!);
 
-function renderForm(text: string, name = 'Документы/Журнал') {
+// Терминал-03 (Т49-2 б): в списке пары — только сюжетные файлы с теми же «кому»; «Документы/План» — не сюжетный.
+function renderForm(text: string, name = 'Документы/Журнал', other = {name: 'Документы/Журнал М', text: `<<app-block "bm" more '{"story":true}'>>\nМысли.`}) {
 	const story = fakeStory(0);
 	const passage = fakePassage({name, story: story.id, tags: [appBlockTag], text});
-	const second = fakePassage({name: 'Документы/Журнал М', story: story.id, tags: [appBlockTag], text: '<<app-block "bm">>\nМысли.'});
+	const second = fakePassage({name: other.name, story: story.id, tags: [appBlockTag], text: other.text});
+	const plain = fakePassage({name: 'Документы/План', story: story.id, tags: [appBlockTag], text: '<<app-block "bp">>\nПлан.'});
 	const onText = jest.fn();
 
-	story.passages = [passage, second];
+	story.passages = [passage, second, plain];
 	render(
 		<FakeStateProvider stories={[story]}>
 			<AppBlockForm onRemove={jest.fn()} onTag={jest.fn()} onText={onText} passage={passage} story={story} tagged text={text} />
@@ -50,19 +52,33 @@ describe('<AppBlockForm> — сюжетный файл', () => {
 		expect(last().readSec).toBe(45);
 		fireEvent.change(screen.getByLabelText(L('storyFile.readDelay')), {target: {value: '20'}});
 		expect(last().readDelay).toBe(20);
+		expect([...(screen.getByLabelText(L('storyFile.pair')) as HTMLSelectElement).options].map(o => o.value)).toEqual(['', 'bm']);
 		fireEvent.change(screen.getByLabelText(L('storyFile.pair')), {target: {value: 'bm'}});
 		expect(last().mOf).toBe('bm');
 		fireEvent.change(screen.getByLabelText(L('storyFile.expectMin')), {target: {value: '35'}});
 		expect(last().expectMin).toBe(35);
 	});
 
-	it('«…М» без пары — подсказка; выключение убирает только галочку', () => {
+	it('«…М» без пары — подсказка, если есть файл без «М» (Т49-3 б); выключение убирает только галочку', () => {
 		const text = `<<app-block "bm" more '{"story":true,"readSec":30,"readDelay":15}'>>\nМысли.`;
-		const onText = renderForm(text, 'Документы/Журнал М');
+		const onText = renderForm(text, 'Документы/Журнал М', {name: 'Документы/Журнал', text: '<<app-block "b1">>\nТекст.'});
 
 		expect(screen.getByText(L('storyFile.pairByName'))).toBeInTheDocument();
 		fireEvent.click(screen.getByLabelText(L('storyFile.on')));
 		expect(more(onText.mock.calls[0][0])).toEqual({readSec: 30, readDelay: 15});
+	});
+
+	it('«…М» без одноимённого файла — без подсказки (Т49-3 б)', () => {
+		renderForm(`<<app-block "bx" more '{"story":true}'>>\nМысли.`, 'Документы/Отчёт М');
+		expect(screen.queryByText(L('storyFile.pairByName'))).toBeNull();
+	});
+
+	it('включение «Сюжетный файл» снимает «Можно передать» (Т49-4 б)', () => {
+		const onText = renderForm('<<app-block "b1" share>>\nТекст.');
+
+		fireEvent.click(screen.getByLabelText(L('storyFile.on')));
+		expect(readBlockHead(onText.mock.calls[0][0])!.share).toBe(false);
+		expect(more(onText.mock.calls[0][0]).story).toBe(true);
 	});
 });
 
@@ -91,14 +107,31 @@ describe('<StoryTab> — общие настройки сюжетных файл
 		expect(setGame).toHaveBeenLastCalledWith({title: 'Т', story: {remindEvery: 0}});
 	});
 
-	it('несколько записей: выбор «по очереди / случайно», первая — remind2Mp3', () => {
-		const setGame = renderTab({story: {remind2Mp3: 'a.mp3', remind2More: ['b.mp3']}});
+	// Терминал-03 (поля П35, Т51-5): записи — у каждой главы свои; порядок главы — «как у игры» / по очереди / случайно.
+	it('записи главы: выбор порядка, первая — remind2Mp3', () => {
+		const ch = {name: 'Глава 1', remind2Mp3: 'a.mp3', remind2More: ['b.mp3']};
+		const setGame = renderTab({chapters: [ch, {name: 'Глава 2'}]});
 
 		expect(screen.getAllByText(L('storySet.voiceN'))).toHaveLength(2);
 		fireEvent.change(screen.getByLabelText(L('storySet.pick')), {target: {value: 'random'}});
-		expect(setGame).toHaveBeenLastCalledWith({story: {remind2Mp3: 'a.mp3', remind2More: ['b.mp3'], remind2Pick: 'random'}});
+		expect(setGame).toHaveBeenLastCalledWith({chapters: [{...ch, remind2Pick: 'random'}, {name: 'Глава 2'}]});
 		fireEvent.click(screen.getAllByText(L('storySet.voiceRemove'))[0]);
-		expect(setGame).toHaveBeenLastCalledWith({story: {remind2Mp3: 'b.mp3', remind2More: []}});
+		expect(setGame).toHaveBeenLastCalledWith({chapters: [{...ch, remind2Mp3: 'b.mp3', remind2More: []}, {name: 'Глава 2'}]});
+	});
+
+	it('текст повтора — remindEveryText; общие записи — «Раздать главам»', () => {
+		const setGame = renderTab({story: {remind2Mp3: 'a.mp3'}, chapters: [{name: 'Глава 1'}, {name: 'Глава 2', remind2Mp3: 'own.mp3'}]});
+
+		fireEvent.change(screen.getByLabelText(L('storySet.everyText')), {target: {value: 'Ждёт'}});
+		expect(setGame).toHaveBeenLastCalledWith({story: {remind2Mp3: 'a.mp3', remindEveryText: 'Ждёт'}, chapters: [{name: 'Глава 1'}, {name: 'Глава 2', remind2Mp3: 'own.mp3'}]});
+		fireEvent.click(screen.getByText(L('storySet.spread')));
+		expect(setGame).toHaveBeenLastCalledWith({
+			story: {remind2Mp3: '', remind2More: []},
+			chapters: [
+				{name: 'Глава 1', remind2Mp3: 'a.mp3', remind2More: []},
+				{name: 'Глава 2', remind2Mp3: 'own.mp3'}
+			]
+		});
 	});
 });
 
