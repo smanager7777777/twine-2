@@ -6,10 +6,13 @@
 import * as React from 'react';
 import {Story} from '../../store/stories';
 import {BlockHead} from '../../util/signaly/signaly-app-model';
-import {headMore, looksLikeM, normStoryBlock, storyToggle, withHeadMore} from '../../util/signaly/signaly-app-story';
+import {headMore, looksLikeM, mBase, normStoryBlock, storyToggle, withHeadMore} from '../../util/signaly/signaly-app-story';
 import {CheckField, ChoiceField} from '../signaly-appearance/signaly-appearance-fields';
 import {AppActions, AppRefsContext, NumField, usePhoneL} from '../signaly-app/signaly-app-fields';
 import {AppMediaPick} from '../signaly-app/signaly-app-media-pick';
+
+/** «Кому» совпадает (порядок не важен; пусто — у всех). */
+const sameWho = (a: string[], b: string[]) => a.length === b.length && a.every(x => b.includes(x));
 
 export const StoryFileFields: React.FC<{
 	head: BlockHead;
@@ -24,12 +27,15 @@ export const StoryFileFields: React.FC<{
 	const s = normStoryBlock(more);
 	const set = (patch: Record<string, unknown>) => write(withHeadMore(head, patch));
 	const pairName = refs.blocks.find(b => b.id === s.mOf)?.name;
+	// Т49-2 б: в списке пары — только сюжетные файлы с теми же «кому» (у «М» — только владелец, 198).
+	const pairs = refs.blocks.filter(b => b.id !== head.id && b.story && sameWho(b.who ?? [], head.who));
+	const pairOther = s.mOf && pairName && !pairs.some(b => b.id === s.mOf);
 	const stray = !s.story && (s.audio || s.flash || s.readActions.length > 0);
 
 	return (
 		<div className="signaly-app-story-file">
 			<h5 className="signaly-block-subtitle">{l('storyFile.title')}</h5>
-			<CheckField hint={l('storyFile.onHint')} label={l('storyFile.on')} onChange={on => set(storyToggle(more, on))} value={s.story} />
+			<CheckField hint={l('storyFile.onHint')} label={l('storyFile.on')} onChange={on => write(withHeadMore(on ? {...head, share: false} : head, storyToggle(more, on)))} value={s.story} />
 			{stray && <div className="signaly-notice">{l('storyFile.stray')}</div>}
 			{s.story && (
 				<>
@@ -75,12 +81,15 @@ export const StoryFileFields: React.FC<{
 						onChange={mOf => set({mOf: mOf || undefined})}
 						options={[
 							{label: l('storyFile.pairNone'), value: ''},
-							...refs.blocks.filter(b => b.id !== head.id).map(b => ({label: b.name, value: b.id})),
+							...pairs.map(b => ({label: b.name, value: b.id})),
+							...(pairOther ? [{label: l('storyFile.pairOther', {name: pairName}), value: s.mOf}] : []),
 							...(s.mOf && !pairName ? [{label: l('storyFile.pairMissing', {id: s.mOf}), value: s.mOf}] : [])
 						]}
 						value={s.mOf}
 					/>
-					{!s.mOf && looksLikeM(title) && <div className="signaly-notice">{l('storyFile.pairByName')}</div>}
+					{!s.mOf && looksLikeM(title) && refs.blocks.some(b => b.id !== head.id && (b.title ?? '').trim() === mBase(title)) && (
+						<div className="signaly-notice">{l('storyFile.pairByName')}</div>
+					)}
 					<NumField
 						hint={l('storyFile.expectMinHint')}
 						label={l('storyFile.expectMin')}

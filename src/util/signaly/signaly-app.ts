@@ -36,6 +36,7 @@ import {arg, plain} from './signaly-link-form';
 import {scanArgs} from './signaly-screen-blocks';
 import {normBtn, normGame} from './signaly-app-games';
 import {missingStoryVars, normStorySettings, storyBlockAppDefaults} from './signaly-app-story';
+import {normHack, normSpy, normWave} from './signaly-app-spyhack';
 import {sharedVariables, withShared} from './signaly-variables';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -950,7 +951,8 @@ export function gameToStory(
 		return {
 			id: String(block.id),
 			name,
-			text: writeBlock(block, numOf, name),
+			// Т49-5 б: у сюжетных файлов задержка 60 с — след прежнего значения по умолчанию приложения → 15 с (06, 644).
+			text: writeBlock(block.story && Number(block.readDelay) === 60 ? {...block, readDelay: 15} : block, numOf, name),
 			existing: existing.get(String(block.id))?.name
 		};
 	});
@@ -1160,6 +1162,12 @@ function diffDefaults(game: AppGame): AppGame {
 		// Терминал-01 (К0): мини-игры — со всеми полями редактора приложения (normGame).
 		games: (Array.isArray(g.games) ? g.games : []).map((x: AppGame) => normGame(x)),
 		limits: Array.isArray(g.limits) ? g.limits : [],
+		// Терминал-03 (поля П35): записи голосового напоминания у главы — по умолчанию не отличие.
+		chapters: (Array.isArray(g.chapters) ? g.chapters : []).map((c: AppGame) => ({remind2Mp3: '', remind2More: [], remind2Pick: '', ...c})),
+		// Терминал-03 (остаток К0-б): общие настройки шпионажа, взлома и шкалы — со всеми полями (как SG.normalize).
+		spy: normSpy(g.spy),
+		hack: normHack(g.hack),
+		wave: normWave(g.wave),
 		// Терминал-02 (К0-б): свои звуки, звук вкл., порог «в руках» — по умолчанию не отличие (как SG.normalize).
 		sounds: g.sounds !== false,
 		soundSet: (Array.isArray(g.soundSet) ? g.soundSet : []).map((x: AppGame) => ({file: '', chapter: 1, who: [], ...x})),

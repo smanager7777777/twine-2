@@ -42,6 +42,8 @@ const pack = readSgpack(new Uint8Array(fixture('app-test-net-pack-p33.sgpack')))
 const copy = <T>(x: T): T => JSON.parse(JSON.stringify(x));
 const storyKeys = ['story', 'audio', 'flash', 'readSec', 'readDelay', 'readActions', 'mOf'];
 const storyPart = (b: AppGame) => Object.fromEntries(storyKeys.map(k => [k, b[k]]));
+/** Терминал-03 (Т49-5 б): при загрузке пакета у сюжетного файла задержка 60 с становится 15 с. */
+const delay15 = (b: AppGame) => (b.story && Number(b.readDelay) === 60 ? {...b, readDelay: 15} : b);
 
 function apply(passages: StoryPassage[], game: AppGame, files: string[]) {
 	const r = gameToStory(passages, game, files);
@@ -107,7 +109,7 @@ describe('история: туда и обратно', () => {
 		pack.game.blocks.forEach((b: AppGame) => {
 			const got = built.blocks.find((x: AppGame) => x.id === b.id);
 
-			expect([b.id, storyPart({...normStoryBlock({}), ...got})]).toEqual([b.id, storyPart(b)]);
+			expect([b.id, storyPart({...normStoryBlock({}), ...got})]).toEqual([b.id, storyPart(delay15(b))]);
 		});
 		const line = blockPassage(passages, 'bst1').text.split('\n', 1)[0];
 
@@ -122,7 +124,7 @@ describe('история: туда и обратно', () => {
 	});
 
 	it('«Опубликовать пакет» и «Загрузить» не видят отличий в блоках и общих настройках', () => {
-		const nums: AppGame = {...pack.game, accounts: pack.game.accounts.map((a: AppGame) => ({...a, num: built.accounts.find((b: AppGame) => b.id === a.id).num}))};
+		const nums: AppGame = {...pack.game, blocks: pack.game.blocks.map(delay15), accounts: pack.game.accounts.map((a: AppGame) => ({...a, num: built.accounts.find((b: AppGame) => b.id === a.id).num}))};
 		const diff = diffGames(built, nums);
 
 		expect(diff.filter(d => ['Блоки', 'Общие настройки', 'Общие переменные'].includes(d.section))).toEqual([]);
@@ -250,7 +252,8 @@ describe('проверка истории — как SG.problems редакто�
 		const g = copy(pack.game);
 
 		g.story = {...g.story, remind2Mp3: 'ev.mp3', remind2More: ['ev.mp3', 'nope2.mp3']};
-		expect(lines(g)).toEqual(['error: Сюжетные файлы, голосовое напоминание: нет файла nope2.mp3']);
+		// Повторы не считаются (как storyVoices приложения): nope2.mp3 — вторая запись.
+		expect(lines(g)).toEqual(['error: Сюжетные файлы, голосовое напоминание (запись 2): нет файла nope2.mp3']);
 	});
 });
 

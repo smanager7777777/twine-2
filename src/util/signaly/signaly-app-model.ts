@@ -9,7 +9,7 @@ import {CodeTable} from './signaly-codes';
 import {arg, plain} from './signaly-link-form';
 import {scanArgs} from './signaly-screen-blocks';
 import {sharedVariables} from './signaly-variables';
-import {missingStoryVars} from './signaly-app-story';
+import {headMore, missingStoryVars, withHeadMore} from './signaly-app-story';
 import {
 	AppGame,
 	appBlockTag,
@@ -356,7 +356,8 @@ export interface AppAccountRef {
 export interface AppRefs {
 	chapters: Array<{n: number; name: string}>;
 	accounts: AppAccountRef[];
-	blocks: Array<{id: string; name: string}>;
+	/** Терминал-03 (Т49-2 б): у блока — сюжетный ли он и «кому» (список «Пара для „М“»). */
+	blocks: Array<{id: string; name: string; title?: string; story?: boolean; who?: string[]}>;
 	notices: AppGame[];
 	alarms: AppGame[];
 	glitches: AppGame[];
@@ -397,7 +398,7 @@ export function appRefs(passages: StoryPassage[], table: CodeTable, settings?: A
 			.filter(p => p.tags.includes(appBlockTag))
 			.map(p => readBlock(p.name, p.text, n => n))
 			.filter((b): b is AppGame => !!b)
-			.map(b => ({id: String(b.id), name: blockPassageName(b)}))
+			.map(b => ({id: String(b.id), name: blockPassageName(b), title: String(b.title ?? ''), story: !!b.story, who: Array.isArray(b.who) ? b.who.map(String) : []}))
 			.sort((a, b) => a.name.localeCompare(b.name, 'ru')),
 		notices: list('notices'),
 		alarms: list('alarms'),
@@ -869,4 +870,26 @@ export function newBlockIn(passages: StoryPassage[], folder: string, title: stri
 	const rest = name === want ? [] : withWord(withWord([], 'title', t), 'folder', folder);
 
 	return {name, id, text: blockHeadLine({id, who: [], chapter: 1, start: false, share: false, garble: 0, rest}) + '\n'};
+}
+
+/**
+ * Терминал-03 (Т49-5 б): сюжетные файлы с задержкой действий 60 с — след прежнего значения по умолчанию
+ * приложения (до П34) — получают 15 с (06, 644). Возвращает новые тексты пассажей.
+ */
+export function storyDelayFixes(passages: Array<StoryPassage & {id: string}>): Array<{id: string; text: string}> {
+	const out: Array<{id: string; text: string}> = [];
+
+	passages
+		.filter(p => p.tags.includes(appBlockTag))
+		.forEach(p => {
+			const head = readBlockHead(p.text);
+			const more = head ? headMore(head) : {};
+
+			if (head && more.story && Number(more.readDelay) === 60) {
+				const nl = p.text.indexOf('\n');
+
+				out.push({id: p.id, text: blockHeadLine(withHeadMore(head, {readDelay: 15})) + (nl === -1 ? '' : p.text.slice(nl))});
+			}
+		});
+	return out;
 }

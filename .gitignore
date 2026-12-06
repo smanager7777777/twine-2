@@ -10,3 +10,4 @@ docs/en/book/*
 /playwright-report/
 /playwright/.cache/
 .signaly-tools/
+signaly/tests/.app-pack/

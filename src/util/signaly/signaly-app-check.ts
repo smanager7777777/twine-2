@@ -6,7 +6,8 @@
 import {AppGame, StoryPassage, storyToGame} from './signaly-app';
 import {gameQr, normBtn, normGame, spyKindKeys, spyKindsOf} from './signaly-app-games';
 import {blockEntries, voiceNorm} from './signaly-app-model';
-import {looksLikeM, mPairOf, remindVoices} from './signaly-app-story';
+import {hasModule, normHack, normSpy, normWave} from './signaly-app-spyhack';
+import {chapterVoices, looksLikeM, mPairOf, mTwin, remindVoices} from './signaly-app-story';
 
 export interface AppProblem {
 	level: 'error' | 'warn';
@@ -265,16 +266,28 @@ export function appProblems(game: AppGame, files?: Set<string>, blockPassage: (i
 				});
 			}
 		});
-		// Только в Twine: «…М» без пары — подсказка автору (пару по названию приложение искать не будет).
-		if (b.story && !b.mOf && looksLikeM(b.title)) {
+		// Только в Twine: «…М» без пары — подсказка автору (пару по названию приложение искать не будет);
+		// Т49-3 б — только если в пакете есть одноимённый файл без «М» («3-2-1000М» и «3-2-1000»).
+		if (b.story && !b.mOf && looksLikeM(b.title) && mTwin(blocks, b)) {
 			warn(`Сюжетный файл «${name}»: название кончается на «М», а поле «Пара для „М“» пусто — файл выдаётся сам по себе, не как пара`, where);
 		}
 	});
-	remindVoices(game.story ?? {}).forEach(f => {
+	remindVoices(game.story ?? {}).forEach((f, i) => {
 		if (files && !files.has(f)) {
-			err(`Сюжетные файлы, голосовое напоминание: нет файла ${f}`, 'settings');
+			err(`Сюжетные файлы, голосовое напоминание${i ? ` (запись ${i + 1})` : ''}: нет файла ${f}`, 'settings');
 		}
 	});
+	// Терминал-03 (поля П35, Т51-5): записи у глав; общие записи — прежнее место (голос — только из записей главы).
+	chapters.forEach((c, n) => {
+		chapterVoices(c).forEach((f, i) => {
+			if (files && !files.has(f)) {
+				err(`Глава «${c.name || n + 1}», голосовое напоминание${i ? ` (запись ${i + 1})` : ''}: нет файла ${f}`, 'settings');
+			}
+		});
+	});
+	if (remindVoices(game.story ?? {}).length) {
+		warn('Сюжетные файлы: общие записи голосового напоминания — голос звучит только из записей главы; «Раздать главам» во вкладке «Сюжетные файлы»', 'settings');
+	}
 	apps.forEach(a => {
 		if (!a.start && !codes.some(c => arr(c.actions).some(x => x.type === 'app' && x.app === a.id))) {
 			warn(`Прибор «${a.name}» закрыт, но ни один код его не открывает`, 'settings');
@@ -352,6 +365,18 @@ export function appProblems(game: AppGame, files?: Set<string>, blockPassage: (i
 		}
 	});
 
+	// Терминал-03 (остаток К0-б, Т46-37 а): взлом и шкала «ловля волны» — как SG.problems приложения.
+	if (hasModule(game, 'hack')) {
+		const hk = normHack(game.hack);
+
+		claim(hk.defendCode, 'защита от взлома', 'settings');
+		if (!hk.shakes && !hk.defendCode) {
+			warn('Взлом: жертва не может защититься (нет ни встряхиваний, ни кода)', 'settings');
+		}
+		if (normWave(game.wave).real === 0 && hk.mode === 'wave') {
+			err('Взлом: на шкале нет настоящих каналов', 'settings');
+		}
+	}
 	// Терминал-01 (К0, П25, П28): коды прослушки и виды перехвата — как SG.problems приложения.
 	if (accounts.some(a => arr(a.modules).includes('spy' as never))) {
 		const spykind = JSON.stringify([...codes, ...rules]).includes('"spykind"');
@@ -368,6 +393,28 @@ export function appProblems(game: AppGame, files?: Set<string>, blockPassage: (i
 			});
 			if (arr(a.modules).includes('spy' as never) && !spyKindKeys.some(k => spyKindsOf(a, game.spy)[k]) && !spykind) {
 				warn(`Шпионаж: у «${a.name || '?'}» нет ни одного вида перехвата и нет действия «Вид перехвата» — слушать нечем`);
+			}
+		});
+
+		// Терминал-03 (остаток К0-б, Т46-37 а): общие настройки шпионажа — как SG.problems приложения.
+		const sp = normSpy(game.spy);
+
+		claim(sp.checkCode, 'проверка линии (шпионаж)', 'settings');
+		claim(sp.breakCode, 'прервать прослушку (шпионаж)', 'settings');
+		if (sp.mode === 'code' && !accounts.some(a => String(a.spyCode ?? '').trim())) {
+			warn('Шпионаж: режим «по коду», но ни у одного персонажа нет кода прослушки — слушать некого', 'settings');
+		}
+		if (!sp.breakCode && !sp.breakShakes) {
+			warn('Шпионаж: жертва не может прервать прослушку (нет ни кода, ни встряхиваний)', 'settings');
+		}
+		if (!sp.checkCode && !sp.checkSettings) {
+			warn('Шпионаж: жертве негде проверить линию (нет кода и строки в настройках)', 'settings');
+		}
+	}
+	if (files && game.wave) {
+		normWave(game.wave).music.forEach((m: string) => {
+			if (!files.has(m)) {
+				warn(`Шкала «ловля волны»: файла «${m}» нет в «Медиа».`, 'settings');
 			}
 		});
 	}

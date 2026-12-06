@@ -31,6 +31,7 @@ import {withVoiceMode, voiceModeOf} from '../signaly-codes/signaly-phone-person-
 import {Story} from '../../store/stories';
 import {AppMediaPick} from './signaly-app-media-pick';
 import {SoundSetFields} from './signaly-app-sounds';
+import {HackSettings, SpySettings} from './signaly-app-spyhack';
 import {
 	accountLabel,
 	AccountsField,
@@ -54,8 +55,9 @@ import {
 // Терминал-02 (К2): «Сюжетные файлы» — signaly-app-story-tab.tsx.
 export type AppTab = 'pack' | 'general' | 'header' | 'chapters' | 'blocks' | 'story' | 'apps' | 'events' | 'voice' | 'qr' | 'sstv';
 export const appTabs: AppTab[] = ['pack', 'general', 'header', 'chapters', 'blocks', 'story', 'apps', 'events', 'voice', 'qr', 'sstv'];
-export type EventsSub = 'notices' | 'alarms' | 'glitches' | 'rules' | 'votes';
-export const eventsSubs: EventsSub[] = ['notices', 'alarms', 'glitches', 'rules', 'votes'];
+// Терминал-03 (остаток К0-б): «Шпионаж» и «Взлом» — общие настройки, без списка (как в редакторе приложения).
+export type EventsSub = 'notices' | 'alarms' | 'glitches' | 'rules' | 'votes' | 'spy' | 'hack';
+export const eventsSubs: EventsSub[] = ['notices', 'alarms', 'glitches', 'rules', 'votes', 'spy', 'hack'];
 
 export interface TabProps {
 	game: AppGame;
@@ -78,6 +80,10 @@ function usedCodes(game: AppGame, table: CodeTable) {
 		normCode(game.masterCode),
 		normCode(game.settingsCode),
 		...list(game, 'chapters').map(c => normCode(c.code)),
+		// Терминал-03: коды шпионажа и взлома — тоже заняты.
+		normCode(game.spy?.checkCode),
+		normCode(game.spy?.breakCode),
+		normCode(game.hack?.defendCode),
 		...table.codes.map(c => normCode(c.code)),
 		...table.people.map(p => normCode(parseObject(p.phone)?.login))
 	]);
@@ -588,6 +594,26 @@ export const EventsTab: React.FC<TabProps & {sub: EventsSub; setSub: (s: EventsS
 		setTable({...table, codes: [...table.codes, phoneEntry(randomDigits(4, usedCodes(game, table)), label, data)]});
 	const str = (key: string) => String(x?.[key] ?? '');
 
+	const subTabs = (
+		<div className="signaly-tabs" role="tablist">
+			{eventsSubs.map(name => (
+				<button aria-selected={sub === name} className="signaly-tab" key={name} onClick={() => setSub(name)} role="tab" type="button">
+					{l(`events.subs.${name}`, {n: list(game, name).length})}
+				</button>
+			))}
+		</div>
+	);
+
+	if (sub === 'spy' || sub === 'hack') {
+		return (
+			<>
+				{subTabs}
+				<div className="signaly-field-hint">{l(`events.intro.${sub}`)}</div>
+				{sub === 'spy' ? <SpySettings game={game} setGame={setGame} /> : <HackSettings game={game} setGame={setGame} story={story} />}
+			</>
+		);
+	}
+
 	function form() {
 		if (!x) {
 			return <div className="signaly-field-hint">{l('events.none')}</div>;
@@ -738,13 +764,7 @@ export const EventsTab: React.FC<TabProps & {sub: EventsSub; setSub: (s: EventsS
 
 	return (
 		<>
-			<div className="signaly-tabs" role="tablist">
-				{eventsSubs.map(name => (
-					<button aria-selected={sub === name} className="signaly-tab" key={name} onClick={() => setSub(name)} role="tab" type="button">
-						{l(`events.subs.${name}`, {n: list(game, name).length})}
-					</button>
-				))}
-			</div>
+			{subTabs}
 			<div className="signaly-field-hint">{l(`events.intro.${sub}`)}</div>
 			<div className="signaly-phone-split">
 				<div className="signaly-phone-list">

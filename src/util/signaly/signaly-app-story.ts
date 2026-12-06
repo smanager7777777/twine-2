@@ -32,12 +32,16 @@ export const storyAppDefaults = {
  * remindEvery — после второго напоминания окно повторяется каждые N мин, пока файл не открыт (0 — нет);
  * remind2More — ещё записи голосового напоминания (первая — remind2Mp3); remind2Pick — по очереди или случайно.
  */
-export const storyNewDefaults = {remindEvery: 15, remind2More: [] as string[], remind2Pick: 'seq'};
+export const storyNewDefaults = {remindEvery: 15, remind2More: [] as string[], remind2Pick: 'seq', remindEveryText: ''};
 
 export const storyDefaults = {...storyAppDefaults, ...storyNewDefaults};
 
 /** Поля блока, как их дополняет SG.normalize приложения (build-111): так пакеты сравниваются без ложных отличий. */
-export const storyBlockAppDefaults = {story: false, audio: '', flash: '', readSec: 120, readDelay: 60, readActions: [] as AppGame[], mOf: ''};
+// Терминал-03: readDelay по умолчанию у приложения с П34 (build-112) — 15 с (06, 644; было 60).
+export const storyBlockAppDefaults = {story: false, audio: '', flash: '', readSec: 120, readDelay: 15, readActions: [] as AppGame[], mOf: ''};
+
+/** Прежнее значение по умолчанию задержки (до П34): у несюжетного блока его ставил SG.normalize. */
+export const oldReadDelay = 60;
 
 /** Новый сюжетный файл в Twine: «Прочтено» через 2 мин (552), действия — через 15 с (06, 644; пишется явно). */
 export const storyBlockNew = {readSec: 120, readDelay: 15};
@@ -69,6 +73,7 @@ export function normStorySettings(s: unknown): AppGame {
 		remind1Text: str(x.remind1Text, storyDefaults.remind1Text),
 		remind2Text: str(x.remind2Text, storyDefaults.remind2Text),
 		remindTitle: str(x.remindTitle, storyDefaults.remindTitle),
+		remindEveryText: str(x.remindEveryText, ''),
 		remind2Mp3: str(x.remind2Mp3, ''),
 		remind2More: Array.isArray(x.remind2More) ? x.remind2More.map(String).filter(Boolean) : [],
 		remind2Pick: x.remind2Pick === 'random' ? 'random' : 'seq',
@@ -79,9 +84,8 @@ export function normStorySettings(s: unknown): AppGame {
 
 /** Все записи голосового напоминания по порядку (первая — remind2Mp3, её понимает и build-111). */
 export function remindVoices(s: AppGame): string[] {
-	const n = normStorySettings(s);
-
-	return [n.remind2Mp3, ...n.remind2More].filter(Boolean);
+	// Без пустых и повторов (как storyVoices приложения, П34).
+	return chapterVoices(normStorySettings(s));
 }
 
 /** Записи напоминания → поля настроек (первая — remind2Mp3, остальные — remind2More). */
@@ -91,6 +95,42 @@ export function withRemindVoices(s: AppGame, voices: string[]): AppGame {
 	return {...s, remind2Mp3: list[0] ?? '', remind2More: list.slice(1)};
 }
 
+/**
+ * Терминал-03 (поля П35, `app/05` П-113; Т51-5 — свой ответ автора): у каждой главы свой список записей
+ * голосового напоминания (chapter.remind2Mp3 — первая, remind2More — ещё) и порядок remind2Pick
+ * ('' — как у игры, 'seq', 'random'). Записи не заданы — у главы второе напоминание без голоса.
+ */
+export function chapterVoices(c: AppGame | undefined): string[] {
+	const out: string[] = [];
+
+	[c?.remind2Mp3, ...(Array.isArray(c?.remind2More) ? c!.remind2More : [])].forEach(f => {
+		const t = typeof f === 'string' ? f.trim() : '';
+
+		if (t && !out.includes(t)) {
+			out.push(t);
+		}
+	});
+	return out;
+}
+
+/** Порядок записей главы: '' — как у игры. */
+export const chapterPick = (c: AppGame | undefined) => (c?.remind2Pick === 'seq' || c?.remind2Pick === 'random' ? c.remind2Pick : '');
+
+/**
+ * Общие записи игры (game.story) — прежнее место записей: по Т51-5 голос звучит только из записей главы.
+ * «Раздать главам» — главам без своих записей ставятся общие (так звучало до Т51-5), общие очищаются.
+ */
+export function spreadVoices(game: AppGame): AppGame {
+	const common = remindVoices(game.story ?? {});
+	const chapters: AppGame[] = Array.isArray(game.chapters) ? game.chapters : [];
+
+	return {
+		...game,
+		story: withRemindVoices({...(game.story ?? {})}, []),
+		chapters: chapters.map(c => (chapterVoices(c).length ? c : withRemindVoices({...c}, common)))
+	};
+}
+
 /** Поля блока со значениями по умолчанию приложения (для показа в форме). */
 export function normStoryBlock(more: AppGame): AppGame {
 	return {
@@ -98,7 +138,7 @@ export function normStoryBlock(more: AppGame): AppGame {
 		...more,
 		story: !!more.story,
 		readSec: num(more.readSec, 120, 0, 3600),
-		readDelay: num(more.readDelay, 60, 0, 3600),
+		readDelay: num(more.readDelay, 15, 0, 3600),
 		readActions: Array.isArray(more.readActions) ? more.readActions : [],
 		audio: str(more.audio, ''),
 		flash: str(more.flash, ''),
@@ -158,7 +198,7 @@ export function storyToggle(more: AppGame, on: boolean): AppGame {
 		story: true,
 		readSec: more.readSec ?? storyBlockNew.readSec,
 		readDelay:
-			more.readDelay === undefined || (!more.story && Number(more.readDelay) === storyBlockAppDefaults.readDelay)
+			more.readDelay === undefined || (!more.story && Number(more.readDelay) === oldReadDelay)
 				? storyBlockNew.readDelay
 				: more.readDelay
 	};
@@ -166,6 +206,15 @@ export function storyToggle(more: AppGame, on: boolean): AppGame {
 
 /** Название похоже на файл «М» (кончается на русскую или латинскую «М»). */
 export const looksLikeM = (title: unknown) => /[МM]$/.test(String(title ?? '').trim());
+
+/** Т49-3 б: есть ли в пакете файл с тем же названием без «М» («3-2-1000М» → «3-2-1000»). */
+export const mBase = (title: unknown) => String(title ?? '').trim().replace(/[МM]$/, '').trim();
+
+export function mTwin(blocks: AppGame[], b: AppGame): AppGame | undefined {
+	const base = mBase(b?.title);
+
+	return base ? blocks.find(y => y !== b && String(y?.title ?? '').trim() === base) : undefined;
+}
 
 /** Пара «М» — только по полю mOf (06, 646); нет пары или блок удалён — undefined. */
 export function mPairOf(blocks: AppGame[], b: AppGame): AppGame | undefined {
