@@ -186,7 +186,7 @@ export function checkStory(input: CheckInput): CheckProblem[] {
 			}
 		});
 
-		storyAppProblems(passages, input.appFiles).forEach(p => problems.push({kind: 'app', passage: p.passage, detail: p.text, level: p.level}));
+		storyAppProblems(passages, input.appFiles, input.media).forEach(p => problems.push({kind: 'app', passage: p.passage, detail: p.text, level: p.level}));
 	}
 
 	return problems;

@@ -2,11 +2,26 @@
 // приложения, с главы, по желанию — у отдельных персонажей; как SG.normalize П25) и порог «в руках» (game.handsThr,
 // м/с², П26) — во вкладке «Общее» окна «Приложение». Терминал-05 (Т61-3 в): у своего звука — «громко, из динамика»
 // (loud); голос проверки звука — записи чисел 1…9 (game.soundCheck; П40, 06, 540; от трёх записей — только записанные).
+// Терминал-06 (Т63-1 а, Т63-2 б; П-127): у своего звука — «шёпот» (quiet, ползунок «Тихий»); «Образец текста» — одна запись
+// (game.textSample), образец ползунка «Текст»; голос проверки звука — образец «Тихого» (числа записывают шёпотом).
 
 import * as React from 'react';
 import {Story} from '../../store/stories';
 import {AppGame} from '../../util/signaly/signaly-app';
-import {soundCheckDigits, soundCheckMin, soundCheckOf, soundCheckRecorded, soundLoud, uid, withSoundCheck, withSoundLoud} from '../../util/signaly/signaly-app-model';
+import {
+	soundCheckDigits,
+	soundCheckMin,
+	soundCheckOf,
+	soundCheckRecorded,
+	soundLoud,
+	soundQuiet,
+	textSampleOf,
+	uid,
+	withSoundCheck,
+	withSoundLoud,
+	withSoundQuiet,
+	withTextSample
+} from '../../util/signaly/signaly-app-model';
 import {CheckField, ChoiceField, TextField} from '../signaly-appearance/signaly-appearance-fields';
 import {AppMediaPick} from './signaly-app-media-pick';
 import {AccountsField, ChapterField, NumField, usePhoneL} from './signaly-app-fields';
@@ -48,6 +63,12 @@ export const SoundSetFields: React.FC<{game: AppGame; set: (patch: AppGame) => v
 							label={l('sounds.loud')}
 							onChange={loud => set({soundSet: list.map((y, k) => (k === i ? withSoundLoud(y, loud) : y))})}
 							value={soundLoud(x)}
+						/>
+						<CheckField
+							hint={l('sounds.quietHint')}
+							label={l('sounds.quiet')}
+							onChange={quiet => set({soundSet: list.map((y, k) => (k === i ? withSoundQuiet(y, quiet) : y))})}
+							value={soundQuiet(x)}
 						/>
 						<button className="signaly-button" onClick={() => set({soundSet: list.filter((_, k) => k !== i)})} type="button">
 							{l('sounds.remove')}
@@ -104,6 +125,11 @@ export const SoundCheckFields: React.FC<{game: AppGame; set: (patch: AppGame) =>
 					? l('sounds.checkSome', {digits: rec.join(', ')})
 					: l('sounds.checkAll')}
 			</div>
+			{story ? (
+				<AppMediaPick hint={l('sounds.textSampleHint')} label={l('sounds.textSample')} onChange={file => set({textSample: withTextSample(game, file).textSample})} story={story} type="audio" value={textSampleOf(game)} />
+			) : (
+				<TextField hint={l('sounds.textSampleHint')} label={l('sounds.textSample')} onChange={file => set({textSample: withTextSample(game, file).textSample})} value={textSampleOf(game)} />
+			)}
 		</fieldset>
 	);
 };

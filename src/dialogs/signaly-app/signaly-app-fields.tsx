@@ -820,6 +820,8 @@ const ActionBody: React.FC<{a: AppGame; hit?: boolean; self: boolean; set: (patc
 					/>
 					{/* Терминал-05 (Т61-3 в): на максимуме и из встроенного динамика, мимо наушника (06, 540 (2)). */}
 					<CheckField hint={l('act.loudHint')} label={l('act.loud')} onChange={loud => set({loud: loud || undefined})} value={!!a.loud} />
+					{/* Терминал-06 (Т63-1 а; 06, 828): на ползунке «Тихий» (шёпот); «громко» важнее. */}
+					<CheckField hint={l('act.quietHint')} label={l('act.quiet')} onChange={quiet => set({quiet: quiet || undefined})} value={a.quiet === true} />
 					{to}
 				</>
 			);

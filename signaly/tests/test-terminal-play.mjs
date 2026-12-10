@@ -85,7 +85,7 @@ try {
 	await page.waitForSelector('.passage');
 	await page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
 	await page.waitForFunction(() => window.SgTermNet && window.SgTermNet.on, null, {timeout: 6000});
-	check('«Тест терминала»: движок 36, связь с центром', await page.evaluate(() => SugarCube.setup.signaly.engine === 36 && SgTermNet.on));
+	check('«Тест терминала»: движок 37, связь с центром', await page.evaluate(() => SugarCube.setup.signaly.engine === 37 && SgTermNet.on));
 	const list = await page.evaluate(() => document.querySelector('.passage').innerText);
 	check('список проверок: сначала новое, потом старое', list.indexOf('НОВОЕ В СБОРКЕ') < list.indexOf('1. Команды «кому: №7»') && list.indexOf('1. Команды «кому: №7»') < list.indexOf('СБОРКА 40') && list.indexOf('СБОРКА 40') < list.indexOf('2. Личные') && list.indexOf('2. Личные') < list.indexOf('РАНЬШЕ') && list.includes('11. С телефона'));
 	const screens = await page.evaluate(() => [...document.querySelectorAll('.passage a')].map(a => a.dataset.passage).filter(Boolean));

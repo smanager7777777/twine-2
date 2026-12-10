@@ -436,8 +436,9 @@ export function appProblems(game: AppGame, files?: Set<string>, blockPassage: (i
 }
 
 /** Проблемы данных приложения в истории: имя пассажа, где поправить, и текст. */
-export function storyAppProblems(passages: StoryPassage[], appFiles?: string[]) {
-	const built = storyToGame(passages);
+export function storyAppProblems(passages: StoryPassage[], appFiles?: string[], gameFiles?: string[]) {
+	// Терминал-06: gameFiles — файлы папки игры; есть — звуки радио телефона без mp3 предупреждаются (П-128).
+	const built = storyToGame(passages, [], gameFiles);
 	const names = new Map(blockEntries(passages).map(b => [b.id, b.passage.name]));
 	const settings = passages.find(p => p.tags.includes('app-settings'))?.name ?? 'Приложение';
 	const codes = passages.find(p => p.tags.includes('sg-codes'))?.name ?? 'Коды';
@@ -448,5 +449,11 @@ export function storyAppProblems(passages: StoryPassage[], appFiles?: string[]) 
 		passage: p.where === 'codes' ? codes : p.where === 'settings' ? settings : p.where
 	}));
 
-	return [...built.problems.map(text => ({level: 'error' as const, text, passage: settings})), ...list];
+	const music = passages.find(p => p.tags.includes('sg-music'))?.name ?? 'Музыка';
+
+	return [
+		...built.problems.map(text => ({level: 'error' as const, text, passage: settings})),
+		...built.warnings.map(text => ({level: 'warn' as const, text, passage: music})),
+		...list
+	];
 }

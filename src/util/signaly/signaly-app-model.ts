@@ -5,7 +5,7 @@
 // signaly-app, src/common/logic.js (SG.normalize, MODULES, ACTIONS; MIT — перенос в GPL
 // разрешён, П-59). Формы показывают значение по умолчанию, а пишут только то, что поменяли.
 
-import {CodeTable} from './signaly-codes';
+import {CodeTable, jsonArg} from './signaly-codes';
 import {arg, plain} from './signaly-link-form';
 import {scanArgs} from './signaly-screen-blocks';
 import {sharedVariables} from './signaly-variables';
@@ -988,6 +988,65 @@ export function withSoundLoud(x: AppGame, loud: boolean): AppGame {
 		delete next.loud;
 	}
 	return next;
+}
+
+/**
+ * Терминал-06 (Т63-1 а; 06, 828; П-126 (6) приложения): отметка «шёпот» — звук на ползунке «Тихий». Поле `quiet: true`
+ * у своего звука (soundSet[]), действия «Короткий сигнал» (beep), записи блока данных (строка <<app-audio … more '{"quiet":true}'>>)
+ * и `audioQuiet: true` у записи сюжетного файла; нет поля — не шёпот (SG.normalize хранит только true). «Громко» важнее.
+ */
+export const soundQuiet = (x: AppGame) => x.quiet === true;
+
+/** Галочка «шёпот»: отмечено — `quiet: true`, снято — поля нет. */
+export function withSoundQuiet(x: AppGame, quiet: boolean): AppGame {
+	const next: AppGame = {...x};
+
+	if (quiet) {
+		next.quiet = true;
+	} else {
+		delete next.quiet;
+	}
+	return next;
+}
+
+/**
+ * Терминал-06 (Т63-2 б; П-127): «Образец текста» — одна запись `media/app` (строка, как элемент soundCheck), образец
+ * ползунка «Текст». Пусто или нет поля — образец «Текста» числами из голоса проверки звука (как раньше).
+ */
+export const textSampleOf = (game: AppGame) => (typeof game.textSample === 'string' ? game.textSample.trim() : '');
+
+export function withTextSample(game: AppGame, file: string): AppGame {
+	const next: AppGame = {...game};
+	const f = file.trim();
+
+	if (f) {
+		next.textSample = f;
+	} else {
+		delete next.textSample;
+	}
+	return next;
+}
+
+/** Поля слова more строки <<app-img>> / <<app-audio>> ({} — нет или не читается). */
+export function mediaMoreOf(m: Pick<BlockMedia, 'more'>): AppGame {
+	if (m.more.length < 2) {
+		return {};
+	}
+	try {
+		const v = JSON.parse(String(plain(m.more[1]) ?? m.more[1]));
+
+		return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+	} catch {
+		return {};
+	}
+}
+
+/** Строка картинки или звука с исправленным словом more: undefined — поле убрать; пусто — слова more нет. */
+export function withMediaMore<T extends Pick<BlockMedia, 'more'>>(m: T, patch: AppGame): T {
+	const more: AppGame = {...mediaMoreOf(m), ...patch};
+
+	Object.keys(patch).forEach(k => patch[k] === undefined && delete more[k]);
+	return {...m, more: Object.keys(more).length ? ['more', jsonArg(jsonText(more))] : []};
 }
 
 /** Иконки меню 9×9 (Т56-7 а): «1» — пиксель цветом приложения. Ключи — вкладки нижнего меню и разделы

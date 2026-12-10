@@ -59,7 +59,7 @@ describe('модуль сети: «кому: №N» (замечания 1–3 к
 	});
 
 	it('движок 36: SgAccHint по таблице кодов, без обратных кавычек', () => {
-		expect(signalyEngineVersion).toBe(36);
+		expect(signalyEngineVersion).toBe(37);
 		expect(signalyEngineBlock()).toContain('window.SgAccHint = function (num)');
 		// замечание автора: «Радио» → «Добавить вид» — «macro <<sg-shared>> does not exist» в предпросмотре
 		const e = signalyEngineBlock();

@@ -17,8 +17,10 @@ import {
 	BlockHead,
 	blockMedia,
 	codesOpening,
+	mediaMoreOf,
 	readBlockHead,
 	setBlockMedia,
+	withMediaMore,
 	writeBlockHead
 } from '../../util/signaly/signaly-app-model';
 import {readCodes} from '../../util/signaly/signaly-codes';
@@ -170,6 +172,15 @@ export const AppBlockForm: React.FC<{
 						onChange={caption => onText(setBlockMedia(text, m.line, {...m, caption}))}
 						value={m.caption}
 					/>
+					{/* Терминал-06 (Т63-1 а; 06, 828): запись блока — на ползунке «Тихий» (шёпот), а не «Текст». */}
+					{m.type === 'audio' && (
+						<CheckField
+							hint={l('block.audioQuietHint')}
+							label={l('block.audioQuiet')}
+							onChange={q => onText(setBlockMedia(text, m.line, withMediaMore(m, {quiet: q || undefined})))}
+							value={mediaMoreOf(m).quiet === true}
+						/>
+					)}
 					<button className="signaly-button" onClick={() => onText(setBlockMedia(text, m.line, undefined))} type="button">
 						{l('block.removeMedia')}
 					</button>

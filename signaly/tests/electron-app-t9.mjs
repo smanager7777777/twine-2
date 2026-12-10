@@ -98,7 +98,7 @@ await appWin().locator('.signaly-app-pending').waitFor({timeout: 15000});
 await appWin().getByRole('button', {name: 'Загрузить в историю'}).click();
 await win.waitForFunction(() => document.querySelector('.signaly-app-message')?.textContent.includes('Загружено'), null, {timeout: 15000});
 await win.waitForTimeout(2500);
-check('пакет загружен, движок 36', passageText('Приложение').includes('<<app-general>>') && storyFile().includes('Версия движка: 36'));
+check('пакет загружен, движок 37', passageText('Приложение').includes('<<app-general>>') && storyFile().includes('Версия движка: 37'));
 check('StoryInit: <<sg-personal "hacks" by …>> (у каждого своя)', passageText('StoryInit').includes(`<<sg-personal "hacks" by '{"aT":1}' max '{"aT":5}'>>`), passageText('StoryInit').slice(0, 800));
 
 // 2. «Шапка и меню»: размер и «не больше N показателей» (долги П19), «-» во второй строке — в подсказке.

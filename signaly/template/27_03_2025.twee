@@ -668,7 +668,7 @@ setup.signalySounds = {
 
 
 /* ===== СИГНАЛЫ: движок терминала — не редактировать вручную ===== */
-/* Версия движка: 36. Обновляется программой «Twine СИГНАЛЫ».
+/* Версия движка: 37. Обновляется программой «Twine СИГНАЛЫ».
    Настройки — в окне «Оформление терминала» (они лежат в таблице стилей).
    Свой код пишите ниже конца этого блока. */
 (function () {
@@ -713,7 +713,7 @@ setup.signalySounds = {
 	// Предпросмотр в программе: без стартового экрана, автокопии и защиты.
 	var preview = window.SIGNALY_PREVIEW;
 
-	setup.signaly = {engine: 36, preview: !!preview};
+	setup.signaly = {engine: 37, preview: !!preview};
 
 	// Русские служебные надписи SugarCube (этап 6, ответ 4А). Код автора стоит
 	// ниже движка, поэтому его надписи главнее.
@@ -6582,6 +6582,10 @@ setup.signalySounds = {
 			if (!views[name]) {
 				console.warn('СИГНАЛЫ: вида радио «' + name + '» нет в пассаже «Радио»');
 			}
+			// Терминал-06 (06, 829): уровень ремонта радио для телефонов — самый старший вид с эфиром, который был на экране.
+			if (!preview && fixed && views[name]) {
+				radioMark(name);
+			}
 			el.className = 'sg-radio sg-radio-' + (fixed ? 'fixed' : 'broken') + (reverse ? ' sg-radio-reverse' : '') + (decoder ? ' sg-radio-decoder' : '');
 			el.style.setProperty('--sg-rf', view.frame);
 			el.style.setProperty('--sg-re', view.elements);
@@ -9945,6 +9949,81 @@ setup.signalySounds = {
 			netFlush();
 			shareSync();
 		}, 500);
+	}
+
+	/* Терминал-06 (06, 829; ответ Т64-2 — app/05, П-128; twine2/05, 24): радио телефонов. Содержимое шкалы — в пакете
+	   телефона (game.radio, Twine), по сети — только ключ состояния центра «radio»: {level, view, tx, jams}. level — уровень
+	   ремонта: место самого старшего вида с эфиром, который уже был на экране (по порядку окна «Радио»; 0 — не было,
+	   «НЕТ СИГНАЛА»; до новой игры не убывает — $sgMusic.radioTop); view — его имя; tx — весь пул передач, доступных сейчас
+	   (условие верно, не пойманы; не текущий экран); jams — помехи, которые могут выпасть на шкале этого вида (свои с верным
+	   условием и ещё не пойманные видов выше). Шлётся, когда значение изменилось (проверка раз в секунду), и заново
+	   при подключении к центру. */
+	var radioSent = '';
+
+	function radioAirOrder() {
+		var views = radioViews();
+
+		return radioOrder.filter(function (n) {
+			return views[n] && views[n].type !== 'broken';
+		});
+	}
+
+	function radioMark(name) {
+		var st = musState();
+		var order = radioAirOrder();
+
+		if (order.indexOf(name) > order.indexOf(st.radioTop === undefined ? '' : String(st.radioTop))) {
+			st.radioTop = name;
+		}
+	}
+
+	function radioReport(force) {
+		var N = window.SgTermNet;
+
+		if (!N || preview || !started || restoring || !State.passage) {
+			return;
+		}
+
+		var st = musState();
+		var order = radioAirOrder();
+		var at = order.indexOf(st.radioTop === undefined ? '' : String(st.radioTop));
+		var v = {level: at + 1, view: at === -1 ? '' : order[at], tx: [], jams: []};
+
+		if (at !== -1) {
+			var pool = airJamPool(radioViews()[order[at]]);
+			var seen = {};
+
+			v.tx = airTracks().map(function (t) {
+				return t.id;
+			});
+			pool.caught.concat(pool.fresh).forEach(function (t) {
+				if (!seen[t.id]) {
+					seen[t.id] = 1;
+					v.jams.push(t.id);
+				}
+			});
+		}
+
+		var json = JSON.stringify(v);
+
+		if (json !== radioSent || force) {
+			radioSent = json;
+			N.set('radio', v);
+		}
+	}
+
+	setup.signaly.radioReport = radioReport;
+	if (window.SgTermNet) {
+		window.SgTermNet.listen(function (type, o) {
+			if ((type === 'status' && o && o.t === 'welcome') || type === 'reset') {
+				setTimeout(function () {
+					radioReport(true);
+				}, 0);
+			}
+		});
+		setInterval(function () {
+			radioReport(false);
+		}, 1000);
 	}
 
 	/* Сессия 40 (движок 35, Т31-1…Т31-3): личные переменные «у каждого своя». Значение у каждого персонажа

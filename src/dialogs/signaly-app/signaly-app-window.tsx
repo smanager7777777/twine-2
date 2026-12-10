@@ -254,6 +254,13 @@ export const SignalyAppWindow: React.FC<SignalyAppWindowProps> = props => {
 			: [];
 	}
 
+	/** Терминал-06: звуки папки игры (media/audio/…) — для mp3 радио телефона (П-128); без папки — не проверяются. */
+	async function gameAudio() {
+		const b = bridge();
+
+		return folder && b?.signalyListMedia ? b.signalyListMedia(folder, 'audio') : undefined;
+	}
+
 	async function readFiles(list: Array<{name: string; path: string}>) {
 		const b = bridge();
 		const files: AppFiles = {};
@@ -453,7 +460,8 @@ export const SignalyAppWindow: React.FC<SignalyAppWindowProps> = props => {
 			passages: story.passages,
 			script: story.script,
 			stylesheet: story.stylesheet,
-			appFiles: folder ? await appFiles() : undefined
+			appFiles: folder ? await appFiles() : undefined,
+			media: folder ? await gameAudio() : undefined
 		}).filter(p => p.kind === 'app' || p.kind === 'phone');
 		const line = (p: {kind: string; passage: string; detail: string}) =>
 			p.kind === 'phone' ? l('publishPhone', {passage: p.passage, detail: p.detail}) : `${p.passage}: ${p.detail}`;
@@ -473,7 +481,7 @@ export const SignalyAppWindow: React.FC<SignalyAppWindowProps> = props => {
 		setBusy(true);
 		setMessage([]);
 		try {
-			const built = storyToGame(story.passages, await appFiles());
+			const built = storyToGame(story.passages, await appFiles(), await gameAudio());
 			const {files, missing} = await readFiles(built.files);
 			const game: AppGame = {
 				...built.game,
@@ -520,7 +528,7 @@ export const SignalyAppWindow: React.FC<SignalyAppWindowProps> = props => {
 			if (missing.length) {
 				notes.push(l('missing', {list: missing.join(', ')}));
 			}
-			notes.push(...built.problems);
+			notes.push(...built.problems, ...built.warnings);
 			setMessage(notes);
 		} catch (e) {
 			setMessage([String((e as Error).message ?? e)]);

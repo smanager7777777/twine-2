@@ -38,6 +38,7 @@ import {normBtn, normGame} from './signaly-app-games';
 import {missingStoryVars, normStorySettings, storyBlockAppDefaults} from './signaly-app-story';
 import {normHack, normSpy, normWave} from './signaly-app-spyhack';
 import {sharedVariables, withShared} from './signaly-variables';
+import {noMp3Text, phoneRadio} from './signaly-app-radio';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export type AppGame = Record<string, any>;
@@ -77,6 +78,8 @@ const ownKeys = [
 	'shared',
 	// Сессия 42 (= П23, Т32-1 А): окна «за N мин» из условий терминала — из пассажей (sgPersonalWin).
 	'termWins',
+	// Терминал-06 (06, 829; П-128): радио телефона — из окон «Музыка» и «Радио» (signaly-app-radio.ts), в «Приложение» не пишется.
+	'radio',
 	...appLists.map(([key]) => key)
 ];
 
@@ -528,6 +531,8 @@ export interface BuiltGame {
 	/** Файлы пакета: имя в media/ пакета → путь в папке игры. */
 	files: Array<{name: string; path: string}>;
 	problems: string[];
+	/** Терминал-06: предупреждения сборки (радио телефона — «добавьте mp3», П-128). */
+	warnings: string[];
 }
 
 export function codesPassageOf<T extends StoryPassage>(passages: T[]) {
@@ -562,7 +567,9 @@ export function hasAppData(passages: StoryPassage[]) {
  */
 export function storyToGame(
 	passages: StoryPassage[],
-	appFiles: string[] = []
+	appFiles: string[] = [],
+	/** Терминал-06: файлы папки игры («media/audio/x.flac»); есть — у звуков радио телефона проверяется mp3 (П-128). */
+	gameFiles?: string[]
 ): BuiltGame {
 	const problems: string[] = [];
 	const settings = settingsPassageOf(passages);
@@ -655,10 +662,20 @@ export function storyToGame(
 			);
 		})
 	);
+	// Терминал-06 (06, 829; Т64-2 — П-128): всё, что может попасть на шкалу радио терминала, — в пакет; только mp3.
+	const radio = phoneRadio(passages, gameFiles);
+
+	if (radio.radio) {
+		game.radio = radio.radio;
+	} else {
+		delete game.radio;
+	}
+	radio.files.forEach(f => files.has(f.name) || files.set(f.name, f.path));
 	return {
 		game,
 		files: [...files].map(([name, path]) => ({name, path})),
-		problems
+		problems,
+		warnings: radio.noMp3.map(noMp3Text)
 	};
 }
 

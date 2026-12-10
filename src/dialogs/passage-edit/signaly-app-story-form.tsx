@@ -48,6 +48,10 @@ export const StoryFileFields: React.FC<{
 						type="audio"
 						value={s.audio}
 					/>
+					{/* Терминал-06 (Т63-1 а; 06, 828): запись — на ползунке «Тихий» (шёпот), а не «Текст». */}
+					{s.audio && (
+						<CheckField hint={l('storyFile.audioQuietHint')} label={l('storyFile.audioQuiet')} onChange={q => set({audioQuiet: q || undefined})} value={s.audioQuiet === true} />
+					)}
 					<AppMediaPick
 						hint={l('storyFile.flashHint')}
 						label={l('storyFile.flash')}

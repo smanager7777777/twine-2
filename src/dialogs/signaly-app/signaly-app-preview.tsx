@@ -46,7 +46,9 @@ export function passagesWith(story: Story, game: AppGame, table: CodeTable): Sto
 export async function buildPack(story: Story, game: AppGame, table: CodeTable, folder: string | undefined) {
 	const b = (window as TwineElectronWindow).twineElectron;
 	const appFiles = folder && b?.signalyListAppFiles ? await b.signalyListAppFiles(folder) : [];
-	const built = storyToGame(passagesWith(story, game, table), appFiles);
+	// Терминал-06: звуки папки игры — у радио телефона берётся mp3, только flac не ищется (П-128).
+	const gameAudio = folder && b?.signalyListMedia ? await b.signalyListMedia(folder, 'audio') : undefined;
+	const built = storyToGame(passagesWith(story, game, table), appFiles, gameAudio);
 	const files: AppFiles = {};
 	const missing: string[] = [];
 

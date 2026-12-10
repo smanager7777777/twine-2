@@ -183,11 +183,36 @@ const vols = async page => {
 	return out;
 };
 const near = (a, b, d = 0.02) => Math.abs(a - b) < d;
+// Терминал-06 (06, 829; П-128): что движок 37 шлёт центру в ключе «radio» — перехват SgTermNet.set (связи в проверке нет).
+const radioCatch = page =>
+	page.evaluate(() => {
+		const N = window.SgTermNet;
+
+		window.sgRadioSent = [];
+		if (N && !N.sgRadioOrig) {
+			N.sgRadioOrig = N.set;
+			N.set = (k, v) => {
+				if (k === 'radio') {
+					window.sgRadioSent.push(JSON.parse(JSON.stringify(v)));
+				}
+				return N.sgRadioOrig(k, v);
+			};
+		}
+		SugarCube.setup.signaly.radioReport(true);
+		return !!N;
+	});
+const radioLast = page => page.evaluate(() => (window.sgRadioSent || []).slice(-1)[0] || null);
+const radioIs = (r, level, view, tx, jams) =>
+	!!r && r.level === level && r.view === view && JSON.stringify(r.tx) === JSON.stringify(tx) && (jams === undefined || JSON.stringify(r.jams) === JSON.stringify(jams));
+const radioJams = ['jam:Ремонт/j1', 'jam:Ремонт/j2', 'jam:Ремонт/j3', 'jam:Ремонт/j4'];
 
 async function airChecks(url, say) {
 	const page = await start(await open(url));
 
+	say('радио телефонам: до радио с эфиром — уровень 0, пул пуст', (await radioCatch(page)) && radioIs(await radioLast(page), 0, '', [], []), JSON.stringify(await radioLast(page)));
 	await go(page, 'ARadio', 600);
+	await page.waitForTimeout(1200);
+	say('радио телефонам: вид «Ремонт» — уровень 1, в пуле передача без условия и все помехи вида', radioIs(await radioLast(page), 1, 'Ремонт', ['Эфир/Морзе'], radioJams), JSON.stringify(await radioLast(page)));
 
 	const box = await page.locator('.sg-radio').boundingBox();
 
@@ -223,6 +248,8 @@ async function airChecks(url, say) {
 	});
 	await page.waitForTimeout(400);
 	say('передача появилась: строка — своё сообщение и что играет', (await mq(page)).includes('СИГНАЛ SOS') && (await mq(page)).includes('Запись 1'), await mq(page));
+	await page.waitForTimeout(1100);
+	say('радио телефонам: условие верно — передача в пуле (весь пул, не экран)', radioIs(await radioLast(page), 1, 'Ремонт', ['Эфир/Перехват', 'Эфир/Морзе'], radioJams), JSON.stringify(await radioLast(page)));
 
 	// ПОИСК (ответ 7А).
 	await page.locator('.sg-radio .sg-r-scanbtn').click();
@@ -329,6 +356,7 @@ async function airChecks(url, say) {
 	await page.waitForTimeout(10000);
 	s = await m(page);
 	say('через 10 с — плавно громче', s.volume > 41 / 99, String(s.volume));
+	say('радио телефонам: пойманная на терминале передача из пула ушла', radioIs(await radioLast(page), 1, 'Ремонт', ['Эфир/Морзе'], radioJams), JSON.stringify(await radioLast(page)));
 	await page.waitForTimeout(3200);
 	s = await m(page);
 	say('и до общей громкости 50', near(s.volume, master, 0.01), String(s.volume));
@@ -364,6 +392,8 @@ async function airChecks(url, say) {
 	s = await m(page);
 	say('после сбоя: поиск выключен, частота 100.3, пойманное в каталоге', s.state.scan === false && s.state.freq === 1003 && s.state.caught['Эфир/Перехват'] === 1 &&
 		(await freqShown(page)) === '100.3', JSON.stringify({scan: s.state.scan, freq: s.state.freq}));
+	await radioCatch(page);
+	say('радио телефонам после сбоя: уровень 1 помнится, пойманное не вернулось', radioIs(await radioLast(page), 1, 'Ремонт', ['Эфир/Морзе'], radioJams), JSON.stringify(await radioLast(page)));
 	await page.context().close();
 }
 
