@@ -1,12 +1,12 @@
 // «Twine СИГНАЛЫ», Терминал-02 (К0-б, Т46-1): свои звуки приложения (game.soundSet — mp3 из пакета на события
 // приложения, с главы, по желанию — у отдельных персонажей; как SG.normalize П25) и порог «в руках» (game.handsThr,
 // м/с², П26) — во вкладке «Общее» окна «Приложение». Терминал-05 (Т61-3 в): у своего звука — «громко, из динамика»
-// (loud); голос проверки звука — 9 записей для чисел 1…9 (game.soundCheck; П40, 06, 540).
+// (loud); голос проверки звука — записи чисел 1…9 (game.soundCheck; П40, 06, 540; от трёх записей — только записанные).
 
 import * as React from 'react';
 import {Story} from '../../store/stories';
 import {AppGame} from '../../util/signaly/signaly-app';
-import {soundCheckDigits, soundCheckMissing, soundCheckOf, soundLoud, uid, withSoundCheck, withSoundLoud} from '../../util/signaly/signaly-app-model';
+import {soundCheckDigits, soundCheckMin, soundCheckOf, soundCheckRecorded, soundLoud, uid, withSoundCheck, withSoundLoud} from '../../util/signaly/signaly-app-model';
 import {CheckField, ChoiceField, TextField} from '../signaly-appearance/signaly-appearance-fields';
 import {AppMediaPick} from './signaly-app-media-pick';
 import {AccountsField, ChapterField, NumField, usePhoneL} from './signaly-app-fields';
@@ -77,7 +77,7 @@ export const SoundSetFields: React.FC<{game: AppGame; set: (patch: AppGame) => v
  *  приложение говорит его синтезом речи, а без синтеза — сигналами. */
 export const SoundCheckFields: React.FC<{game: AppGame; set: (patch: AppGame) => void; story?: Story}> = ({game, set, story}) => {
 	const l = usePhoneL();
-	const missing = soundCheckMissing(game);
+	const rec = soundCheckRecorded(game);
 	const put = (d: number, file: string) => {
 		const next = withSoundCheck(game, d, file);
 
@@ -96,10 +96,12 @@ export const SoundCheckFields: React.FC<{game: AppGame; set: (patch: AppGame) =>
 				)
 			)}
 			<div className="signaly-field-hint">
-				{missing.length === soundCheckDigits
+				{rec.length === 0
 					? l('sounds.checkNone')
-					: missing.length
-					? l('sounds.checkMissing', {digits: missing.join(', ')})
+					: rec.length < soundCheckMin
+					? l('sounds.checkFew')
+					: rec.length < soundCheckDigits
+					? l('sounds.checkSome', {digits: rec.join(', ')})
 					: l('sounds.checkAll')}
 			</div>
 		</fieldset>

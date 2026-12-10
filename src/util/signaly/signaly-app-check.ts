@@ -71,6 +71,12 @@ export function appProblems(game: AppGame, files?: Set<string>, blockPassage: (i
 		}
 		claim(a.login, `вход «${a.name || '?'}»`, 'codes');
 	});
+	// Терминал-05 (П40): голос проверки звука — меньше трёх записей приложение не берёт (синтез речи).
+	const checkRec = (Array.isArray(game.soundCheck) ? game.soundCheck : []).slice(0, 9).filter(f => norm(f)).length;
+
+	if (checkRec > 0 && checkRec < 3) {
+		warn(`Голос проверки звука: записей ${checkRec} из 9 — меньше трёх приложение не берёт, числа скажет синтез речи`, 'settings');
+	}
 	// Терминал-05 (06, 791; как SG.problems build-118): свои коды настроек и «до главы N» не действуют.
 	if (Number(game.settingsCodeTo) > 0 || accounts.some(a => norm(a.settingsCode))) {
 		warn(

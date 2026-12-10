@@ -26,6 +26,7 @@ import {
 	shiftMenuIcon,
 	soundCheckMissing,
 	soundCheckOf,
+	soundCheckRecorded,
 	soundLoud,
 	withMenuIcon,
 	withSoundCheck,
@@ -112,6 +113,13 @@ describe('голос проверки звука (soundCheck): записи чи
 		expect(all.soundCheck).toHaveLength(9);
 		expect(soundCheckMissing(all)).toEqual([]);
 		expect(withSoundCheck(all, 9, '').soundCheck).toHaveLength(8);
+		expect(soundCheckRecorded(withSoundCheck(one, 7, 'семь.mp3'))).toEqual([3, 7]);
+	});
+
+	it('«Проверка»: 1–2 записи — предупреждение (приложение берёт записи от трёх), 0 и 3+ — нет', () => {
+		const warns = (soundCheck: string[]) => appProblems({soundCheck}).filter(p => p.text.startsWith('Голос проверки звука')).length;
+
+		expect([warns([]), warns(['a.mp3']), warns(['a.mp3', '', 'b.mp3']), warns(['a.mp3', 'b.mp3', 'c.mp3'])]).toEqual([0, 1, 1, 0]);
 	});
 });
 

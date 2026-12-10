@@ -933,8 +933,10 @@ export function dropOldSettingsCodes(game: AppGame, table: CodeTable) {
 
 /* ----- Терминал-05: поля К3-в приложения (П40 — app/05, П-124; 06, 540, 544, 179, 248) ----- */
 
-/** Голос проверки звука (game.soundCheck): файлы для чисел 1…9 (Т61-2 а: записи → синтез речи → сигналы). */
+/** Голос проверки звука (game.soundCheck): файлы для чисел 1…9 (Т61-2 а: записи → синтез речи → сигналы). Приложение
+ *  build-118 берёт записи, если их не меньше трёх, и называет только записанные числа; иначе — синтез речи (как checkSource). */
 export const soundCheckDigits = 9;
+export const soundCheckMin = 3;
 
 /** Файл для числа d (1…9) или ''. */
 export function soundCheckOf(game: AppGame, d: number): string {
@@ -957,7 +959,12 @@ export function withSoundCheck(game: AppGame, d: number, file: string): AppGame 
 	return next;
 }
 
-/** Сколько чисел 1…9 без записи (0 — голос полностью из пакета). */
+/** Числа 1…9 с записью. */
+export function soundCheckRecorded(game: AppGame): number[] {
+	return Array.from({length: soundCheckDigits}, (_, i) => i + 1).filter(d => soundCheckOf(game, d));
+}
+
+/** Числа 1…9 без записи. */
 export function soundCheckMissing(game: AppGame): number[] {
 	return Array.from({length: soundCheckDigits}, (_, i) => i + 1).filter(d => !soundCheckOf(game, d));
 }

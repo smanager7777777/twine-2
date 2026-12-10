@@ -144,7 +144,10 @@ check('«Голос проверки звука»: 9 чисел, записей 
 await checkBox.getByLabel('Число 1', {exact: true}).selectOption('win.mp3');
 await checkBox.getByLabel('Число 3', {exact: true}).selectOption('radio.mp3');
 await win.waitForTimeout(200);
-check('без записи — 2, 4, 5, 6, 7, 8, 9', (await checkBox.innerText()).includes('Без записи: 2, 4, 5, 6, 7, 8, 9'), (await checkBox.innerText()).slice(-200));
+check('две записи — «меньше трёх — приложение их не возьмёт»', (await checkBox.innerText()).includes('Записей меньше трёх'), (await checkBox.innerText()).slice(-200));
+await checkBox.getByLabel('Число 5', {exact: true}).selectOption('ev.mp3');
+await win.waitForTimeout(200);
+check('три записи — «звучат только записанные числа: 1, 3, 5»', (await checkBox.innerText()).includes('Звучат только записанные числа: 1, 3, 5.'), (await checkBox.innerText()).slice(-200));
 await appWin().getByRole('button', {name: '+ Свой звук'}).click();
 await win.waitForTimeout(300);
 const loudOf = row => row.getByLabel('Громко, из динамика', {exact: true});
@@ -196,8 +199,8 @@ await save();
 
 const g = general();
 
-check('сохранено: правила, голос 1 и 3, громкие звуки, иконки; «до главы N» нет',
-	g.rulesText === 'Т05 правило один\nТ05 правило два' && JSON.stringify(g.soundCheck) === '["win.mp3","","radio.mp3"]' && !('settingsCodeTo' in g) &&
+check('сохранено: правила, голос 1, 3 и 5, громкие звуки, иконки; «до главы N» нет',
+	g.rulesText === 'Т05 правило один\nТ05 правило два' && JSON.stringify(g.soundCheck) === '["win.mp3","","radio.mp3","","ev.mp3"]' && !('settingsCodeTo' in g) &&
 	g.soundSet[0].loud === true && g.soundSet.at(-1).ev === 'lose' && !('loud' in g.soundSet.at(-1)) && g.spy.heatActions.at(-1).type === 'beep' && g.spy.heatActions.at(-1).loud === true &&
 	JSON.stringify(Object.keys(g.menuIcons || {}).sort()) === '["hack","kod","spy"]',
 	JSON.stringify({r: g.rulesText, c: g.soundCheck, s: g.soundSet, h: g.spy?.heatActions, i: Object.keys(g.menuIcons || {})}).slice(0, 900));
@@ -270,7 +273,7 @@ const pack = JSON.parse(strFromU8(zip['game.json']));
 
 check('в пакете: общие и личные правила, голос проверки звука и его файлы, «Голосовой ввод», громкие сигналы; старых кодов нет',
 	pack.rulesText === g.rulesText && pack.accounts.find(a => a.name === psy.name)?.rulesText === 'Т05 личное' && JSON.stringify(pack.soundCheck) === JSON.stringify(g.soundCheck) &&
-	!!zip['media/win.mp3'] && !!zip['media/radio.mp3'] && (pack.accounts.find(a => a.name === other.name)?.modules || []).includes('dictate') &&
+	!!zip['media/win.mp3'] && !!zip['media/radio.mp3'] && !!zip['media/ev.mp3'] && (pack.accounts.find(a => a.name === other.name)?.modules || []).includes('dictate') &&
 	pack.codes.some(c => c.code === fcode && (c.actions || []).some(a => a.type === 'beep' && a.loud === true)) && pack.spy.heatActions.at(-1).loud === true &&
 	!pack.settingsCodeTo && pack.accounts.every(a => !a.settingsCode),
 	JSON.stringify({r: pack.rulesText, c: pack.soundCheck, z: Object.keys(zip), to: pack.settingsCodeTo}).slice(0, 700));
