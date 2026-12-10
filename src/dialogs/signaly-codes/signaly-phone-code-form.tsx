@@ -59,6 +59,13 @@ export const PhoneCodeForm: React.FC<{
 				value={str('app')}
 			/>
 			<TextField hint={l('code.noteHint')} label={l('code.note')} onChange={note => set({note})} value={str('note')} />
+			{/* Терминал-04 (Т59-8 а; П-123 приложения): название кода в «Функциях» окна настроек (06, 178). */}
+			<TextField
+				hint={l('code.funcTitleHint')}
+				label={l('code.funcTitle')}
+				onChange={funcTitle => set({funcTitle: funcTitle || undefined})}
+				value={str('funcTitle')}
+			/>
 			<ChapterField hint={l('code.chapterHint')} label={l('code.chapter')} onChange={chapter => set({chapter})} value={data.chapter} />
 			{both && <TextField label={l('code.comment')} onChange={comment => set({comment})} value={str('comment')} />}
 			{!data.app && (

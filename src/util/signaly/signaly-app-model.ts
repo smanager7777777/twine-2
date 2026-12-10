@@ -13,6 +13,7 @@ import {headMore, missingStoryVars, withHeadMore} from './signaly-app-story';
 import {
 	AppGame,
 	appBlockTag,
+	jsonText,
 	appMediaDir,
 	blockPassageName,
 	readBlock,
@@ -892,4 +893,126 @@ export function storyDelayFixes(passages: Array<StoryPassage & {id: string}>): A
 			}
 		});
 	return out;
+}
+
+/* ----- Терминал-04: коды настроек персонажей и иконки меню (П39 приложения; app/05, П-123) ----- */
+
+/** Свои коды настроек по порядку персонажей (06, 243; Т59-2 б): 1111…8888. */
+export const settingsCodeMax = 8;
+
+/** Общие коды пакета (мастерский, настроек, переходов глав, шпионажа, взлома) — заняты для своих кодов. */
+export function packCodes(game: AppGame): string[] {
+	const chapters: AppGame[] = Array.isArray(game.chapters) ? game.chapters : [];
+
+	return [game.masterCode, game.settingsCode ?? '0000', ...chapters.map(c => c.code), game.spy?.checkCode, game.spy?.breakCode, game.hack?.defendCode]
+		.map(normCode)
+		.filter(Boolean);
+}
+
+/**
+ * «Раздать 1111…8888 по порядку» (Т59-2 б): персонажу приложения на k-м месте по номеру сотрудника
+ * (06, 243: «по номеру персонажа»; номера-числа по возрастанию, потом остальные — в порядке списка; только
+ * сотрудники с персонажем на телефоне; k = 1…8) — код из четырёх цифр k, если своего кода нет
+ * и этот код не занят (коды таблицы, входы, свои коды других, `used` — коды пакета). Свой код уже есть —
+ * не трогается; занятый или k > 8 — остаётся пустым (в `skipped` — номера сотрудников).
+ */
+export function dealSettingsCodes(table: CodeTable, used: Iterable<string> = []) {
+	const busy = new Set<string>([
+		...Array.from(used, normCode),
+		...table.codes.map(c => normCode(c.code)),
+		...table.people.map(p => normCode(parseObject(p.phone)?.login)),
+		...table.people.map(p => normCode(parseObject(p.phone)?.settingsCode))
+	]);
+	const given: string[] = [];
+	const skipped: string[] = [];
+	const num = (id: string) => (/^\d+$/.test(id.trim()) ? Number(id) : Infinity);
+	const order = table.people
+		.map((p, i) => ({p, i}))
+		.filter(x => parseObject(x.p.phone))
+		.sort((a, b) => num(a.p.id) - num(b.p.id) || a.i - b.i)
+		.map(x => x.p);
+	const people = table.people.map(p => {
+		const data = parseObject(p.phone);
+
+		if (!data) {
+			return p;
+		}
+
+		const k = order.indexOf(p) + 1;
+
+		if (normCode(data.settingsCode)) {
+			return p;
+		}
+
+		const code = String(k).repeat(4);
+
+		if (k > settingsCodeMax || busy.has(code)) {
+			skipped.push(p.id);
+			return p;
+		}
+		busy.add(code);
+		given.push(p.id);
+		return {...p, phone: jsonText({...data, settingsCode: code}), raw: undefined};
+	});
+
+	return {table: {...table, people}, given, skipped};
+}
+
+/** Иконки меню 9×9 (Т56-7 а): «1» — пиксель цветом приложения. Ключи — вкладки нижнего меню и разделы
+ *  (game.menuIcons приложения; П39, Т57-5 а). Значения по умолчанию — как в приложении (SG.MENU_ICONS, SG.SEC_ICONS). */
+export const menuIconSize = 9;
+export const menuIconTabs = ['dok', 'zdn', 'svz', 'inv', 'kod'];
+export const menuIconSections = ['data', 'notes', 'scan', 'apps', 'photo', 'sstv', 'spy', 'hack'];
+export const menuIconDefaults: Record<string, string[]> = {
+	dok: ['011111100', '010000110', '010000111', '010111101', '010000001', '010111101', '010000001', '010111101', '011111111'],
+	zdn: ['000000000', '000000001', '000000011', '000000110', '100001100', '110011000', '011110000', '001100000', '000000000'],
+	svz: ['111000000', '111000000', '110000000', '110000000', '111000000', '011100000', '001110111', '000111111', '000011111'],
+	inv: ['001111100', '010000010', '111111111', '100000001', '100111001', '100101001', '100000001', '100000001', '111111111'],
+	kod: ['111011101', '111011101', '000000000', '111011101', '111011101', '000000000', '111011101', '111011101', '000000000'],
+	data: ['111110000', '100011000', '100011100', '101000100', '100000100', '101110100', '100000100', '101110100', '111111100'],
+	notes: ['000000110', '000001111', '000011110', '000111100', '001111000', '011110000', '011100000', '110000000', '111111111'],
+	scan: ['111000111', '100000001', '100000001', '000000000', '011111110', '000000000', '100000001', '100000001', '111000111'],
+	apps: ['001111100', '010000010', '100010001', '100010001', '100100001', '101000101', '100000001', '010000010', '001111100'],
+	photo: ['000000000', '001110000', '111111111', '100000001', '100111001', '101000101', '100111001', '100000001', '111111111'],
+	sstv: ['000010000', '001000100', '010010010', '100111001', '000111000', '000010000', '000010000', '000111000', '001111100'],
+	spy: ['100000001', '010000010', '001000100', '000111000', '000111000', '000010000', '000010000', '000111000', '001111100'],
+	hack: ['001111100', '010000010', '010000010', '111111111', '110000011', '110010011', '110010011', '110000011', '111111111']
+};
+
+/** Строки иконки, если это квадрат 5…16 из 0 и 1 (как iconRows приложения), иначе undefined. */
+export function iconRowsOk(rows: unknown): string[] | undefined {
+	if (!Array.isArray(rows) || rows.length < 5 || rows.length > 16) {
+		return undefined;
+	}
+	return rows.every(r => typeof r === 'string' && r.length === rows.length && /^[01]+$/.test(r)) ? rows.slice() : undefined;
+}
+
+/** Иконка, которую покажет приложение: своя из game.menuIcons или по умолчанию. */
+export function menuIconOf(game: AppGame, key: string): string[] {
+	return iconRowsOk(game.menuIcons?.[key]) ?? menuIconDefaults[key] ?? [];
+}
+
+/** Пиксель (r, c) переключён; своя иконка, равная иконке по умолчанию, из game.menuIcons убирается. */
+export function toggleMenuIcon(game: AppGame, key: string, r: number, c: number): AppGame {
+	const rows = menuIconOf(game, key).map((row, i) => (i === r ? row.slice(0, c) + (row[c] === '1' ? '0' : '1') + row.slice(c + 1) : row));
+
+	return withMenuIcon(game, key, rows);
+}
+
+/** Своя иконка (undefined или равная по умолчанию — убрать). Пустой набор — без поля menuIcons. */
+export function withMenuIcon(game: AppGame, key: string, rows: string[] | undefined): AppGame {
+	const icons: AppGame = {...(game.menuIcons && typeof game.menuIcons === 'object' && !Array.isArray(game.menuIcons) ? game.menuIcons : {})};
+
+	if (!rows || rows.join() === (menuIconDefaults[key] ?? []).join()) {
+		delete icons[key];
+	} else {
+		icons[key] = rows;
+	}
+
+	const next: AppGame = {...game, menuIcons: icons};
+
+	if (!Object.keys(icons).length) {
+		delete next.menuIcons;
+	}
+	return next;
 }

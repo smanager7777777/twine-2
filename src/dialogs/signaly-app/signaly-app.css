@@ -150,3 +150,35 @@
 .signaly-app-qr-group legend .signaly-field {
 	margin: 0;
 }
+
+/* Терминал-04 (Т56-7 а, Т59-8 а): конструктор иконок меню 9×9. */
+.signaly-app-icons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--grid-size);
+}
+
+.signaly-app-icon {
+	border: 1px solid var(--light-gray);
+	padding: calc(var(--grid-size) / 2);
+}
+
+.signaly-app-icon-grid {
+	background: #000;
+	display: grid;
+	gap: 1px;
+	margin-bottom: calc(var(--grid-size) / 2);
+	width: 126px;
+}
+
+.signaly-app-icon-grid button {
+	aspect-ratio: 1;
+	background: #1a1a1a;
+	border: none;
+	cursor: pointer;
+	padding: 0;
+}
+
+.signaly-app-icon-grid button.on {
+	background: #33ff66;
+}

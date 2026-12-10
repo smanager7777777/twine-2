@@ -10,8 +10,9 @@ import {ChoiceField, TextField} from '../signaly-appearance/signaly-appearance-f
 import {AppMediaPick} from './signaly-app-media-pick';
 import {AccountsField, ChapterField, NumField, usePhoneL} from './signaly-app-fields';
 
-/** События приложения, на которые ставится свой звук (SOUND_EVENTS приложения). */
-export const soundEvents = ['note', 'msg', 'ok', 'err', 'scan', 'glitch', 'win', 'lose'];
+/** События приложения, на которые ставится свой звук (SOUND_EVENTS приложения). Терминал-04 (Т58-7 а; П-122
+ *  приложения): «напоминание о непрочитанном файле» (remind) и «Прочтено» (read). */
+export const soundEvents = ['note', 'msg', 'ok', 'err', 'scan', 'glitch', 'win', 'lose', 'remind', 'read'];
 /** Порог «в руках» по умолчанию (SG.normalize). */
 export const handsThrDefault = 0.08;
 

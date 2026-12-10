@@ -31,6 +31,7 @@ import {withVoiceMode, voiceModeOf} from '../signaly-codes/signaly-phone-person-
 import {Story} from '../../store/stories';
 import {AppMediaPick} from './signaly-app-media-pick';
 import {SoundSetFields} from './signaly-app-sounds';
+import {MenuIconFields} from './signaly-app-icons';
 import {HackSettings, SpySettings} from './signaly-app-spyhack';
 import {
 	accountLabel,
@@ -85,7 +86,9 @@ function usedCodes(game: AppGame, table: CodeTable) {
 		normCode(game.spy?.breakCode),
 		normCode(game.hack?.defendCode),
 		...table.codes.map(c => normCode(c.code)),
-		...table.people.map(p => normCode(parseObject(p.phone)?.login))
+		...table.people.map(p => normCode(parseObject(p.phone)?.login)),
+		// Терминал-04: свои коды настроек персонажей.
+		...table.people.map(p => normCode(parseObject(p.phone)?.settingsCode))
 	]);
 }
 
@@ -122,6 +125,15 @@ export const GeneralTab: React.FC<TabProps & {story?: Story}> = ({game, setGame,
 			{/* Терминал-02 (К0-б, Т46-1): свои звуки и порог «в руках». */}
 			<SoundSetFields game={game} set={set} story={story} />
 			<TextField hint={l('general.settingsCodeHint')} label={l('general.settingsCode')} onChange={settingsCode => set({settingsCode})} value={String(game.settingsCode ?? '0000')} />
+			{/* Терминал-04 (Т59-1 а; П-123 приложения): общий код — до главы N включительно (0 — всегда). */}
+			<NumField
+				hint={l('general.settingsCodeToHint')}
+				label={l('general.settingsCodeTo')}
+				max={Math.max(1, list(game, 'chapters').length)}
+				onChange={v => set({settingsCodeTo: Math.round(v) || undefined})}
+				value={Number(game.settingsCodeTo) || 0}
+			/>
+			<MenuIconFields game={game} setGame={setGame} />
 			<h3>{l('general.chat')}</h3>
 			<TextField hint={l('general.masterHint')} label={l('general.master')} onChange={master => setSub('chat', {master})} value={String(chat.master)} />
 			<TextField label={l('general.masterProf')} onChange={masterProf => setSub('chat', {masterProf})} value={String(chat.masterProf)} />

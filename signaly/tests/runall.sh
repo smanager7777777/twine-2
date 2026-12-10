@@ -98,4 +98,6 @@ el electron-app-t9 $T
 el electron-app-t01 $T
 # Терминал-03: поля П35, шпионаж, взлом, шкала; пакет — из последнего релиза signaly-app (signaly/tools/app-pack.mjs)
 el electron-app-t03 $T
+# Терминал-04: звуки «напоминание» и «Прочтено», коды настроек, «в Функциях», иконки меню 9×9
+el electron-app-t04 $T
 echo DONE >> $S

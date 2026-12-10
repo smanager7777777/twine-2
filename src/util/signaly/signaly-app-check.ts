@@ -70,6 +70,8 @@ export function appProblems(game: AppGame, files?: Set<string>, blockPassage: (i
 			err(`У персонажа «${a.name || '?'}» нет кода входа`);
 		}
 		claim(a.login, `вход «${a.name || '?'}»`, 'codes');
+		// Терминал-04 (Т59-2 б): свой код настроек — тоже не повторяется.
+		claim(a.settingsCode, `код настроек «${a.name || '?'}»`, 'codes');
 	});
 
 	const voiceSeen = new Set<string>();

@@ -42,8 +42,8 @@ import '../signaly-sounds/signaly-sounds.css';
 import '../passage-edit/signaly-format-toolbar.css';
 import '../signaly-keys/signaly-keys.css';
 import '../signaly-app/signaly-app.css';
-import {AppGame, jsonText} from '../../util/signaly/signaly-app';
-import {appRefs, newPhoneCode, normCode, parseObject} from '../../util/signaly/signaly-app-model';
+import {AppGame, jsonText, readSettings, settingsPassageOf} from '../../util/signaly/signaly-app';
+import {appRefs, dealSettingsCodes, newPhoneCode, normCode, packCodes, parseObject} from '../../util/signaly/signaly-app-model';
 import {AppRefsContext} from '../signaly-app/signaly-app-fields';
 import {PhoneCodeForm} from './signaly-phone-code-form';
 import {PhonePersonForm} from './signaly-phone-person-form';
@@ -454,8 +454,40 @@ export const SignalyCodesWindow: React.FC<SignalyCodesWindowProps> = props => {
 	// Занятые коды (для «Случайный» у кода входа).
 	const usedCodes = new Set<string>([
 		...table.codes.map(c => normCode(c.code)),
-		...table.people.map(p => normCode(parseObject(p.phone)?.login))
+		...table.people.map(p => normCode(parseObject(p.phone)?.login)),
+		...table.people.map(p => normCode(parseObject(p.phone)?.settingsCode))
 	]);
+
+	// Терминал-04 (Т59-2 б): общие коды пакета — из пассажа «Приложение» (заняты для своих кодов настроек).
+	const packUsed = React.useMemo(() => {
+		const settings = settingsPassageOf(story.passages);
+
+		return settings ? packCodes(readSettings(settings.text).game) : ['0000'];
+	}, [story.passages]);
+
+	/** Чем занят свой код настроек персонажа (код таблицы, вход или свой код другого, общий код пакета). */
+	function settingsBusy(p: typeof person) {
+		const c = normCode(parseObject(p.phone)?.settingsCode);
+
+		if (!c) {
+			return '';
+		}
+
+		const code = table.codes.find(x => normCode(x.code) === c);
+		const other = table.people.find(
+			x => x !== p && (normCode(parseObject(x.phone)?.login) === c || normCode(parseObject(x.phone)?.settingsCode) === c)
+		);
+
+		return code
+			? `${code.code}${code.label ? ` — ${code.label}` : ''}`
+			: other
+			? `№${other.id}`
+			: normCode(parseObject(p.phone)?.login) === c
+			? `№${p.id}`
+			: packUsed.includes(c)
+			? t('signaly.phone.person.busyPack')
+			: '';
+	}
 
 	function personEditor() {
 		if (!person) {
@@ -485,6 +517,15 @@ export const SignalyCodesWindow: React.FC<SignalyCodesWindowProps> = props => {
 						files={appFiles.files}
 						num={person.id}
 						onChange={data => setPerson({phone: data ? jsonText(data) : undefined})}
+						onDeal={() => {
+							const r = dealSettingsCodes(table, packUsed);
+
+							if (r.given.length) {
+								change(r.table);
+							}
+							return r;
+						}}
+						settingsBusy={settingsBusy(person)}
 						usedCodes={usedCodes}
 					/>
 				)}
