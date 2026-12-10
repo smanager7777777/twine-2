@@ -66,7 +66,7 @@ const Branch: React.FC<{
 			<div className="signaly-field-label">{l('games.branchOkActions')}</div>
 			<AppActions actions={b.okActions} co={coop} onChange={okActions => set({okActions})} self />
 			<div className="signaly-field-label">{l('games.branchFailActions')}</div>
-			<AppActions actions={b.failActions} co={coop} onChange={failActions => set({failActions})} self />
+			<AppActions actions={b.failActions} co={coop} loud onChange={failActions => set({failActions})} self />
 		</fieldset>
 	);
 };
@@ -330,7 +330,7 @@ export const GameForm: React.FC<{x: AppGame; set: (patch: AppGame) => void}> = (
 			<div className="signaly-field-label">{l('games.errActions')}</div>
 			<AppActions actions={x.errActions} onChange={errActions => set({errActions})} self />
 			<div className="signaly-field-label">{l('games.failActions')}</div>
-			<AppActions actions={x.failActions} co={coop} onChange={failActions => set({failActions})} self />
+			<AppActions actions={x.failActions} co={coop} loud onChange={failActions => set({failActions})} self />
 
 			<Forks set={set} x={x} />
 

@@ -124,7 +124,7 @@ export const SpySettings: React.FC<Props> = ({game, setGame}) => {
 			<div className="signaly-field-hint">{k('videoHint')}</div>
 			<div className="signaly-field">
 				<div className="signaly-field-label">{k('heat')}</div>
-				<AppActions actions={sp.heatActions} onChange={heatActions => set({heatActions})} self />
+				<AppActions actions={sp.heatActions} loud onChange={heatActions => set({heatActions})} self />
 			</div>
 			<h3>{k('victimTitle')}</h3>
 			<div className="signaly-field">

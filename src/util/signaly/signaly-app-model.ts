@@ -145,7 +145,8 @@ export const defaultPalette: AppGame[] = [
 ];
 
 /** Функции приложения у персонажа (MODULES_ON; «Приём сигналов» убран — П-45; Терминал-01 — «Перехват» и «Взлом», П25). */
-export const appModules = ['chat', 'anon', 'delay', 'photo', 'notes', 'spy', 'hack', 'voice'];
+/** Терминал-05 (П40 — 06, 179, 248): «Голосовой ввод» (dictate) — перед «Голосом», как MODULES приложения. */
+export const appModules = ['chat', 'anon', 'delay', 'photo', 'notes', 'spy', 'hack', 'dictate', 'voice'];
 /** Что видно без функции (MOD_OFF). */
 export const moduleOff = ['hidden', 'denied', 'broken'];
 export const voiceModes = ['off', 'button', 'screen', 'always'];
@@ -895,74 +896,99 @@ export function storyDelayFixes(passages: Array<StoryPassage & {id: string}>): A
 	return out;
 }
 
-/* ----- Терминал-04: коды настроек персонажей и иконки меню (П39 приложения; app/05, П-123) ----- */
-
-/** Свои коды настроек по порядку персонажей (06, 243; Т59-2 б): 1111…8888. */
-export const settingsCodeMax = 8;
-
-/** Общие коды пакета (мастерский, настроек, переходов глав, шпионажа, взлома) — заняты для своих кодов. */
-export function packCodes(game: AppGame): string[] {
-	const chapters: AppGame[] = Array.isArray(game.chapters) ? game.chapters : [];
-
-	return [game.masterCode, game.settingsCode ?? '0000', ...chapters.map(c => c.code), game.spy?.checkCode, game.spy?.breakCode, game.hack?.defendCode]
-		.map(normCode)
-		.filter(Boolean);
-}
+/* ----- Терминал-04 → Терминал-05: коды настроек и иконки меню (П39, П40 приложения; app/05, П-123, П-124) ----- */
 
 /**
- * «Раздать 1111…8888 по порядку» (Т59-2 б): персонажу приложения на k-м месте по номеру сотрудника
- * (06, 243: «по номеру персонажа»; номера-числа по возрастанию, потом остальные — в порядке списка; только
- * сотрудники с персонажем на телефоне; k = 1…8) — код из четырёх цифр k, если своего кода нет
- * и этот код не занят (коды таблицы, входы, свои коды других, `used` — коды пакета). Свой код уже есть —
- * не трогается; занятый или k > 8 — остаётся пустым (в `skipped` — номера сотрудников).
+ * Терминал-05 (06, 791; twine2/20): код настроек один у всех (0000) во всех главах — свои коды персонажей
+ * (a.settingsCode) и «общий код до главы N» (settingsCodeTo) из Терминал-04 в приложении build-118 не действуют.
+ * Формы их больше не показывают; старые пакеты читаются как раньше. Сколько их осталось в пакете и истории.
  */
-export function dealSettingsCodes(table: CodeTable, used: Iterable<string> = []) {
-	const busy = new Set<string>([
-		...Array.from(used, normCode),
-		...table.codes.map(c => normCode(c.code)),
-		...table.people.map(p => normCode(parseObject(p.phone)?.login)),
-		...table.people.map(p => normCode(parseObject(p.phone)?.settingsCode))
-	]);
-	const given: string[] = [];
-	const skipped: string[] = [];
-	const num = (id: string) => (/^\d+$/.test(id.trim()) ? Number(id) : Infinity);
-	const order = table.people
-		.map((p, i) => ({p, i}))
-		.filter(x => parseObject(x.p.phone))
-		.sort((a, b) => num(a.p.id) - num(b.p.id) || a.i - b.i)
-		.map(x => x.p);
+export function oldSettingsCodes(game: AppGame, table: CodeTable) {
+	const people = table.people.filter(p => normCode(parseObject(p.phone)?.settingsCode)).map(p => p.id);
+
+	return {to: Number(game.settingsCodeTo) > 0 ? Number(game.settingsCodeTo) : 0, people};
+}
+
+/** «Убрать»: settingsCodeTo из пакета и свои коды настроек у персонажей таблицы «Коды». */
+export function dropOldSettingsCodes(game: AppGame, table: CodeTable) {
+	const nextGame: AppGame = {...game};
+
+	delete nextGame.settingsCodeTo;
+
 	const people = table.people.map(p => {
 		const data = parseObject(p.phone);
 
-		if (!data) {
+		if (!data || !('settingsCode' in data)) {
 			return p;
 		}
 
-		const k = order.indexOf(p) + 1;
+		const next: AppGame = {...data};
 
-		if (normCode(data.settingsCode)) {
-			return p;
-		}
-
-		const code = String(k).repeat(4);
-
-		if (k > settingsCodeMax || busy.has(code)) {
-			skipped.push(p.id);
-			return p;
-		}
-		busy.add(code);
-		given.push(p.id);
-		return {...p, phone: jsonText({...data, settingsCode: code}), raw: undefined};
+		delete next.settingsCode;
+		return {...p, phone: jsonText(next), raw: undefined};
 	});
 
-	return {table: {...table, people}, given, skipped};
+	return {game: nextGame, table: {...table, people}};
+}
+
+/* ----- Терминал-05: поля К3-в приложения (П40 — app/05, П-124; 06, 540, 544, 179, 248) ----- */
+
+/** Голос проверки звука (game.soundCheck): файлы для чисел 1…9 (Т61-2 а: записи → синтез речи → сигналы). */
+export const soundCheckDigits = 9;
+
+/** Файл для числа d (1…9) или ''. */
+export function soundCheckOf(game: AppGame, d: number): string {
+	return Array.isArray(game.soundCheck) ? String(game.soundCheck[d - 1] ?? '') : '';
+}
+
+/** Файл для числа d; пустые в конце не пишутся, все пустые — поля нет (как SG.normalize: soundCheck — до 9 строк). */
+export function withSoundCheck(game: AppGame, d: number, file: string): AppGame {
+	const list = Array.from({length: soundCheckDigits}, (_, i) => (i === d - 1 ? file.trim() : soundCheckOf(game, i + 1)));
+
+	while (list.length && !list[list.length - 1]) {
+		list.pop();
+	}
+
+	const next: AppGame = {...game, soundCheck: list};
+
+	if (!list.length) {
+		delete next.soundCheck;
+	}
+	return next;
+}
+
+/** Сколько чисел 1…9 без записи (0 — голос полностью из пакета). */
+export function soundCheckMissing(game: AppGame): number[] {
+	return Array.from({length: soundCheckDigits}, (_, i) => i + 1).filter(d => !soundCheckOf(game, d));
+}
+
+/**
+ * Т61-3 в: «громко, из динамика» — поле `loud` у действия «Короткий сигнал» (beep) и у своего звука (soundSet).
+ * Нет поля: у своего звука — громко только «мини-игра: провал» (lose), у сигнала — тихо; новые сигналы в действиях
+ * провала мини-игры и перегрева программ Twine создаёт уже с `loud: true` (по умолчанию отмечено — Т61-3 в).
+ */
+export const loudByDefault = ['lose'];
+
+export function soundLoud(x: AppGame): boolean {
+	return typeof x.loud === 'boolean' ? x.loud : loudByDefault.includes(String(x.ev ?? ''));
+}
+
+/** Галочка своего звука: совпало с умолчанием события — поля нет. */
+export function withSoundLoud(x: AppGame, loud: boolean): AppGame {
+	const next: AppGame = {...x, loud};
+
+	if (loud === loudByDefault.includes(String(x.ev ?? ''))) {
+		delete next.loud;
+	}
+	return next;
 }
 
 /** Иконки меню 9×9 (Т56-7 а): «1» — пиксель цветом приложения. Ключи — вкладки нижнего меню и разделы
  *  (game.menuIcons приложения; П39, Т57-5 а). Значения по умолчанию — как в приложении (SG.MENU_ICONS, SG.SEC_ICONS). */
 export const menuIconSize = 9;
 export const menuIconTabs = ['dok', 'zdn', 'svz', 'inv', 'kod'];
-export const menuIconSections = ['data', 'notes', 'scan', 'apps', 'photo', 'sstv', 'spy', 'hack'];
+/** Терминал-05 (Т60-У19, twine2/20): без SSTV — в ИНВ раздела SSTV не будет (Т44-2 в); своя иконка sstv в пакете не трогается. */
+export const menuIconSections = ['data', 'notes', 'scan', 'apps', 'photo', 'spy', 'hack'];
 export const menuIconDefaults: Record<string, string[]> = {
 	dok: ['011111100', '010000110', '010000111', '010111101', '010000001', '010111101', '010000001', '010111101', '011111111'],
 	zdn: ['000000000', '000000001', '000000011', '000000110', '100001100', '110011000', '011110000', '001100000', '000000000'],
@@ -974,7 +1000,6 @@ export const menuIconDefaults: Record<string, string[]> = {
 	scan: ['111000111', '100000001', '100000001', '000000000', '011111110', '000000000', '100000001', '100000001', '111000111'],
 	apps: ['001111100', '010000010', '100010001', '100010001', '100100001', '101000101', '100000001', '010000010', '001111100'],
 	photo: ['000000000', '001110000', '111111111', '100000001', '100111001', '101000101', '100111001', '100000001', '111111111'],
-	sstv: ['000010000', '001000100', '010010010', '100111001', '000111000', '000010000', '000010000', '000111000', '001111100'],
 	spy: ['100000001', '010000010', '001000100', '000111000', '000111000', '000010000', '000010000', '000111000', '001111100'],
 	hack: ['001111100', '010000010', '010000010', '111111111', '110000011', '110010011', '110010011', '110000011', '111111111']
 };
@@ -1015,4 +1040,49 @@ export function withMenuIcon(game: AppGame, key: string, rows: string[] | undefi
 		delete next.menuIcons;
 	}
 	return next;
+}
+
+/* ----- Терминал-05 (Т60-5 б): инструменты конструктора — «Очистить», «Инвертировать», «Сдвинуть», «Скопировать иконку…» ----- */
+
+/** Все пиксели погашены (пустая иконка — тоже своя). */
+export function clearMenuIcon(game: AppGame, key: string): AppGame {
+	const n = menuIconOf(game, key).length || menuIconSize;
+
+	return withMenuIcon(game, key, Array(n).fill('0'.repeat(n)));
+}
+
+/** Пиксели наоборот. */
+export function invertMenuIcon(game: AppGame, key: string): AppGame {
+	return withMenuIcon(
+		game,
+		key,
+		menuIconOf(game, key).map(row => row.replace(/[01]/g, px => (px === '1' ? '0' : '1')))
+	);
+}
+
+/** Сдвиг на клетку (dr, dc — −1, 0 или 1) по кругу: ушедшее за край появляется с другой стороны — без потерь. */
+export function shiftMenuIcon(game: AppGame, key: string, dr: number, dc: number): AppGame {
+	const rows = menuIconOf(game, key);
+	const n = rows.length;
+
+	if (!n) {
+		return game;
+	}
+	return withMenuIcon(
+		game,
+		key,
+		rows.map((_, r) => {
+			const src = rows[(((r - dr) % n) + n) % n];
+
+			return src
+				.split('')
+				.map((_, c) => src[(((c - dc) % n) + n) % n])
+				.join('');
+		})
+	);
+}
+
+/** «Скопировать иконку…» — та, что сейчас у вкладки или раздела `from` (своя или по умолчанию). */
+export function copyMenuIcon(game: AppGame, key: string, from: string): AppGame {
+	return from === key ? game : withMenuIcon(game, key, menuIconOf(game, from));
 }

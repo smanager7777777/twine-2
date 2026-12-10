@@ -182,3 +182,15 @@
 .signaly-app-icon-grid button.on {
 	background: #33ff66;
 }
+
+/* Терминал-05 (Т60-5 б): инструменты конструктора иконок. */
+.signaly-app-icon {
+	max-width: 190px;
+}
+
+.signaly-app-icon-tools {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 2px;
+	margin-bottom: calc(var(--grid-size) / 2);
+}

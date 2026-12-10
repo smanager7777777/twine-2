@@ -12,14 +12,11 @@ import {TextDecoder, TextEncoder} from 'util';
 import {AppGame, appBlockTag, appSettingsName, appSettingsTag, gameToStory, readSgpack, storyToGame, StoryPassage} from '../signaly-app';
 import {appProblems} from '../signaly-app-check';
 import {
-	dealSettingsCodes,
 	iconRowsOk,
 	menuIconDefaults,
 	menuIconOf,
 	menuIconSections,
 	menuIconTabs,
-	packCodes,
-	parseObject,
 	toggleMenuIcon,
 	withMenuIcon
 } from '../signaly-app-model';
@@ -55,7 +52,6 @@ const table = (people: ReturnType<typeof person>[], codes: string[] = []): CodeT
 	codes: codes.map(code => ({...newEntry(), code})),
 	texts: readCodes('').texts
 });
-const codesOf = (t: CodeTable) => t.people.map(p => parseObject(p.phone)?.settingsCode ?? null);
 
 describe('свои звуки: два новых события (Т58-7 а)', () => {
 	it('в списке событий — remind и read, как в SOUND_EVENTS приложения', () => {
@@ -73,47 +69,7 @@ describe('свои звуки: два новых события (Т58-7 а)', ()
 	});
 });
 
-describe('«Раздать 1111…8888 по порядку» (Т59-2 б)', () => {
-	it('по месту в списке персонажей; сотрудник без телефона не считается; свои коды не трогаются', () => {
-		const r = dealSettingsCodes(table([person('1', {login: '101'}), person('2'), person('3', {login: '103', settingsCode: '4321'}), person('4', {login: '104'})]));
-
-		expect(codesOf(r.table)).toEqual(['1111', null, '4321', '3333']);
-		expect(r.given).toEqual(['1', '4']);
-		expect(r.skipped).toEqual([]);
-	});
-
-	it('занятый код (код таблицы, вход, свой код другого, код пакета) и больше 8 персонажей — без кода', () => {
-		const many = Array.from({length: 10}, (_, i) => person(String(i + 1), {login: `90${i}`}));
-
-		many[4] = person('5', {login: '5555'}); // вход занимает 5555
-		many[6] = person('7', {login: '907', settingsCode: '2222'}); // свой код другого — 2222
-
-		const r = dealSettingsCodes(table(many, ['1111']), packCodes({masterCode: '33 33', chapters: [{code: '8888'}]}));
-
-		expect(codesOf(r.table)).toEqual([null, null, null, '4444', null, '6666', '2222', null, null, null]);
-		expect(r.skipped).toEqual(['1', '2', '3', '5', '8', '9', '10']);
-	});
-
-	it('по номеру сотрудника, а не по месту в списке: №8 перед №7 в списке — всё равно 7777 и 8888; имена — после чисел', () => {
-		const r = dealSettingsCodes(table([person('8', {login: '108'}), person('Кок', {login: '109'}), person('7', {login: '107'})]));
-
-		expect(codesOf(r.table)).toEqual(['2222', '3333', '1111']);
-	});
-
-	it('повтор раздачи ничего не меняет', () => {
-		const once = dealSettingsCodes(table([person('1', {login: '101'}), person('2', {login: '102'})])).table;
-		const twice = dealSettingsCodes(once);
-
-		expect(twice.given).toEqual([]);
-		expect(codesOf(twice.table)).toEqual(['1111', '2222']);
-	});
-
-	it('общие коды пакета: мастерский, настроек (по умолчанию 0000), главы, шпионаж, взлом', () => {
-		expect(packCodes({masterCode: 'ab 1', chapters: [{code: '5'}, {}], spy: {checkCode: '6', breakCode: '7'}, hack: {defendCode: '8'}})).toEqual(
-			['AB1', '0000', '5', '6', '7', '8']
-		);
-	});
-});
+// Терминал-05 (06, 791): «Раздать 1111…8888» снято — код настроек у всех 0000 (signaly-t05.test.ts).
 
 describe('коды настроек, «до главы N», «в Функциях» — в пакете и «Проверке»', () => {
 	it('туда и обратно: свой код персонажа, settingsCodeTo, funcTitle, иконки', () => {
@@ -133,27 +89,23 @@ describe('коды настроек, «до главы N», «в Функция�
 		expect(built.menuIcons).toEqual(game.menuIcons);
 	});
 
-	it('свой код настроек, совпавший с любым кодом пакета, — ошибка «Проверки»', () => {
-		const lines = (g: AppGame) => appProblems(g).filter(p => p.level === 'error').map(p => p.text);
+	// Терминал-05 (06, 791): свои коды настроек не действуют — не ошибка повтора, а предупреждение (как SG.problems build-118).
+	it('свой код настроек и «до главы N» — предупреждение «Проверки», не ошибка', () => {
+		const lines = (g: AppGame, level: string) => appProblems(g).filter(p => p.level === level).map(p => p.text);
 		const base: AppGame = {masterCode: '12345678', chapters: [{name: 'Глава 1'}], accounts: [{id: 'a1', name: 'А', login: '111'}, {id: 'a2', name: 'Б', login: '222'}], codes: [{code: '7777'}]};
+		const old = {...base, accounts: [{...base.accounts[0], settingsCode: '7777'}, base.accounts[1]]};
 
-		expect(lines({...base, accounts: [{...base.accounts[0], settingsCode: '1111'}, {...base.accounts[1], settingsCode: '2222'}]})).toEqual([]);
-		expect(lines({...base, accounts: [{...base.accounts[0], settingsCode: '7777'}, base.accounts[1]]})).toEqual(
-			expect.arrayContaining([expect.stringContaining('Код «7777» повторяется')])
-		);
-		expect(lines({...base, accounts: [{...base.accounts[0], settingsCode: '0000'}, base.accounts[1]]})).toEqual(
-			expect.arrayContaining([expect.stringContaining('код настроек игрока и код настроек «А»')])
-		);
+		expect(lines(old, 'error')).toEqual([]);
+		expect(lines(old, 'warn')).toEqual(expect.arrayContaining([expect.stringContaining('больше не действуют')]));
+		expect(lines({...base, settingsCodeTo: 2}, 'warn')).toEqual(expect.arrayContaining([expect.stringContaining('больше не действуют')]));
+		expect(lines(base, 'warn').filter(t => t.includes('больше не действуют'))).toEqual([]);
 	});
 
-	it('QR: общий код «до главы N» и свои коды персонажей — в группе мастера', () => {
+	it('QR: один код настроек; свои коды персонажей и «до главы N» — нет', () => {
 		const t = table([person('1', {name: 'А', login: '111', settingsCode: '1111'}), person('2', {name: 'Б', login: '222'})]);
 		const rows = qrList({settingsCode: '0000', settingsCodeTo: 1}, t).filter(r => r.group === 'master');
 
-		expect(rows.map(r => [r.code, r.label])).toEqual([
-			['0000', 'код настроек (общий, до главы 1)'],
-			['1111', 'код настроек №1 А']
-		]);
+		expect(rows.map(r => [r.code, r.label])).toEqual([['0000', 'код настроек']]);
 	});
 });
 

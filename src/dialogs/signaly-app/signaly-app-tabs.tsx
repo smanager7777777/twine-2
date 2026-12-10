@@ -12,10 +12,12 @@ import {
 	defaultTexts,
 	defaultTheme,
 	defaultVoice,
+	dropOldSettingsCodes,
 	glitchEffects,
 	newChapter,
 	newItem,
 	normCode,
+	oldSettingsCodes,
 	parseObject,
 	phoneScreens,
 	phoneSensors,
@@ -30,8 +32,7 @@ import {CheckField, ChoiceField, TextField} from '../signaly-appearance/signaly-
 import {withVoiceMode, voiceModeOf} from '../signaly-codes/signaly-phone-person-form';
 import {Story} from '../../store/stories';
 import {AppMediaPick} from './signaly-app-media-pick';
-import {SoundSetFields} from './signaly-app-sounds';
-import {MenuIconFields} from './signaly-app-icons';
+import {SoundCheckFields, SoundSetFields} from './signaly-app-sounds';
 import {HackSettings, SpySettings} from './signaly-app-spyhack';
 import {
 	accountLabel,
@@ -54,8 +55,9 @@ import {
 // Сессия 34: «Блоки» (Т3-11 А), «QR» и «SSTV» (Т3-8 А) — signaly-app-blocks.tsx, signaly-app-media-tabs.tsx.
 // Сессия 36 (Т4-6 Б): «Шапка и меню» — signaly-app-header.tsx.
 // Терминал-02 (К2): «Сюжетные файлы» — signaly-app-story-tab.tsx.
-export type AppTab = 'pack' | 'general' | 'header' | 'chapters' | 'blocks' | 'story' | 'apps' | 'events' | 'voice' | 'qr' | 'sstv';
-export const appTabs: AppTab[] = ['pack', 'general', 'header', 'chapters', 'blocks', 'story', 'apps', 'events', 'voice', 'qr', 'sstv'];
+// Терминал-05 (Т60-4 б): своя вкладка «Меню» — иконки 9×9 (позже — вид меню и разделов).
+export type AppTab = 'pack' | 'general' | 'menu' | 'header' | 'chapters' | 'blocks' | 'story' | 'apps' | 'events' | 'voice' | 'qr' | 'sstv';
+export const appTabs: AppTab[] = ['pack', 'general', 'menu', 'header', 'chapters', 'blocks', 'story', 'apps', 'events', 'voice', 'qr', 'sstv'];
 // Терминал-03 (остаток К0-б): «Шпионаж» и «Взлом» — общие настройки, без списка (как в редакторе приложения).
 export type EventsSub = 'notices' | 'alarms' | 'glitches' | 'rules' | 'votes' | 'spy' | 'hack';
 export const eventsSubs: EventsSub[] = ['notices', 'alarms', 'glitches', 'rules', 'votes', 'spy', 'hack'];
@@ -86,17 +88,22 @@ function usedCodes(game: AppGame, table: CodeTable) {
 		normCode(game.spy?.breakCode),
 		normCode(game.hack?.defendCode),
 		...table.codes.map(c => normCode(c.code)),
-		...table.people.map(p => normCode(parseObject(p.phone)?.login)),
-		// Терминал-04: свои коды настроек персонажей.
-		...table.people.map(p => normCode(parseObject(p.phone)?.settingsCode))
+		...table.people.map(p => normCode(parseObject(p.phone)?.login))
 	]);
 }
 
 /* ----- Общее ----- */
 
-export const GeneralTab: React.FC<TabProps & {story?: Story}> = ({game, setGame, story, table}) => {
+export const GeneralTab: React.FC<TabProps & {story?: Story}> = ({game, setGame, setTable, story, table}) => {
 	const l = usePhoneL();
-	const set = (patch: AppGame) => setGame({...game, ...patch});
+	const set = (patch: AppGame) => {
+		const next: AppGame = {...game, ...patch};
+
+		// undefined — поле убрать.
+		Object.keys(patch).forEach(k => patch[k] === undefined && delete next[k]);
+		setGame(next);
+	};
+	const oldCodes = oldSettingsCodes(game, table);
 	const sub = (key: string, defaults: AppGame) => ({...defaults, ...(game[key] ?? {})});
 	const setSub = (key: string, patch: AppGame) => set({[key]: {...(game[key] ?? {}), ...patch}});
 	const chat = sub('chat', defaultChat);
@@ -124,16 +131,39 @@ export const GeneralTab: React.FC<TabProps & {story?: Story}> = ({game, setGame,
 			<CheckField label={l('general.soundsOn')} onChange={sounds => set({sounds})} value={game.sounds !== false} />
 			{/* Терминал-02 (К0-б, Т46-1): свои звуки и порог «в руках». */}
 			<SoundSetFields game={game} set={set} story={story} />
+			{/* Терминал-05 (Т61-3 в): у своих звуков — «громко, из динамика» (signaly-app-sounds.tsx). Голос проверки звука — 9 записей. */}
+			<SoundCheckFields game={game} set={set} story={story} />
 			<TextField hint={l('general.settingsCodeHint')} label={l('general.settingsCode')} onChange={settingsCode => set({settingsCode})} value={String(game.settingsCode ?? '0000')} />
-			{/* Терминал-04 (Т59-1 а; П-123 приложения): общий код — до главы N включительно (0 — всегда). */}
-			<NumField
-				hint={l('general.settingsCodeToHint')}
-				label={l('general.settingsCodeTo')}
-				max={Math.max(1, list(game, 'chapters').length)}
-				onChange={v => set({settingsCodeTo: Math.round(v) || undefined})}
-				value={Number(game.settingsCodeTo) || 0}
-			/>
-			<MenuIconFields game={game} setGame={setGame} />
+			{/* Терминал-05 (06, 791; twine2/20): свои коды настроек и «до главы N» не действуют — формы сняты, остатки в пакете — убрать. */}
+			{(oldCodes.to > 0 || oldCodes.people.length > 0) && (
+				<div className="signaly-notice signaly-app-old-codes">
+					{l('general.oldCodes', {
+						what: [
+							oldCodes.to > 0 ? l('general.oldCodesTo', {n: oldCodes.to}) : '',
+							oldCodes.people.length ? l('general.oldCodesPeople', {nums: oldCodes.people.map(id => `№${id}`).join(', ')}) : ''
+						]
+							.filter(Boolean)
+							.join('; ')
+					})}{' '}
+					<button
+						className="signaly-small-button"
+						onClick={() => {
+							const r = dropOldSettingsCodes(game, table);
+
+							setGame(r.game);
+							if (oldCodes.people.length) {
+								setTable(r.table);
+							}
+						}}
+						type="button"
+					>
+						{l('general.oldCodesDrop')}
+					</button>
+				</div>
+			)}
+			{/* Терминал-05 (06, 544; Т61-5 б): «Общие правила» — в настройках игрока и кнопкой «ПРАВИЛА» на экране ожидания. */}
+			<h3>{l('general.rules')}</h3>
+			<AreaInput hint={l('general.rulesHint')} label={l('general.rulesText')} onChange={rulesText => set({rulesText: rulesText || undefined})} rows={8} value={game.rulesText ?? ''} />
 			<h3>{l('general.chat')}</h3>
 			<TextField hint={l('general.masterHint')} label={l('general.master')} onChange={master => setSub('chat', {master})} value={String(chat.master)} />
 			<TextField label={l('general.masterProf')} onChange={masterProf => setSub('chat', {masterProf})} value={String(chat.masterProf)} />

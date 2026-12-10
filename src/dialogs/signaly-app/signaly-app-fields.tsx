@@ -429,8 +429,13 @@ export const WhenList: React.FC<{
 /* ----- действия телефона (кода или правила) ----- */
 
 /** Новое действие с теми же начальными значениями, что у редактора приложения. */
-export function newAction(type: string, self: boolean, refs: AppRefs): AppGame {
+export function newAction(type: string, self: boolean, refs: AppRefs, loud?: boolean): AppGame {
 	const a: AppGame = {type};
+
+	// Терминал-05 (Т61-3 в): в действиях провала мини-игры и перегрева программ сигнал — сразу «громко, из динамика».
+	if (type === 'beep' && loud) {
+		a.loud = true;
+	}
 
 	if (['open', 'notify', 'glitch', 'fix', 'module', 'app', 'color', 'torch', 'beep', 'unticker', 'game'].includes(type)) {
 		a.to = self ? 'self' : [];
@@ -813,6 +818,8 @@ const ActionBody: React.FC<{a: AppGame; hit?: boolean; self: boolean; set: (patc
 						options={['beep', 'ok', 'err'].map(v => ({label: l(`act.beepSounds.${v}`), value: v}))}
 						value={String(a.sound ?? 'beep')}
 					/>
+					{/* Терминал-05 (Т61-3 в): на максимуме и из встроенного динамика, мимо наушника (06, 540 (2)). */}
+					<CheckField hint={l('act.loudHint')} label={l('act.loud')} onChange={loud => set({loud: loud || undefined})} value={!!a.loud} />
 					{to}
 				</>
 			);
@@ -849,9 +856,11 @@ export const AppActions: React.FC<{
 	co?: boolean;
 	/** Сессия 40: правило по личной переменной — есть «тому, у кого сработало». */
 	hit?: boolean;
+	/** Терминал-05 (Т61-3 в): провал мини-игры, перегрев программ — новый «Короткий сигнал» с «громко, из динамика». */
+	loud?: boolean;
 	onChange: (actions: AppGame[]) => void;
 	self: boolean;
-}> = ({actions, co, hit, onChange, self}) => {
+}> = ({actions, co, hit, loud, onChange, self}) => {
 	const {t} = useTranslation();
 	const l = usePhoneL();
 	const refs = React.useContext(AppRefsContext);
@@ -914,7 +923,7 @@ export const AppActions: React.FC<{
 				label={l('act.add')}
 				onChange={type => {
 					if (type) {
-						onChange([...list, newAction(type, self, refs)]);
+						onChange([...list, newAction(type, self, refs, loud)]);
 					}
 				}}
 				options={[{label: l('act.addPick'), value: ''}, ...actionTypes.map(type => ({label: l(`act.types.${type}`), value: type}))]}

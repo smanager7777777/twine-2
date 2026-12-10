@@ -172,7 +172,8 @@ export type NetOp = 'notify' | 'open' | 'glitch' | 'fix' | 'alarm' | 'alarmoff' 
 export const netOps: NetOp[] = ['notify', 'open', 'glitch', 'fix', 'alarm', 'alarmoff', 'chapter', 'countdown', 'countdownoff', 'module', 'event'];
 /** Команды, у которых есть «кому». */
 export const netPersonal: NetOp[] = ['notify', 'open', 'glitch', 'fix', 'module'];
-export const netModules = ['chat', 'anon', 'delay', 'photo', 'notes', 'voice'];
+// Терминал-05 (П40): «Голосовой ввод» — тоже открывается событием терминала.
+export const netModules = ['chat', 'anon', 'delay', 'photo', 'notes', 'dictate', 'voice'];
 export const netModuleStates = ['on', 'broken', 'denied', 'hidden'];
 
 export interface NetAction {

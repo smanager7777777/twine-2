@@ -113,6 +113,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 #menu .mi svg{display:block;width:24px;height:24px;fill:currentColor;shape-rendering:crispEdges}
 #menu.classic .mi,#menu:not(.classic) .ml{display:none}
 #menu.classic button{padding:16px 4px}
+#menu.classic button.on{background:var(--accent);color:#000;border-top-color:var(--accent)}   /* П40 (Т59-5 б): и в «классике» — заливка */
 #menu button[data-n]:not([data-n=""])::after{content:attr(data-n);position:absolute;top:3px;right:4px;font-size:10px;background:var(--accent);color:var(--bg);padding:0 4px}
 #tabs{display:flex;border-bottom:1px solid var(--dim);background:var(--panel)}
 /* П39 (К3-б; П-120, П-121): экран-меню разделов вкладки и строка пути над разделом */
@@ -451,6 +452,25 @@ body.alarm-on{--bg:#140202;--panel:#260404;--text:#ff3b30;--dim:#9a1d17;--accent
 /* ---------- первый вход (П-55) ---------- */
 #first{z-index:30}
 #first-body{flex:1;overflow-y:auto;padding:16px;max-width:520px;width:100%;margin:0 auto}
+/* П40 (06, 541 (2)): экран ожидания — серые помехи и одна кнопка «Начать» посередине */
+#wait{z-index:31;align-items:center;justify-content:center;background:#000}
+#wait-noise{position:absolute;top:0;left:0;width:100%;height:100%;image-rendering:pixelated}
+#wait-go{position:relative;width:auto;min-width:160px;padding:14px 26px;background:#000;border-color:#bbb;color:#ddd;letter-spacing:.2em}
+/* П40 (06, 179, 248): голосовой ввод — кнопка горит, пока нажата; свёрнутое «голос» */
+#chatview-dict.on,.dict-note.on{background:var(--accent);border-color:var(--accent);color:#000}
+.dict-note{margin-top:8px;touch-action:none;user-select:none;-webkit-user-select:none}
+#chatview-dict{touch-action:none;user-select:none;-webkit-user-select:none}
+.msg .mt.vfold{color:var(--dim);letter-spacing:.15em;cursor:pointer}
+.rules-text{white-space:pre-wrap;text-align:left;line-height:1.45}
+/* П40 (06, 540): наушник и проверка звука */
+.ears{display:flex;gap:6px;margin-top:10px}
+.ears .btn{flex:1 1 0;min-width:0;margin:0;padding:12px 4px}
+.ears .btn.on{background:var(--accent);border-color:var(--accent);color:#000}
+.sc-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
+.sc-pad .btn{margin:0;padding:14px 0;font-size:18px}
+.sc-meter{display:flex;gap:3px;margin:12px 0 4px}
+.sc-meter i{flex:1;height:14px;border:1px solid var(--dim)}
+.sc-meter i.on{background:var(--accent);border-color:var(--accent)}
 /* П39 (К3-б2): окно настроек — по образцу первого входа: название — описание — выбор */
 #setwin{z-index:25}
 #setwin-body{flex:1;overflow-y:auto;padding:16px;max-width:520px;width:100%;margin:0 auto}
@@ -749,6 +769,15 @@ button.co-o{cursor:pointer}
 /* П32 (06, 171, 172, 185, 198, 552): сюжетный файл — точка «новое», запись, «Прочтено» под таймером, вспышка, отложенные уведомления */
 .item.story .dot{flex:none;width:11px;height:11px;border-radius:50%;background:var(--dot,var(--accent));box-shadow:0 0 6px 2px var(--dot,var(--accent));-webkit-animation:newdot 1.4s ease-in-out infinite;animation:newdot 1.4s ease-in-out infinite}
 .story-audio{margin:0 0 14px}
+/* П40 (Т47-36): кнопка записи на всю ширину → шкала; справа ▶ видео */
+.srec{display:flex;align-items:stretch;gap:6px}
+.srec .srec-btn{flex:1;margin:0}
+.srec-bar{flex:1;position:relative;min-height:44px;border:1px solid var(--text);background:repeating-linear-gradient(90deg,var(--dim-50) 0 2px,transparent 2px 5px);touch-action:none;cursor:pointer}
+.srec-bar[hidden],.srec .srec-btn[hidden],.srec-vid[hidden]{display:none}
+.srec-fill{position:absolute;left:0;top:0;bottom:0;width:0;background:repeating-linear-gradient(90deg,var(--text) 0 2px,transparent 2px 5px)}
+.srec-time{position:absolute;right:6px;top:50%;transform:translateY(-50%);font-size:12px;background:var(--bg);padding:0 4px}
+.srec-vid{flex:none;width:44px;border:1px solid var(--text);font-size:14px}
+.srec-video{display:block;width:100%;margin-bottom:8px}
 .story-read{margin:22px 0 8px;text-align:center}
 .story-read-btn{width:100%}
 .story-read-btn:disabled{opacity:.45}
@@ -891,10 +920,11 @@ button.co-o{cursor:pointer}
   <section id="chatview" class="overlay">
     <header class="view-bar"><button class="back" id="chatview-back">‹ НАЗАД</button><span id="chatview-title"></span></header>
     <div id="chatview-list"></div>
-    <div class="chat-send" id="chatview-send"><button id="chatview-cam" class="opt" hidden title="снимок">▣</button><textarea id="chatview-input" rows="1" placeholder="СООБЩЕНИЕ" autocomplete="off" inputmode="none"></textarea><button id="chatview-anon" class="opt" hidden title="анонимно">?</button><button id="chatview-delay" class="opt" hidden title="отправить через…">⏱</button><button id="chatview-go">▶</button></div>
+    <div class="chat-send" id="chatview-send"><button id="chatview-cam" class="opt" hidden title="снимок">▣</button><textarea id="chatview-input" rows="1" placeholder="СООБЩЕНИЕ" autocomplete="off" inputmode="none"></textarea><button id="chatview-anon" class="opt" hidden title="анонимно">?</button><button id="chatview-delay" class="opt" hidden title="отправить через…">⏱</button><button id="chatview-dict" class="opt" hidden title="держать и говорить">🎤</button><button id="chatview-go">▶</button></div>
   </section>
 
   <section id="first" class="overlay"><article id="first-body"></article></section>
+  <section id="wait" class="overlay"><canvas id="wait-noise" width="72" height="128"></canvas><button id="wait-go" class="btn">НАЧАТЬ</button></section>
   <section id="setwin" class="overlay"><article id="setwin-body"></article></section>
 
   <section id="camlay" class="overlay">
@@ -11203,14 +11233,18 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     g.masterComment = g.masterComment || '';
     g.settingsComment = g.settingsComment || '';
     g.settingsCode = typeof g.settingsCode === 'string' ? g.settingsCode : '0000';
-    // П39 (К3-б; 06, 243, 617): общий код настроек (0000) — только в прологе; в главах — свой у каждого (a.settingsCode).
-    // settingsCodeTo — до какой главы включительно действует общий код (0 — всегда, как в старых пакетах).
+    // П39 (06, 243, 617): settingsCodeTo и a.settingsCode — «общий код до главы N» и свои коды; с П40 (06, 791) не действуют
+    // (код настроек один у всех, во всех главах), поля сохраняются, чтобы пакет открывался как был; «Проверка» подсказывает.
     g.settingsCodeTo = Math.max(0, Math.floor(+g.settingsCodeTo || 0));
     g.sounds = g.sounds !== false;
     g.palette = Array.isArray(g.palette) && g.palette.length ? g.palette : clone(DEFAULT_PALETTE);
     g.palette.forEach(function (p, i) { p.id = p.id || uid('k'); p.name = p.name || 'Цвет ' + (i + 1); p.color = hexOk(p.color) || '#33ff66'; });
     g.keyboard = g.keyboard === 'sys' ? 'sys' : 'own';   // own — своя (игрок может выбрать системную), sys — только системная
     g.firstRun = g.firstRun !== false;
+    // П40 (06, 540, 544): голос проверки звука — файлы «Медиа» для чисел 1…9 (пусто — синтез речи телефона или сигналы);
+    // «Общие правила» игры (настройки → «Правила»; у персонажа — a.rulesText, «Личные правила»); game.rules — правила событий, не путать
+    g.soundCheck = Array.isArray(g.soundCheck) ? g.soundCheck.slice(0, 9).map(function (f) { return String(f || ''); }) : [];
+    g.rulesText = String(g.rulesText || '');
     g.photo = Object.assign({ tint: '#33ff66', pixel: 3, grain: true, scan: true, stamp: true, stampText: 'КАМЕРА 01', mono: true }, g.photo || {});
     g.texts = Object.assign(clone(DEFAULT_TEXTS), g.texts || {});
     g.chat = Object.assign(clone(DEFAULT_CHAT), g.chat || {});
@@ -11261,6 +11295,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       // П39 (06, 243, 617): свой код входа в настройки (1111…8888 — задаёт автор; пусто — только общий код)
       a.settingsCode = String(a.settingsCode == null ? '' : a.settingsCode).trim();
       a.settingsComment = String(a.settingsComment || '');
+      a.rulesText = String(a.rulesText || '');   // П40 (06, 544): «Личные правила» — психопортрет персонажа, выжимка из файлов загруза
       // П25 (06, 146): шпионаж текстом — «код прослушки» этого персонажа (его добывают в игре) и подмена (кого слышно на самом деле: id / 'random')
       a.spyCode = String(a.spyCode == null ? '' : a.spyCode).trim();
       a.spyFake = String(a.spyFake || '');
@@ -12247,9 +12282,8 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     }
     if (!app) {
       if (game.masterCode && norm(game.masterCode) === c) return { kind: 'master' };
+      // П40 (06, 791): код настроек один у всех (0000), в прологе и всех главах; свои коды и settingsCodeTo (П39) не действуют
       if (game.settingsCode && norm(game.settingsCode) === c && state.account && settingsCodeOn(game, state)) return { kind: 'settings' };
-      var sme = state.account ? byId(game.accounts, state.account) : null;   // П39: свой код настроек
-      if (sme && sme.settingsCode && norm(sme.settingsCode) === c) return { kind: 'settings' };
     }
     if (!state.account) {
       for (var i = 0; i < game.accounts.length; i++) {
@@ -12297,8 +12331,8 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     return { kind: 'wrong' };
   }
 
-  /* П39 (06, 617): общий код настроек действует до главы settingsCodeTo включительно (0 — всегда). */
-  function settingsCodeOn(game, state) { return !game.settingsCodeTo || (state.chapter || 1) <= game.settingsCodeTo; }
+  /* П39 (06, 617) → П40 (06, 791): общий код настроек действует всегда; settingsCodeTo из пакета не читается. */
+  function settingsCodeOn() { return true; }
   /* П39 (06, 178, 243): «Функции» в настройках — доступные персонажу пароли и голосовые команды: коды с названием
      funcTitle, которые ему уже доступны (глава, «кому» или особый ответ, «когда»). [{title, code, voice}] */
   function funcsFor(game, state) {
@@ -12786,13 +12820,8 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       if (game.spy.breakCode) out.push({ key: 'yb', kind: 'spy', code: game.spy.breakCode, label: 'прервать прослушку', group: 'Шпионаж', obj: game.spy, codeKey: 'breakCode', comment: 'breakComment', where: null });
     }
     out[0].codeKey = 'masterCode';
-    out.splice(1, 0, { key: 's', kind: 'settings', code: game.settingsCode, label: 'настройки игрока' + (game.settingsCodeTo ? ' (общий, до главы ' + game.settingsCodeTo + ')' : ''), group: 'Мастер', obj: game,
+    out.splice(1, 0, { key: 's', kind: 'settings', code: game.settingsCode, label: 'настройки игрока', group: 'Мастер', obj: game,
       codeKey: 'settingsCode', comment: 'settingsComment', where: null });
-    // П39 (06, 243): свои коды настроек персонажей (заданные; вписывать — форма Twine)
-    game.accounts.forEach(function (a) {
-      if (a.settingsCode) out.push({ key: 'n' + a.id, kind: 'settings', code: a.settingsCode, label: 'настройки: ' + (a.name || '?'), group: 'Коды настроек', obj: a,
-        codeKey: 'settingsCode', comment: 'settingsComment', where: null });
-    });
     return out;
   }
 
@@ -12814,7 +12843,9 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     else if (norm(game.masterCode).length < 6) warn('Мастерский код короче 6 знаков: игроки могут подобрать его случайно');
     claim(game.masterCode, 'мастерский код');
     claim(game.settingsCode, 'код настроек игрока');
-    game.accounts.forEach(function (a) { claim(a.settingsCode, 'код настроек «' + (a.name || '?') + '»'); });   // П39
+    // П40 (06, 791): свои коды настроек и «до главы N» (П39) не действуют — подсказка, если остались в пакете
+    if (game.settingsCodeTo || game.accounts.some(function (a) { return norm(a.settingsCode); }))
+      warn('Свои коды настроек персонажей и «общий код до главы N» больше не действуют: код настроек один у всех, во всех главах («Код настроек игрока»).');
     game.chapters.forEach(function (c, i) {
       if (i > 0 && !norm(c.code)) warn('У главы «' + c.name + '» нет кода перехода');
       claim(c.code, 'переход в «' + c.name + '»');
@@ -13265,6 +13296,8 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     { id: 'notes', name: 'Заметки', tab: 'ЗАМЕТКИ', hint: 'вкладка «ЗАМЕТКИ»: свои записи игрока на телефоне' },
     { id: 'spy', name: 'Перехват (шпионаж)', tab: 'ПЕРЕХВАТ', hint: 'П25: вкладка программы шпиона — речь другого телефона приходит текстом; настройка — «Сеть и события» → «Шпионаж»' },
     { id: 'hack', name: 'Взлом (чтение экрана)', tab: 'ВЗЛОМ', hint: 'П25: вкладка программы взлома — ловля волны, экран жертвы размыт, читается полосой; настройка — «Сеть и события» → «Взлом»' },
+    // П40 (06, 179, 248): голосовой ввод — речь в текст, «нажми и говори»; это не голосовые сообщения
+    { id: 'dictate', name: 'Голосовой ввод', hint: 'кнопка 🎤 в «СВЯЗИ» и «ЗАМЕТКАХ»: нажал и держишь — говоришь, отпустил — надиктованное текстом сразу уходит в чат (с пометкой «голос») или в заметку; до отправки текст не виден. В браузере — проба: сказанное набирают' },
     { id: 'voice', name: 'Голос', hint: 'микрофон слушает ключевые фразы (у кодов) и цифры; режим — в карточке «Голос»; 🎙 в шапке' }
   ];
   var RETIRED = {};
@@ -17301,6 +17334,7 @@ var qrcode = function() {
     btn.addEventListener('click', function () {
       if (a.paused) {
         audios.forEach(function (o) { if (o !== a) o.pause(); });
+        if (P.audioOut) P.audioOut(a);   // П40: наушник и громкость
         a.play();
       } else a.pause();
     });
@@ -17900,7 +17934,7 @@ var qrcode = function() {
       buttons: [
         { label: 'Пульт мастера (сеть)', fn: function () { P.console(); } },
         { label: 'Сменить аккаунт', fn: function () { state.account = null; save(); helloNet(); route(); } },
-        a ? { label: 'Повторить первый вход (разрешения, цвет)', cls: 'dim', fn: function () { P.firstRun(true); } } : null,
+        a ? { label: 'Повторить первый вход (ожидание, разрешения, звук, цвет)', cls: 'dim', fn: function () { P.firstRun(true); } } : null,
         { label: 'Голос: проверка и замер', cls: 'dim', fn: function () { P.voiceDiag(); } },
         { label: 'Сбросить прогресс этого телефона', cls: 'warn', fn: function () {
           dialog({ title: 'СБРОСИТЬ ВСЁ?', warn: true, text: 'Аккаунт, глава и все открытые данные на этом телефоне будут стёрты.',
@@ -18229,6 +18263,9 @@ var qrcode = function() {
   }
   P.openProg = openProg;
   P.tempTab = function () { return tempTab; };
+  /* П40 (Т59-7 б): пока идёт сеанс программы, временная вкладка остаётся; кончился — пропадает (если не открыта). */
+  function progBusy(t) { return t === 'spy' ? !!(P.spyBusy && P.spyBusy()) : t === 'hack' ? !!(P.hackBusy && P.hackBusy()) : false; }
+  setInterval(function () { if (tempTab && P.tabName !== tempTab && !progBusy(tempTab)) { tempTab = null; menuSync(); } }, 1500);
   function outTabs() {
     var o = state && Array.isArray(state.outTabs) ? state.outTabs : [];
     return o.filter(function (t, i) { return OUTABLE.indexOf(t) >= 0 && o.indexOf(t) === i; });
@@ -18312,7 +18349,7 @@ var qrcode = function() {
   }
   function showMenu(g) {
     if (P.secretTab) { P.secretTab = null; setTimeout(renderModules, 0); }
-    if (tempTab && g !== tempTab) tempTab = null;
+    if (tempTab && g !== tempTab && !progBusy(tempTab)) tempTab = null;
     curGroup = g;
     onMenu = true;
     zdnSub = '';
@@ -18418,7 +18455,7 @@ var qrcode = function() {
     document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === name); });
     TABS.forEach(function (t) { $('tab-' + t).classList.toggle('on', t === show); });
     P.tabName = name;
-    tempTab = SG.MENU_PROGS.indexOf(name) >= 0 ? name : null;   // П39: временная вкладка — пока открыта
+    tempTab = SG.MENU_PROGS.indexOf(name) >= 0 ? name : tempTab && progBusy(tempTab) ? tempTab : null;   // П39: временная вкладка — пока открыта (П40: или пока идёт сеанс)
     curGroup = groupOf(name);
     onMenu = false;
     menuSync();
@@ -18497,7 +18534,8 @@ var qrcode = function() {
     enter: enter, voiceCode: voiceCode, doActions: doActions, toMe: toMe, onMsg: onMsg, onState: onState, helloNet: helloNet, startNet: startNet, setChapter: setChapter,
     hasModule: hasModule, modState: modState, scanCb: function () { return scan.cb; }, makePad: makePad, scanOverlay: scanOverlay, startCam: startCam, stopCam: stopCam,
     mediaUrl: function (name) { return urls[name] || ''; },   // П20: картинка и mp3 события
-    renderItems: renderItems, openBlock: openBlock, itemButton: itemButton, audioPlayer: audioPlayer, fresh: fresh, master: master, sstvCode: null
+    renderItems: renderItems, openBlock: openBlock, itemButton: itemButton, audioPlayer: audioPlayer, fmtTime: fmtTime,
+    audioTrack: function (a) { audios.push(a); }, audioSolo: function (a) { audios.forEach(function (o) { if (o !== a) o.pause(); }); }, fresh: fresh, master: master, sstvCode: null
   });
   // для проверок
   // П24: стенд — загрузить пакет без окна выбора файла
@@ -18843,7 +18881,7 @@ var qrcode = function() {
     note.className = 'hint';
     note.textContent = miss.length ? 'Без разрешений «' + miss.map(function (p) { return p.name; }).join('», «') + '» дальше нельзя.' :
       PERMS.some(function (p) { return !p.need && res[p.id] === false; }) ? 'Желательные разрешения можно дать и позже, но в игре что-то может не сработать.' : 'Всё готово.';
-    go.addEventListener('click', kbdStep);
+    go.addEventListener('click', earStep);
     box.appendChild(note);
     box.appendChild(go);
   }
@@ -18855,6 +18893,41 @@ var qrcode = function() {
         drawPerms();
       });
   }
+  /* П40 (06, 540, 617): наушник — левый, правый или оба (выбор обязателен), затем проверка звука; потом — в настройках. */
+  function earStep() {
+    clearInterval(poll);
+    var box = $('first-body');
+    box.innerHTML = '<p class="tab-title">НАУШНИКИ</p><p class="hint">Подключите наушники. В каком ухе будет наушник? Объявления и уведомления ' +
+      'будут звучать только в нём. Потом можно поменять в настройках (код у мастера).</p>';
+    var row = document.createElement('div');
+    row.className = 'ears';
+    var go = document.createElement('button');
+    go.className = 'btn';
+    go.id = 'first-ear-go';
+    go.textContent = 'ДАЛЕЕ';
+    go.disabled = !P.mine().ear;
+    P.EARS.forEach(function (e) {
+      var b = document.createElement('button');
+      b.className = 'btn' + (P.mine().ear === e[0] ? ' on' : '');
+      b.dataset.ear = e[0];
+      b.textContent = e[1];
+      b.addEventListener('click', function () {
+        P.mine().ear = e[0]; P.save();
+        row.querySelectorAll('.btn').forEach(function (x) { x.classList.toggle('on', x === b); });
+        go.disabled = false;
+        P.sound('note');
+      });
+      row.appendChild(b);
+    });
+    box.appendChild(row);
+    var note = document.createElement('p');
+    note.className = 'hint';
+    note.textContent = 'Нажмите — прозвучит сигнал в выбранном наушнике.';
+    box.appendChild(note);
+    go.addEventListener('click', function () { P.soundCheckUI($('first-body'), function () { kbdStep(); }); });
+    box.appendChild(go);
+  }
+  P.EARS = [['l', 'ЛЕВЫЙ'], ['r', 'ПРАВЫЙ'], ['b', 'ОБА']];
   /* Клавиатура приложения или телефона (П-54) — выбор игрока; потом меняется кодом настроек. */
   function kbdStep() {
     clearInterval(poll);
@@ -18916,9 +18989,33 @@ var qrcode = function() {
     P.sound('ok');
     P.renderBar();
   }
-  P.firstRun = function (force) {
+  /* П40 (06, 541 (2)): экран ожидания — до «первого входа»: серые помехи и «НАЧАТЬ» (нажимают по слову Руководителя). */
+  var noiseT = 0;
+  function noise() {
+    var cv = $('wait-noise'), x = cv.getContext && cv.getContext('2d');
+    if (!x) return;
+    var im = x.createImageData(cv.width, cv.height), d = im.data;
+    for (var i = 0; i < d.length; i += 4) { var v = 40 + Math.random() * 110 | 0; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; }
+    x.putImageData(im, 0, 0);
+  }
+  function waitOn() {
+    $('wait').classList.add('on');
+    clearInterval(noiseT);
+    noise();
+    noiseT = setInterval(function () { if (!document.hidden) noise(); }, 70);
+  }
+  P.waitOn = function () { return $('wait').classList.contains('on'); };
+  $('wait-go').addEventListener('click', function () {
+    clearInterval(noiseT);
+    $('wait').classList.remove('on');
+    P.sound('key');
+    P.firstRun(true, true);
+  });
+  P.firstRun = function (force, started) {
     if (!force && !firstNeeded()) return;
+    if (P.waitOn()) return;
     if (force && P.acc()) delete P.mine().first;
+    if (!started) { waitOn(); return; }   // и «Повторить первый вход» мастера — сначала экран ожидания (541 (1)–(2))
     res = {};
     $('first').classList.add('on');
     drawPerms();
@@ -18927,7 +19024,8 @@ var qrcode = function() {
     poll = setInterval(refresh, 1500);   // вернулись из окна Android — обновить галочки
   };
   P.on('login', function () { P.firstRun(); });
-  P.on('route', function () { if (firstNeeded() && !$('first').classList.contains('on')) P.firstRun(); });
+  P.on('route', function () { if (!P.acc() && P.waitOn()) { clearInterval(noiseT); $('wait').classList.remove('on'); } });
+  P.on('route', function () { if (firstNeeded() && !$('first').classList.contains('on') && !P.waitOn()) P.firstRun(); });
 })();
 
 </script>
@@ -18947,7 +19045,148 @@ var qrcode = function() {
     if (actx.state === 'suspended') actx.resume();
     return actx;
   }
-  function beep(f1, f2, dur, type, vol, at) {
+  /* ---------- П40 (06, 540, 617): наушник и громкость ----------
+     Выбор наушника (левый / правый / оба) и громкость объявлений и уведомлений — с первого запуска (проверка звука в «Первом
+     входе», look.js), меняются в настройках (код настроек); ползунков нет. Сигналы, сообщения, записи, напоминания, перехват —
+     в выбранный наушник с этой громкостью (P.audioDest — узел для своего AudioContext, P.audioOut — для <audio>); громкие
+     (провал взлома, авария) — на максимуме, в APK — из динамика телефона (Java: SgNetService.loud, сирена). */
+  var LEVELS = [1, 0.7, 0.5, 0.35, 0.25, 0.17, 0.12, 0.08, 0.055, 0.04, 0.028, 0.02];
+  P.SOUND_LEVELS = LEVELS;
+  function myOut() { return P.state && P.game && P.acc() ? P.mine() : null; }
+  function earNow() { var m = myOut(); return m && (m.ear === 'l' || m.ear === 'r') ? m.ear : 'b'; }
+  function volNow() { var m = myOut(), v = m ? +m.vol : 0; return v > 0 && v <= 1 ? v : 1; }
+  P.earVol = function () { return { ear: earNow(), vol: volNow() }; };
+  var dests = [];
+  P.audioDest = function (c, vol) {
+    var o = dests.filter(function (x) { return x.ctx === c; })[0];
+    if (!o) {
+      o = { ctx: c, gain: c.createGain(), pan: c.createStereoPanner ? c.createStereoPanner() : null };
+      if (o.pan) { o.gain.connect(o.pan); o.pan.connect(c.destination); } else o.gain.connect(c.destination);
+      dests.push(o);
+    }
+    var e = earNow();
+    o.gain.gain.value = vol == null ? volNow() : vol;
+    if (o.pan) o.pan.pan.value = e === 'l' ? -1 : e === 'r' ? 1 : 0;
+    return o.gain;
+  };
+  /* <audio>: громкость — свойством; один наушник — через AudioContext (только когда он уже играет или идёт нажатие:
+     подключённый к спящему AudioContext элемент молчит). Вызывать перед каждым play(). */
+  P.audioOut = function (a, vol) {
+    var v = vol == null ? volNow() : vol;
+    try {
+      var c = a.sgCtx || (earNow() !== 'b' ? ac() : null);
+      if (c && !a.sgCtx && c.createMediaElementSource && (c.state === 'running' || (navigator.userActivation && navigator.userActivation.isActive))) {
+        c.createMediaElementSource(a).connect(P.audioDest(c, v));
+        a.sgCtx = c;
+      }
+      if (a.sgCtx) { P.audioDest(a.sgCtx, v); a.volume = 1; } else a.volume = v;
+    } catch (e) { a.volume = v; }
+    return a;
+  };
+  /* Проверка звука (06, 540 (1)): число звучит всё тише, игрок нажимает услышанное; не расслышал — громкость объявлений =
+     самый тихий уровень, который он расслышал. Число говорит голос из пакета (game.soundCheck — файлы 1…9), иначе синтез речи
+     телефона (русский голос), иначе — столько коротких сигналов, какое число (1…5). Шаг вниз — LEVELS. */
+  var WORDS = ['один', 'два', 'три', 'четыре', 'пять', 'шесть', 'семь', 'восемь', 'девять'];
+  function ruVoice() {
+    try { var vs = window.speechSynthesis ? speechSynthesis.getVoices() : []; return vs.filter(function (v) { return /^ru/i.test(v.lang); })[0] || null; } catch (e) { return null; }
+  }
+  function checkSource() {
+    var g = P.game || {}, files = Array.isArray(g.soundCheck) ? g.soundCheck : [];
+    var ds = [];
+    files.forEach(function (f, i) { if (i < 9 && f && P.mediaUrl && P.mediaUrl(f)) ds.push(i + 1); });
+    if (ds.length >= 3) return { kind: 'file', digits: ds };
+    if (ruVoice()) return { kind: 'tts', digits: [1, 2, 3, 4, 5, 6, 7, 8, 9] };
+    return { kind: 'beeps', digits: [1, 2, 3, 4, 5] };
+  }
+  var chk = null;
+  P.soundCheckNow = function () { return chk ? { digit: chk.digit, level: LEVELS[chk.i], i: chk.i, n: chk.n, kind: chk.src.kind, best: chk.best } : null; };
+  function sayDigit(d, lv) {
+    var c = ac();
+    if (chk.src.kind === 'file') {
+      try { var a = new Audio(P.mediaUrl(P.game.soundCheck[d - 1])); if (window.SG_STAND && window.SG_STAND.mute) a.muted = true; P.audioOut(a, lv); a.play().catch(function () {}); } catch (e) { /* без звука */ }
+    } else if (chk.src.kind === 'tts') {
+      try { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(WORDS[d - 1]); u.voice = ruVoice(); u.lang = 'ru-RU'; u.volume = lv; speechSynthesis.speak(u); } catch (e) { /* без звука */ }
+    } else if (c) {
+      for (var k = 0; k < d; k++) tone(c, 1000, 0.09, k * 0.28, lv);
+    }
+    P.lastSound = 'check' + d;
+  }
+  function tone(c, f, dur, at, lv) {
+    var t = c.currentTime + 0.05 + at, o = c.createOscillator(), g = c.createGain();
+    o.type = 'square'; o.frequency.setValueAtTime(f, t);
+    g.gain.setValueAtTime(0.06, t); g.gain.setValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(P.audioDest(c, lv));
+    o.start(t); o.stop(t + dur + 0.02);
+  }
+  P.soundCheckUI = function (box, onDone) {
+    chk = { src: checkSource(), i: 2, best: -1, digit: 0, n: 0 };
+    function btn(txt, cls, fn, attr) {
+      var b = document.createElement('button');
+      b.className = 'btn' + (cls ? ' ' + cls : '');
+      b.textContent = txt;
+      if (attr) b.setAttribute(attr[0], attr[1]);
+      b.addEventListener('click', fn);
+      return b;
+    }
+    function head(t, h) { box.innerHTML = '<p class="tab-title"></p><p class="hint"></p>'; box.querySelector('.tab-title').textContent = t; box.querySelector('.hint').textContent = h; }
+    function next() {
+      var ds = chk.src.digits, d;
+      do { d = ds[Math.floor(Math.random() * ds.length)]; } while (ds.length > 1 && d === chk.digit);
+      chk.digit = d;
+      chk.n++;
+      sayDigit(d, LEVELS[chk.i]);
+      draw();
+    }
+    function draw() {
+      head('ПРОВЕРКА ЗВУКА', chk.src.kind === 'beeps' ? 'Сколько прозвучало сигналов? Нажмите число. Сигналы будут всё тише; не слышно — «НЕ СЛЫШНО».' :
+        'Какое число прозвучало? Нажмите его. Голос будет всё тише; не слышно — «НЕ СЛЫШНО».');
+      var m = document.createElement('div');
+      m.className = 'sc-meter';
+      LEVELS.forEach(function (x, k) { var i = document.createElement('i'); if (k < LEVELS.length - chk.i) i.className = 'on'; m.appendChild(i); });   // слева направо — громче
+      box.appendChild(m);
+      var pad = document.createElement('div');
+      pad.className = 'sc-pad';
+      chk.src.digits.forEach(function (d) { pad.appendChild(btn(String(d), 'small', function () { answer(d === chk.digit); }, ['data-d', d])); });
+      box.appendChild(pad);
+      box.appendChild(btn('ПОВТОРИТЬ', 'dim', function () { sayDigit(chk.digit, LEVELS[chk.i]); }, ['id', 'sc-again']));
+      box.appendChild(btn('НЕ СЛЫШНО', '', function () { answer(false); }, ['id', 'sc-none']));
+    }
+    function answer(ok) {
+      if (ok) {
+        chk.best = chk.i;
+        if (chk.i >= LEVELS.length - 1) { result(); return; }
+        chk.i++;
+        setTimeout(next, 350);
+        draw();
+        return;
+      }
+      if (chk.best >= 0) { result(); return; }
+      if (chk.i === 0) { result(); return; }
+      chk.i--;
+      setTimeout(next, 350);
+      draw();
+    }
+    function result() {
+      var lv = chk.best >= 0 ? chk.best : 0;
+      var m = myOut();
+      if (m) { m.vol = LEVELS[lv]; m.volAt = Date.now(); P.save(); }
+      head('ГРОМКОСТЬ', chk.best >= 0 ? 'Самый тихий уровень, на котором вы слышите: ' + (LEVELS.length - lv) + ' из ' + LEVELS.length +
+        '. С этой громкостью в наушнике будут объявления и уведомления. Тревоги звучат из динамика телефона на полной громкости.' :
+        'Число не расслышано даже на полной громкости. Проверьте наушники и громкость телефона и повторите проверку.');
+      var mt = document.createElement('div');
+      mt.className = 'sc-meter';
+      LEVELS.forEach(function (x, k) { var i = document.createElement('i'); if (k < LEVELS.length - lv) i.className = 'on'; mt.appendChild(i); });
+      box.appendChild(mt);
+      box.appendChild(btn('ПРОВЕРИТЬ ЕЩЁ РАЗ', 'dim', function () { P.soundCheckUI(box, onDone); }, ['id', 'sc-redo']));
+      var go = btn('ГОТОВО', '', function () { var c = chk; chk = null; P.sound('ok'); onDone(c && c.best >= 0); }, ['id', 'sc-done']);
+      if (chk.best < 0) go.textContent = 'ДАЛЕЕ БЕЗ ПРОВЕРКИ';
+      box.appendChild(go);
+    }
+    head('ПРОВЕРКА ЗВУКА', 'Наденьте наушники и выставьте обычную громкость телефона. Прозвучит число — нажмите его. Звук будет всё тише, пока вы его слышите.');
+    box.appendChild(btn('НАЧАТЬ ПРОВЕРКУ', '', next, ['id', 'sc-start']));
+  };
+
+  function beep(f1, f2, dur, type, vol, at, loud) {
     var c = ac(); if (!c) return;
     var t = c.currentTime + (at || 0);
     var o = c.createOscillator(), g = c.createGain();
@@ -18956,20 +19195,27 @@ var qrcode = function() {
     if (f2) o.frequency.linearRampToValueAtTime(f2, t + dur);
     g.gain.setValueAtTime(vol || 0.05, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g); g.connect(c.destination);
+    o.connect(g); g.connect(loud ? c.destination : P.audioDest(c));
     o.start(t); o.stop(t + dur + 0.02);
   }
   P.sounds = function () { var g = P.game; return !!(g && g.sounds && !(P.state && P.state.mute)); };
-  var FALLBACK = { msg: 'note', scan: 'none', win: 'ok', lose: 'err', remind: 'note', read: 'ok' }, own = null;   // scan без своего — тихо (дальше и так звук ответа); П38: remind, read (Т49-6 б)
+  var FALLBACK = { msg: 'note', scan: 'none', win: 'ok', lose: 'err', remind: 'note', read: 'ok' }, own = null;
+  var LOUD = { loud: true };   // П40 (06, 540 (2)): громкий сигнал (провал взлома) — на максимуме, из динамика   // scan без своего — тихо (дальше и так звук ответа); П38: remind, read (Т49-6 б)
   P.sound = function (kind) {
     // П32 (06, 185): первое чтение сюжетного файла — прочие звуки вибрацией
     if (kind !== 'key' && P.storyQuiet && P.storyQuiet()) { if (navigator.vibrate) navigator.vibrate(60); return; }
     if (!P.sounds()) return;
+    if (LOUD[kind]) {
+      if (plugin && plugin.loud) { plugin.loud({ kind: kind }).catch(function () { beep(180, 140, 0.22, 'sawtooth', 0.12, 0, true); }); P.lastSound = kind; return; }
+      P.lastSound = kind;
+      try { beep(180, 140, 0.22, 'sawtooth', 0.12, 0, true); } catch (e) { /* без звука */ }
+      return;
+    }
     // П25 (06, 152): свой звук из пакета (по главе и персонажу)
     var f = kind !== 'key' && P.game && P.state ? SG.soundFor(P.game, kind, P.state.account, P.state.chapter) : '';
     var u = f && P.mediaUrl ? P.mediaUrl(f) : '';
     if (u) {
-      try { if (own) own.pause(); own = new Audio(u); if (window.SG_STAND && window.SG_STAND.mute) own.muted = true; own.play().catch(function () {}); P.lastSound = f; } catch (e) { /* без звука */ }
+      try { if (own) own.pause(); own = new Audio(u); if (window.SG_STAND && window.SG_STAND.mute) own.muted = true; P.audioOut(own); own.play().catch(function () {}); P.lastSound = f; } catch (e) { /* без звука */ }
       return;
     }
     P.lastSound = kind;
@@ -18984,8 +19230,8 @@ var qrcode = function() {
   };
 
   /* ---------- настройки игрока: код настроек (П39, К3-б2) ----------
-     Окно — по образцу «Первого входа» (Т44-2 в — П-115): название — краткое описание — выбор. Код — общий (0000, в прологе —
-     game.settingsCodeTo) или свой у каждого (1111…8888 — 06, 243, 617). Ниже — «Функции» (доступные персонажу пароли и
+     Окно — по образцу «Первого входа» (Т44-2 в — П-115): название — краткое описание — выбор. Код — один у всех (0000), во всех
+     главах (06, 791; свои коды и «до главы N» П39 не действуют). Ниже — «Функции» (доступные персонажу пароли и
      голосовые команды — коды с названием funcTitle, 06, 178) и «Программы»: ПЕРЕХВАТ и ВЗЛОМ открываются отсюда временной
      вкладкой (Т56-6 б; в ИНВ их нет), дальше — действия других модулей (P.settingsMore: «Проверка линии»). */
   function setRow(box, key, name, why, opts, cur, fn) {
@@ -19019,12 +19265,27 @@ var qrcode = function() {
     box.innerHTML = '<p class="tab-title">НАСТРОЙКИ</p>';
     setRow(box, 'mute', 'Звуки интерфейса', g.sounds ? 'Щелчки кнопок, сигналы окон и уведомлений.' : 'Отключены в пакете игры.',
       [['on', 'ВКЛ'], ['off', 'ВЫКЛ']], st.mute ? 'off' : 'on', function (v) { st.mute = v === 'off'; });
+    // П40 (06, 540 (4), 617 (3)): звук — наушник и проверка звука (ползунков нет)
+    if (P.acc()) {
+      setRow(box, 'ear', 'Наушник', 'Где звучат объявления и уведомления. Тревоги — из динамика телефона.',
+        P.EARS, earNow(), function (v) { P.mine().ear = v; });
+      var vr = document.createElement('div');
+      vr.className = 'perm set';
+      vr.setAttribute('data-set', 'vol');
+      var lvN = LEVELS.indexOf(volNow());
+      vr.innerHTML = '<span class="pt"><b>Громкость объявлений</b><small></small></span><span class="opts"><button class="btn small" id="set-check">ПРОВЕРКА ЗВУКА</button></span>';
+      vr.querySelector('small').textContent = myOut() && myOut().vol ? 'Уровень ' + (lvN >= 0 ? LEVELS.length - lvN : '?') + ' из ' + LEVELS.length + ' — по проверке звука.' : 'Проверка звука не пройдена: полная громкость.';
+      vr.querySelector('#set-check').addEventListener('click', function () { P.sound('key'); P.soundCheckUI(box, function () { P.settings(); }); });
+      box.appendChild(vr);
+    }
     if (g.keyboard !== 'sys') setRow(box, 'kbd', 'Клавиатура', 'Чем набирать текст в чатах и заметках; меняется для новых окон и полей.',   // П-54
       [['own', 'ПРИЛОЖЕНИЯ'], ['sys', 'ТЕЛЕФОНА']], st.kbd === 'sys' ? 'sys' : 'own', function (v) { st.kbd = v; });
     setRow(box, 'menu', 'Нижнее меню', 'Вкладки внизу экрана: пиксельные иконки или три буквы.',   // П37 (Т54-18 а)
       [['icons', 'ИКОНКИ'], ['classic', 'КЛАССИКА']], st.menuLook === 'classic' ? 'classic' : 'icons', function (v) { st.menuLook = v; });
     setRow(box, 'sec', 'Разделы вкладок', 'Экран разделов: иконки сеткой или строки, как папки.',   // Т57-2 б
       [['icons', 'ИКОНКИ'], ['classic', 'КЛАССИКА']], st.secLook === 'classic' ? 'classic' : 'icons', function (v) { st.secLook = v; });
+    if (P.acc() && P.modState('chat') !== 'hidden') setRow(box, 'vf', 'Голосовой ввод в чатах', 'Сообщения, набранные голосом: свёрнуты до слова «голос» (раскрыть — нажать) или видны целиком.',   // П40 (06, 179)
+      [['fold', 'СВОРАЧИВАТЬ'], ['show', 'ПОКАЗЫВАТЬ']], st.voiceShow ? 'show' : 'fold', function (v) { st.voiceShow = v === 'show'; });
     var outs = ['scan', 'apps', 'photo'].filter(function (t) { var b = document.querySelector('#tabs button[data-tab=' + t + ']'); return b && !b.hidden; });
     if (outs.length) {   // Т56-5 а
       var o = function () { return Array.isArray(st.outTabs) ? st.outTabs : []; };
@@ -19032,6 +19293,26 @@ var qrcode = function() {
         outs.map(function (t) { return [t, document.querySelector('#tabs button[data-tab=' + t + ']').textContent]; }),
         function (t) { return o().indexOf(t) >= 0; },
         function (t) { st.outTabs = o().indexOf(t) >= 0 ? o().filter(function (x) { return x !== t; }) : o().concat([t]); });
+    }
+    // П40 (06, 544): «Правила» — «Общие правила» (игры) и «Личные правила» (персонажа)
+    var me = P.acc(), rl = [['all', 'ОБЩИЕ ПРАВИЛА', String(g.rulesText || '')], ['me', 'ЛИЧНЫЕ ПРАВИЛА', me ? String(me.rulesText || '') : '']]
+      .filter(function (x) { return x[2].trim(); });
+    if (rl.length) {
+      setHead(box, 'ПРАВИЛА');
+      rl.forEach(function (x) {
+        var b = document.createElement('button');
+        b.className = 'btn';
+        b.setAttribute('data-rules', x[0]);
+        b.textContent = x[1];
+        b.addEventListener('click', function () {
+          P.sound('key');
+          var t = document.createElement('div');
+          t.className = 'rules-text';
+          t.textContent = x[2];
+          P.dialog({ title: x[1], html: t, buttons: [{ label: 'Закрыть', cls: 'dim' }] });
+        });
+        box.appendChild(b);
+      });
     }
     // «Функции» — пароли и голосовые команды, доступные персонажу
     setHead(box, 'ФУНКЦИИ');
@@ -19425,6 +19706,65 @@ var qrcode = function() {
     box.appendChild(p);
     P.dialog({ title: 'ПЕРЕДАТЬ: ' + (b.title || ''), html: box });
   };
+
+  /* ---------- П40 (06, 248, 179): голосовой ввод «нажми и говори» ----------
+     Кнопка 🎤 (функция «Голосовой ввод») в «СВЯЗИ» и «ЗАМЕТКАХ»: нажал — кнопка горит, говоришь; отпустил — надиктованное
+     текстом сразу уходит (fn): что надиктовано, до отправки не видно. В APK слушает служба (свободное распознавание Vosk,
+     плагин voiceDictate; текст — событие {t:'voice', dictation}); в браузере — проба: сказанное набирают. */
+  var dict = null;
+  function toast(t) {
+    var el = document.createElement('div');
+    el.className = 'toast';
+    el.textContent = t;
+    document.body.appendChild(el);
+    setTimeout(function () { el.remove(); }, 1800);
+  }
+  function heardNothing() { P.sound('err'); toast('НИЧЕГО НЕ РАССЛЫШАНО'); }
+  P.dictateOn = function () { return !!(dict && !dict.wait); };
+  P.dictateBtn = function (b, fn) {
+    function down(e) {
+      if (P.modState('dictate') !== 'on' || dict) return;
+      e.preventDefault();
+      dict = { fn: fn, b: b };
+      b.classList.add('on');
+      if (navigator.vibrate) navigator.vibrate(30);
+      if (plugin && plugin.voiceDictate) plugin.voiceDictate({ on: true }).catch(function () {});
+    }
+    function up() {
+      if (!dict || dict.b !== b || dict.wait) return;
+      b.classList.remove('on');
+      var d = dict;
+      if (plugin && plugin.voiceDictate) {
+        d.wait = setTimeout(function () { if (dict === d) { dict = null; heardNothing(); } }, 6000);
+        plugin.voiceDictate({ on: false }).catch(function () {});
+        return;
+      }
+      dict = null;
+      var form = document.createElement('div');
+      form.innerHTML = '<p class="dim">Распознавание есть только в приложении на телефоне. Здесь сказанное можно набрать.</p>' +
+        '<label class="field">Что сказано<input id="dict-say" type="text" autocomplete="off"></label>';
+      P.dialog({ title: 'ГОЛОСОВОЙ ВВОД (ПРОБА)', html: form, buttons: [
+        { label: 'Отправить', fn: function () { var v = form.querySelector('input').value.trim(); if (v) d.fn(v); else heardNothing(); } },
+        { label: 'Отмена', cls: 'dim' }] });
+    }
+    b.addEventListener('pointerdown', down);
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (k) { b.addEventListener(k, up); });
+    b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    b.addEventListener('click', function () {
+      var st = P.modState('dictate');
+      if (st === 'on') return;
+      P.sound('err');
+      P.dialog({ title: st === 'broken' ? P.game.texts.broken : P.game.texts.denied, warn: true });
+    });
+  };
+  Net.on('voice', function (o) {
+    if (o.dictation == null || !dict || !dict.wait) return;
+    clearTimeout(dict.wait);
+    var d = dict;
+    dict = null;
+    var t = String(o.dictation || '').trim();
+    if (t) d.fn(t); else heardNothing();
+  });
 })();
 
 </script>
@@ -19452,7 +19792,7 @@ var qrcode = function() {
   function play(name) {
     var u = urlOf(name);
     if (!u) return;
-    try { if (playing) playing.pause(); playing = new Audio(u); if (window.SG_STAND && window.SG_STAND.mute) playing.muted = true; playing.play().catch(function () {}); } catch (e) { /* без звука */ }
+    try { if (playing) playing.pause(); playing = new Audio(u); if (window.SG_STAND && window.SG_STAND.mute) playing.muted = true; if (P.audioOut) P.audioOut(playing); playing.play().catch(function () {}); } catch (e) { /* без звука */ }
   }
 
   /* Содержимое события как блок: текст, картинка, звук (для окна и архива). */
@@ -19638,7 +19978,7 @@ var qrcode = function() {
       var w = ident(o);
       m.chat.push({ id: o.id, seq: o.seq || 0, at: o.at ? o.at - Net.offset : Date.now(), ch: chanOf(o), own: own(o),
         from: { acc: w.acc || null, name: w.anon ? '' : w.name || '', anon: !!w.anon, role: (o.from || {}).role },
-        text: o.kind === 'notify' ? [b.title, b.text].filter(Boolean).join('\n') : b.text || '', photo: b.photo || '', color: SG.hexOk(b.color), wait: !!o.wait, later: o.later || 0,
+        text: o.kind === 'notify' ? [b.title, b.text].filter(Boolean).join('\n') : b.text || '', photo: b.photo || '', voice: !!b.voice, color: SG.hexOk(b.color), wait: !!o.wait, later: o.later || 0,
         enc: o.kind === 'chat' && !b.sys && decodeSec() > 0 });   // глава с «расшифровкой» (П-56)
       if (m.chat.length > 400) m.chat.splice(0, m.chat.length - 400);
     }
@@ -19752,7 +20092,17 @@ var qrcode = function() {
     dl.classList.toggle('on', !!opt.delay);
     dl.classList.toggle('broken', sd !== 'on');
     dl.textContent = opt.delay ? '⏱' + opt.delay : '⏱';
+    var dc = $('chatview-dict'), sv = P.modState('dictate');   // П40 (06, 248)
+    dc.hidden = sv === 'hidden' || open === 'sys' || open === 'anon';
+    dc.classList.toggle('broken', sv !== 'on');
   }
+  if (P.dictateBtn) P.dictateBtn($('chatview-dict'), function (t) {
+    if (!open || open === 'sys' || open === 'anon') return;
+    if (opt.anon && P.modState('anon') !== 'on') opt.anon = false;
+    if (opt.delay && P.modState('delay') !== 'on') opt.delay = 0;
+    var o = { anon: opt.anon, delay: opt.delay, voice: true };
+    if (sendChat(open, t, '', o)) { opt = { anon: false, delay: 0 }; optBar(); }
+  });
   function modDenied(id) {
     var st = P.modState(id);
     if (st === 'on') return false;
@@ -19829,6 +20179,13 @@ var qrcode = function() {
       var real = SG.jam(x.text, jam, x.seq || x.at);
       d.querySelector('.mt').textContent = real;
       if (x.enc && !x.dec && real) decoding(x, d.querySelector('.mt'), real);
+      // П40 (06, 179): фильтр «голос» — набранное голосом свёрнуто до слова «голос», раскрывается нажатием (в настройках — выключить)
+      if (x.voice && !P.state.voiceShow && !opened[x.id || x.at]) {
+        var mt = d.querySelector('.mt');
+        mt.textContent = 'голос ›';
+        mt.classList.add('vfold');
+        mt.addEventListener('click', function () { opened[x.id || x.at] = 1; mt.classList.remove('vfold'); mt.textContent = real; });
+      } else if (x.voice) d.classList.add('voiced');
       // цвет в чужих чатах (П-51): закреплённый у отправителя; Руководитель и анонимные — цветом из «Связи»; иначе — цвет читающего
       var col = !mineX && msgColor(x);
       if (col) {
@@ -19850,6 +20207,7 @@ var qrcode = function() {
     m.chatSeen[open] = Date.now();
     P.saveSoon();
   }
+  var opened = {};
   function msgColor(x) {
     var c = C();
     if (x.from.anon) return SG.paletteColor(P.game, c.anonColor) || '';
@@ -19899,6 +20257,7 @@ var qrcode = function() {
     var body = { text: text || '' };
     if (photo) body.photo = photo;
     if (o.anon) body.anon = true;
+    if (o.voice) body.voice = true;   // П40 (06, 179, 248): набрано голосом — у читающих сворачивается до «голос»
     var col = P.sendHex();
     if (col && !o.anon) body.color = col;   // анонимное — без цвета: по нему узнали бы отправителя
     var a = P.acc();
@@ -20179,6 +20538,18 @@ var qrcode = function() {
     ta.addEventListener('input', function () { n.text = ta.value; n.at = Date.now(); P.saveSoon(); });
     var wrap = document.createElement('div');
     wrap.appendChild(ta);
+    // П40 (06, 248 [вывод]): голосовой ввод и в заметках — отпустил кнопку, надиктованное дописывается в конец
+    var sv = P.modState('dictate');
+    if (sv !== 'hidden' && P.dictateBtn) {
+      var db = document.createElement('button');
+      db.className = 'btn dim dict-note' + (sv !== 'on' ? ' broken' : '');
+      db.textContent = '🎤 ДЕРЖАТЬ И ГОВОРИТЬ';
+      P.dictateBtn(db, function (t) {
+        ta.value = ta.value + (ta.value && !/\s$/.test(ta.value) ? '\n' : '') + t;
+        n.text = ta.value; n.at = Date.now(); P.save();
+      });
+      wrap.appendChild(db);
+    }
     P.attachKbd(ta, ta, { auto: true, open: true, newline: true });
     P.dialog({ title: 'ЗАМЕТКА', html: wrap, buttons: [
       { label: 'Готово', fn: renderNotes },
@@ -20995,6 +21366,7 @@ var qrcode = function() {
     // П25 (06, 147): мини-игра «два выбора голосом» — два варианта этапа в грамматике; цифры на время игры не нужны
     if (P.mgActive && P.mgActive()) { c.phrases = P.mgPhrases().concat(c.phrases); c.digits = false; c.preload = true; }
     else if (P.game && P.game.games && P.game.games.length) c.preload = true;
+    if (P.modState('dictate') === 'on') c.preload = true;   // П40: голосовой ввод — модель загружена заранее
     return c;
   }
   function realMode() {
@@ -21017,7 +21389,7 @@ var qrcode = function() {
     mode = modeNow();
     if (mode !== 'button') on = false;
     if (plugin) {
-      var c = realMode() === 'off' ? { phrases: [], digits: false, spyable: !!(P.game && SG.spyInGame(P.game)), preload: !!(P.game && P.game.games && P.game.games.length) } : cfg();   // П25: «Перехват» — микрофон и без голоса
+      var c = realMode() === 'off' ? { phrases: [], digits: false, spyable: !!(P.game && SG.spyInGame(P.game)), preload: !!(P.game && P.game.games && P.game.games.length) || P.modState('dictate') === 'on' } : cfg();   // П25: «Перехват» — микрофон и без голоса
       var key = JSON.stringify([realMode(), c, P.game ? P.game.voice.sens : 1]);
       if (key !== sent) {
         sent = key;
@@ -21144,6 +21516,7 @@ var qrcode = function() {
 
   Net.on('voice', function (o) {
     if (o.t === 'voice-status') { st = o; paint(); return; }
+    if (o.dictation != null) return;   // П40: голосовой ввод — feat.js (P.dictateBtn)
     var s = P.state;
     if (!P.game || !s || !P.acc()) return;
     if (o.at && o.at <= (s.voiceAt || 0)) return;     // уже обработано (страница перезагрузилась, журнал службы тот же)
@@ -21913,7 +22286,7 @@ var qrcode = function() {
         try {
           var b = this.ctx.createBuffer(1, f.length, 8000);
           b.getChannelData(0).set(f);
-          var s = this.ctx.createBufferSource(); s.buffer = b; s.connect(this.ctx.destination);
+          var s = this.ctx.createBufferSource(); s.buffer = b; s.connect(P.audioDest ? P.audioDest(this.ctx) : this.ctx.destination);   // П40: наушник и громкость
           var t = Math.max(this.next, this.ctx.currentTime + 0.05);
           s.start(t); this.next = t + b.duration;
         } catch (e) { /* нет звука на этом устройстве */ }
@@ -22037,6 +22410,7 @@ var qrcode = function() {
   P.spyCamSwitch = camSwitch;
   P.spySndStat = function () { return { got: au.got, played: au.played, level: au.level, queued: au.q.length, sent: P.spaSent || 0 }; };
   P.spySessions = mySessions;
+  P.spyBusy = function () { return !!sess; };   // П40 (Т59-7 б): идёт свой сеанс — вкладка ПЕРЕХВАТ остаётся
 
   /* Буквы → 0 и 1 (06, 141, 146): общий исполнитель для шпионажа, взлома и сбоя «0/1».
      P.bitsSet(источник, доля везде, доля только в чатах[, мигание]) — берётся наибольшая; раз в секунду (и сразу) — по тексту экрана.
@@ -23531,7 +23905,7 @@ var qrcode = function() {
     var C = window.AudioContext || window.webkitAudioContext;
     if (!C) return null;
     var ctx = new C(), out = ctx.createGain(), nG = ctx.createGain(), pG = ctx.createGain(), osc = ctx.createOscillator();
-    out.gain.value = 0.8; out.connect(ctx.destination);
+    out.gain.value = 0.8; out.connect(P.audioDest ? P.audioDest(ctx) : ctx.destination);   // П40: наушник и громкость
     if (!noiseBuf) { noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); var d = noiseBuf.getChannelData(0); for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
     var ns = ctx.createBufferSource(); ns.buffer = noiseBuf; ns.loop = true; ns.connect(nG); nG.connect(out); nG.gain.value = 0.15;
     osc.type = 'square'; osc.frequency.value = 880; osc.connect(pG); pG.connect(out); pG.gain.value = 0;
@@ -23623,7 +23997,8 @@ var qrcode = function() {
   function loud() {
     P.hackBeeps = (P.hackBeeps || 0) + 1;
     if (P.phoneFx) P.phoneFx('beep', { sound: 'err', vibrate: true });
-    var n = 0, t = setInterval(function () { P.sound('err'); if (navigator.vibrate) navigator.vibrate(300); if (++n >= 6) clearInterval(t); }, 500);
+    // П40 (06, 540 (2)): громко и мимо наушников — в APK из динамика телефона
+    var n = 0, t = setInterval(function () { P.sound('loud'); if (navigator.vibrate) navigator.vibrate(300); if (++n >= 6) clearInterval(t); }, 500);
   }
 
   function paint() {
@@ -23771,6 +24146,7 @@ var qrcode = function() {
     var l = view.querySelector('.hk-line');
     if (l) { l.style.top = top + 'px'; l.style.height = hpx + 'px'; }
   }
+  P.hackBusy = function () { return !!sess; };   // П40 (Т59-7 б): идёт сеанс — вкладка ВЗЛОМ остаётся
   P.hackView = function () {
     if (!sess || !sess.frame || !lay.classList.contains('on')) return null;
     var r = view.getBoundingClientRect();
@@ -24051,8 +24427,7 @@ var qrcode = function() {
     box.className = 'story-main';
     var au = null;
     if (b.audio && url(b.audio)) {
-      au = P.audioPlayer(url(b.audio), 'ПРОСЛУШАТЬ ЗАПИСЬ');
-      au.classList.add('story-audio');
+      au = recButton(b, url(b.audio), body);
       box.appendChild(au);
     }
     box.appendChild(rich);
@@ -24077,6 +24452,63 @@ var qrcode = function() {
     last = Date.now();
     tickerSync();
   };
+  /* П40 (Т47-36, свой ответ — П-115): кнопка записи — на всю ширину; нажал — становится шкалой (тянуть — перемотка, нажать —
+     пауза и прежний вид); есть видео файла — справа маленькая ▶ (повтор видео; запись при этом на паузе). */
+  function recButton(b, src, body) {
+    var w = document.createElement('div');
+    w.className = 'story-audio srec';
+    w.innerHTML = '<button class="btn srec-btn">▶ ПРОСЛУШАТЬ ЗАПИСЬ</button><div class="srec-bar" hidden><div class="srec-fill"></div>' +
+      '<span class="srec-time">0:00 / --:--</span></div><button class="srec-vid" hidden title="видео">▶</button>';
+    var a = new Audio(src);
+    a.preload = 'metadata';
+    if (window.SG_STAND && window.SG_STAND.mute) a.muted = true;
+    var btn = w.querySelector('.srec-btn'), bar = w.querySelector('.srec-bar'), fill = w.querySelector('.srec-fill'), time = w.querySelector('.srec-time');
+    var vid = w.querySelector('.srec-vid');
+    function upd() {
+      fill.style.width = (a.duration ? a.currentTime / a.duration * 100 : 0) + '%';
+      time.textContent = P.fmtTime(a.currentTime) + ' / ' + P.fmtTime(a.duration);
+    }
+    function look(playingNow) { btn.hidden = playingNow; bar.hidden = !playingNow; }
+    ['timeupdate', 'loadedmetadata'].forEach(function (e) { a.addEventListener(e, upd); });
+    a.addEventListener('pause', function () { look(false); });
+    a.addEventListener('ended', function () { a.currentTime = 0; look(false); upd(); });
+    a.addEventListener('play', function () { look(true); upd(); });
+    btn.addEventListener('click', function () {
+      P.audioSolo(a);
+      if (P.audioOut) P.audioOut(a);
+      look(true);
+      a.play().catch(function () { look(false); });
+    });
+    var drag = null;
+    function seek(x) { var r = bar.getBoundingClientRect(); if (a.duration && r.width) { a.currentTime = Math.max(0, Math.min(1, (x - r.left) / r.width)) * a.duration; upd(); } }
+    bar.addEventListener('pointerdown', function (e) { drag = { x: e.clientX, moved: false }; try { bar.setPointerCapture(e.pointerId); } catch (er) { /* нет */ } });
+    bar.addEventListener('pointermove', function (e) { if (!drag) return; if (Math.abs(e.clientX - drag.x) > 8) drag.moved = true; if (drag.moved) seek(e.clientX); });
+    bar.addEventListener('pointerup', function () { var d = drag; drag = null; if (d && !d.moved) { a.pause(); look(false); } });
+    bar.addEventListener('pointercancel', function () { drag = null; });
+    if (b.flash && P.mediaUrl(b.flash)) {
+      vid.hidden = false;
+      vid.addEventListener('click', function () { a.pause(); look(false); replay(b, body); });
+    }
+    P.audioTrack(a);
+    w.audio = a;   // П33 (06, 631): сюжетный файл следит, играет ли запись
+    return w;
+  }
+  /* Повтор видео файла (вспышка уже просмотрена): квадрат над текстом, по концу — убирается. */
+  function replay(b, body) {
+    var old = body.querySelector('.srec-video');
+    if (old) old.remove();
+    var v = document.createElement('video');
+    v.className = 'srec-video';
+    v.src = P.mediaUrl(b.flash);
+    v.setAttribute('playsinline', '');
+    if (P.squareVideo) P.squareVideo(v);
+    if (window.SG_STAND && window.SG_STAND.mute) v.muted = true;
+    v.addEventListener('ended', function () { v.remove(); });
+    v.addEventListener('click', function () { v.pause(); v.remove(); });
+    body.insertBefore(v, body.firstChild);
+    P.audioTrack(v);
+    v.play().catch(function () { v.muted = true; v.play().catch(function () {}); });
+  }
   function tickerSync() { setTimeout(function () { if (P.tickerRefresh) P.tickerRefresh(); }, 0); }   // после pushLayer('view')
 
   /* Вспышка (06, 198): при первом открытии — видео, потом текст; ролик — в каталог видео персонажа, больше сам не запускается. */
@@ -24235,7 +24667,7 @@ var qrcode = function() {
     x.storyVoiceLast = f;
     x.storyVoices = (+x.storyVoices || 0) + 1;
     var u = P.mediaUrl(f);
-    if (u) { try { var a = new Audio(u); if (window.SG_STAND && window.SG_STAND.mute) a.muted = true; a.play().catch(function () {}); } catch (e) { /* без звука */ } }
+    if (u) { try { var a = new Audio(u); if (window.SG_STAND && window.SG_STAND.mute) a.muted = true; if (P.audioOut) P.audioOut(a); a.play().catch(function () {}); } catch (e) { /* без звука */ } }
     return true;
   }
   setInterval(tick, 1000);

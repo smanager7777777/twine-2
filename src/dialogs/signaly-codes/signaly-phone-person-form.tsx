@@ -123,14 +123,9 @@ export const PhonePersonForm: React.FC<{
 	onChange: (data: AppGame | undefined) => void;
 	/** Файлы media/app/ папки игры (для профиля). */
 	files?: string[];
-	/** Терминал-04 (Т59-2 б): чем уже занят свой код настроек этого персонажа ('' — свободен). */
-	settingsBusy?: string;
-	/** «Раздать 1111…8888 по порядку» — всем персонажам без своего кода (номера сотрудников). */
-	onDeal?: () => {given: string[]; skipped: string[]};
-}> = ({data, files, num, onChange, onDeal, settingsBusy, usedCodes}) => {
+}> = ({data, files, num, onChange, usedCodes}) => {
 	const l = usePhoneL();
 	const refs = React.useContext(AppRefsContext);
-	const [dealt, setDealt] = React.useState('');
 
 	if (!data) {
 		return (
@@ -176,39 +171,9 @@ export const PhonePersonForm: React.FC<{
 				{l('person.random')}
 			</button>
 			<div className="signaly-field-hint">{l('person.numHint', {num})}</div>
-			{/* Терминал-04 (Т59-2 б; П-123 приложения): свой код настроек (06, 243, 617) и раздача 1111…8888. */}
-			<TextField
-				hint={l('person.settingsCodeHint')}
-				label={l('person.settingsCode')}
-				onChange={settingsCode => set({settingsCode: settingsCode.trim() || undefined})}
-				value={String(data.settingsCode ?? '')}
-			/>
-			{settingsBusy && <div className="signaly-notice">{l('person.busy', {what: settingsBusy})}</div>}
-			{onDeal && (
-				<>
-					<button
-						className="signaly-button"
-						onClick={() => {
-							const r = onDeal();
-							const nums = (ids: string[]) => ids.map(id => `№${id}`).join(', ');
-
-							setDealt(
-								[
-									r.given.length ? l('person.dealDone', {given: nums(r.given)}) : '',
-									r.skipped.length ? l('person.dealSkip', {skipped: nums(r.skipped)}) : '',
-									!r.given.length && !r.skipped.length ? l('person.dealNone') : ''
-								]
-									.filter(Boolean)
-									.join(' ')
-							);
-						}}
-						type="button"
-					>
-						{l('person.deal')}
-					</button>
-					<div className="signaly-field-hint">{dealt || l('person.dealHint')}</div>
-				</>
-			)}
+			{/* Терминал-05 (06, 544; П40 — a.rulesText): «Личные правила» — психопортрет персонажа, один текст на игру (Т61-6 а). Свой код
+			    настроек и «Раздать 1111…8888» сняты (06, 791): код настроек у всех 0000. */}
+			<AreaInput hint={l('person.rulesHint')} label={l('person.rulesText')} onChange={rulesText => set({rulesText: rulesText || undefined})} rows={6} value={data.rulesText ?? ''} />
 			<h5 className="signaly-block-subtitle">{l('person.modules')}</h5>
 			<div className="signaly-field-hint">{l('person.modulesHint')}</div>
 			<table className="signaly-phone-table">

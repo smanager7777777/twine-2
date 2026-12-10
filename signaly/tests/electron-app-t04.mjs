@@ -1,7 +1,7 @@
 // Проверка программы (Electron), Терминал-04: формы Twine для новых полей приложения (П38, П39): «Свои звуки» —
-// события «напоминание о непрочитанном файле» и «Прочтено»; «Общее» — «Общий код действует до главы» и иконки
-// меню 9×9; «Коды» → «Сотрудники» — свой код настроек и «Раздать 1111…8888 по порядку»; у кода телефона —
-// «Название в «Функциях»»; «Опубликовать пакет» — те же поля. Пакет — test-net-pack.sgpack последнего релиза
+// события «напоминание о непрочитанном файле» и «Прочтено»; иконки меню 9×9; у кода телефона — «Название в
+// «Функциях»»; «Опубликовать пакет» — те же поля. Терминал-05 (06, 791): свой код настроек, «Раздать 1111…8888» и
+// «до главы N» сняты (electron-app-t05); иконки — во вкладке «Меню», без SSTV (Т60-4 б, Т60-У19). Пакет — test-net-pack.sgpack последнего релиза
 // signaly-app (node signaly/tools/app-pack.mjs; ответ Ф-13 б).
 // Запуск: TWEE=<шаблон> SHOT=<снимок.png> [PACKS=<папка с test-net-pack.sgpack>]
 //   xvfb-run -a -s "-screen 0 1600x1000x24" node signaly/tests/electron-app-t04.mjs <playwright>
@@ -124,8 +124,10 @@ await appWin().getByRole('button', {name: '+ Свой звук'}).click();
 await win.waitForTimeout(300);
 await sounds().last().getByLabel('Событие', {exact: true}).selectOption({label: 'Прочтено'});
 await sounds().last().getByLabel('С какой главы', {exact: true}).selectOption('2');
-await field('Общий код действует до главы').fill('1');
-check('иконки: 5 вкладок и 8 разделов, сетка 9×9, «своих» нет', (await appWin().locator('.signaly-app-icon').count()) === 13 &&
+check('«Общее»: полей «до главы N» и иконок нет (Терминал-05)', (await field('Общий код действует до главы').count()) === 0 && (await appWin().locator('.signaly-app-icon').count()) === 0);
+await appWin().getByRole('tab', {name: 'Меню', exact: true}).click();
+await win.waitForTimeout(400);
+check('«Меню» — иконки: 5 вкладок и 7 разделов, сетка 9×9, «своих» нет', (await appWin().locator('.signaly-app-icon').count()) === 12 &&
 	(await icon('spy').locator('.signaly-app-icon-grid button').count()) === 81 && (await appWin().locator('.signaly-app-icon legend .signaly-sound-file').count()) === 0);
 const spyOn = await pixel('spy', 0, 1).getAttribute('aria-pressed');
 
@@ -142,11 +144,11 @@ await save();
 
 const g = general();
 
-check('сохранено: до главы 1, своя иконка только у ПЕРЕХВАТА, +1 звук «Прочтено» с главы 2', g.settingsCodeTo === 1 && JSON.stringify(Object.keys(g.menuIcons || {})) === '["spy"]' &&
+check('сохранено: своя иконка только у ПЕРЕХВАТА, +1 звук «Прочтено» с главы 2', !('settingsCodeTo' in g) && JSON.stringify(Object.keys(g.menuIcons || {})) === '["spy"]' &&
 	g.menuIcons.spy[0][1] === (spyOn === 'true' ? '0' : '1') && g.soundSet.length === source.soundSet.length + 1 && g.soundSet.at(-1).ev === 'read' && g.soundSet.at(-1).chapter === 2,
 	JSON.stringify({to: g.settingsCodeTo, i: g.menuIcons, s: g.soundSet}).slice(0, 800));
 
-// 3. «Коды» → «Сотрудники»: «Раздать 1111…8888 по порядку», занятый код.
+// 3. «Коды» → «Сотрудники»: своего кода настроек и раздачи нет (Терминал-05, 06, 791).
 await win.keyboard.press('Escape');
 await win.waitForTimeout(500);
 while ((await win.locator('.dialog-card-header-controls button[aria-label="Закрыть"]').count()) > 0) {
@@ -159,22 +161,8 @@ const codesWin = win.locator('.signaly-sounds-window');
 await codesWin.getByRole('tab', {name: /Сотрудники/}).click();
 await codesWin.locator('.signaly-kinds-item', {hasText: source.accounts[0].name}).first().click();
 await win.waitForTimeout(300);
-check('персонаж: поле «Свой код настроек» пустое, кнопка раздачи', (await field('Свой код настроек', codesWin).inputValue()) === '' &&
-	(await codesWin.getByRole('button', {name: 'Раздать 1111…8888 по порядку'}).count()) === 1);
-await codesWin.getByRole('button', {name: 'Раздать 1111…8888 по порядку'}).click();
-await win.waitForTimeout(300);
-check('после раздачи: у первого — 1111, подсказка «Раздано: №…»', (await field('Свой код настроек', codesWin).inputValue()) === '1111' && (await codesWin.innerText()).includes('Раздано: №'),
-	(await codesWin.innerText()).slice(0, 400));
-await codesWin.locator('.signaly-kinds-item', {hasText: source.accounts[1].name}).first().click();
-await win.waitForTimeout(300);
-check('второй — 2222', (await field('Свой код настроек', codesWin).inputValue()) === '2222');
-await field('Свой код настроек', codesWin).fill('0000');
-await win.waitForTimeout(200);
-check('код 0000 — «Этот код уже занят: общий код пакета…»', (await codesWin.innerText()).includes('Этот код уже занят: общий код пакета'));
-await field('Свой код настроек', codesWin).fill('2222');
-await codesWin.getByRole('button', {name: 'Раздать 1111…8888 по порядку'}).click();
-await win.waitForTimeout(300);
-check('повторная раздача — «Всем персонажам коды уже заданы.»', (await codesWin.innerText()).includes('Всем персонажам коды уже заданы.'));
+check('персонаж: поля «Свой код настроек» и кнопки раздачи нет', (await field('Свой код настроек', codesWin).count()) === 0 &&
+	(await codesWin.getByRole('button', {name: 'Раздать 1111…8888 по порядку'}).count()) === 0);
 await win.screenshot({path: shot('person')});
 
 // 4. Код телефона: «Название в «Функциях»».
@@ -191,8 +179,7 @@ await win.waitForTimeout(2500);
 
 const ps = people();
 
-check('сохранено: свои коды 1111…8888 по номерам персонажей (№7 после №8 в списке — всё равно 7777)', ps.length === 8 && ps.every(p => p.settingsCode === p.num.repeat(4)),
-	JSON.stringify(ps.map(p => [p.num, p.settingsCode])));
+check('сохранено: своих кодов настроек у персонажей нет', ps.length === 8 && ps.every(p => !p.settingsCode), JSON.stringify(ps.map(p => [p.num, p.settingsCode])));
 check('сохранено: у кода — название «в Функциях»', phoneOf(fcode)?.funcTitle === 'Т04 функция', JSON.stringify(phoneOf(fcode)).slice(0, 300));
 await win.keyboard.press('Escape');
 await win.waitForTimeout(500);
@@ -213,8 +200,8 @@ await win.waitForFunction(() => /\.sgpack/.test(document.querySelector('.signaly
 const built = fs.readdirSync(game).filter(f => f.endsWith('.sgpack')).sort().pop();
 const pack = JSON.parse(strFromU8(unzipSync(fs.readFileSync(path.join(game, built)))['game.json']));
 
-check('в пакете: свои коды персонажей, до главы 1, иконка ПЕРЕХВАТА, «в Функциях», звук «Прочтено»',
-	pack.accounts.length === 8 && pack.accounts.every(a => a.settingsCode === String(a.num).repeat(4)) && pack.settingsCodeTo === 1 &&
+check('в пакете: иконка ПЕРЕХВАТА, «в Функциях», звук «Прочтено»; своих кодов и «до главы N» нет',
+	pack.accounts.length === 8 && pack.accounts.every(a => !a.settingsCode) && !pack.settingsCodeTo &&
 	JSON.stringify(pack.menuIcons) === JSON.stringify(g.menuIcons) && pack.codes.some(c => c.code === fcode && c.funcTitle === 'Т04 функция') &&
 	pack.soundSet.filter(s => s.ev === 'read').length === 2, JSON.stringify({a: pack.accounts.map(a => [a.num, a.settingsCode]), to: pack.settingsCodeTo, i: pack.menuIcons}).slice(0, 600));
 await appWin().locator('input[type=file]').setInputFiles({name: built, mimeType: 'application/zip', buffer: fs.readFileSync(path.join(game, built))});

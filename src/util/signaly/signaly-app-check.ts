@@ -70,9 +70,14 @@ export function appProblems(game: AppGame, files?: Set<string>, blockPassage: (i
 			err(`У персонажа «${a.name || '?'}» нет кода входа`);
 		}
 		claim(a.login, `вход «${a.name || '?'}»`, 'codes');
-		// Терминал-04 (Т59-2 б): свой код настроек — тоже не повторяется.
-		claim(a.settingsCode, `код настроек «${a.name || '?'}»`, 'codes');
 	});
+	// Терминал-05 (06, 791; как SG.problems build-118): свои коды настроек и «до главы N» не действуют.
+	if (Number(game.settingsCodeTo) > 0 || accounts.some(a => norm(a.settingsCode))) {
+		warn(
+			'Свои коды настроек персонажей и «общий код до главы N» больше не действуют: код настроек один у всех, во всех главах («Код настроек игрока»).',
+			'settings'
+		);
+	}
 
 	const voiceSeen = new Set<string>();
 

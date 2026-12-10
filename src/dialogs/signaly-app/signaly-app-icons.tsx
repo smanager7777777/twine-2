@@ -1,20 +1,34 @@
-// «Twine СИГНАЛЫ 2», Терминал-04 (Т56-7 а, Т59-8 а; П39 приложения — П-121, П-123): конструктор иконок меню 9×9
-// во вкладке «Общее» окна «Приложение». game.menuIcons[ключ] — строки из 0 и 1; ключ — вкладка нижнего меню
-// (dok, zdn, svz, inv, kod) или раздел вкладки (data, notes, scan, apps, photo, sstv, spy, hack). Иконка, равная
+// «Twine СИГНАЛЫ 2», Терминал-04 (Т56-7 а, Т59-8 а; П39 приложения — П-121, П-123): конструктор иконок меню 9×9;
+// Терминал-05 (Т60-4 б, Т60-5 б): своя вкладка «Меню» окна «Приложение» и инструменты — «Очистить», «Инвертировать»,
+// «Сдвинуть» (по кругу) и «Скопировать иконку…»; без SSTV (Т60-У19). game.menuIcons[ключ] — строки из 0 и 1; ключ — вкладка нижнего меню
+// (dok, zdn, svz, inv, kod) или раздел вкладки (data, notes, scan, apps, photo, spy, hack). Иконка, равная
 // иконке приложения по умолчанию, в пакет не пишется.
 
 import * as React from 'react';
 import {AppGame} from '../../util/signaly/signaly-app';
+import {ChoiceField} from '../signaly-appearance/signaly-appearance-fields';
 import {
+	clearMenuIcon,
+	copyMenuIcon,
 	iconRowsOk,
+	invertMenuIcon,
 	menuIconDefaults,
 	menuIconOf,
 	menuIconSections,
 	menuIconTabs,
+	shiftMenuIcon,
 	toggleMenuIcon,
 	withMenuIcon
 } from '../../util/signaly/signaly-app-model';
 import {usePhoneL} from './signaly-app-fields';
+
+const allIconKeys = [...menuIconTabs, ...menuIconSections];
+const shifts: Array<[string, number, number, string]> = [
+	['up', -1, 0, '↑'],
+	['down', 1, 0, '↓'],
+	['left', 0, -1, '←'],
+	['right', 0, 1, '→']
+];
 
 const IconGrid: React.FC<{game: AppGame; name: string; k: string; setGame: (game: AppGame) => void}> = ({game, k, name, setGame}) => {
 	const l = usePhoneL();
@@ -41,6 +55,32 @@ const IconGrid: React.FC<{game: AppGame; name: string; k: string; setGame: (game
 					))
 				)}
 			</div>
+			<div className="signaly-app-icon-tools">
+				<button className="signaly-small-button" onClick={() => setGame(clearMenuIcon(game, k))} type="button">
+					{l('general.iconClear')}
+				</button>
+				<button className="signaly-small-button" onClick={() => setGame(invertMenuIcon(game, k))} type="button">
+					{l('general.iconInvert')}
+				</button>
+				{shifts.map(([dir, dr, dc, mark]) => (
+					<button
+						aria-label={l(`general.iconShift.${dir}`)}
+						className="signaly-small-button"
+						key={dir}
+						onClick={() => setGame(shiftMenuIcon(game, k, dr, dc))}
+						title={l(`general.iconShift.${dir}`)}
+						type="button"
+					>
+						{mark}
+					</button>
+				))}
+			</div>
+			<ChoiceField
+				label={l('general.iconCopy')}
+				onChange={from => from && setGame(copyMenuIcon(game, k, from))}
+				options={[{label: l('general.iconCopyPick'), value: ''}, ...allIconKeys.filter(x => x !== k).map(x => ({label: l(`general.iconName.${x}`), value: x}))]}
+				value=""
+			/>
 			<button className="signaly-small-button" disabled={!own} onClick={() => setGame(withMenuIcon(game, k, undefined))} type="button">
 				{l('general.iconReset')}
 			</button>
@@ -48,6 +88,7 @@ const IconGrid: React.FC<{game: AppGame; name: string; k: string; setGame: (game
 	);
 };
 
+/** Вкладка «Меню» окна «Приложение» (Т60-4 б): иконки; позже — вид меню и разделов по умолчанию. */
 export const MenuIconFields: React.FC<{game: AppGame; setGame: (game: AppGame) => void}> = ({game, setGame}) => {
 	const l = usePhoneL();
 	const group = (title: string, keys: string[]) => (

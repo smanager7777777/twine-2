@@ -1,12 +1,13 @@
 // «Twine СИГНАЛЫ», Терминал-02 (К0-б, Т46-1): свои звуки приложения (game.soundSet — mp3 из пакета на события
 // приложения, с главы, по желанию — у отдельных персонажей; как SG.normalize П25) и порог «в руках» (game.handsThr,
-// м/с², П26) — во вкладке «Общее» окна «Приложение».
+// м/с², П26) — во вкладке «Общее» окна «Приложение». Терминал-05 (Т61-3 в): у своего звука — «громко, из динамика»
+// (loud); голос проверки звука — 9 записей для чисел 1…9 (game.soundCheck; П40, 06, 540).
 
 import * as React from 'react';
 import {Story} from '../../store/stories';
 import {AppGame} from '../../util/signaly/signaly-app';
-import {uid} from '../../util/signaly/signaly-app-model';
-import {ChoiceField, TextField} from '../signaly-appearance/signaly-appearance-fields';
+import {soundCheckDigits, soundCheckMissing, soundCheckOf, soundLoud, uid, withSoundCheck, withSoundLoud} from '../../util/signaly/signaly-app-model';
+import {CheckField, ChoiceField, TextField} from '../signaly-appearance/signaly-appearance-fields';
 import {AppMediaPick} from './signaly-app-media-pick';
 import {AccountsField, ChapterField, NumField, usePhoneL} from './signaly-app-fields';
 
@@ -31,7 +32,7 @@ export const SoundSetFields: React.FC<{game: AppGame; set: (patch: AppGame) => v
 						<legend>{l(`sounds.ev.${soundEvents.includes(x.ev) ? x.ev : 'note'}`)}</legend>
 						<ChoiceField
 							label={l('sounds.event')}
-							onChange={ev => setAt(i, {ev})}
+							onChange={ev => set({soundSet: list.map((y, k) => (k === i ? withSoundLoud({...y, ev}, typeof y.loud === 'boolean' ? y.loud : soundLoud({ev})) : y))})}
 							options={soundEvents.map(ev => ({label: l(`sounds.ev.${ev}`), value: ev}))}
 							value={String(x.ev ?? 'note')}
 						/>
@@ -42,6 +43,12 @@ export const SoundSetFields: React.FC<{game: AppGame; set: (patch: AppGame) => v
 						)}
 						<ChapterField label={l('sounds.chapter')} onChange={chapter => setAt(i, {chapter})} value={Number(x.chapter) || 1} />
 						<AccountsField hint={l('sounds.whoHint')} label={l('sounds.who')} onChange={who => setAt(i, {who})} value={x.who} />
+						<CheckField
+							hint={l('sounds.loudHint')}
+							label={l('sounds.loud')}
+							onChange={loud => set({soundSet: list.map((y, k) => (k === i ? withSoundLoud(y, loud) : y))})}
+							value={soundLoud(x)}
+						/>
 						<button className="signaly-button" onClick={() => set({soundSet: list.filter((_, k) => k !== i)})} type="button">
 							{l('sounds.remove')}
 						</button>
@@ -63,5 +70,38 @@ export const SoundSetFields: React.FC<{game: AppGame; set: (patch: AppGame) => v
 				value={Number(game.handsThr) > 0 ? Number(game.handsThr) : handsThrDefault}
 			/>
 		</>
+	);
+};
+
+/** Терминал-05 (П40 — 06, 540; Т61-2 а): голос проверки звука — записи чисел 1…9 (game.soundCheck). Нет записи числа —
+ *  приложение говорит его синтезом речи, а без синтеза — сигналами. */
+export const SoundCheckFields: React.FC<{game: AppGame; set: (patch: AppGame) => void; story?: Story}> = ({game, set, story}) => {
+	const l = usePhoneL();
+	const missing = soundCheckMissing(game);
+	const put = (d: number, file: string) => {
+		const next = withSoundCheck(game, d, file);
+
+		set({soundCheck: next.soundCheck});
+	};
+
+	return (
+		<fieldset className="signaly-block-row signaly-app-sound-check">
+			<legend>{l('sounds.check')}</legend>
+			<div className="signaly-field-hint">{l('sounds.checkHint')}</div>
+			{Array.from({length: soundCheckDigits}, (_, i) => i + 1).map(d =>
+				story ? (
+					<AppMediaPick key={d} label={l('sounds.checkDigit', {d})} onChange={file => put(d, file)} story={story} type="audio" value={soundCheckOf(game, d)} />
+				) : (
+					<TextField key={d} label={l('sounds.checkDigit', {d})} onChange={file => put(d, file)} value={soundCheckOf(game, d)} />
+				)
+			)}
+			<div className="signaly-field-hint">
+				{missing.length === soundCheckDigits
+					? l('sounds.checkNone')
+					: missing.length
+					? l('sounds.checkMissing', {digits: missing.join(', ')})
+					: l('sounds.checkAll')}
+			</div>
+		</fieldset>
 	);
 };

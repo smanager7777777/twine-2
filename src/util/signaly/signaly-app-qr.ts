@@ -54,15 +54,8 @@ export function qrList(game: AppGame, table: CodeTable): QrCodeRow[] {
 	});
 	list(game, 'chapters').forEach((c, i) => add('chapters', c.code, String(c.name ?? `Глава ${i + 1}`)));
 	add('master', game.masterCode, 'мастерский код');
-	add('master', game.settingsCode ?? '0000', 'код настроек' + (Number(game.settingsCodeTo) > 0 ? ` (общий, до главы ${game.settingsCodeTo})` : ''));
-	// Терминал-04 (Т59-2 б): свои коды настроек персонажей.
-	table.people.forEach(p => {
-		const d = parseObject(p.phone);
-
-		if (d) {
-			add('master', d.settingsCode, `код настроек №${p.id} ${String(d.name ?? '')}`.trim());
-		}
-	});
+	// Терминал-05 (06, 791): код настроек один у всех; свои коды персонажей (Терминал-04) не действуют — в QR их нет.
+	add('master', game.settingsCode ?? '0000', 'код настроек');
 	return out;
 }
 
