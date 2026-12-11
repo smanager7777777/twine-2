@@ -3333,6 +3333,7 @@
 			var box = document.createElement('div');
 
 			box.className = 'sg-art-list sg-published';
+			revealListen();
 			box.sgReveal = blockArgs(this, [], ['who', 'audio', 'lock', 'empty', 'form', 'kind', 'columns'], ['headings']);
 			revealRender(box);
 			revealLive.push(box);
@@ -3340,7 +3341,14 @@
 		}
 	});
 
-	if (window.SgTermNet) {
+	// Модуль сети появляется в движке ниже (только в игре): слушать — с первого показа блока.
+	var revealHeard = false;
+
+	function revealListen() {
+		if (revealHeard || !window.SgTermNet) {
+			return;
+		}
+		revealHeard = true;
 		window.SgTermNet.listen(function (type, o) {
 			if ((type === 'state' && o && /^reveal:/.test(String(o.key || ''))) || type === 'reset' || (type === 'status' && o && o.t === 'welcome')) {
 				setTimeout(revealRefresh, 0);
@@ -11401,6 +11409,28 @@ body { background: #000; }
 :: Тайный журнал [app-block] {"position":"1325,550","size":"100,100"}
 <<app-block "bh" hidden>>
 Запись шпиона.
+
+
+:: Документы/Журнал смены 1 [app-block] {"position":"700,700","size":"100,100"}
+<<app-block "bst1" who "7" more '{"story":true,"audio":"ev.mp3","readSec":30,"readDelay":5,"readActions":[{"type":"open","blocks":["bst2"],"to":"self"},{"type":"notify","title":"НОВОЕ ЗАДАНИЕ","text":"Проверить шлюз по журналу смены 2.","to":"self"}]}'>>
+**Смена 1.** Реактор в норме. Шлюз закрыт. Дежурный — Психолог Тест.
+
+Дочитайте до конца и нажмите «Прочтено».
+
+
+:: Документы/Журнал смены 2 [app-block] {"position":"825,700","size":"100,100"}
+<<app-block "bst2" who "7" more '{"story":true,"flash":"ev.mp4","readSec":30}'>>
+**Смена 2.** Перед текстом — вспышка (видео); при следующих открытиях её нет, она в папке «Видео».
+
+
+:: Документы/Журнал смены 2М [app-block] {"position":"950,700","size":"100,100"}
+<<app-block "bst2m" more '{"story":true,"readSec":30,"mOf":"bst2"}'>>
+**Мысли о смене 2.** Файл «М»: виден только владельцу и только вместе с «Журналом смены 2», передать нельзя.
+
+
+:: Документы/Досье/Памятка экипажа [app-block] {"position":"1075,700","size":"100,100"}
+<<app-block "bdos" who "7" more '{"story":true,"readSec":30}'>>
+**Памятка.** Не открывайте её 10 минут — придёт «У вас непрочитанный файл», через 20 — второе (голосом), потом окно — каждые 15 минут, пока не откроете.
 
 
 :: Т12 Раскрытие {"position":"200,200","size":"100,100"}

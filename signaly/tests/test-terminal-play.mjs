@@ -87,7 +87,8 @@ try {
 	await page.waitForFunction(() => window.SgTermNet && window.SgTermNet.on, null, {timeout: 6000});
 	check('«Тест терминала»: движок 38, связь с центром', await page.evaluate(() => SugarCube.setup.signaly.engine === 38 && SgTermNet.on));
 	const list = await page.evaluate(() => document.querySelector('.passage').innerText);
-	check('список проверок: сначала новое, потом старое', list.indexOf('НОВОЕ В СБОРКЕ') < list.indexOf('1. Команды «кому: №7»') && list.indexOf('1. Команды «кому: №7»') < list.indexOf('СБОРКА 40') && list.indexOf('СБОРКА 40') < list.indexOf('2. Личные') && list.indexOf('2. Личные') < list.indexOf('РАНЬШЕ') && list.includes('11. С телефона'));
+	// Терминал-07: наверху — «1. Раскрытие» (Т12), потом Т11; старое сдвинулось на один номер.
+	check('список проверок: сначала новое, потом старое', list.indexOf('НОВОЕ В СБОРКЕ') < list.indexOf('1. Раскрытие') && list.indexOf('1. Раскрытие') < list.indexOf('2. Команды «кому: №7»') && list.indexOf('2. Команды «кому: №7»') < list.indexOf('СБОРКА 40') && list.indexOf('СБОРКА 40') < list.indexOf('3. Личные') && list.indexOf('3. Личные') < list.indexOf('РАНЬШЕ') && list.includes('12. С телефона'), list.slice(0, 600));
 	const screens = await page.evaluate(() => [...document.querySelectorAll('.passage a')].map(a => a.dataset.passage).filter(Boolean));
 	let bad = [];
 	for (const s of screens) {
@@ -95,8 +96,20 @@ try {
 		await page.waitForTimeout(250);
 		if (await page.evaluate(() => !!document.querySelector('.passage .error, .passage .error-view'))) bad.push(s);
 	}
-	check(`все ${screens.length} экранов проверок — без ошибок SugarCube`, screens.length === 11 && bad.length === 0, bad.join(', '));
+	check(`все ${screens.length} экранов проверок — без ошибок SugarCube`, screens.length === 12 && bad.length === 0, bad.join(', '));
 
+	// Терминал-07 (движок 38): телефон раскрыл файл — ключ центра reveal:… — экран «Раскрытие» показывает его сразу.
+	await page.evaluate(() => SugarCube.Engine.play('Т12 Раскрытие'));
+	await page.waitForTimeout(300);
+	check('«Раскрытие»: пока пусто', (await page.evaluate(() => document.querySelector('.passage .sg-published')?.getAttribute('data-count'))) === '0');
+	p7.ws.send(JSON.stringify({t: 'set', key: 'reveal:aT:bst1', value: {id: 'bst1', title: 'Журнал смены 1', acc: 'aT', name: 'Психолог', num: '7', at: Date.now()}}));
+	await page.waitForFunction(() => document.querySelector('.passage .sg-published')?.getAttribute('data-count') === '1', null, {timeout: 5000}).catch(() => {});
+	check('«Раскрытие»: файл с телефона появился без перехода, под «№7 Психолог»', await page.evaluate(() =>
+		document.querySelector('.passage .sg-published-item')?.textContent === 'Журнал смены 1' && document.querySelector('.passage .sg-art-heading')?.textContent === '№7 Психолог'));
+	await page.click('.passage .sg-published-item a');
+	await page.waitForTimeout(400);
+	check('«Раскрытие»: окно файла — текст сюжетного файла из истории', await page.evaluate(() => document.querySelector('#ui-dialog-title')?.textContent === 'Журнал смены 1' && document.querySelectorAll('#ui-dialog-body .sg-published-text').length > 0));
+	await page.evaluate(() => SugarCube.Dialog.close());
 	await page.evaluate(() => SugarCube.Engine.play('Т1 Личные'));
 	await page.waitForTimeout(300);
 	check('личная: начальное у №7 — 1, у №1 — 0', await page.evaluate(() => sgPersonal('hacks', '7') === 1 && sgPersonal('hacks', '1') === 0));

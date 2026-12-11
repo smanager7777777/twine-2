@@ -22,6 +22,13 @@ const packPath = process.argv[2] || path.join(root, 'src/util/signaly/__tests__/
 const out = path.join(here, 'test-terminal.twee');
 const pack = readSgpack(new Uint8Array(fs.readFileSync(packPath)));
 const r = gameToStory([], pack.game, Object.keys(pack.files));
+// Терминал-07 (Т12 «Раскрытие»): сюжетные файлы — из пакета телефонов последнего релиза signaly-app (в нём они есть, в
+// p20 — нет), чтобы окно раскрытого файла показывало текст. Пакета нет — node signaly/tools/app-pack.mjs.
+const latestPath = path.join(root, 'signaly/tests/.app-pack/test-net-pack.sgpack');
+const latest = fs.existsSync(latestPath) ? readSgpack(new Uint8Array(fs.readFileSync(latestPath))) : null;
+const storyBlocks = latest
+	? gameToStory([], {...latest.game, blocks: latest.game.blocks.filter(b => b.story && !pack.game.blocks.some(x => x.id === b.id))}, Object.keys(latest.files)).blocks
+	: [];
 
 // Личные коды: №N — NNN (№7 Психолог Тест — 777), чтобы проверять «у того, кто ввёл код».
 const table = readCodes(r.codesText);
@@ -147,6 +154,7 @@ const twee = [
 	passage('Приложение', ['app-settings'], r.settingsText, '0,400'),
 	passage('Коды', ['sg-codes'], codesText, '0,550'),
 	...r.blocks.map((b, i) => passage(b.name, ['app-block'], b.text, `${700 + (i % 6) * 125},550`)),
+	...storyBlocks.map((b, i) => passage(b.name, ['app-block'], b.text, `${700 + (i % 6) * 125},700`)),
 	...screens,
 	...events.map(([h, ev, t]) => `${h}\n${ev}\n${t}\n`)
 ].join('\n\n');

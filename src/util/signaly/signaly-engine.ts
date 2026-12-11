@@ -3409,6 +3409,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			var box = document.createElement('div');
 
 			box.className = 'sg-art-list sg-published';
+			revealListen();
 			box.sgReveal = blockArgs(this, [], ['who', 'audio', 'lock', 'empty', 'form', 'kind', 'columns'], ['headings']);
 			revealRender(box);
 			revealLive.push(box);
@@ -3416,7 +3417,14 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		}
 	});
 
-	if (window.SgTermNet) {
+	// Модуль сети появляется в движке ниже (только в игре): слушать — с первого показа блока.
+	var revealHeard = false;
+
+	function revealListen() {
+		if (revealHeard || !window.SgTermNet) {
+			return;
+		}
+		revealHeard = true;
 		window.SgTermNet.listen(function (type, o) {
 			if ((type === 'state' && o && /^reveal:/.test(String(o.key || ''))) || type === 'reset' || (type === 'status' && o && o.t === 'welcome')) {
 				setTimeout(revealRefresh, 0);
