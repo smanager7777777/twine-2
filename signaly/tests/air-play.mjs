@@ -183,7 +183,7 @@ const vols = async page => {
 	return out;
 };
 const near = (a, b, d = 0.02) => Math.abs(a - b) < d;
-// Терминал-06 (06, 829; П-128): что движок 37 шлёт центру в ключе «radio» — перехват SgTermNet.set (связи в проверке нет).
+// Терминал-06 (06, 829; П-128): что движок 38 шлёт центру в ключе «radio» — перехват SgTermNet.set (связи в проверке нет).
 const radioCatch = page =>
 	page.evaluate(() => {
 		const N = window.SgTermNet;

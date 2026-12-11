@@ -1103,7 +1103,10 @@ export const eventDefaults = {
 	leaveOpen: false,
 	leaveChapter: false,
 	save: true,
-	folder: ''
+	folder: '',
+	// Терминал-07 (П45 — app/05, П-131; Т67-3 а, Т67-4 б): «объявление цикла», «редакция того же».
+	cycle: false,
+	revOf: ''
 };
 export const tickerDefaults = {speed: 60, color: '', k: 5, chapter: 1, who: [], adsEvery: 0, adsOrder: 'seq', ads: []};
 
@@ -1161,7 +1164,8 @@ function diffDefaults(game: AppGame): AppGame {
 				: r
 		),
 		// Терминал-02 (К2): поля сюжетного файла и общие настройки — по умолчанию не отличие (как SG.normalize).
-		blocks: g.blocks.map((b: AppGame) => ({hidden: false, ...storyBlockAppDefaults, ...b})),
+		// Терминал-07 (06, 833; контракт twine2/26): pub '' — «ОпубМож» по умолчанию (приложение дописывает так же).
+		blocks: g.blocks.map((b: AppGame) => ({hidden: false, ...storyBlockAppDefaults, pub: '', ...b})),
 		story: normStorySettings(g.story),
 		apps: (Array.isArray(g.apps) ? g.apps : []).map((a: AppGame) => ({hidden: false, ...a})),
 		// Терминал-01 (К0, П-104): поля шпионажа персонажа по умолчанию — не отличие.

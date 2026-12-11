@@ -1,0 +1,171 @@
+// «Twine СИГНАЛЫ», Терминал-07: формы для полей П45 (app/05, П-131) и 06, 833 — отметка публикации сюжетного файла
+// («ОпубМож» по умолчанию, «ОпубСраз», снята; «М» — всегда «ОпубМож»), «объявление цикла» и «редакция того же» у блока,
+// «Раскрытие» во вкладке «Сюжетные файлы» (revealMin, revealTitle, revealHint), блок экрана «Раскрытие» (<<sg-published>>).
+import {fireEvent, render, screen} from '@testing-library/react';
+import * as React from 'react';
+import {FakeStateProvider, fakePassage, fakeStory} from '../../../test-util';
+import {AppGame, appBlockTag} from '../../../util/signaly/signaly-app';
+import {readBlockHead} from '../../../util/signaly/signaly-app-model';
+import {headMore} from '../../../util/signaly/signaly-app-story';
+import {StoryTab} from '../../signaly-app/signaly-app-story-tab';
+import {AppBlockForm} from '../signaly-app-block-form';
+import {SignalyBlockPanel} from '../signaly-block-panel';
+
+const L = (k: string) => `signaly.phone.${k}`;
+const more = (text: string) => headMore(readBlockHead(text)!);
+
+function renderForm(text: string) {
+	const story = fakeStory(0);
+	const passage = fakePassage({name: 'Новости/Вторая', story: story.id, tags: [appBlockTag], text});
+	const first = fakePassage({name: 'Новости/Первая', story: story.id, tags: [appBlockTag], text: '<<app-block "n1">>\nПервая.'});
+	const onText = jest.fn();
+
+	story.passages = [passage, first];
+	render(
+		<FakeStateProvider stories={[story]}>
+			<AppBlockForm onRemove={jest.fn()} onTag={jest.fn()} onText={onText} passage={passage} story={story} tagged text={text} />
+		</FakeStateProvider>
+	);
+	return onText;
+}
+
+describe('<AppBlockForm> — публикация сюжетного файла (06, 833)', () => {
+	it('по умолчанию — «ОпубМож»; «ОпубСраз» — pub: now; снова «ОпубМож» — поля нет', () => {
+		const onText = renderForm(`<<app-block "s1" who "1" more '{"story":true,"pub":"no"}'>>\nТекст.`);
+		const select = screen.getByLabelText(L('storyFile.pub')) as HTMLSelectElement;
+
+		expect(select.value).toBe('no');
+		expect([...select.options].map(o => o.value)).toEqual(['', 'now', 'no']);
+		expect(screen.getByText(L('storyFile.pubHint.no'))).toBeTruthy();
+		fireEvent.change(select, {target: {value: 'now'}});
+		expect(more(onText.mock.calls[0][0])).toEqual({story: true, pub: 'now'});
+		fireEvent.change(select, {target: {value: ''}});
+		expect(more(onText.mock.calls[1][0])).toEqual({story: true});
+	});
+
+	it('файл «М» (есть пара) — выбора нет, подсказка «всегда «ОпубМож»»', () => {
+		renderForm(`<<app-block "s2" more '{"story":true,"mOf":"n1"}'>>\nМысли.`);
+		expect(screen.queryByLabelText(L('storyFile.pub'))).toBeNull();
+		expect(screen.getByText(L('storyFile.pubM'))).toBeTruthy();
+	});
+
+	it('не сюжетный блок — отметки нет', () => {
+		renderForm('<<app-block "b1">>\nТекст.');
+		expect(screen.queryByLabelText(L('storyFile.pub'))).toBeNull();
+	});
+});
+
+describe('<AppBlockForm> — «объявление цикла» и «редакция того же» (Т67-3 а, Т67-4 б)', () => {
+	it('галочка — cycle: true; снятие — поля нет', () => {
+		const onText = renderForm('<<app-block "n2">>\nВторая.');
+
+		fireEvent.click(screen.getByLabelText(L('news.cycle')));
+		expect(more(onText.mock.calls[0][0])).toEqual({cycle: true});
+	});
+
+	it('«редакция того же» — другие блоки (без себя); выбор пишет revOf, «нет» — убирает', () => {
+		const onText = renderForm(`<<app-block "n2" more '{"revOf":"n1"}'>>\nВторая.`);
+		const select = screen.getByLabelText(L('news.revOf')) as HTMLSelectElement;
+
+		expect(select.value).toBe('n1');
+		expect([...select.options].map(o => o.value)).toEqual(['', 'n1']);
+		fireEvent.change(select, {target: {value: ''}});
+		expect(more(onText.mock.calls[0][0])).toEqual({});
+	});
+
+	it('ссылка на блок, которого нет, — видна как «? нет блока или события»', () => {
+		renderForm(`<<app-block "n2" more '{"revOf":"zz"}'>>\nВторая.`);
+		const select = screen.getByLabelText(L('news.revOf')) as HTMLSelectElement;
+
+		expect(select.value).toBe('zz');
+		expect([...select.options].map(o => o.textContent)).toContain(L('news.revOfMissing'));
+	});
+});
+
+describe('<StoryTab> — «Раскрытие» (П45)', () => {
+	function renderTab(game: AppGame) {
+		const story = fakeStory(0);
+		const setGame = jest.fn();
+
+		render(
+			<FakeStateProvider stories={[story]}>
+				<StoryTab game={game} sel={{}} setGame={setGame} setSel={jest.fn()} setTable={jest.fn()} story={story} table={{codes: [], people: []} as never} />
+			</FakeStateProvider>
+		);
+		return setGame;
+	}
+
+	it('значения по умолчанию видны; правка — в game.story', () => {
+		const setGame = renderTab({title: 'Т', story: {remind1: 5}});
+		const min = screen.getByLabelText(L('storySet.revealMin')) as HTMLInputElement;
+		const title = screen.getByLabelText(L('storySet.revealTitle')) as HTMLInputElement;
+		const hint = screen.getByLabelText(L('storySet.revealHint')) as HTMLTextAreaElement;
+
+		expect(min.value).toBe('15');
+		expect(title.value).toBe('СИСТЕМА');
+		expect(hint.value).toBe('Файлы можно опубликовать: Настройки → Раскрытие.');
+		fireEvent.change(min, {target: {value: '30'}});
+		expect(setGame.mock.calls[0][0].story).toEqual({remind1: 5, revealMin: 30});
+		fireEvent.change(title, {target: {value: 'ИКС'}});
+		expect(setGame.mock.calls[1][0].story).toEqual({remind1: 5, revealTitle: 'ИКС'});
+		fireEvent.change(hint, {target: {value: ''}});
+		expect(setGame.mock.calls[2][0].story).toEqual({remind1: 5, revealHint: ''});
+	});
+});
+
+describe('<SignalyBlockPanel> — блок «Раскрытие» (<<sg-published>>)', () => {
+	function renderPanel(text: string) {
+		const story = fakeStory(0);
+		const passage = fakePassage({name: 'Раздел', story: story.id, text});
+		const codes = fakePassage({
+			name: 'Коды',
+			story: story.id,
+			tags: ['sg-codes'],
+			text:
+				`<<sg-person "2" phone '{"id":"a2","name":"Второй","code":"222222"}'>>\n` +
+				`<<sg-person "5" phone '{"id":"a5","name":"Пятый","code":"555555"}'>>`
+		});
+		const onText = jest.fn();
+
+		story.passages = [passage, codes];
+		render(
+			<FakeStateProvider stories={[story]}>
+				<SignalyBlockPanel
+					onAccessTag={jest.fn()}
+					onAppBlockTag={jest.fn()}
+					onArticleTag={jest.fn()}
+					onClose={jest.fn()}
+					onCreatePassages={jest.fn()}
+					onEventTag={jest.fn()}
+					onKr2Tag={jest.fn()}
+					onSharedLock={jest.fn()}
+					onText={onText}
+					passage={passage}
+					story={story}
+					target={{kind: 'block', index: 0}}
+					text={text}
+				/>
+			</FakeStateProvider>
+		);
+		return onText;
+	}
+
+	it('«Все персонажи» снята — выбор персонажей; условие записей, надписи', () => {
+		const onText = renderPanel('<<sg-published columns 1 headings>>');
+
+		expect(screen.getByText('signaly.blocks.published.title')).toBeTruthy();
+		fireEvent.click(screen.getByLabelText('signaly.blocks.published.all'));
+		expect(onText.mock.calls[0][0]).toBe('<<sg-published who "2" columns 1 headings>>');
+	});
+
+	it('персонажи — галочками; условие записей и надписи пишутся, пусто — слова нет', () => {
+		const onText = renderPanel('<<sg-published who "2" headings>>');
+
+		fireEvent.click(screen.getByLabelText('№5 Пятый'));
+		expect(onText.mock.calls[0][0]).toBe('<<sg-published who "2, 5" headings>>');
+		fireEvent.change(screen.getByLabelText('signaly.blocks.published.audio'), {target: {value: '$x is true'}});
+		expect(onText.mock.calls[1][0]).toBe('<<sg-published who "2" audio "$x is true" headings>>');
+		fireEvent.change(screen.getByLabelText('signaly.blocks.published.lock'), {target: {value: ' '}});
+		expect(onText.mock.calls[2][0]).toBe('<<sg-published who "2" headings>>');
+	});
+});

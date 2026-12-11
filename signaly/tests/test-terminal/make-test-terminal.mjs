@@ -17,7 +17,7 @@ const {readSgpack, gameToStory} = require(path.join(tools, 'signaly-app.js'));
 const {readCodes, writeCodes} = require(path.join(tools, 'signaly-codes.js'));
 const {signalyEngineVersion} = require(path.join(tools, 'signaly-engine.js'));
 
-const BUILD = 'Терминал-06 (движок ' + signalyEngineVersion + ')';
+const BUILD = 'Терминал-07 (движок ' + signalyEngineVersion + ')';
 const packPath = process.argv[2] || path.join(root, 'src/util/signaly/__tests__/fixtures/app-test-net-pack-p20.sgpack');
 const out = path.join(here, 'test-terminal.twee');
 const pack = readSgpack(new Uint8Array(fs.readFileSync(packPath)));
@@ -47,6 +47,12 @@ const personalRows = people
 /* Проверки: [пассаж, заголовок в списке, текст экрана]. Сначала — новое в сборке. */
 const CHECKS = [
 	['new'],
+	['Т12 Раскрытие', 'Раскрытие: файлы, опубликованные с телефонов (движок 38)',
+		'Блок «Раскрытие» (<<sg-published>>): что персонажи опубликовали с телефона («Настройки → Раскрытие» или отметка «ОпубСраз» у файла), — по персонажам, новые сверху. ' +
+		'Здесь записи играют всегда (условие true); в игре — по условию в форме блока.\n\n' +
+		'<<sg-published headings audio "true">>\n\n' +
+		'Должно быть: на телефоне прочтите сюжетный файл, через 15 мин опубликуйте его («Настройки → Раскрытие») — он сразу появляется здесь под номером и именем персонажа; ' +
+		'щелчок — окно с текстом файла как есть, картинками и записью.'],
 	['Т11 Номер', 'Команды «кому: №7» и «Глава 1» (исправлено)',
 		'Замечания к build-44: всё, что адресовано номеру сотрудника («to "7"»), до телефона не доходило — телефон узнаёт только свой id персонажа, а не номер. Теперь терминал добавляет к номеру id (персонажей знает центр). «Глава 1» после «Глава 2» телефоны пропускали — теперь глава с терминала, как с пульта, меняется и назад.\n\n' +
 		'<<link "Только №7">><<sg-net notify "ТЕРМИНАЛ" "Только Психологу" to "7">><</link>> · <<link "№7 — в строку, 1 проход">><<sg-net notify "ТЕРМИНАЛ" "Один проход — только №7" ticker repeat 1 to "7">><</link>>\n' +

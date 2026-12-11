@@ -34,11 +34,18 @@ export const storyAppDefaults = {
  */
 export const storyNewDefaults = {remindEvery: 15, remind2More: [] as string[], remind2Pick: 'seq', remindEveryText: ''};
 
-export const storyDefaults = {...storyAppDefaults, ...storyNewDefaults};
+/**
+ * Терминал-07 (поля П45 — app/05, П-131; 06, 675, 795): «РАСКРЫТИЕ» — файл можно опубликовать через revealMin мин после
+ * «Прочтено»; когда это впервые стало можно — одно окно revealTitle / revealHint (пусто — без подсказки). Значения по
+ * умолчанию — как DEFAULT_STORY приложения (build-122; текст нейтральный — репозиторий открытый).
+ */
+export const storyRevealDefaults = {revealMin: 15, revealTitle: 'СИСТЕМА', revealHint: 'Файлы можно опубликовать: Настройки → Раскрытие.'};
+
+export const storyDefaults = {...storyAppDefaults, ...storyNewDefaults, ...storyRevealDefaults};
 
 /** Поля блока, как их дополняет SG.normalize приложения (build-111): так пакеты сравниваются без ложных отличий. */
 // Терминал-03: readDelay по умолчанию у приложения с П34 (build-112) — 15 с (06, 644; было 60).
-export const storyBlockAppDefaults = {story: false, audio: '', flash: '', readSec: 120, readDelay: 15, readActions: [] as AppGame[], mOf: ''};
+export const storyBlockAppDefaults = {story: false, audio: '', flash: '', readSec: 120, readDelay: 15, readActions: [] as AppGame[], mOf: '', cycle: false, revOf: ''};
 
 /** Прежнее значение по умолчанию задержки (до П34): у несюжетного блока его ставил SG.normalize. */
 export const oldReadDelay = 60;
@@ -77,6 +84,9 @@ export function normStorySettings(s: unknown): AppGame {
 		remind2Mp3: str(x.remind2Mp3, ''),
 		remind2More: Array.isArray(x.remind2More) ? x.remind2More.map(String).filter(Boolean) : [],
 		remind2Pick: x.remind2Pick === 'random' ? 'random' : 'seq',
+		revealMin: num(x.revealMin, 15, 0, 1440),
+		revealTitle: str(x.revealTitle, storyRevealDefaults.revealTitle),
+		revealHint: str(x.revealHint, storyRevealDefaults.revealHint),
 		videoFolder: str(x.videoFolder, storyDefaults.videoFolder),
 		readLabel: str(x.readLabel, storyDefaults.readLabel)
 	};
@@ -143,6 +153,9 @@ export function normStoryBlock(more: AppGame): AppGame {
 		audio: str(more.audio, ''),
 		flash: str(more.flash, ''),
 		mOf: str(more.mOf, ''),
+		cycle: !!more.cycle,
+		revOf: str(more.revOf, '').trim(),
+		pub: storyPub(more),
 		expectMin: num(more.expectMin, 0, 0, 1440)
 	};
 }
@@ -214,6 +227,33 @@ export function mTwin(blocks: AppGame[], b: AppGame): AppGame | undefined {
 	const base = mBase(b?.title);
 
 	return base ? blocks.find(y => y !== b && String(y?.title ?? '').trim() === base) : undefined;
+}
+
+/**
+ * Терминал-07 (06, 833): отметка публикации сюжетного файла — поле pub блока. '' — «ОпубМож» (по умолчанию: можно раскрыть
+ * через «РАСКРЫТИЕ» — 675), 'now' — «ОпубСраз» (на терминале сразу после прочтения владельцем), 'no' — отметка снята
+ * (опубликовать нельзя, в списке «РАСКРЫТИЯ» файла нет). Файл «М» (есть mOf) — всегда «ОпубМож» (833 (3); 831).
+ */
+export type StoryPub = '' | 'now' | 'no';
+
+export function storyPub(more: AppGame): StoryPub {
+	if (more?.mOf) {
+		return '';
+	}
+	return more?.pub === 'now' || more?.pub === 'no' ? more.pub : '';
+}
+
+/**
+ * Терминал-07 (Т67-4 б; П-131): «редакция того же» — кандидаты: другие блоки и события (уведомления). id — как в пакете,
+ * у события — его id. Ссылка на себя — ошибка «Проверки» (как SG.problems).
+ */
+export function revOfOptions(blocks: Array<{id: string; name: string}>, notices: AppGame[], selfId: string) {
+	return [
+		...blocks.filter(b => b.id !== selfId).map(b => ({id: b.id, label: b.name, kind: 'block' as const})),
+		...notices
+			.filter(n => n && String(n.id ?? '') && String(n.id) !== selfId)
+			.map(n => ({id: String(n.id), label: String(n.name || n.title || n.id), kind: 'event' as const}))
+	];
 }
 
 /** Пара «М» — только по полю mOf (06, 646); нет пары или блок удалён — undefined. */

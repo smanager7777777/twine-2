@@ -59,7 +59,7 @@ describe('модуль сети: «кому: №N» (замечания 1–3 к
 	});
 
 	it('движок 36: SgAccHint по таблице кодов, без обратных кавычек', () => {
-		expect(signalyEngineVersion).toBe(37);
+		expect(signalyEngineVersion).toBe(38);
 		expect(signalyEngineBlock()).toContain('window.SgAccHint = function (num)');
 		// замечание автора: «Радио» → «Добавить вид» — «macro <<sg-shared>> does not exist» в предпросмотре
 		const e = signalyEngineBlock();
@@ -102,6 +102,9 @@ describe('своя картинка окна декодера (Т32-3 А, П-28)
 
 		expect(twee).toContain(`Версия движка: ${signalyEngineVersion}.`);
 		expect(twee).toContain(':: Т11 Номер');
-		expect(twee.indexOf('1. Команды «кому: №7»')).toBeLessThan(twee.indexOf('2. Личные'));
+		// Терминал-07: наверху — новое «Раскрытие» (Т12), потом Т11.
+		expect(twee.indexOf('1. Раскрытие')).toBeLessThan(twee.indexOf('2. Команды «кому: №7»'));
+		expect(twee.indexOf('2. Команды «кому: №7»')).toBeLessThan(twee.indexOf('3. Личные'));
+		expect(twee).toContain(':: Т12 Раскрытие');
 	});
 });

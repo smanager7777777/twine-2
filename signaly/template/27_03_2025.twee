@@ -668,7 +668,7 @@ setup.signalySounds = {
 
 
 /* ===== СИГНАЛЫ: движок терминала — не редактировать вручную ===== */
-/* Версия движка: 37. Обновляется программой «Twine СИГНАЛЫ».
+/* Версия движка: 38. Обновляется программой «Twine СИГНАЛЫ».
    Настройки — в окне «Оформление терминала» (они лежат в таблице стилей).
    Свой код пишите ниже конца этого блока. */
 (function () {
@@ -713,7 +713,7 @@ setup.signalySounds = {
 	// Предпросмотр в программе: без стартового экрана, автокопии и защиты.
 	var preview = window.SIGNALY_PREVIEW;
 
-	setup.signaly = {engine: 37, preview: !!preview};
+	setup.signaly = {engine: 38, preview: !!preview};
 
 	// Русские служебные надписи SugarCube (этап 6, ответ 4А). Код автора стоит
 	// ниже движка, поэтому его надписи главнее.
@@ -3643,6 +3643,360 @@ setup.signalySounds = {
 		$(inner).wiki('<<' + tag + ' ' + JSON.stringify(label) + '>><<sg-article-back>><</' + tag + '>>');
 		ev.content.appendChild(box);
 	});
+
+	/* ----- Терминал-07 (06, 675, 795, 833; К11): «РАСКРЫТИЕ» — раскрытые файлы персонажей ----- */
+
+	// Телефон пишет общий ключ центра reveal:<аккаунт>:<id блока> = {id, title, acc, name, num, at[, auto]} (П45 —
+	// app/05, П-131; auto — «ОпубСраз»: опубликован сам после прочтения владельцем, 06, 833; контракт twine2/26).
+	// <<sg-published [who "3, 5"] [audio "условие"] [lock "надпись"] [empty "надпись"] [form button] [kind "вид"]
+	// [columns N] [headings]>> — список по персонажам (по номеру), внутри — новые сверху. Файл открывается окном: текст
+	// блока приложения как есть (пассаж с тегом app-block и тем же id; разметка — как на телефоне), картинки, записи. Записи играют, только когда
+	// верно условие audio (795: после снятия фильтра цензуры); иначе — надпись lock. Без условия записи не играют.
+	// В предпросмотре Twine центра нет: список — все сюжетные файлы, которые можно раскрыть (у владельца — первый «кому»).
+	var revealTable = null;
+	var revealLive = [];
+	var revealArgsOf = {};
+
+	function revTokens(s) {
+		var out = [];
+		var re = /\s*("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[^\s"']+)/g;
+		var m;
+
+		while ((m = re.exec(s)) && m[1]) {
+			out.push(m[1]);
+		}
+		return out;
+	}
+
+	function revVal(t) {
+		var q = t === undefined ? '' : t.charAt(0);
+
+		if ((q === '"' || q === "'") && t.length > 1 && t.charAt(t.length - 1) === q) {
+			return t.slice(1, -1).replace(/\\(.)/g, '$1');
+		}
+		return t === undefined ? '' : t;
+	}
+
+	// Разметка текста — как в приложении (signaly-app, logic.js markup; MIT, П-59): # заголовок, **жирный**, _курсив_,
+	// ~~зачёркнутый~~, --- черта, переводы строк; игрок на терминале видит файл так же, как на телефоне.
+	function revMarkup(text) {
+		var html = [];
+		var para = [];
+		var esc = function (x) {
+			return String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+		};
+		var inline = function (x) {
+			return esc(x)
+				.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+				.replace(/~~(.+?)~~/g, '<s>$1</s>')
+				.replace(/(^|[\s(])_(.+?)_(?=$|[\s.,!?:;)])/g, '$1<i>$2</i>');
+		};
+		var flush = function () {
+			if (para.length) {
+				html.push('<p>' + para.map(inline).join('<br>') + '</p>');
+			}
+			para = [];
+		};
+
+		String(text || '').split(/\r?\n/).forEach(function (l) {
+			var m = /^(#{1,2})\s+(.*)$/.exec(l);
+
+			if (m) {
+				flush();
+				html.push('<h' + (m[1].length + 2) + '>' + inline(m[2]) + '</h' + (m[1].length + 2) + '>');
+			} else if (/^\s*$/.test(l)) {
+				flush();
+			} else if (/^-{3,}\s*$/.test(l)) {
+				flush();
+				html.push('<hr>');
+			} else {
+				para.push(l);
+			}
+		});
+		flush();
+		return html.join('');
+	}
+
+	function revArgs(line, name) {
+		var at = line.indexOf('<<' + name);
+		var end = line.lastIndexOf('>>');
+
+		return revTokens(line.slice(at + name.length + 2, end > at ? end : line.length));
+	}
+
+	function revealBlocks() {
+		if (revealTable) {
+			return revealTable;
+		}
+		revealTable = {};
+		Story.filter(function (p) {
+			return p.tags.indexOf('app-block') !== -1;
+		}).forEach(function (p) {
+			var lines = p.text.split('\n');
+			var head = lines.shift();
+
+			if (!/^\s*<<app-block(?=[\s>])/.test(head)) {
+				return;
+			}
+
+			var w = revArgs(head, 'app-block');
+			var rec = {id: revVal(w.shift()), title: p.title.split('/').pop(), more: {}, items: []};
+			var buf = [];
+			var flush = function () {
+				var text = buf.join('\n').replace(/^\s*\n/, '').replace(/\s+$/, '');
+
+				if (text) {
+					rec.items.push({type: 'text', text: text});
+				}
+				buf = [];
+			};
+
+			while (w.length) {
+				var word = w.shift();
+
+				if (word === 'title' && w.length) {
+					rec.title = revVal(w.shift());
+				} else if (word === 'more' && w.length) {
+					try {
+						rec.more = JSON.parse(revVal(w.shift())) || {};
+					} catch (e) {
+						rec.more = {};
+					}
+				} else if (word === 'who' && w.length) {
+					rec.who = revVal(w.shift()).split(',')[0].trim();
+				} else if (word === 'chapter' || word === 'garble' || word === 'folder') {
+					w.shift();
+				}
+			}
+			lines.forEach(function (line) {
+				var m = /^\s*<<app-(img|audio|text)(?=[\s>])/.exec(line);
+
+				if (!m) {
+					buf.push(line.replace(/^\\(\\*<<app-(?:img|audio|text))/, '$1'));
+					return;
+				}
+				flush();
+				if (m[1] !== 'text') {
+					var a = revArgs(line, 'app-' + m[1]);
+
+					rec.items.push({type: m[1], file: revVal(a[0]), caption: revVal(a[1])});
+				}
+			});
+			flush();
+			if (rec.id) {
+				revealTable[rec.id] = rec;
+			}
+		});
+		return revealTable;
+	}
+
+	// Раскрытые: из состояния центра; в предпросмотре — образец из блоков приложения.
+	function revealRecords() {
+		var N = window.SgTermNet;
+		var st = N && N.state ? N.state : null;
+		var out = [];
+
+		if (st) {
+			Object.keys(st).forEach(function (k) {
+				var v = st[k];
+
+				if (k.indexOf('reveal:') === 0 && v && typeof v === 'object') {
+					out.push({
+						key: k,
+						id: String(v.id || k.split(':').slice(2).join(':')),
+						title: String(v.title || ''),
+						acc: String(v.acc || k.split(':')[1] || ''),
+						name: String(v.name || ''),
+						num: String(v.num || ''),
+						at: Number(v.at) || 0,
+						auto: !!v.auto
+					});
+				}
+			});
+		} else if (preview) {
+			var table = revealBlocks();
+
+			Object.keys(table).forEach(function (id, i) {
+				var b = table[id];
+				var who = String(b.who || '');
+
+				if (b.more.story && (b.more.mOf || b.more.pub !== 'no')) {
+					out.push({key: 'demo:' + id, id: id, title: b.title, acc: '', name: '', num: who, at: i, auto: b.more.pub === 'now'});
+				}
+			});
+		}
+		return out;
+	}
+
+	function revealOpen(key) {
+		var rec = revealRecords().filter(function (r) {
+			return r.key === key;
+		})[0];
+		var a = revealArgsOf[key] || {};
+
+		if (!rec) {
+			return;
+		}
+
+		var b = revealBlocks()[rec.id] || {title: rec.title, more: {}, items: []};
+		var sound = false;
+
+		if (a.audio) {
+			try {
+				sound = !!Scripting.evalTwineScript(String(a.audio));
+			} catch (e) {
+				console.error('СИГНАЛЫ: условие записей «РАСКРЫТИЯ»', e);
+			}
+		}
+
+		var lock = String(a.lock || 'ЗАПИСЬ НЕДОСТУПНА');
+
+		Dialog.create(rec.title || b.title || rec.id, 'sg-published-dialog');
+
+		var body = $(Dialog.body());
+		var audio = function (file, caption) {
+			var box = $('<div class="sg-published-audio"></div>').appendTo(body);
+
+			if (caption) {
+				$('<div class="sg-published-caption"></div>').text(caption).appendTo(box);
+			}
+			if (sound) {
+				$('<audio controls preload="none"></audio>').attr('src', file).appendTo(box);
+			} else {
+				$('<div class="sg-published-lock"></div>').text(lock).appendTo(box);
+			}
+		};
+
+		if (b.more.audio) {
+			audio('media/app/' + String(b.more.audio), '');
+		}
+		b.items.forEach(function (it) {
+			if (it.type === 'text') {
+				$('<div class="sg-published-text"></div>').html(revMarkup(it.text)).appendTo(body);
+			} else if (it.type === 'img') {
+				var fig = $('<div class="sg-published-img"></div>').appendTo(body);
+
+				$('<img>').attr('src', it.file).css({maxWidth: '100%'}).appendTo(fig);
+				if (it.caption) {
+					$('<div class="sg-published-caption"></div>').text(it.caption).appendTo(fig);
+				}
+			} else {
+				audio(it.file, it.caption);
+			}
+		});
+		Dialog.open();
+	}
+
+	setup.signaly.revealOpen = revealOpen;
+	setup.signaly.revealRecords = revealRecords;
+	$(document).on(':dialogclosed', function () {
+		$('.sg-published-audio audio').each(function () {
+			this.pause();
+		});
+	});
+
+	function revealRender(box) {
+		var a = box.sgReveal;
+		var picked = String(a.who || '')
+			.split(',')
+			.map(function (w) {
+				return w.trim();
+			})
+			.filter(Boolean);
+		var tag = a.form === 'button' ? 'button' : 'link';
+		var columns = Math.max(1, Math.round(Number(a.columns)) || 1);
+		var groups = [];
+		var byAcc = {};
+
+		revealRecords()
+			.filter(function (r) {
+				return !picked.length || picked.indexOf(r.num) !== -1 || picked.indexOf(r.acc) !== -1;
+			})
+			.sort(function (x, y) {
+				return y.at - x.at;
+			})
+			.forEach(function (r) {
+				var k = r.acc || '#' + r.num;
+
+				if (!byAcc[k]) {
+					byAcc[k] = {name: r.name, num: r.num, items: []};
+					groups.push(byAcc[k]);
+				}
+				byAcc[k].items.push(r);
+			});
+		groups.sort(function (x, y) {
+			return (Number(x.num) || 0) - (Number(y.num) || 0) || x.name.localeCompare(y.name, 'ru');
+		});
+		box.innerHTML = '';
+		box.setAttribute('data-count', String(groups.reduce(function (n, g) {
+			return n + g.items.length;
+		}, 0)));
+		if (!groups.length) {
+			$('<div class="sg-published-empty"></div>').text(String(a.empty || 'НЕТ РАСКРЫТЫХ ФАЙЛОВ')).appendTo(box);
+			return;
+		}
+		groups.forEach(function (g) {
+			var section = document.createElement('div');
+			var grid = document.createElement('div');
+
+			section.className = 'sg-art-section sg-published-person';
+			if (a.headings) {
+				$('<div class="sg-art-heading"></div>')
+					.text((g.num ? '№' + g.num : '') + (g.name ? (g.num ? ' ' : '') + g.name : ''))
+					.appendTo(section);
+			}
+			grid.className = 'sg-art-grid';
+			grid.style.gridTemplateColumns = 'repeat(' + columns + ', minmax(0, 1fr))';
+			g.items.forEach(function (r) {
+				var item = document.createElement('div');
+				var inner = item;
+
+				revealArgsOf[r.key] = a;
+				item.className = 'sg-art-item sg-published-item';
+				item.setAttribute('data-id', r.id);
+				if (a.kind) {
+					inner = document.createElement('span');
+					inner.className = String(a.kind);
+					item.appendChild(inner);
+				}
+				$(inner).wiki(
+					'<<' + tag + ' ' + JSON.stringify(r.title || (revealBlocks()[r.id] || {}).title || r.id) + '>><<run setup.signaly.revealOpen(' +
+						JSON.stringify(r.key) + ')>><</' + tag + '>>'
+				);
+				grid.appendChild(item);
+			});
+			section.appendChild(grid);
+			box.appendChild(section);
+		});
+	}
+
+	function revealRefresh() {
+		revealLive = revealLive.filter(function (box) {
+			return document.body.contains(box);
+		});
+		revealLive.forEach(revealRender);
+	}
+
+	setup.signaly.revealRefresh = revealRefresh;
+	Macro.add('sg-published', {
+		handler: function () {
+			var box = document.createElement('div');
+
+			box.className = 'sg-art-list sg-published';
+			box.sgReveal = blockArgs(this, [], ['who', 'audio', 'lock', 'empty', 'form', 'kind', 'columns'], ['headings']);
+			revealRender(box);
+			revealLive.push(box);
+			this.output.appendChild(box);
+		}
+	});
+
+	if (window.SgTermNet) {
+		window.SgTermNet.listen(function (type, o) {
+			if ((type === 'state' && o && /^reveal:/.test(String(o.key || ''))) || type === 'reset' || (type === 'status' && o && o.t === 'welcome')) {
+				setTimeout(revealRefresh, 0);
+			}
+		});
+	}
 
 	/* ----- Список состояний (шаг 5.1) ----- */
 

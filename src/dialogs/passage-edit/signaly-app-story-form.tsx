@@ -2,11 +2,13 @@
 // Поля — как у сюжетного файла приложения (П32–П33): запись того же текста, вспышка (видео перед первым
 // чтением), «Прочтено» через N с, действия после «Прочтено» и их задержка, пара «М» (только по полю),
 // ожидаемая минута главы. Всё пишется в слово more первой строки <<app-block …>> (signaly-app-story.ts).
+// Терминал-07 (06, 833): отметка публикации «ОпубМож» / «ОпубСраз» / снята (pub); у любого блока — «объявление цикла»
+// и «редакция того же» (cycle, revOf; П45 — app/05, П-131) — NewsFields.
 
 import * as React from 'react';
 import {Story} from '../../store/stories';
 import {BlockHead} from '../../util/signaly/signaly-app-model';
-import {headMore, looksLikeM, mBase, normStoryBlock, storyToggle, withHeadMore} from '../../util/signaly/signaly-app-story';
+import {headMore, looksLikeM, mBase, normStoryBlock, revOfOptions, storyToggle, withHeadMore} from '../../util/signaly/signaly-app-story';
 import {CheckField, ChoiceField} from '../signaly-appearance/signaly-appearance-fields';
 import {AppActions, AppRefsContext, NumField, usePhoneL} from '../signaly-app/signaly-app-fields';
 import {AppMediaPick} from '../signaly-app/signaly-app-media-pick';
@@ -94,6 +96,25 @@ export const StoryFileFields: React.FC<{
 					{!s.mOf && looksLikeM(title) && refs.blocks.some(b => b.id !== head.id && (b.title ?? '').trim() === mBase(title)) && (
 						<div className="signaly-notice">{l('storyFile.pairByName')}</div>
 					)}
+					{/* Терминал-07 (06, 833): «ОпубМож» по умолчанию, «ОпубСраз», снята; «М» — всегда «ОпубМож». */}
+					{s.mOf ? (
+						<div className="signaly-field">
+							<div className="signaly-field-label">{l('storyFile.pub')}</div>
+							<div className="signaly-field-hint">{l('storyFile.pubM')}</div>
+						</div>
+					) : (
+						<ChoiceField
+							hint={l(`storyFile.pubHint.${s.pub || 'can'}`)}
+							label={l('storyFile.pub')}
+							onChange={pub => set({pub: pub === 'now' || pub === 'no' ? pub : undefined})}
+							options={[
+								{label: l('storyFile.pubCan'), value: ''},
+								{label: l('storyFile.pubNow'), value: 'now'},
+								{label: l('storyFile.pubNo'), value: 'no'}
+							]}
+							value={s.pub}
+						/>
+					)}
 					<NumField
 						hint={l('storyFile.expectMinHint')}
 						label={l('storyFile.expectMin')}
@@ -104,6 +125,37 @@ export const StoryFileFields: React.FC<{
 					<div className="signaly-field-hint">{l('storyFile.folderHint')}</div>
 				</>
 			)}
+		</div>
+	);
+};
+
+/**
+ * Терминал-07 (Т67-3 а, Т67-4 б; app/05, П-131): у любого блока — «объявление цикла» (в НОВОСТЯХ первым, прежнее такое же
+ * скрывается) и «редакция того же» (id прежней новости — блока или события; прежняя скрыта). Пишется в слово more.
+ */
+export const NewsFields: React.FC<{head: BlockHead; write: (head: BlockHead) => void}> = ({head, write}) => {
+	const l = usePhoneL();
+	const refs = React.useContext(AppRefsContext);
+	const s = normStoryBlock(headMore(head));
+	const set = (patch: Record<string, unknown>) => write(withHeadMore(head, patch));
+	const options = revOfOptions(refs.blocks, refs.notices, head.id);
+	const missing = s.revOf && !options.some(o => o.id === s.revOf);
+
+	return (
+		<div className="signaly-app-news-fields">
+			<h5 className="signaly-block-subtitle">{l('news.title')}</h5>
+			<CheckField hint={l('news.cycleHint')} label={l('news.cycle')} onChange={cycle => set({cycle: cycle || undefined})} value={s.cycle} />
+			<ChoiceField
+				hint={l('news.revOfHint')}
+				label={l('news.revOf')}
+				onChange={revOf => set({revOf: revOf || undefined})}
+				options={[
+					{label: l('news.revOfNone'), value: ''},
+					...options.map(o => ({label: l(o.kind === 'block' ? 'news.revOfBlock' : 'news.revOfEvent', {name: o.label}), value: o.id})),
+					...(missing ? [{label: l('news.revOfMissing', {id: s.revOf}), value: s.revOf}] : [])
+				]}
+				value={s.revOf}
+			/>
 		</div>
 	);
 };

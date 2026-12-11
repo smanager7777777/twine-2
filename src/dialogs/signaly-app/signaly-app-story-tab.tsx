@@ -110,6 +110,11 @@ export const StoryTab: React.FC<TabProps & {story: Story}> = ({game, setGame, st
 			<TextField hint={l('storySet.readLabelHint')} label={l('storySet.readLabel')} onChange={readLabel => set({readLabel})} value={s.readLabel} />
 			<NumField hint={l('storySet.quietHint')} label={l('storySet.quiet')} max={120} onChange={v => set({quietMin: Math.round(v)})} value={s.quietMin} />
 			<TextField hint={l('storySet.videoFolderHint')} label={l('storySet.videoFolder')} onChange={videoFolder => set({videoFolder})} value={s.videoFolder} />
+			{/* Терминал-07 (П45 — app/05, П-131; 06, 675, 795): «РАСКРЫТИЕ» — минуты, заголовок и текст подсказки. */}
+			<h3>{l('storySet.reveal')}</h3>
+			<NumField hint={l('storySet.revealMinHint')} label={l('storySet.revealMin')} max={1440} onChange={v => set({revealMin: Math.round(v)})} value={s.revealMin} />
+			<TextField label={l('storySet.revealTitle')} onChange={revealTitle => set({revealTitle})} value={s.revealTitle} />
+			<AreaInput hint={l('storySet.revealHintHint')} label={l('storySet.revealHint')} onChange={revealHint => set({revealHint})} value={s.revealHint} />
 			<h3>{l('storySet.vars')}</h3>
 			<div className="signaly-field-hint">
 				{l('storySet.varsHint', {list: storyVars.map(v => `$${v.name} — ${v.label}`).join('; ')})}

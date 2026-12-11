@@ -26,7 +26,7 @@ import {
 import {readCodes} from '../../util/signaly/signaly-codes';
 import {CheckField, ChoiceField, TextField} from '../signaly-appearance/signaly-appearance-fields';
 import {accountLabel, AppRefsContext, ChapterField, usePhoneL} from '../signaly-app/signaly-app-fields';
-import {StoryFileFields} from './signaly-app-story-form';
+import {NewsFields, StoryFileFields} from './signaly-app-story-form';
 
 /** Файлы media/app/ папки игры (имена без «media/app/»). */
 export function useAppFiles(story: Story) {
@@ -150,6 +150,8 @@ export const AppBlockForm: React.FC<{
 			/>
 			{/* Терминал-02 (К2): сюжетный файл — «Прочтено», запись, вспышка, пара «М». */}
 			<StoryFileFields head={head} story={story} title={title ?? ''} write={h => onText(writeBlockHead(text, h))} />
+			{/* Терминал-07 (Т67-3 а, Т67-4 б): «объявление цикла», «редакция того же». */}
+			<NewsFields head={head} write={h => onText(writeBlockHead(text, h))} />
 			<div className="signaly-field">
 				<div className="signaly-field-label">{l('block.codes')}</div>
 				<div className="signaly-field-hint">

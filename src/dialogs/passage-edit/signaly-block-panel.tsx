@@ -69,7 +69,10 @@ import {eventTag, findEvent, setEventHead} from '../../util/signaly/signaly-even
 import {findTips} from '../../util/signaly/signaly-tip';
 import {TipForm} from './signaly-tip-form';
 import {AppBlockForm} from './signaly-app-block-form';
-import {appBlockTag} from '../../util/signaly/signaly-app';
+import {appBlockTag, codesPassageOf} from '../../util/signaly/signaly-app';
+import {accountsOf} from '../../util/signaly/signaly-app-model';
+import {readCodes} from '../../util/signaly/signaly-codes';
+import {accountLabel} from '../signaly-app/signaly-app-fields';
 import {hasBlockHead, removeBlockHead} from '../../util/signaly/signaly-app-model';
 import {addPassageEditors, useDialogsContext} from '../context';
 
@@ -874,6 +877,54 @@ export const SignalyBlockPanel: React.FC<SignalyBlockPanelProps> = props => {
 					</>
 				);
 				break;
+
+			case 'published': {
+				// Терминал-07 (06, 675, 795, 833; К11): раскрытые файлы персонажей.
+				const people = accountsOf(readCodes(codesPassageOf(story.passages)?.text ?? ''));
+				const picked = str('who')
+					.split(',')
+					.map(w => w.trim())
+					.filter(Boolean);
+				const pick = (num: string, on: boolean) => {
+					const next = on ? [...picked, num] : picked.filter(w => w !== num);
+
+					set('who', next.length ? next.join(', ') : undefined);
+				};
+				const opt = (key: string) => (value: string) => set(key, value.trim() === '' ? undefined : value);
+
+				title = l('published.title');
+				body = (
+					<>
+						<p className="signaly-field-hint">{l('published.hint')}</p>
+						<CheckField hint={l('published.allHint')} label={l('published.all')} onChange={on => set('who', on ? undefined : people[0]?.num ?? '1')} value={picked.length === 0} />
+						{picked.length > 0 &&
+							[...people.map(p => ({num: p.num, label: accountLabel(p)})), ...picked.filter(w => !people.some(p => p.num === w)).map(w => ({num: w, label: `? №${w}`}))].map(p => (
+								<CheckField key={p.num} label={p.label} onChange={on => pick(p.num, on)} value={picked.includes(p.num)} />
+							))}
+						<TextField hint={l('published.audioHint')} label={l('published.audio')} onChange={opt('audio')} value={str('audio')} />
+						<TextField hint={l('published.lockHint')} label={l('published.lock')} onChange={opt('lock')} value={str('lock')} />
+						<TextField hint={l('published.emptyHint')} label={l('published.empty')} onChange={opt('empty')} value={str('empty')} />
+						<ChoiceField
+							label={l('articles.form')}
+							onChange={value => set('form', value === 'button' ? value : undefined)}
+							options={[
+								{label: l('articles.asLink'), value: ''},
+								{label: l('articles.asButton'), value: 'button'}
+							]}
+							value={str('form')}
+						/>
+						<ChoiceField
+							label={l('articles.kind')}
+							onChange={value => set('kind', value === '' ? undefined : value)}
+							options={kinds.map(k => ({label: k.name, value: k.cls}))}
+							value={str('kind')}
+						/>
+						{range('columns', l('articles.columns'), 1, 6, 1, '')}
+						{check('headings', l('published.headings'))}
+					</>
+				);
+				break;
+			}
 
 			case 'include': {
 				// Сессия 25, ответ 4А: <<include "Экран">> — обычный SugarCube.

@@ -58,7 +58,8 @@ export type BlockType =
 	| 'include'
 	| 'volume'
 	| 'radio'
-	| 'ambient';
+	| 'ambient'
+	| 'published';
 export type CaseKind = 'case' | 'wrong';
 type PartKind = CaseKind | 'step' | 'state' | 'row' | 'win' | 'fail' | 'miss' | 'opt';
 export type Value = string | number | boolean;
@@ -83,7 +84,9 @@ export const blockMacros: Record<BlockType, string> = {
 	volume: 'sg-volume',
 	// Шаг 7.2: радио (вид — из окна «Радио») и «Каталог Атмосферы».
 	radio: 'sg-radio',
-	ambient: 'sg-ambient'
+	ambient: 'sg-ambient',
+	// Терминал-07 (06, 675, 795, 833; К11): раскрытые файлы персонажей — общие ключи центра reveal:… (движок 38).
+	published: 'sg-published'
 };
 
 const partMacros: Record<PartKind, string> = {
@@ -263,6 +266,15 @@ const specs: Record<BlockType | PartKind, ArgSpec> = {
 	articles: {
 		pos: [],
 		keys: {sections: 'string', form: 'string', kind: 'string', columns: 'number'},
+		flags: ['headings'],
+		container: false
+	},
+	// Терминал-07 (К11): «РАСКРЫТИЕ» — who: номера персонажей через запятую (пусто — все); audio — условие SugarCube,
+	// когда записи играют (795: после снятия фильтра цензуры; пусто — не играют); lock — надпись вместо записи;
+	// empty — надпись, когда раскрытых нет; form / kind / columns / headings — как у списка статей.
+	published: {
+		pos: [],
+		keys: {who: 'string', audio: 'string', lock: 'string', empty: 'string', form: 'string', kind: 'string', columns: 'number'},
 		flags: ['headings'],
 		container: false
 	},
@@ -610,7 +622,7 @@ function writeArgs(values: Values, extra: string[], spec: ArgSpec) {
 
 /* ----- Поиск блоков в тексте ----- */
 
-const openRe = /<<(sg-(?:image|video|alarm|dialog|code|place|timer|chain|articles|list|hack|camera|pick|volume|radio|ambient)|include)(?=[\s>])/g;
+const openRe = /<<(sg-(?:image|video|alarm|dialog|code|place|timer|chain|articles|list|hack|camera|pick|volume|radio|ambient|published)|include)(?=[\s>])/g;
 
 function macroType(name: string): BlockType | undefined {
 	return blockTypes.find(type => blockMacros[type] === name);
@@ -885,6 +897,8 @@ export function newBlock(type: BlockType): Omit<ScreenBlock, 'from' | 'to'> {
 				]
 			};
 		case 'articles':
+			return {type, values: {columns: 1, headings: true}, extra: []};
+		case 'published':
 			return {type, values: {columns: 1, headings: true}, extra: []};
 		case 'list':
 			return newStateList(false);

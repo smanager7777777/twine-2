@@ -239,6 +239,13 @@ export function appProblems(game: AppGame, files?: Set<string>, blockPassage: (i
 	[game.header?.title, game.header?.sub, game.header?.infoTitle].forEach(t => varsIn(t, 'Шапка', 'settings'));
 	arr(game.header?.chapters).forEach(c => [c.title, c.sub, c.infoTitle].forEach(t => varsIn(t, `Шапка главы ${c.chapter ?? 1}`, 'settings')));
 	arr(game.header?.info).forEach(s => varsIn(`${s.title ?? ''} ${s.text ?? ''}`, `Шапка, раздел «${s.title || '?'}»`, 'settings'));
+	const revTarget = (id: string) => blocks.some(x => String(x.id) === id) || arr(game.notices).some(x => String(x.id) === id);
+
+	arr(game.notices).forEach(n => {
+		if (n.revOf && (String(n.revOf) === String(n.id) || !revTarget(String(n.revOf)))) {
+			err(`Уведомление «${n.name || n.title || '?'}»: «редакция того же» — нет блока или события ${n.revOf}`, 'settings');
+		}
+	});
 	arr(game.notices).forEach(n => varsIn(`${n.title ?? ''} ${n.text ?? ''}`, `Уведомление «${n.name || n.title || '?'}»`, 'settings'));
 	blocks.forEach(b => {
 		const name = String(b.title || '(без названия)');
@@ -258,6 +265,14 @@ export function appProblems(game: AppGame, files?: Set<string>, blockPassage: (i
 		}
 		if (b.mOf && !mp) {
 			err(`Файл «${name}»: пары для «М» нет (блок удалён)`, where);
+		}
+		// Терминал-07 (Т68-У17; как SG.problems build-122): «редакция того же» — на себя или на то, чего нет.
+		if (b.revOf && (String(b.revOf) === String(b.id) || !revTarget(String(b.revOf)))) {
+			err(`Блок «${name}»: «редакция того же» — нет блока или события ${b.revOf}`, where);
+		}
+		// Терминал-07 (06, 833): «ОпубСраз» у файла без «кому» — опубликует первый прочитавший (владельца нет) [вывод].
+		if (b.story && b.pub === 'now' && !b.mOf && !arr(b.who).length) {
+			warn(`Сюжетный файл «${name}»: «ОпубСраз» у файла для всех — на терминале его опубликует первый, кто прочтёт`, where);
 		}
 		([['audio', 'запись'], ['flash', 'вспышка (видео)']] as const).forEach(([k, what]) => {
 			if (b[k] && files && !files.has(String(b[k]))) {

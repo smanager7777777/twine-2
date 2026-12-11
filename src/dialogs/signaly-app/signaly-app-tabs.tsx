@@ -31,6 +31,7 @@ import {CodeTable, newEntry, TableCode} from '../../util/signaly/signaly-codes';
 import {CheckField, ChoiceField, TextField} from '../signaly-appearance/signaly-appearance-fields';
 import {withVoiceMode, voiceModeOf} from '../signaly-codes/signaly-phone-person-form';
 import {Story} from '../../store/stories';
+import {revOfOptions} from '../../util/signaly/signaly-app-story';
 import {AppMediaPick} from './signaly-app-media-pick';
 import {SoundCheckFields, SoundSetFields} from './signaly-app-sounds';
 import {HackSettings, SpySettings} from './signaly-app-spyhack';
@@ -635,6 +636,9 @@ export const EventsTab: React.FC<TabProps & {sub: EventsSub; setSub: (s: EventsS
 	const addCode = (label: string, data: AppGame) =>
 		setTable({...table, codes: [...table.codes, phoneEntry(randomDigits(4, usedCodes(game, table)), label, data)]});
 	const str = (key: string) => String(x?.[key] ?? '');
+	// Терминал-07 (Т67-4 б): «редакция того же» — блоки и другие события.
+	const refs = React.useContext(AppRefsContext);
+	const revOpts = x ? revOfOptions(refs.blocks, list(game, 'notices'), String(x.id ?? '')) : [];
 
 	const subTabs = (
 		<div className="signaly-tabs" role="tablist">
@@ -702,6 +706,20 @@ export const EventsTab: React.FC<TabProps & {sub: EventsSub; setSub: (s: EventsS
 						)}
 						<CheckField hint={l('notices.saveHint')} label={l('notices.save')} onChange={save => set({save})} value={x.save !== false} />
 						{x.save !== false && <TextField hint={l('notices.folderHint')} label={l('notices.folder')} onChange={folder => set({folder})} value={str('folder')} />}
+						{/* Терминал-07 (Т67-3 а, Т67-4 б; app/05, П-131): «объявление цикла», «редакция того же». */}
+						<h3>{l('news.title')}</h3>
+						<CheckField hint={l('news.cycleHint')} label={l('news.cycle')} onChange={cycle => set({cycle: cycle || undefined})} value={!!x.cycle} />
+						<ChoiceField
+							hint={l('news.revOfHint')}
+							label={l('news.revOf')}
+							onChange={revOf => set({revOf: revOf || undefined})}
+							options={[
+								{label: l('news.revOfNone'), value: ''},
+								...revOpts.map(o => ({label: l(o.kind === 'block' ? 'news.revOfBlock' : 'news.revOfEvent', {name: o.label}), value: o.id})),
+								...(str('revOf') && !revOpts.some(o => o.id === str('revOf')) ? [{label: l('news.revOfMissing', {id: str('revOf')}), value: str('revOf')}] : [])
+							]}
+							value={str('revOf')}
+						/>
 					</>
 				);
 			case 'alarms':

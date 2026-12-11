@@ -748,7 +748,8 @@
 				"include": "Insert passage",
 				"volume": "Volume",
 				"radio": "Radio",
-				"ambient": "Atmosphere catalog"
+				"ambient": "Atmosphere catalog",
+				"published": "Reveal (characters' files)"
 			},
 			"image": {
 				"title": "Image",
@@ -1199,6 +1200,19 @@
 				"columns": "Columns",
 				"kind": "Link kind",
 				"buttons": "Buttons instead of links"
+			},
+			"published": {
+				"title": "Reveal",
+				"hint": "Files the characters published from their phones (\"Settings → Reveal\" or \"PubNow\") — by character, newest first. A file opens in a window: the app block's text, images and recordings.",
+				"all": "All characters",
+				"allHint": "Untick to show only the chosen characters' files (a character's section).",
+				"audio": "Recordings play when",
+				"audioHint": "A SugarCube condition, e.g. $filterOff is true. Empty — recordings do not play; the text below is shown instead.",
+				"lock": "Text instead of a recording",
+				"lockHint": "Empty — \"ЗАПИСЬ НЕДОСТУПНА\".",
+				"empty": "Text when there are no files",
+				"emptyHint": "Empty — \"НЕТ РАСКРЫТЫХ ФАЙЛОВ\".",
+				"headings": "Show the character's number and name"
 			}
 		},
 		"drag": {
@@ -3988,7 +4002,17 @@
 				"expectMin": "Expected minute of the chapter",
 				"expectMinHint": "By which minute from the chapter start the file should be read — used to measure falling behind schedule (0 — not set).",
 				"folderHint": "The file's folder comes from the passage name (\"Documents/Dossier/Title\").",
-				"pairOther": "{{name}} (other \"to\" or not a story file)"
+				"pairOther": "{{name}} (other \"to\" or not a story file)",
+				"pub": "Publishing on the terminal",
+				"pubCan": "\"PubCan\" — the player may reveal it",
+				"pubNow": "\"PubNow\" — right after the owner reads it",
+				"pubNo": "Cannot be published",
+				"pubHint": {
+					"can": "Default: via \"Settings → Reveal\" the owner can open the file on the terminal for everyone (the number of minutes after \"Read\" is set on the \"Story files\" tab).",
+					"now": "As soon as the owner taps \"Read\", the file appears on the terminal in the \"Reveal\" section by itself; in the \"Reveal\" list it is already \"Published\".",
+					"no": "The file is not in the \"Reveal\" list — it cannot be shared."
+				},
+				"pubM": "An \"M\" file is always \"PubCan\": the owner may reveal it."
 			},
 			"storySet": {
 				"intro": "Common settings of the app's story files. Fields of a file itself are in the \"App block\" form (\"Story file\" box).",
@@ -4033,7 +4057,13 @@
 				"commonHint": "The former place of recordings. The voice plays only from chapter recordings: press \"Give to chapters\" — chapters without their own recordings get these, the common list is cleared.",
 				"spread": "Give to chapters",
 				"delay60": "Story files with a 60 s action delay (the former default): {{n}}.",
-				"delay60Fix": "Set 15 s"
+				"delay60Fix": "Set 15 s",
+				"reveal": "Reveal",
+				"revealMin": "Can be revealed after, min",
+				"revealMinHint": "How many minutes after \"Read\" the file is not shown in the \"Reveal\" list.",
+				"revealTitle": "Hint title",
+				"revealHint": "Hint text",
+				"revealHintHint": "One window when revealing a file first becomes possible (\"Reveal\" and \"Close\" buttons). Empty — no hint."
 			},
 			"sounds": {
 				"own": "Own sounds: {{n}}",
@@ -4236,6 +4266,17 @@
 				},
 				"blockMin": "Hacker block, minutes",
 				"beepN": "Beep — on how many phones (in hand)"
+			},
+			"news": {
+				"title": "News",
+				"cycle": "Cycle announcement",
+				"cycleHint": "Always in \"News\", first and outside folders; only the latest cycle announcement is visible.",
+				"revOf": "Edition of",
+				"revOfHint": "The earlier news item (block or event): the player no longer sees it, only this new edition.",
+				"revOfNone": "— none",
+				"revOfBlock": "Block: {{name}}",
+				"revOfEvent": "Event: {{name}}",
+				"revOfMissing": "? no block or event {{id}}"
 			}
 		},
 		"eventsWindow": {
