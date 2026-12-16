@@ -34,7 +34,7 @@ game ticker-play $T $M $PW
 game screens-play $T $M $PW
 game access-play $T $M $PW
 game articles-play $T $M $PW
-# Терминал-07 (движок 38): блок «Раскрытие» <<sg-published>>.
+# Терминал-07 (движок 38): блок «Раскрытие» <<sg-published>>; Терминал-08 (движок 39) — по разделам 860, плеер записи (Т70-6), 836.
 game published-play $T $M $PW
 game first-play $T $M $PW ""
 game list-play $T $M $PW ""
@@ -107,4 +107,6 @@ el electron-app-t05 $T
 # Терминал-06: «шёпот», «Образец текста», радио телефона в пакете (только mp3, «добавьте mp3»)
 el electron-app-t06 $T
 el electron-app-t07 $T
+# Терминал-08 (движок 39): раздел и имя на экранах у сюжетного файла (860), «Раскрытие» по разделам
+el electron-app-t08 $T
 echo DONE >> $S
