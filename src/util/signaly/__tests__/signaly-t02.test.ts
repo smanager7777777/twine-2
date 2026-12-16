@@ -237,7 +237,11 @@ describe('проверка истории — как SG.problems редакто�
 	it('пара «М» — только по полю: «…М» без пары — подсказка и «закрыт»; с полем — пара', () => {
 		const g = copy(pack.game);
 		const m = g.blocks.find((b: AppGame) => b.id === 'bst2m');
-		const of = (x: AppGame) => appProblems(x, files).map(p => p.text).filter(t => t.includes('Журнал смены 2М'));
+		// Терминал-08: общая строка «без «Имени на экранах»» (860) перечисляет файлы — она не о паре.
+		const of = (x: AppGame) =>
+			appProblems(x, files)
+				.map(p => p.text)
+				.filter(t => t.includes('Журнал смены 2М') && !t.startsWith('Сюжетные файлы без «Имени на экранах»'));
 
 		expect(looksLikeM(m.title)).toBe(true);
 		expect(mPairOf(g.blocks, m)).toBeUndefined();

@@ -269,12 +269,13 @@ const specs: Record<BlockType | PartKind, ArgSpec> = {
 		flags: ['headings'],
 		container: false
 	},
-	// Терминал-07 (К11): «РАСКРЫТИЕ» — who: номера персонажей через запятую (пусто — все); audio — условие SugarCube,
-	// когда записи играют (795: после снятия фильтра цензуры; пусто — не играют); lock — надпись вместо записи;
-	// empty — надпись, когда раскрытых нет; form / kind / columns / headings — как у списка статей.
+	// Терминал-07 (К11): «РАСКРЫТИЕ» — audio — условие SugarCube, когда записи играют (795: после снятия фильтра цензуры;
+	// пусто — не играют); lock — надпись вместо записи; empty — надпись, когда раскрытых нет; form / kind / columns /
+	// headings — как у списка статей. Терминал-08 (06, 860 — меняет 838): sec — разделы файлов через запятую (пусто — все),
+	// headings — их названия; who (персонажи, Терминал-07) больше не действует — читается, чтобы старый текст не терялся.
 	published: {
 		pos: [],
-		keys: {who: 'string', audio: 'string', lock: 'string', empty: 'string', form: 'string', kind: 'string', columns: 'number'},
+		keys: {sec: 'string', who: 'string', audio: 'string', lock: 'string', empty: 'string', form: 'string', kind: 'string', columns: 'number'},
 		flags: ['headings'],
 		container: false
 	},

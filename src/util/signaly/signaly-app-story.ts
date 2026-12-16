@@ -156,6 +156,8 @@ export function normStoryBlock(more: AppGame): AppGame {
 		cycle: !!more.cycle,
 		revOf: str(more.revOf, '').trim(),
 		pub: storyPub(more),
+		docSec: docSecOf(more),
+		showName: str(more.showName, '').trim(),
 		expectMin: num(more.expectMin, 0, 0, 1440)
 	};
 }
@@ -241,6 +243,67 @@ export function storyPub(more: AppGame): StoryPub {
 		return '';
 	}
 	return more?.pub === 'now' || more?.pub === 'no' ? more.pub : '';
+}
+
+/**
+ * Терминал-08 (06, 860 — меняет 838; 858; К11): разделы файлов — одни на терминале и в телефоне, по порядку 860. Поле
+ * docSec блока — раздел файла (пусто — по умолчанию, defaultDocSec); showName — имя, под которым файл видят все (на
+ * терминале и у других; без номера персонажа, с датой в мире игры — `claude/27`, 5б; пусто — название блока). Порядок в
+ * разделе — по дате в мире игры (worldDays). Телефон (переделка ДОК по 860, К3) читает те же поля.
+ */
+export const docSections = ['Земуслуги', 'Новости', 'Плакаты', 'Видео', 'Архив', 'Записи экипажа', 'Световолновая связь', 'Найденное', 'Мусоросжигатель'];
+
+/** Поле docSec: один из девяти разделов (без учёта регистра) или пусто. */
+export function docSecOf(more: AppGame): string {
+	const v = String(more?.docSec ?? '').trim().toLowerCase();
+
+	return docSections.find(x => x.toLowerCase() === v) ?? '';
+}
+
+/**
+ * Раздел по умолчанию (860, `17д`): «объявление цикла» — «Новости»; файл «М» (пара или название на «М») — «Записи
+ * экипажа»; код с «Б» (`2-2-Б009` — письма адресатам) — «Световолновая связь»; остальное — «Архив».
+ */
+export function defaultDocSec(more: AppGame, title: string): string {
+	if (more?.cycle) {
+		return 'Новости';
+	}
+	if (more?.mOf || looksLikeM(title)) {
+		return 'Записи экипажа';
+	}
+	return /-[БB]\d/.test(String(title ?? '')) ? 'Световолновая связь' : 'Архив';
+}
+
+/** Раздел файла: своё поле или по умолчанию. */
+export function storyDocSec(more: AppGame, title: string): string {
+	return docSecOf(more) || defaultDocSec(more, title);
+}
+
+/**
+ * Дата в мире игры, дни от вылета (− до, + после): из начала имени на экранах («−1 год 1 месяц. …», «+7 лет. …»; год —
+ * 365, месяц — 30, неделя — 7 дней); нет — из кода без «Б» (`1-1-0010` — годы, месяцы, недели, дни до вылета); нет и
+ * его — null (в конце раздела, по времени публикации). У кодов с «Б» запись цифр разная (`17г`), поэтому только по имени.
+ */
+export function worldDays(showName: string, title: string): number | null {
+	const m = /^\s*([−–+-])\s*((?:\d+\s*[а-яё]+\.?\s*)+)/i.exec(String(showName ?? ''));
+
+	if (m) {
+		let days = 0;
+		const re = /(\d+)\s*([а-яё]+)/gi;
+		let u;
+
+		while ((u = re.exec(m[2]))) {
+			const w = u[2].toLowerCase();
+			const k = /^(год|лет)/.test(w) ? 365 : /^месяц/.test(w) ? 30 : /^недел/.test(w) ? 7 : /^(дн|ден)/.test(w) ? 1 : 0;
+
+			days += Number(u[1]) * k;
+		}
+		return m[1] === '+' ? days : -days;
+	}
+
+	const c = /-(\d)(\d)(\d)(\d)\s*[МM]?\s*$/.exec(String(title ?? ''));
+
+	return c ? -(Number(c[1]) * 365 + Number(c[2]) * 30 + Number(c[3]) * 7 + Number(c[4])) : null;
 }
 
 /**

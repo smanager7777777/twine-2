@@ -4,12 +4,14 @@
 // ожидаемая минута главы. Всё пишется в слово more первой строки <<app-block …>> (signaly-app-story.ts).
 // Терминал-07 (06, 833): отметка публикации «ОпубМож» / «ОпубСраз» / снята (pub); у любого блока — «объявление цикла»
 // и «редакция того же» (cycle, revOf; П45 — app/05, П-131) — NewsFields.
+// Терминал-08 (06, 860 — меняет 838; 836): «Раздел» (docSec; один из девяти, пусто — по умолчанию) и «Имя на экранах»
+// (showName; без номера персонажа, с датой в мире игры) — для терминала и телефонов; у искажённого файла — подсказка 836.
 
 import * as React from 'react';
 import {Story} from '../../store/stories';
 import {BlockHead} from '../../util/signaly/signaly-app-model';
-import {headMore, looksLikeM, mBase, normStoryBlock, revOfOptions, storyToggle, withHeadMore} from '../../util/signaly/signaly-app-story';
-import {CheckField, ChoiceField} from '../signaly-appearance/signaly-appearance-fields';
+import {defaultDocSec, docSections, headMore, looksLikeM, mBase, normStoryBlock, revOfOptions, storyToggle, withHeadMore, worldDays} from '../../util/signaly/signaly-app-story';
+import {CheckField, ChoiceField, TextField} from '../signaly-appearance/signaly-appearance-fields';
 import {AppActions, AppRefsContext, NumField, usePhoneL} from '../signaly-app/signaly-app-fields';
 import {AppMediaPick} from '../signaly-app/signaly-app-media-pick';
 
@@ -115,6 +117,21 @@ export const StoryFileFields: React.FC<{
 							value={s.pub}
 						/>
 					)}
+					{/* Терминал-08 (06, 860; 838): раздел и имя — одни на терминале и у всех в телефонах. */}
+					<ChoiceField
+						hint={l('storyFile.secHint')}
+						label={l('storyFile.sec')}
+						onChange={docSec => set({docSec: docSec || undefined})}
+						options={[{label: l('storyFile.secDefault', {sec: defaultDocSec(more, title)}), value: ''}, ...docSections.map(x => ({label: x, value: x}))]}
+						value={s.docSec}
+					/>
+					<TextField
+						hint={l(worldDays(s.showName, title) === null ? 'storyFile.showNameNoDate' : 'storyFile.showNameHint', {title})}
+						label={l('storyFile.showName')}
+						onChange={v => set({showName: v.trim() ? v : undefined})}
+						value={String(more.showName ?? '')}
+					/>
+					{head.garble > 0 && <div className="signaly-field-hint">{l('storyFile.garbleHint', {n: head.garble})}</div>}
 					<NumField
 						hint={l('storyFile.expectMinHint')}
 						label={l('storyFile.expectMin')}

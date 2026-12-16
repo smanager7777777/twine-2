@@ -150,22 +150,31 @@ describe('<SignalyBlockPanel> — блок «Раскрытие» (<<sg-publishe
 		return onText;
 	}
 
-	it('«Все персонажи» снята — выбор персонажей; условие записей, надписи', () => {
+	// Терминал-08 (06, 860 — меняет 838): вместо персонажей — разделы файлов; старое слово who уходит при правке разделов.
+	it('«Все разделы» снята — «Архив»; разделы галочками, по порядку 860', () => {
 		const onText = renderPanel('<<sg-published columns 1 headings>>');
 
 		expect(screen.getByText('signaly.blocks.published.title')).toBeTruthy();
 		fireEvent.click(screen.getByLabelText('signaly.blocks.published.all'));
-		expect(onText.mock.calls[0][0]).toBe('<<sg-published who "2" columns 1 headings>>');
+		expect(onText.mock.calls[0][0]).toBe('<<sg-published sec "Архив" columns 1 headings>>');
 	});
 
-	it('персонажи — галочками; условие записей и надписи пишутся, пусто — слова нет', () => {
+	it('разделы — галочками (порядок 860, не порядок щелчков); условие записей и надписи пишутся, пусто — слова нет', () => {
+		const onText = renderPanel('<<sg-published sec "Архив" headings>>');
+
+		fireEvent.click(screen.getByLabelText('Новости'));
+		expect(onText.mock.calls[0][0]).toBe('<<sg-published sec "Новости, Архив" headings>>');
+		fireEvent.change(screen.getByLabelText('signaly.blocks.published.audio'), {target: {value: '$x is true'}});
+		expect(onText.mock.calls[1][0]).toBe('<<sg-published sec "Архив" audio "$x is true" headings>>');
+		fireEvent.change(screen.getByLabelText('signaly.blocks.published.lock'), {target: {value: ' '}});
+		expect(onText.mock.calls[2][0]).toBe('<<sg-published sec "Архив" headings>>');
+	});
+
+	it('старый выбор персонажей (who) — предупреждение; правка разделов его убирает', () => {
 		const onText = renderPanel('<<sg-published who "2" headings>>');
 
-		fireEvent.click(screen.getByLabelText('№5 Пятый'));
-		expect(onText.mock.calls[0][0]).toBe('<<sg-published who "2, 5" headings>>');
-		fireEvent.change(screen.getByLabelText('signaly.blocks.published.audio'), {target: {value: '$x is true'}});
-		expect(onText.mock.calls[1][0]).toBe('<<sg-published who "2" audio "$x is true" headings>>');
-		fireEvent.change(screen.getByLabelText('signaly.blocks.published.lock'), {target: {value: ' '}});
-		expect(onText.mock.calls[2][0]).toBe('<<sg-published who "2" headings>>');
+		expect(screen.getByText('signaly.blocks.published.whoGone')).toBeTruthy();
+		fireEvent.click(screen.getByLabelText('signaly.blocks.published.all'));
+		expect(onText.mock.calls[0][0]).toBe('<<sg-published sec "Архив" headings>>');
 	});
 });

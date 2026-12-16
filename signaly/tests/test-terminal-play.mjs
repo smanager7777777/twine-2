@@ -85,9 +85,10 @@ try {
 	await page.waitForSelector('.passage');
 	await page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
 	await page.waitForFunction(() => window.SgTermNet && window.SgTermNet.on, null, {timeout: 6000});
-	check('«Тест терминала»: движок 38, связь с центром', await page.evaluate(() => SugarCube.setup.signaly.engine === 38 && SgTermNet.on));
+	check('«Тест терминала»: движок 39, связь с центром', await page.evaluate(() => SugarCube.setup.signaly.engine === 39 && SgTermNet.on));
 	const list = await page.evaluate(() => document.querySelector('.passage').innerText);
-	// Терминал-07: наверху — «1. Раскрытие» (Т12), потом Т11; старое сдвинулось на один номер.
+	// Терминал-07: наверху — «1. Раскрытие» (Т12), потом Т11; старое сдвинулось на один номер. Терминал-08: Т12 заменён Т13
+	// («Раскрытие по разделам», 860 — меняет 838), номера те же.
 	check('список проверок: сначала новое, потом старое', list.indexOf('НОВОЕ В СБОРКЕ') < list.indexOf('1. Раскрытие') && list.indexOf('1. Раскрытие') < list.indexOf('2. Команды «кому: №7»') && list.indexOf('2. Команды «кому: №7»') < list.indexOf('СБОРКА 40') && list.indexOf('СБОРКА 40') < list.indexOf('3. Личные') && list.indexOf('3. Личные') < list.indexOf('РАНЬШЕ') && list.includes('12. С телефона'), list.slice(0, 600));
 	const screens = await page.evaluate(() => [...document.querySelectorAll('.passage a')].map(a => a.dataset.passage).filter(Boolean));
 	let bad = [];
@@ -99,13 +100,17 @@ try {
 	check(`все ${screens.length} экранов проверок — без ошибок SugarCube`, screens.length === 12 && bad.length === 0, bad.join(', '));
 
 	// Терминал-07 (движок 38): телефон раскрыл файл — ключ центра reveal:… — экран «Раскрытие» показывает его сразу.
-	await page.evaluate(() => SugarCube.Engine.play('Т12 Раскрытие'));
+	// Терминал-08 (движок 39; 860): по разделам, без номера и имени персонажа; «Журнал смены 1» (без «М» и «Б») — «Архив».
+	await page.evaluate(() => SugarCube.Engine.play('Т13 Разделы'));
 	await page.waitForTimeout(300);
 	check('«Раскрытие»: пока пусто', (await page.evaluate(() => document.querySelector('.passage .sg-published')?.getAttribute('data-count'))) === '0');
 	p7.ws.send(JSON.stringify({t: 'set', key: 'reveal:aT:bst1', value: {id: 'bst1', title: 'Журнал смены 1', acc: 'aT', name: 'Психолог', num: '7', at: Date.now()}}));
 	await page.waitForFunction(() => document.querySelector('.passage .sg-published')?.getAttribute('data-count') === '1', null, {timeout: 5000}).catch(() => {});
-	check('«Раскрытие»: файл с телефона появился без перехода, под «№7 Психолог»', await page.evaluate(() =>
-		document.querySelector('.passage .sg-published-item')?.textContent === 'Журнал смены 1' && document.querySelector('.passage .sg-art-heading')?.textContent === '№7 Психолог'));
+	check('«Раскрытие»: файл с телефона появился без перехода, в разделе «Архив», без номера и имени персонажа', await page.evaluate(() =>
+		document.querySelector('.passage .sg-published-item')?.textContent === 'Журнал смены 1' && document.querySelector('.passage .sg-art-heading')?.textContent === 'Архив' &&
+		!document.querySelector('.passage').innerText.includes('Психолог')));
+	check('«Раскрытие» только «Записи экипажа» — файла «Архива» в нём нет', await page.evaluate(() =>
+		document.querySelectorAll('.passage .sg-published')[1]?.getAttribute('data-count') === '0'));
 	await page.click('.passage .sg-published-item a');
 	await page.waitForTimeout(400);
 	check('«Раскрытие»: окно файла — текст сюжетного файла из истории', await page.evaluate(() => document.querySelector('#ui-dialog-title')?.textContent === 'Журнал смены 1' && document.querySelectorAll('#ui-dialog-body .sg-published-text').length > 0));

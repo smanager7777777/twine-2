@@ -7,7 +7,7 @@ import {AppGame, StoryPassage, storyToGame} from './signaly-app';
 import {gameQr, normBtn, normGame, spyKindKeys, spyKindsOf} from './signaly-app-games';
 import {blockEntries, voiceNorm} from './signaly-app-model';
 import {hasModule, normHack, normSpy, normWave} from './signaly-app-spyhack';
-import {chapterVoices, looksLikeM, mPairOf, mTwin, remindVoices} from './signaly-app-story';
+import {chapterVoices, docSecOf, docSections, looksLikeM, mPairOf, mTwin, remindVoices} from './signaly-app-story';
 
 export interface AppProblem {
 	level: 'error' | 'warn';
@@ -299,7 +299,23 @@ export function appProblems(game: AppGame, files?: Set<string>, blockPassage: (i
 		if (b.story && !b.mOf && looksLikeM(b.title) && mTwin(blocks, b)) {
 			warn(`Сюжетный файл «${name}»: название кончается на «М», а поле «Пара для „М“» пусто — файл выдаётся сам по себе, не как пара`, where);
 		}
+		// Терминал-08 (06, 860): раздел — один из девяти; иное (опечатка, старое) — файл ляжет в раздел по умолчанию.
+		if (b.story && String(b.docSec ?? '').trim() && !docSecOf(b)) {
+			warn(`Сюжетный файл «${name}»: раздела «${b.docSec}» нет (${docSections.join(', ')}) — файл будет в разделе по умолчанию`, where);
+		}
 	});
+	// Терминал-08 (06, 838, 860): у публикуемых файлов — имя на экранах без номера персонажа; без него видно название блока.
+	const unnamed = blocks.filter(b => b.story && (b.mOf || b.pub !== 'no') && !String(b.showName ?? '').trim());
+
+	if (unnamed.length) {
+		warn(
+			`Сюжетные файлы без «Имени на экранах»: ${unnamed.length} (${unnamed
+				.slice(0, 3)
+				.map(b => `«${b.title || b.id}»`)
+				.join(', ')}${unnamed.length > 3 ? ', …' : ''}) — на терминале и у других они под названием блока (860: имя без номера персонажа)`,
+			'settings'
+		);
+	}
 	remindVoices(game.story ?? {}).forEach((f, i) => {
 		if (files && !files.has(f)) {
 			err(`Сюжетные файлы, голосовое напоминание${i ? ` (запись ${i + 1})` : ''}: нет файла ${f}`, 'settings');

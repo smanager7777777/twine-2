@@ -316,7 +316,7 @@ Success
 
 :: TERRAFORM_SUCCESS {"position":"850,975","size":"100,100"}
 <div class="terraform-header">
-РЕМОНТ СИСТЕМЫ ВЫРАБОТКИ ТЕРРАФОРМИРУЮЩЕГО ГАЗА
+РЕМОНТ СИСТЕМЫ ВЫРАБОТКИ ГАЗА
 </div>
 
 <div class="terraform-success-img">
@@ -668,7 +668,7 @@ setup.signalySounds = {
 
 
 /* ===== СИГНАЛЫ: движок терминала — не редактировать вручную ===== */
-/* Версия движка: 38. Обновляется программой «Twine СИГНАЛЫ».
+/* Версия движка: 39. Обновляется программой «Twine СИГНАЛЫ».
    Настройки — в окне «Оформление терминала» (они лежат в таблице стилей).
    Свой код пишите ниже конца этого блока. */
 (function () {
@@ -713,7 +713,7 @@ setup.signalySounds = {
 	// Предпросмотр в программе: без стартового экрана, автокопии и защиты.
 	var preview = window.SIGNALY_PREVIEW;
 
-	setup.signaly = {engine: 38, preview: !!preview};
+	setup.signaly = {engine: 39, preview: !!preview};
 
 	// Русские служебные надписи SugarCube (этап 6, ответ 4А). Код автора стоит
 	// ниже движка, поэтому его надписи главнее.
@@ -878,6 +878,16 @@ setup.signalySounds = {
 		'.sg-art-heading { font-weight: bold; margin-bottom: 0.4em; }\n' +
 		'.sg-art-grid { display: grid; gap: 0.3em 2em; justify-items: start; }\n' +
 		'.sg-art-back { margin-top: 1.5em; }\n' +
+		// Терминал-08 (Т70-6, 860): кнопка записи файла становится шкалой; видео — поверх всего.
+		'.sg-rec { align-items: stretch; display: flex; gap: 6px; margin: 0.5em 0; }\n' +
+		'.sg-rec-btn { flex: 1; }\n' +
+		'.sg-rec-bar { background: repeating-linear-gradient(90deg, color-mix(in srgb, currentColor 35%, transparent) 0 2px, transparent 2px 5px); border: 1px solid currentColor; cursor: pointer; flex: 1; min-height: 2.2em; position: relative; touch-action: none; }\n' +
+		'.sg-rec-bar[hidden], .sg-rec-btn[hidden] { display: none; }\n' +
+		'.sg-rec-fill { background: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 5px); bottom: 0; left: 0; position: absolute; top: 0; width: 0; }\n' +
+		'.sg-rec-time { background: var(--sg-bg, #000000); padding: 0 4px; position: absolute; right: 6px; top: 50%; transform: translateY(-50%); }\n' +
+		'.sg-rec-vid { flex: none; min-width: 2.5em; }\n' +
+		'.sg-rec-overlay { align-items: center; background: rgba(0, 0, 0, 0.9); cursor: pointer; display: flex; inset: 0; justify-content: center; position: fixed; z-index: 2147483000; }\n' +
+		'.sg-rec-overlay video { max-height: 90vh; max-width: 90vw; }\n' +
 		// Шаг 5.1: список состояний и плитка.
 		'.sg-list-grid { display: grid; gap: 0.4em 1.5em; justify-items: start; }\n' +
 		'.sg-list-tiles { gap: 0.8em; justify-items: stretch; }\n' +
@@ -3648,11 +3658,17 @@ setup.signalySounds = {
 
 	// Телефон пишет общий ключ центра reveal:<аккаунт>:<id блока> = {id, title, acc, name, num, at[, auto]} (П45 —
 	// app/05, П-131; auto — «ОпубСраз»: опубликован сам после прочтения владельцем, 06, 833; контракт twine2/26).
-	// <<sg-published [who "3, 5"] [audio "условие"] [lock "надпись"] [empty "надпись"] [form button] [kind "вид"]
-	// [columns N] [headings]>> — список по персонажам (по номеру), внутри — новые сверху. Файл открывается окном: текст
-	// блока приложения как есть (пассаж с тегом app-block и тем же id; разметка — как на телефоне), картинки, записи. Записи играют, только когда
-	// верно условие audio (795: после снятия фильтра цензуры); иначе — надпись lock. Без условия записи не играют.
-	// В предпросмотре Twine центра нет: список — все сюжетные файлы, которые можно раскрыть (у владельца — первый «кому»).
+	// <<sg-published [sec "Архив, Новости"] [audio "условие"] [lock "надпись"] [empty "надпись"] [form button] [kind "вид"]
+	// [columns N] [headings]>> — Терминал-08 (06, 860 — меняет 838; движок 39): по разделам файлов (одни на терминале и в
+	// телефоне, порядок 860; sec — только эти, пусто — все), без персонажей; имя — «Имя на экранах» файла (showName; пусто —
+	// название блока), порядок в разделе — по дате в мире игры (из начала имени, без неё — из кода без «Б»; нет — в конце,
+	// по времени публикации); headings — названия разделов. Слово who (Терминал-07) больше не действует. Искажённый файл
+	// планшета (836: garble — до главы N) не показывается, пока глава центра меньше N (как SG.tabletOf телефона).
+	// Файл открывается окном: текст блока приложения как есть (пассаж с тегом app-block и тем же id; разметка — как на
+	// телефоне), картинки, записи — кнопкой «▶ ПРОСЛУШАТЬ ЗАПИСЬ», которая при нажатии становится шкалой (тянуть —
+	// перемотка, нажать — пауза; Т70-6 — как П40), видео файла — поверх, до конца или щелчка. Записи и видео играют,
+	// только когда верно условие audio (795, 860: после снятия фильтра цензуры); иначе — надпись lock.
+	// В предпросмотре Twine центра нет: список — все сюжетные файлы, которые можно раскрыть (глава 1).
 	var revealTable = null;
 	var revealLive = [];
 	var revealArgsOf = {};
@@ -3740,7 +3756,7 @@ setup.signalySounds = {
 			}
 
 			var w = revArgs(head, 'app-block');
-			var rec = {id: revVal(w.shift()), title: p.title.split('/').pop(), more: {}, items: []};
+			var rec = {id: revVal(w.shift()), title: p.title.split('/').pop(), more: {}, items: [], garble: 0};
 			var buf = [];
 			var flush = function () {
 				var text = buf.join('\n').replace(/^\s*\n/, '').replace(/\s+$/, '');
@@ -3764,7 +3780,9 @@ setup.signalySounds = {
 					}
 				} else if (word === 'who' && w.length) {
 					rec.who = revVal(w.shift()).split(',')[0].trim();
-				} else if (word === 'chapter' || word === 'garble' || word === 'folder') {
+				} else if (word === 'garble' && w.length) {
+					rec.garble = Math.max(0, Math.round(Number(revVal(w.shift()))) || 0);
+				} else if (word === 'chapter' || word === 'folder') {
 					w.shift();
 				}
 			}
@@ -3790,11 +3808,77 @@ setup.signalySounds = {
 		return revealTable;
 	}
 
+	// Терминал-08 (06, 860): разделы файлов — по порядку 860; раздел и дата — как signaly-app-story.ts (docSecOf,
+	// defaultDocSec, worldDays: проверка — signaly-t08).
+	var revealSections = ['Земуслуги', 'Новости', 'Плакаты', 'Видео', 'Архив', 'Записи экипажа', 'Световолновая связь', 'Найденное', 'Мусоросжигатель'];
+
+	function revealSecOf(b) {
+		var more = b.more || {};
+		var v = String(more.docSec || '').trim().toLowerCase();
+		var own = revealSections.filter(function (x) {
+			return x.toLowerCase() === v;
+		})[0];
+
+		if (own) {
+			return own;
+		}
+		if (more.cycle) {
+			return 'Новости';
+		}
+		if (more.mOf || /[МM]$/.test(String(b.title || '').trim())) {
+			return 'Записи экипажа';
+		}
+		return /-[БB]\d/.test(String(b.title || '')) ? 'Световолновая связь' : 'Архив';
+	}
+
+	function revealDays(name, title) {
+		var m = /^\s*([−–+-])\s*((?:\d+\s*[а-яё]+\.?\s*)+)/i.exec(String(name || ''));
+
+		if (m) {
+			var days = 0;
+			var re = /(\d+)\s*([а-яё]+)/gi;
+			var u;
+
+			while ((u = re.exec(m[2]))) {
+				var w = u[2].toLowerCase();
+				var k = /^(год|лет)/.test(w) ? 365 : /^месяц/.test(w) ? 30 : /^недел/.test(w) ? 7 : /^(дн|ден)/.test(w) ? 1 : 0;
+
+				days += Number(u[1]) * k;
+			}
+			return m[1] === '+' ? days : -days;
+		}
+
+		var c = /-(\d)(\d)(\d)(\d)\s*[МM]?\s*$/.exec(String(title || ''));
+
+		return c ? -(Number(c[1]) * 365 + Number(c[2]) * 30 + Number(c[3]) * 7 + Number(c[4])) : null;
+	}
+
+	// Глава центра (ключ chapter = {n}); без центра — 1.
+	function revealChapter() {
+		var N = window.SgTermNet;
+		var c = N && N.state ? N.state.chapter : null;
+
+		return Math.max(1, Math.round(Number(c && c.n)) || 1);
+	}
+
+	// Запись списка: раздел, имя на экранах, дата в мире игры — из своего блока приложения по id (Т71-9 а).
+	function revealDress(r) {
+		var b = revealBlocks()[r.id] || {title: r.title, more: {}, items: [], garble: 0};
+		var name = String((b.more && b.more.showName) || '').trim();
+
+		r.sec = revealSecOf(b);
+		r.show = name || b.title || r.title || r.id;
+		r.days = revealDays(name, b.title || r.title);
+		r.garble = b.garble || 0;
+		return r;
+	}
+
 	// Раскрытые: из состояния центра; в предпросмотре — образец из блоков приложения.
 	function revealRecords() {
 		var N = window.SgTermNet;
 		var st = N && N.state ? N.state : null;
 		var out = [];
+		var chapter = revealChapter();
 
 		if (st) {
 			Object.keys(st).forEach(function (k) {
@@ -3825,7 +3909,135 @@ setup.signalySounds = {
 				}
 			});
 		}
-		return out;
+		// 836: искажённый файл планшета — не на терминале, пока не расшифрован (глава меньше N).
+		return out.map(revealDress).filter(function (r) {
+			return !(r.garble && chapter < r.garble);
+		});
+	}
+
+	function revTime(t) {
+		if (!isFinite(t) || t < 0) {
+			return '--:--';
+		}
+		t = Math.floor(t);
+		return Math.floor(t / 60) + ':' + ('0' + (t % 60)).slice(-2);
+	}
+
+	// Т70-6 (как П40 приложения, Т47-36): «▶ ПРОСЛУШАТЬ ЗАПИСЬ» на всю ширину; нажал — шкала (тянуть — перемотка, нажать —
+	// пауза и прежний вид). Одна запись за раз: новая останавливает прежнюю.
+	function revRecButton(file, box, onVideo) {
+		var w = $('<div class="sg-rec"></div>').appendTo(box);
+		var btn = $('<button type="button" class="sg-rec-btn"></button>').text('▶ ПРОСЛУШАТЬ ЗАПИСЬ').appendTo(w);
+		var bar = $('<div class="sg-rec-bar" hidden></div>').appendTo(w);
+		var fill = $('<div class="sg-rec-fill"></div>').appendTo(bar);
+		var time = $('<span class="sg-rec-time">0:00 / --:--</span>').appendTo(bar);
+		var a = new Audio(file);
+		var drag = null;
+		var upd = function () {
+			fill.css('width', (a.duration ? (a.currentTime / a.duration) * 100 : 0) + '%');
+			time.text(revTime(a.currentTime) + ' / ' + revTime(a.duration));
+		};
+		var look = function (on) {
+			btn.prop('hidden', on);
+			bar.prop('hidden', !on);
+		};
+		var seek = function (x) {
+			var r = bar[0].getBoundingClientRect();
+
+			if (a.duration && r.width) {
+				a.currentTime = Math.max(0, Math.min(1, (x - r.left) / r.width)) * a.duration;
+				upd();
+			}
+		};
+
+		a.preload = 'metadata';
+		a.className = 'sg-rec-audio';
+		w[0].sgAudio = a;
+		['timeupdate', 'loadedmetadata'].forEach(function (e) {
+			a.addEventListener(e, upd);
+		});
+		a.addEventListener('pause', function () {
+			look(false);
+		});
+		a.addEventListener('ended', function () {
+			a.currentTime = 0;
+			look(false);
+			upd();
+		});
+		a.addEventListener('play', function () {
+			look(true);
+			upd();
+		});
+		btn.on('click', function () {
+			$('.sg-rec').each(function () {
+				if (this.sgAudio && this.sgAudio !== a) {
+					this.sgAudio.pause();
+				}
+			});
+			look(true);
+			a.play().catch(function () {
+				look(false);
+			});
+		});
+		bar.on('pointerdown', function (e) {
+			drag = {x: e.clientX, moved: false};
+			try {
+				bar[0].setPointerCapture(e.pointerId);
+			} catch (er) {
+				/* нет */
+			}
+		});
+		bar.on('pointermove', function (e) {
+			if (!drag) {
+				return;
+			}
+			if (Math.abs(e.clientX - drag.x) > 8) {
+				drag.moved = true;
+			}
+			if (drag.moved) {
+				seek(e.clientX);
+			}
+		});
+		bar.on('pointerup', function () {
+			var d = drag;
+
+			drag = null;
+			if (d && !d.moved) {
+				a.pause();
+				look(false);
+			}
+		});
+		bar.on('pointercancel', function () {
+			drag = null;
+		});
+		if (onVideo) {
+			$('<button type="button" class="sg-rec-vid" title="видео">▶</button>')
+				.appendTo(w)
+				.on('click', function () {
+					a.pause();
+					onVideo();
+				});
+		}
+		return w;
+	}
+
+	// 860: видео файла на терминале — поверх всего, играет и закрывается (конец или щелчок).
+	function revVideo(file) {
+		$('.sg-rec-overlay').remove();
+
+		var over = $('<div class="sg-rec-overlay"></div>').appendTo(document.body);
+		var v = $('<video playsinline></video>').attr('src', file).appendTo(over)[0];
+		var close = function () {
+			v.pause();
+			over.remove();
+		};
+
+		v.addEventListener('ended', close);
+		over.on('click', close);
+		v.play().catch(function () {
+			v.muted = true;
+			v.play().catch(function () {});
+		});
 	}
 
 	function revealOpen(key) {
@@ -3850,25 +4062,42 @@ setup.signalySounds = {
 		}
 
 		var lock = String(a.lock || 'ЗАПИСЬ НЕДОСТУПНА');
+		var flash = b.more.flash ? 'media/app/' + String(b.more.flash) : '';
 
-		Dialog.create(rec.title || b.title || rec.id, 'sg-published-dialog');
+		Dialog.create(rec.show || b.title || rec.id, 'sg-published-dialog');
 
 		var body = $(Dialog.body());
-		var audio = function (file, caption) {
+		var audio = function (file, caption, video) {
 			var box = $('<div class="sg-published-audio"></div>').appendTo(body);
 
 			if (caption) {
 				$('<div class="sg-published-caption"></div>').text(caption).appendTo(box);
 			}
 			if (sound) {
-				$('<audio controls preload="none"></audio>').attr('src', file).appendTo(box);
+				revRecButton(file, box, video ? function () {
+					revVideo(video);
+				} : null);
 			} else {
 				$('<div class="sg-published-lock"></div>').text(lock).appendTo(box);
 			}
 		};
 
 		if (b.more.audio) {
-			audio('media/app/' + String(b.more.audio), '');
+			audio('media/app/' + String(b.more.audio), '', flash);
+		} else if (flash) {
+			// видео без записи — своя кнопка (те же условия)
+			var vbox = $('<div class="sg-published-audio"></div>').appendTo(body);
+
+			if (sound) {
+				$('<button type="button" class="sg-rec-btn sg-rec-video"></button>')
+					.text('▶ СМОТРЕТЬ ВИДЕО')
+					.appendTo(vbox)
+					.on('click', function () {
+						revVideo(flash);
+					});
+			} else {
+				$('<div class="sg-published-lock"></div>').text(lock).appendTo(vbox);
+			}
 		}
 		b.items.forEach(function (it) {
 			if (it.type === 'text') {
@@ -3881,7 +4110,7 @@ setup.signalySounds = {
 					$('<div class="sg-published-caption"></div>').text(it.caption).appendTo(fig);
 				}
 			} else {
-				audio(it.file, it.caption);
+				audio(it.file, it.caption, '');
 			}
 		});
 		Dialog.open();
@@ -3890,64 +4119,66 @@ setup.signalySounds = {
 	setup.signaly.revealOpen = revealOpen;
 	setup.signaly.revealRecords = revealRecords;
 	$(document).on(':dialogclosed', function () {
-		$('.sg-published-audio audio').each(function () {
-			this.pause();
+		$('.sg-rec').each(function () {
+			if (this.sgAudio) {
+				this.sgAudio.pause();
+			}
 		});
+		$('.sg-rec-overlay').remove();
 	});
 
 	function revealRender(box) {
 		var a = box.sgReveal;
-		var picked = String(a.who || '')
+		var picked = String(a.sec || '')
 			.split(',')
 			.map(function (w) {
-				return w.trim();
+				return w.trim().toLowerCase();
 			})
 			.filter(Boolean);
 		var tag = a.form === 'button' ? 'button' : 'link';
 		var columns = Math.max(1, Math.round(Number(a.columns)) || 1);
-		var groups = [];
-		var byAcc = {};
+		var bySec = {};
+		var total = 0;
 
 		revealRecords()
 			.filter(function (r) {
-				return !picked.length || picked.indexOf(r.num) !== -1 || picked.indexOf(r.acc) !== -1;
-			})
-			.sort(function (x, y) {
-				return y.at - x.at;
+				return !picked.length || picked.indexOf(r.sec.toLowerCase()) !== -1;
 			})
 			.forEach(function (r) {
-				var k = r.acc || '#' + r.num;
-
-				if (!byAcc[k]) {
-					byAcc[k] = {name: r.name, num: r.num, items: []};
-					groups.push(byAcc[k]);
-				}
-				byAcc[k].items.push(r);
+				(bySec[r.sec] = bySec[r.sec] || []).push(r);
+				total++;
 			});
-		groups.sort(function (x, y) {
-			return (Number(x.num) || 0) - (Number(y.num) || 0) || x.name.localeCompare(y.name, 'ru');
-		});
 		box.innerHTML = '';
-		box.setAttribute('data-count', String(groups.reduce(function (n, g) {
-			return n + g.items.length;
-		}, 0)));
-		if (!groups.length) {
+		box.setAttribute('data-count', String(total));
+		if (!total) {
 			$('<div class="sg-published-empty"></div>').text(String(a.empty || 'НЕТ РАСКРЫТЫХ ФАЙЛОВ')).appendTo(box);
 			return;
 		}
-		groups.forEach(function (g) {
+		revealSections.forEach(function (sec) {
+			var list = bySec[sec];
+
+			if (!list) {
+				return;
+			}
+
 			var section = document.createElement('div');
 			var grid = document.createElement('div');
 
-			section.className = 'sg-art-section sg-published-person';
+			// по дате в мире игры; без даты — в конце, по времени публикации
+			list.sort(function (x, y) {
+				var dx = x.days === null ? Infinity : x.days;
+				var dy = y.days === null ? Infinity : y.days;
+
+				return dx === dy ? x.at - y.at : dx < dy ? -1 : 1;
+			});
+			section.className = 'sg-art-section sg-published-sec';
+			section.setAttribute('data-sec', sec);
 			if (a.headings) {
-				$('<div class="sg-art-heading"></div>')
-					.text((g.num ? '№' + g.num : '') + (g.name ? (g.num ? ' ' : '') + g.name : ''))
-					.appendTo(section);
+				$('<div class="sg-art-heading"></div>').text(sec).appendTo(section);
 			}
 			grid.className = 'sg-art-grid';
 			grid.style.gridTemplateColumns = 'repeat(' + columns + ', minmax(0, 1fr))';
-			g.items.forEach(function (r) {
+			list.forEach(function (r) {
 				var item = document.createElement('div');
 				var inner = item;
 
@@ -3959,10 +4190,7 @@ setup.signalySounds = {
 					inner.className = String(a.kind);
 					item.appendChild(inner);
 				}
-				$(inner).wiki(
-					'<<' + tag + ' ' + JSON.stringify(r.title || (revealBlocks()[r.id] || {}).title || r.id) + '>><<run setup.signaly.revealOpen(' +
-						JSON.stringify(r.key) + ')>><</' + tag + '>>'
-				);
+				$(inner).wiki('<<' + tag + ' ' + JSON.stringify(r.show) + '>><<run setup.signaly.revealOpen(' + JSON.stringify(r.key) + ')>><</' + tag + '>>');
 				grid.appendChild(item);
 			});
 			section.appendChild(grid);
@@ -3984,7 +4212,7 @@ setup.signalySounds = {
 
 			box.className = 'sg-art-list sg-published';
 			revealListen();
-			box.sgReveal = blockArgs(this, [], ['who', 'audio', 'lock', 'empty', 'form', 'kind', 'columns'], ['headings']);
+			box.sgReveal = blockArgs(this, [], ['sec', 'who', 'audio', 'lock', 'empty', 'form', 'kind', 'columns'], ['headings']);
 			revealRender(box);
 			revealLive.push(box);
 			this.output.appendChild(box);

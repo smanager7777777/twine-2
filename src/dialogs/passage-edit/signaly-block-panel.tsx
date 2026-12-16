@@ -69,10 +69,8 @@ import {eventTag, findEvent, setEventHead} from '../../util/signaly/signaly-even
 import {findTips} from '../../util/signaly/signaly-tip';
 import {TipForm} from './signaly-tip-form';
 import {AppBlockForm} from './signaly-app-block-form';
-import {appBlockTag, codesPassageOf} from '../../util/signaly/signaly-app';
-import {accountsOf} from '../../util/signaly/signaly-app-model';
-import {readCodes} from '../../util/signaly/signaly-codes';
-import {accountLabel} from '../signaly-app/signaly-app-fields';
+import {appBlockTag} from '../../util/signaly/signaly-app';
+import {docSections} from '../../util/signaly/signaly-app-story';
 import {hasBlockHead, removeBlockHead} from '../../util/signaly/signaly-app-model';
 import {addPassageEditors, useDialogsContext} from '../context';
 
@@ -879,16 +877,16 @@ export const SignalyBlockPanel: React.FC<SignalyBlockPanelProps> = props => {
 				break;
 
 			case 'published': {
-				// Терминал-07 (06, 675, 795, 833; К11): раскрытые файлы персонажей.
-				const people = accountsOf(readCodes(codesPassageOf(story.passages)?.text ?? ''));
-				const picked = str('who')
+				// Терминал-07 (06, 675, 795, 833; К11): раскрытые файлы; Терминал-08 (06, 860 — меняет 838): по разделам файлов.
+				const picked = str('sec')
 					.split(',')
-					.map(w => w.trim())
+					.map(w => docSections.find(x => x.toLowerCase() === w.trim().toLowerCase()) ?? w.trim())
 					.filter(Boolean);
-				const pick = (num: string, on: boolean) => {
-					const next = on ? [...picked, num] : picked.filter(w => w !== num);
+				const pick = (sec: string, on: boolean) => {
+					const next = on ? [...picked, sec] : picked.filter(w => w !== sec);
 
-					set('who', next.length ? next.join(', ') : undefined);
+					// who (персонажи) больше не действует — убирается при любой правке разделов
+					write({...block, values: {...v, who: undefined, sec: next.length ? docSections.filter(x => next.includes(x)).join(', ') : undefined}});
 				};
 				const opt = (key: string) => (value: string) => set(key, value.trim() === '' ? undefined : value);
 
@@ -896,11 +894,10 @@ export const SignalyBlockPanel: React.FC<SignalyBlockPanelProps> = props => {
 				body = (
 					<>
 						<p className="signaly-field-hint">{l('published.hint')}</p>
-						<CheckField hint={l('published.allHint')} label={l('published.all')} onChange={on => set('who', on ? undefined : people[0]?.num ?? '1')} value={picked.length === 0} />
+						{str('who') !== '' && <div className="signaly-notice">{l('published.whoGone')}</div>}
+						<CheckField hint={l('published.allHint')} label={l('published.all')} onChange={on => write({...block, values: {...v, who: undefined, sec: on ? undefined : docSections[4]}})} value={picked.length === 0} />
 						{picked.length > 0 &&
-							[...people.map(p => ({num: p.num, label: accountLabel(p)})), ...picked.filter(w => !people.some(p => p.num === w)).map(w => ({num: w, label: `? №${w}`}))].map(p => (
-								<CheckField key={p.num} label={p.label} onChange={on => pick(p.num, on)} value={picked.includes(p.num)} />
-							))}
+							docSections.map(x => <CheckField key={x} label={x} onChange={on => pick(x, on)} value={picked.includes(x)} />)}
 						<TextField hint={l('published.audioHint')} label={l('published.audio')} onChange={opt('audio')} value={str('audio')} />
 						<TextField hint={l('published.lockHint')} label={l('published.lock')} onChange={opt('lock')} value={str('lock')} />
 						<TextField hint={l('published.emptyHint')} label={l('published.empty')} onChange={opt('empty')} value={str('empty')} />

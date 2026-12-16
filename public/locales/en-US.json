@@ -749,7 +749,7 @@
 				"volume": "Volume",
 				"radio": "Radio",
 				"ambient": "Atmosphere catalog",
-				"published": "Reveal (characters' files)"
+				"published": "Reveal (published files)"
 			},
 			"image": {
 				"title": "Image",
@@ -1203,16 +1203,17 @@
 			},
 			"published": {
 				"title": "Reveal",
-				"hint": "Files the characters published from their phones (\"Settings → Reveal\" or \"PubNow\") — by character, newest first. A file opens in a window: the app block's text, images and recordings.",
-				"all": "All characters",
-				"allHint": "Untick to show only the chosen characters' files (a character's section).",
-				"audio": "Recordings play when",
-				"audioHint": "A SugarCube condition, e.g. $filterOff is true. Empty — recordings do not play; the text below is shown instead.",
+				"hint": "Files the players published from their phones (\"Settings → Reveal\" or \"PubNow\") — by file sections (as on the phone, 860), without character names; within a section — by in-world date. The name and section are fields of the story file (\"Name on screens\", \"Section\"). A file opens in a window: the app block's text, pictures, recordings and video.",
+				"all": "All sections",
+				"allHint": "Clear the box to show only the chosen sections (for example, on the \"Archive\" section screen).",
+				"whoGone": "Choosing characters no longer works (838, 860: no split by characters) — it is removed when sections are chosen.",
+				"audio": "Recordings and video play when",
+				"audioHint": "A SugarCube condition, e.g. $filterOff is true (795: after the censorship filter is off). Empty — they do not play; the text below is shown instead.",
 				"lock": "Text instead of a recording",
 				"lockHint": "Empty — \"ЗАПИСЬ НЕДОСТУПНА\".",
 				"empty": "Text when there are no files",
 				"emptyHint": "Empty — \"НЕТ РАСКРЫТЫХ ФАЙЛОВ\".",
-				"headings": "Show the character's number and name"
+				"headings": "Show section names"
 			}
 		},
 		"drag": {
@@ -4012,7 +4013,14 @@
 					"now": "As soon as the owner taps \"Read\", the file appears on the terminal in the \"Reveal\" section by itself; in the \"Reveal\" list it is already \"Published\".",
 					"no": "The file is not in the \"Reveal\" list — it cannot be shared."
 				},
-				"pubM": "An \"M\" file is always \"PubCan\": the owner may reveal it."
+				"pubM": "An \"M\" file is always \"PubCan\": the owner may reveal it.",
+				"sec": "Section",
+				"secDefault": "Default — \"{{sec}}\"",
+				"secHint": "The file's section on the terminal and on phones (the same ones, 860). Default: \"M\" — \"Crew records\", a code with \"Б\" — \"Light-wave link\", \"cycle announcement\" — \"News\", the rest — \"Archive\".",
+				"showName": "Name on screens",
+				"showNameHint": "Everyone sees the file under this name — on the terminal and on other phones; order in the section follows the date at the start of the name. Empty — \"{{title}}\".",
+				"showNameNoDate": "Without the character's number, with the in-world date at the start — the section is ordered by it: \"−2 weeks. Agent's report\", \"+1 year. Letter\". Empty — \"{{title}}\".",
+				"garbleHint": "The file is garbled (until chapter {{n}}): it gets into \"Reveal\" and onto the terminal only after the tablet is fully decoded (836)."
 			},
 			"storySet": {
 				"intro": "Common settings of the app's story files. Fields of a file itself are in the \"App block\" form (\"Story file\" box).",
