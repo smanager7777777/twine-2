@@ -35,7 +35,7 @@ const source = JSON.parse(strFromU8(zip0['game.json']));
 const stories = source.blocks.filter(b => b.story && !b.mOf && !(b.garble > 1));
 const mFile = source.blocks.find(b => b.story && b.mOf);
 
-stories[0].docSec = 'Найденное';
+stories[0].docSec = 8;   // «Найденное»
 stories[0].showName = '+1 год. Т08 Первый';
 zip0['game.json'] = strToU8(JSON.stringify(source));
 const packT08 = zipSync(zip0);
@@ -132,7 +132,7 @@ await appWin().getByRole('button', {name: 'Загрузить в историю'
 await win.waitForFunction(() => document.querySelector('.signaly-app-message')?.textContent.includes('Загружено'), null, {timeout: 15000});
 await win.waitForTimeout(2500);
 check('пакет загружен, движок 39', passageText('Приложение').includes('<<app-general>>') && storyFile().includes('Версия движка: 39'));
-check('в истории: раздел и имя первого файла', blockMore(stories[0].title).docSec === 'Найденное' && blockMore(stories[0].title).showName === '+1 год. Т08 Первый',
+check('в истории: раздел и имя первого файла', blockMore(stories[0].title).docSec === 8 && blockMore(stories[0].title).showName === '+1 год. Т08 Первый',
 	JSON.stringify(blockMore(stories[0].title)));
 await closeDialogs();
 
@@ -155,7 +155,7 @@ const panel = () => win.locator('.signaly-block-panel');
 
 check('форма: «Раздел» — по умолчанию «Архив»', (await panel().getByLabel('Раздел', {exact: true}).inputValue()) === '' &&
 	(await panel().getByLabel('Раздел', {exact: true}).locator('option').first().textContent()) === 'По умолчанию — «Архив»', await panel().innerText().catch(() => ''));
-await panel().getByLabel('Раздел', {exact: true}).selectOption('Плакаты');
+await panel().getByLabel('Раздел', {exact: true}).selectOption({label: '3. Плакаты'});
 await win.waitForTimeout(1200);
 await panel().getByLabel('Имя на экранах', {exact: true}).fill('−2 недели. Т08 Второй');
 await win.waitForTimeout(1500);
@@ -163,7 +163,7 @@ await win.screenshot({path: shot('form')});
 await panel().getByRole('button', {name: 'Готово'}).click().catch(() => {});
 await win.waitForTimeout(2000);
 await closeDialogs();
-check('форма записала раздел и имя', blockMore(second).docSec === 'Плакаты' && blockMore(second).showName === '−2 недели. Т08 Второй', JSON.stringify(blockMore(second)));
+check('форма записала раздел и имя', blockMore(second).docSec === 3 && blockMore(second).showName === '−2 недели. Т08 Второй', JSON.stringify(blockMore(second)));
 
 // 3. «Опубликовать пакет»: поля в пакете.
 await tool('Приложение');
@@ -180,8 +180,8 @@ const built = fs.readdirSync(game).filter(f => f.endsWith('.sgpack')).sort().pop
 const pack = JSON.parse(strFromU8(unzipSync(fs.readFileSync(path.join(game, built)))['game.json']));
 const byId = id => pack.blocks.find(b => b.id === id) || {};
 
-check('в пакете: раздел и имя у обоих файлов', byId(stories[0].id).docSec === 'Найденное' && byId(stories[1].id).showName === '−2 недели. Т08 Второй' &&
-	byId(stories[1].id).docSec === 'Плакаты', JSON.stringify(pack.blocks.map(b => [b.id, b.docSec, b.showName])));
+check('в пакете: раздел и имя у обоих файлов', byId(stories[0].id).docSec === 8 && byId(stories[1].id).showName === '−2 недели. Т08 Второй' &&
+	byId(stories[1].id).docSec === 3, JSON.stringify(pack.blocks.map(b => [b.id, b.docSec, b.showName])));
 const message = warnText + (await appWin().locator('.signaly-app-message').innerText());
 
 await closeDialogs();
@@ -207,7 +207,7 @@ await win.waitForTimeout(3000);
 const frame = win.frameLocator('.signaly-passage-preview iframe');
 const heads = await frame.locator('.sg-published .sg-art-heading').allTextContents();
 const names = await frame.locator('.sg-published .sg-published-item').allTextContents();
-const order = ['Земуслуги', 'Новости', 'Плакаты', 'Видео', 'Архив', 'Записи экипажа', 'Световолновая связь', 'Найденное', 'Мусоросжигатель'];
+const order = ['Земуслуги', 'Новости', 'Плакаты', 'Видео', 'Архив', 'Записи экипажа', 'Световолновая связь', 'Найденное', 'Раздел 9'];
 
 check('предпросмотр: разделы — по порядку 860, «Плакаты» и «Найденное» есть', heads.includes('Плакаты') && heads.includes('Найденное') &&
 	heads.every((h, i) => i === 0 || order.indexOf(heads[i - 1]) < order.indexOf(h)), JSON.stringify(heads));

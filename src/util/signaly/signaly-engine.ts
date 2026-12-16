@@ -3084,9 +3084,9 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 
 	// Телефон пишет общий ключ центра reveal:<аккаунт>:<id блока> = {id, title, acc, name, num, at[, auto]} (П45 —
 	// app/05, П-131; auto — «ОпубСраз»: опубликован сам после прочтения владельцем, 06, 833; контракт twine2/26).
-	// <<sg-published [sec "Архив, Новости"] [audio "условие"] [lock "надпись"] [empty "надпись"] [form button] [kind "вид"]
+	// <<sg-published [sec "5, 2"] [audio "условие"] [lock "надпись"] [empty "надпись"] [form button] [kind "вид"]
 	// [columns N] [headings]>> — Терминал-08 (06, 860 — меняет 838; движок 39): по разделам файлов (одни на терминале и в
-	// телефоне, порядок 860; sec — только эти, пусто — все), без персонажей; имя — «Имя на экранах» файла (showName; пусто —
+	// телефоне, порядок 860; sec — только эти номера или названия, пусто — все), без персонажей; имя — «Имя на экранах» файла (showName; пусто —
 	// название блока), порядок в разделе — по дате в мире игры (из начала имени, без неё — из кода без «Б»; нет — в конце,
 	// по времени публикации); headings — названия разделов. Слово who (Терминал-07) больше не действует. Искажённый файл
 	// планшета (836: garble — до главы N) не показывается, пока глава центра меньше N (как SG.tabletOf телефона).
@@ -3234,27 +3234,56 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		return revealTable;
 	}
 
-	// Терминал-08 (06, 860): разделы файлов — по порядку 860; раздел и дата — как signaly-app-story.ts (docSecOf,
-	// defaultDocSec, worldDays: проверка — signaly-t08).
-	var revealSections = ['Земуслуги', 'Новости', 'Плакаты', 'Видео', 'Архив', 'Записи экипажа', 'Световолновая связь', 'Найденное', 'Мусоросжигатель'];
+	// Терминал-08 (06, 860): разделы файлов — девять, по порядку 860; у файла — номер (docSec 1…9), названия — из пассажа
+	// «Приложение» (game.story.docSecNames; пусто — по умолчанию; у девятого по умолчанию — нейтральное «Раздел 9»: открытый
+	// репозиторий). Раздел и дата — как signaly-app-story.ts (docSecNames, docSecOf, defaultDocSec, worldDays; signaly-t08).
+	var revealSecDefaults = ['Земуслуги', 'Новости', 'Плакаты', 'Видео', 'Архив', 'Записи экипажа', 'Световолновая связь', 'Найденное', 'Раздел 9'];
+	var revealNamesCache = null;
+
+	function revealNames() {
+		if (revealNamesCache) {
+			return revealNamesCache;
+		}
+
+		var own = [];
+
+		Story.filter(function (p) {
+			return p.tags.indexOf('app-settings') !== -1;
+		}).forEach(function (p) {
+			var m = /<<app-general>>([\s\S]*?)<<\/app-general>>/.exec(p.text);
+
+			if (m) {
+				try {
+					var g = JSON.parse(m[1]);
+
+					if (g && g.story && Array.isArray(g.story.docSecNames)) {
+						own = g.story.docSecNames;
+					}
+				} catch (e) {
+					/* нет */
+				}
+			}
+		});
+		revealNamesCache = revealSecDefaults.map(function (d, i) {
+			return String(own[i] === undefined || own[i] === null ? '' : own[i]).trim() || d;
+		});
+		return revealNamesCache;
+	}
 
 	function revealSecOf(b) {
 		var more = b.more || {};
-		var v = String(more.docSec || '').trim().toLowerCase();
-		var own = revealSections.filter(function (x) {
-			return x.toLowerCase() === v;
-		})[0];
+		var n = Number(more.docSec);
 
-		if (own) {
-			return own;
+		if (n === Math.round(n) && n >= 1 && n <= revealSecDefaults.length) {
+			return n;
 		}
 		if (more.cycle) {
-			return 'Новости';
+			return 2;
 		}
 		if (more.mOf || /[МM]$/.test(String(b.title || '').trim())) {
-			return 'Записи экипажа';
+			return 6;
 		}
-		return /-[БB]\d/.test(String(b.title || '')) ? 'Световолновая связь' : 'Архив';
+		return /-[БB]\d/.test(String(b.title || '')) ? 7 : 5;
 	}
 
 	function revealDays(name, title) {
@@ -3555,10 +3584,20 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 
 	function revealRender(box) {
 		var a = box.sgReveal;
+		var names = revealNames();
+		// sec — номера разделов через запятую (или их названия)
 		var picked = String(a.sec || '')
 			.split(',')
 			.map(function (w) {
-				return w.trim().toLowerCase();
+				var t = w.trim();
+				var n = Number(t);
+				var byName = names
+					.map(function (x) {
+						return x.toLowerCase();
+					})
+					.indexOf(t.toLowerCase());
+
+				return t && n === Math.round(n) && n >= 1 && n <= names.length ? n : byName + 1;
 			})
 			.filter(Boolean);
 		var tag = a.form === 'button' ? 'button' : 'link';
@@ -3568,7 +3607,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 
 		revealRecords()
 			.filter(function (r) {
-				return !picked.length || picked.indexOf(r.sec.toLowerCase()) !== -1;
+				return !picked.length || picked.indexOf(r.sec) !== -1;
 			})
 			.forEach(function (r) {
 				(bySec[r.sec] = bySec[r.sec] || []).push(r);
@@ -3580,7 +3619,8 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			$('<div class="sg-published-empty"></div>').text(String(a.empty || 'НЕТ РАСКРЫТЫХ ФАЙЛОВ')).appendTo(box);
 			return;
 		}
-		revealSections.forEach(function (sec) {
+		names.forEach(function (name, i) {
+			var sec = i + 1;
 			var list = bySec[sec];
 
 			if (!list) {
@@ -3598,9 +3638,9 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 				return dx === dy ? x.at - y.at : dx < dy ? -1 : 1;
 			});
 			section.className = 'sg-art-section sg-published-sec';
-			section.setAttribute('data-sec', sec);
+			section.setAttribute('data-sec', String(sec));
 			if (a.headings) {
-				$('<div class="sg-art-heading"></div>').text(sec).appendTo(section);
+				$('<div class="sg-art-heading"></div>').text(name).appendTo(section);
 			}
 			grid.className = 'sg-art-grid';
 			grid.style.gridTemplateColumns = 'repeat(' + columns + ', minmax(0, 1fr))';

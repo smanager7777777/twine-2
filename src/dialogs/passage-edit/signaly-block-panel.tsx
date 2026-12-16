@@ -69,8 +69,8 @@ import {eventTag, findEvent, setEventHead} from '../../util/signaly/signaly-even
 import {findTips} from '../../util/signaly/signaly-tip';
 import {TipForm} from './signaly-tip-form';
 import {AppBlockForm} from './signaly-app-block-form';
-import {appBlockTag} from '../../util/signaly/signaly-app';
-import {docSections} from '../../util/signaly/signaly-app-story';
+import {appBlockTag, appSettingsName, readSettings} from '../../util/signaly/signaly-app';
+import {docSecNames} from '../../util/signaly/signaly-app-story';
 import {hasBlockHead, removeBlockHead} from '../../util/signaly/signaly-app-model';
 import {addPassageEditors, useDialogsContext} from '../context';
 
@@ -877,16 +877,18 @@ export const SignalyBlockPanel: React.FC<SignalyBlockPanelProps> = props => {
 				break;
 
 			case 'published': {
-				// Терминал-07 (06, 675, 795, 833; К11): раскрытые файлы; Терминал-08 (06, 860 — меняет 838): по разделам файлов.
+				// Терминал-07 (06, 675, 795, 833; К11): раскрытые файлы; Терминал-08 (06, 860 — меняет 838): по разделам файлов —
+				// номера 1…9 (названия — вкладка «Сюжетные файлы» окна «Приложение»).
+				const names = docSecNames(readSettings(story.passages.find(p => p.name === appSettingsName)?.text ?? '').game.story);
 				const picked = str('sec')
 					.split(',')
-					.map(w => docSections.find(x => x.toLowerCase() === w.trim().toLowerCase()) ?? w.trim())
-					.filter(Boolean);
-				const pick = (sec: string, on: boolean) => {
-					const next = on ? [...picked, sec] : picked.filter(w => w !== sec);
+					.map(w => Number(w.trim()))
+					.filter(n => Number.isInteger(n) && n >= 1 && n <= names.length);
+				const pick = (n: number, on: boolean) => {
+					const next = on ? [...picked, n] : picked.filter(w => w !== n);
 
 					// who (персонажи) больше не действует — убирается при любой правке разделов
-					write({...block, values: {...v, who: undefined, sec: next.length ? docSections.filter(x => next.includes(x)).join(', ') : undefined}});
+					write({...block, values: {...v, who: undefined, sec: next.length ? names.map((_, i) => i + 1).filter(x => next.includes(x)).join(', ') : undefined}});
 				};
 				const opt = (key: string) => (value: string) => set(key, value.trim() === '' ? undefined : value);
 
@@ -895,9 +897,9 @@ export const SignalyBlockPanel: React.FC<SignalyBlockPanelProps> = props => {
 					<>
 						<p className="signaly-field-hint">{l('published.hint')}</p>
 						{str('who') !== '' && <div className="signaly-notice">{l('published.whoGone')}</div>}
-						<CheckField hint={l('published.allHint')} label={l('published.all')} onChange={on => write({...block, values: {...v, who: undefined, sec: on ? undefined : docSections[4]}})} value={picked.length === 0} />
+						<CheckField hint={l('published.allHint')} label={l('published.all')} onChange={on => write({...block, values: {...v, who: undefined, sec: on ? undefined : '5'}})} value={picked.length === 0} />
 						{picked.length > 0 &&
-							docSections.map(x => <CheckField key={x} label={x} onChange={on => pick(x, on)} value={picked.includes(x)} />)}
+							names.map((x, i) => <CheckField key={i} label={`${i + 1}. ${x}`} onChange={on => pick(i + 1, on)} value={picked.includes(i + 1)} />)}
 						<TextField hint={l('published.audioHint')} label={l('published.audio')} onChange={opt('audio')} value={str('audio')} />
 						<TextField hint={l('published.lockHint')} label={l('published.lock')} onChange={opt('lock')} value={str('lock')} />
 						<TextField hint={l('published.emptyHint')} label={l('published.empty')} onChange={opt('empty')} value={str('empty')} />

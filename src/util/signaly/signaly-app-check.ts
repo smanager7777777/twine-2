@@ -7,7 +7,7 @@ import {AppGame, StoryPassage, storyToGame} from './signaly-app';
 import {gameQr, normBtn, normGame, spyKindKeys, spyKindsOf} from './signaly-app-games';
 import {blockEntries, voiceNorm} from './signaly-app-model';
 import {hasModule, normHack, normSpy, normWave} from './signaly-app-spyhack';
-import {chapterVoices, docSecOf, docSections, looksLikeM, mPairOf, mTwin, remindVoices} from './signaly-app-story';
+import {chapterVoices, docSecDefaults, docSecOf, looksLikeM, mPairOf, mTwin, remindVoices, storyDocSec} from './signaly-app-story';
 
 export interface AppProblem {
 	level: 'error' | 'warn';
@@ -299,14 +299,20 @@ export function appProblems(game: AppGame, files?: Set<string>, blockPassage: (i
 		if (b.story && !b.mOf && looksLikeM(b.title) && mTwin(blocks, b)) {
 			warn(`Сюжетный файл «${name}»: название кончается на «М», а поле «Пара для „М“» пусто — файл выдаётся сам по себе, не как пара`, where);
 		}
-		// Терминал-08 (06, 860): раздел — один из девяти; иное (опечатка, старое) — файл ляжет в раздел по умолчанию.
+		// Терминал-08 (06, 860): раздел — номер 1…9; иное — файл ляжет в раздел по умолчанию.
 		if (b.story && String(b.docSec ?? '').trim() && !docSecOf(b)) {
-			warn(`Сюжетный файл «${name}»: раздела «${b.docSec}» нет (${docSections.join(', ')}) — файл будет в разделе по умолчанию`, where);
+			warn(`Сюжетный файл «${name}»: раздела ${b.docSec} нет (1–${docSecDefaults.length}) — файл будет в разделе по умолчанию`, where);
 		}
 	});
 	// Терминал-08 (06, 838, 860): у публикуемых файлов — имя на экранах без номера персонажа; без него видно название блока.
 	const unnamed = blocks.filter(b => b.story && (b.mOf || b.pub !== 'no') && !String(b.showName ?? '').trim());
 
+	// Терминал-08: у девятого раздела название по умолчанию нейтральное (репозиторий открытый) — настоящее задаёт автор.
+	const last = docSecDefaults.length;
+
+	if (!String(arr(game.story?.docSecNames)[last - 1] ?? '').trim() && blocks.some(b => b.story && storyDocSec(b, String(b.title ?? '')) === last)) {
+		warn(`Разделы файлов: у раздела ${last} нет своего названия («${docSecDefaults[last - 1]}») — вкладка «Сюжетные файлы»`, 'settings');
+	}
 	if (unnamed.length) {
 		warn(
 			`Сюжетные файлы без «Имени на экранах»: ${unnamed.length} (${unnamed

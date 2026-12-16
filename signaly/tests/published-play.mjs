@@ -1,6 +1,7 @@
 // Терминал-07 (06, 675, 795, 833; К11), движок 38 — проверка в Chromium: блок «Раскрытие» <<sg-published>>.
 // Терминал-08 (06, 860 — меняет 838; 836; Т70-6), движок 39: по разделам файлов (порядок 860), без персонажей; имя —
-// showName (пусто — название блока), в разделе — по дате в мире игры (без даты — в конце); sec — только эти разделы;
+// showName (пусто — название блока), в разделе — по дате в мире игры (без даты — в конце); sec — только эти разделы
+// (номера или названия); названия — из пассажа «Приложение» (docSecNames, у девятого — своё);
 // искажённый файл планшета (garble N) не виден, пока глава центра меньше N; окно файла — текст как есть, картинки,
 // записи — кнопкой «▶ ПРОСЛУШАТЬ ЗАПИСЬ», которая становится шкалой (пауза — щелчок), видео — поверх; записи и видео —
 // только при верном условии audio, иначе надпись lock. Тексты — нейтральные (репозиторий открытый).
@@ -31,7 +32,7 @@ const test =
 
 :: PbNine {"position":"300,0","size":"100,100"}
 Найденное и старое who
-<<sg-published sec "Найденное" who "9" empty "НИЧЕГО">>
+<<sg-published sec "8" who "9" empty "НИЧЕГО">>
 
 :: Отсек/Журнал А [app-block] {"position":"100,300","size":"100,100"}
 <<app-block "b1" who "1" more '{"story":true,"audio":"rec.mp3","flash":"clip.mp4","showName":"−1 год. Журнал А","readSec":120,"readDelay":15}'>>
@@ -59,8 +60,15 @@ const test =
 Искажено
 
 :: Видео без записи [app-block] {"position":"600,300","size":"100,100"}
-<<app-block "b6" who "1" more '{"story":true,"flash":"clip.mp4","docSec":"Найденное","showName":"Находка"}'>>
+<<app-block "b6" who "1" more '{"story":true,"flash":"clip.mp4","docSec":8,"showName":"Находка"}'>>
 Видео
+
+:: Девятый [app-block] {"position":"700,300","size":"100,100"}
+<<app-block "b7" who "1" more '{"story":true,"docSec":9,"showName":"Лист"}'>>
+Лист
+
+:: Приложение [app-settings] {"position":"800,300","size":"100,100"}
+<<app-general>>{"story":{"docSecNames":["","","","","","","","","Свой девятый"]}}<</app-general>>
 `;
 
 // записи и видео для кнопки и шкалы (пустышки шаблона короче секунды)
@@ -175,6 +183,7 @@ const all = {
 	'reveal:acc1:b4': {id: 'b4', title: '9-9-0100М', acc: 'acc1', name: 'Первый', num: '1', at: 4000},
 	'reveal:acc1:b5': {id: 'b5', title: 'Планшет', acc: 'acc1', name: 'Первый', num: '1', at: 500},
 	'reveal:acc1:b6': {id: 'b6', title: 'Видео без записи', acc: 'acc1', name: 'Первый', num: '1', at: 600},
+	'reveal:acc1:b7': {id: 'b7', title: 'Девятый', acc: 'acc1', name: 'Первый', num: '1', at: 700},
 	chapter: {n: 1},
 	radio: {level: 1},
 	'var:x': 5
@@ -183,15 +192,15 @@ await setState(all);
 await page.evaluate(() => SugarCube.setup.signaly.revealRefresh());
 await page.waitForTimeout(200);
 v = await view();
-check('обновление без перехода: 5 файлов (искажённый в главе 1 не виден — 836)', v[0]?.count === '5' && !v[0].items.some(x => x.id === 'b5'), v);
+check('обновление без перехода: 6 файлов (искажённый в главе 1 не виден — 836)', v[0]?.count === '6' && !v[0].items.some(x => x.id === 'b5'), v);
 check(
-	'разделы по порядку 860: Архив, Записи экипажа («М»), Световолновая связь (код с «Б»), Найденное (своё поле)',
-	JSON.stringify(v[0]?.heads) === JSON.stringify(['Архив', 'Записи экипажа', 'Световолновая связь', 'Найденное']),
+	'разделы по порядку 860: Архив, Записи экипажа («М»), Световолновая связь (код с «Б»), Найденное (8), девятый — своё название из «Приложения»',
+	JSON.stringify(v[0]?.heads) === JSON.stringify(['Архив', 'Записи экипажа', 'Световолновая связь', 'Найденное', 'Свой девятый']),
 	v[0]?.heads
 );
 check(
 	'имена — «Имя на экранах», без него — название блока; в «Архиве» — по дате, без даты — в конце',
-	JSON.stringify(v[0]?.items.map(x => x.text)) === JSON.stringify(['−1 год. Журнал А', 'Свой заголовок', '9-9-0100М', '+1 год. Письмо', 'Находка']),
+	JSON.stringify(v[0]?.items.map(x => x.text)) === JSON.stringify(['−1 год. Журнал А', 'Свой заголовок', '9-9-0100М', '+1 год. Письмо', 'Находка', 'Лист']),
 	v[0]?.items
 );
 check('ни номера, ни имени персонажа нет', await page.evaluate(() => !/Первый|Второй|№/.test(document.querySelector('.passage .sg-published').innerText)));
@@ -202,7 +211,7 @@ await setState({...all, chapter: {n: 2}});
 await page.evaluate(() => SugarCube.setup.signaly.revealRefresh());
 await page.waitForTimeout(200);
 v = await view();
-check('глава 2: искажённый виден, по дате — первым', v[0]?.count === '6' && v[0].items[0]?.text === '−2 года. Искажённый', v[0]?.items);
+check('глава 2: искажённый виден, по дате — первым', v[0]?.count === '7' && v[0].items[0]?.text === '−2 года. Искажённый', v[0]?.items);
 
 /* 4. Окно файла: текст как есть, картинка, записи закрыты (условие ложно) */
 await page.click('.sg-published-item[data-id="b1"] a');
@@ -326,7 +335,7 @@ check('файл без записей — надписи нет; текст', d.
 await closeDialog();
 await go('PbNine');
 v = await view();
-check('sec «Найденное» и старое who "9" — who не действует: файл b6 виден', v[0]?.count === '1' && v[0].items[0]?.id === 'b6', v);
+check('sec "8" и старое who "9" — who не действует: файл b6 виден', v[0]?.count === '1' && v[0].items[0]?.id === 'b6', v);
 await setState({});
 await page.evaluate(() => SugarCube.setup.signaly.revealRefresh());
 await page.waitForTimeout(200);

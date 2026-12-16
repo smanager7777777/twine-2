@@ -246,36 +246,45 @@ export function storyPub(more: AppGame): StoryPub {
 }
 
 /**
- * Терминал-08 (06, 860 — меняет 838; 858; К11): разделы файлов — одни на терминале и в телефоне, по порядку 860. Поле
- * docSec блока — раздел файла (пусто — по умолчанию, defaultDocSec); showName — имя, под которым файл видят все (на
- * терминале и у других; без номера персонажа, с датой в мире игры — `claude/27`, 5б; пусто — название блока). Порядок в
- * разделе — по дате в мире игры (worldDays). Телефон (переделка ДОК по 860, К3) читает те же поля.
+ * Терминал-08 (06, 860 — меняет 838; 858; К11): разделы файлов — одни на терминале и в телефоне, девять, по порядку 860.
+ * Поле docSec блока — номер раздела 1…9 (пусто — по умолчанию, defaultDocSec); названия — game.story.docSecNames
+ * (9 строк по порядку; пусто — название по умолчанию; у девятого по умолчанию нейтральное «Раздел 9» — настоящее автор
+ * задаёт во вкладке «Сюжетные файлы»: репозиторий открытый, 14, ошибка 22). showName — имя, под которым файл видят все
+ * (на терминале и у других; без номера персонажа, с датой в мире игры — `claude/27`, 5б; пусто — название блока).
+ * Порядок в разделе — по дате в мире игры (worldDays). Телефон (переделка ДОК по 860, К3) читает те же поля.
  */
-export const docSections = ['Земуслуги', 'Новости', 'Плакаты', 'Видео', 'Архив', 'Записи экипажа', 'Световолновая связь', 'Найденное', 'Мусоросжигатель'];
+export const docSecDefaults = ['Земуслуги', 'Новости', 'Плакаты', 'Видео', 'Архив', 'Записи экипажа', 'Световолновая связь', 'Найденное', 'Раздел 9'];
 
-/** Поле docSec: один из девяти разделов (без учёта регистра) или пусто. */
-export function docSecOf(more: AppGame): string {
-	const v = String(more?.docSec ?? '').trim().toLowerCase();
+/** Названия девяти разделов: свои из game.story.docSecNames, пустые — по умолчанию. */
+export function docSecNames(story: AppGame | undefined): string[] {
+	const own = Array.isArray(story?.docSecNames) ? story!.docSecNames : [];
 
-	return docSections.find(x => x.toLowerCase() === v) ?? '';
+	return docSecDefaults.map((d, i) => String(own[i] ?? '').trim() || d);
+}
+
+/** Поле docSec: номер 1…9 или 0 (не задан или не номер раздела). */
+export function docSecOf(more: AppGame): number {
+	const n = Number(more?.docSec);
+
+	return Number.isInteger(n) && n >= 1 && n <= docSecDefaults.length ? n : 0;
 }
 
 /**
- * Раздел по умолчанию (860, `17д`): «объявление цикла» — «Новости»; файл «М» (пара или название на «М») — «Записи
- * экипажа»; код с «Б» (`2-2-Б009` — письма адресатам) — «Световолновая связь»; остальное — «Архив».
+ * Раздел по умолчанию (860, `17д`): «объявление цикла» — 2 («Новости»); файл «М» (пара или название на «М») — 6 («Записи
+ * экипажа»); код с «Б» (`2-2-Б009` — письма адресатам) — 7 («Световолновая связь»); остальное — 5 («Архив»).
  */
-export function defaultDocSec(more: AppGame, title: string): string {
+export function defaultDocSec(more: AppGame, title: string): number {
 	if (more?.cycle) {
-		return 'Новости';
+		return 2;
 	}
 	if (more?.mOf || looksLikeM(title)) {
-		return 'Записи экипажа';
+		return 6;
 	}
-	return /-[БB]\d/.test(String(title ?? '')) ? 'Световолновая связь' : 'Архив';
+	return /-[БB]\d/.test(String(title ?? '')) ? 7 : 5;
 }
 
 /** Раздел файла: своё поле или по умолчанию. */
-export function storyDocSec(more: AppGame, title: string): string {
+export function storyDocSec(more: AppGame, title: string): number {
 	return docSecOf(more) || defaultDocSec(more, title);
 }
 

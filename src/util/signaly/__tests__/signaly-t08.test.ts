@@ -1,5 +1,5 @@
-// «Twine СИГНАЛЫ 2», Терминал-08: (1) раздел и имя сюжетного файла (06, 860 — меняет 838): docSec — один из девяти
-// разделов (пусто — по умолчанию), showName — имя на экранах, порядок — по дате в мире игры; (2) «Проверка»; (3) движок 39 —
+// «Twine СИГНАЛЫ 2», Терминал-08: (1) раздел и имя сюжетного файла (06, 860 — меняет 838): docSec — номер раздела 1…9
+// (пусто — по умолчанию; названия — game.story.docSecNames), showName — имя на экранах, порядок — по дате в мире игры; (2) «Проверка»; (3) движок 39 —
 // блок «Раскрытие» по разделам (sec), то же правило раздела и даты, искажённый файл планшета (836) не виден до главы N.
 // Проверка в игре — published-play, test-terminal-play.
 
@@ -9,7 +9,7 @@ import {join} from 'path';
 import {TextDecoder, TextEncoder} from 'util';
 import {AppGame, appBlockTag, appSettingsName, appSettingsTag, gameToStory, readSgpack, storyToGame, StoryPassage} from '../signaly-app';
 import {appProblems} from '../signaly-app-check';
-import {defaultDocSec, docSecOf, docSections, normStoryBlock, storyDocSec, worldDays} from '../signaly-app-story';
+import {defaultDocSec, docSecDefaults, docSecNames, docSecOf, normStoryBlock, storyDocSec, worldDays} from '../signaly-app-story';
 import {codesPassageName, codesTag} from '../signaly-codes';
 import {signalyEngineBlock, signalyEngineVersion} from '../signaly-engine';
 import {findBlocks, writeBlock} from '../signaly-screen-blocks';
@@ -43,33 +43,41 @@ function engineFn(name: string) {
 
 	expect(at).toBeGreaterThan(0);
 	// eslint-disable-next-line @typescript-eslint/no-implied-eval
-	return new Function(`var revealSections = ${JSON.stringify(docSections)};\n${src.slice(at, end + 3)}\nreturn ${name};`)();
+	return new Function(`var revealSecDefaults = ${JSON.stringify(docSecDefaults)};\n${src.slice(at, end + 3)}\nreturn ${name};`)();
 }
 
 describe('раздел сюжетного файла (06, 860)', () => {
-	it('девять разделов — по порядку 860', () => {
-		expect(docSections).toEqual(['Земуслуги', 'Новости', 'Плакаты', 'Видео', 'Архив', 'Записи экипажа', 'Световолновая связь', 'Найденное', 'Мусоросжигатель']);
+	it('девять разделов по порядку 860; у девятого по умолчанию — нейтральное название (репозиторий открытый)', () => {
+		expect(docSecDefaults).toHaveLength(9);
+		expect(docSecDefaults.slice(0, 8)).toEqual(['Земуслуги', 'Новости', 'Плакаты', 'Видео', 'Архив', 'Записи экипажа', 'Световолновая связь', 'Найденное']);
+		expect(docSecDefaults[8]).toBe('Раздел 9');
 	});
 
-	it('своё поле — без учёта регистра; не из девяти — пусто', () => {
-		expect(docSecOf({docSec: 'архив'})).toBe('Архив');
-		expect(docSecOf({docSec: ' Найденное '})).toBe('Найденное');
-		expect(docSecOf({docSec: 'Агитация'})).toBe('');
-		expect(docSecOf({})).toBe('');
+	it('названия — свои из game.story.docSecNames, пустые — по умолчанию', () => {
+		expect(docSecNames(undefined)).toEqual(docSecDefaults);
+		expect(docSecNames({docSecNames: ['', ' Свои новости ', '', '', '', '', '', '', 'Девятый']})).toEqual([...docSecDefaults.slice(0, 1), 'Свои новости', ...docSecDefaults.slice(2, 8), 'Девятый']);
 	});
 
-	it('по умолчанию: «объявление цикла» — Новости, «М» — Записи экипажа, код с «Б» — Световолновая связь, иначе — Архив', () => {
-		expect(defaultDocSec({cycle: true}, '1-1-0010')).toBe('Новости');
-		expect(defaultDocSec({mOf: 'x'}, 'Мысли')).toBe('Записи экипажа');
-		expect(defaultDocSec({}, '2-1-1000М')).toBe('Записи экипажа');
-		expect(defaultDocSec({}, '2-2-Б009')).toBe('Световолновая связь');
-		expect(defaultDocSec({}, '1-1-0010')).toBe('Архив');
-		expect(storyDocSec({docSec: 'Плакаты'}, '4-1-2000')).toBe('Плакаты');
+	it('своё поле — номер 1…9; иное — 0', () => {
+		expect(docSecOf({docSec: 5})).toBe(5);
+		expect(docSecOf({docSec: '8'})).toBe(8);
+		expect(docSecOf({docSec: 10})).toBe(0);
+		expect(docSecOf({docSec: 'Архив'})).toBe(0);
+		expect(docSecOf({})).toBe(0);
 	});
 
-	it('поля в форме: docSec — из девяти или пусто, showName — строка без краёв', () => {
-		expect(normStoryBlock({story: true, docSec: 'новости', showName: '  −1 год. Письмо '})).toMatchObject({docSec: 'Новости', showName: '−1 год. Письмо'});
-		expect(normStoryBlock({story: true})).toMatchObject({docSec: '', showName: ''});
+	it('по умолчанию: «объявление цикла» — 2, «М» — 6, код с «Б» — 7, иначе — 5', () => {
+		expect(defaultDocSec({cycle: true}, '1-1-0010')).toBe(2);
+		expect(defaultDocSec({mOf: 'x'}, 'Мысли')).toBe(6);
+		expect(defaultDocSec({}, '2-1-1000М')).toBe(6);
+		expect(defaultDocSec({}, '2-2-Б009')).toBe(7);
+		expect(defaultDocSec({}, '1-1-0010')).toBe(5);
+		expect(storyDocSec({docSec: 3}, '4-1-2000')).toBe(3);
+	});
+
+	it('поля в форме: docSec — номер или 0, showName — строка без краёв', () => {
+		expect(normStoryBlock({story: true, docSec: 2, showName: '  −1 год. Письмо '})).toMatchObject({docSec: 2, showName: '−1 год. Письмо'});
+		expect(normStoryBlock({story: true})).toMatchObject({docSec: 0, showName: ''});
 	});
 });
 
@@ -103,19 +111,27 @@ describe('дата в мире игры — порядок в разделе (86
 			[{}, '2-1-1000М'],
 			[{}, '2-2-Б009'],
 			[{}, '1-1-0010'],
-			[{docSec: 'плакаты'}, '4-1-2000'],
-			[{docSec: 'Агитация'}, '4-1-2000']
+			[{docSec: 3}, '4-1-2000'],
+			[{docSec: 12}, '4-1-2000']
 		].forEach(([more, title]) => expect(sec({more, title})).toBe(storyDocSec(more as AppGame, title as string)));
 	});
 });
 
 describe('«Проверка» (Терминал-08)', () => {
-	it('раздел не из девяти — предупреждение у файла', () => {
-		const blocks = [{id: 'f1', title: 'Ф', story: true, docSec: 'Агитация', showName: 'Ф', who: ['a1'], start: true}];
+	it('раздел не 1…9 — предупреждение у файла', () => {
+		const blocks = [{id: 'f1', title: 'Ф', story: true, docSec: 12, showName: 'Ф', who: ['a1'], start: true}];
 		const p = appProblems({...pack.game, blocks}).filter(x => /раздела/.test(x.text));
 
-		expect(p.map(x => x.text)).toEqual([`Сюжетный файл «Ф»: раздела «Агитация» нет (${docSections.join(', ')}) — файл будет в разделе по умолчанию`]);
+		expect(p.map(x => x.text)).toEqual(['Сюжетный файл «Ф»: раздела 12 нет (1–9) — файл будет в разделе по умолчанию']);
 		expect(p[0].level).toBe('warn');
+	});
+
+	it('у раздела 9 нет своего названия, а файлы в нём есть — предупреждение; со своим — нет', () => {
+		const blocks = [{id: 'f1', title: 'Ф', story: true, docSec: 9, showName: 'Ф', who: ['a1'], start: true}];
+		const of = (story: AppGame) => appProblems({...pack.game, story, blocks}).filter(x => /у раздела 9/.test(x.text)).map(x => x.text);
+
+		expect(of({})).toEqual(['Разделы файлов: у раздела 9 нет своего названия («Раздел 9») — вкладка «Сюжетные файлы»']);
+		expect(of({docSecNames: ['', '', '', '', '', '', '', '', 'Свой']})).toEqual([]);
 	});
 
 	it('публикуемые файлы без «Имени на экранах» — одной строкой с числом; снятые («Нельзя опубликовать») не считаются', () => {
@@ -132,10 +148,12 @@ describe('«Проверка» (Терминал-08)', () => {
 
 	it('в пакет — как записаны (телефон читает те же поля при переделке ДОК, К3)', () => {
 		const id = pack.game.blocks.find((b: AppGame) => b.story)?.id;
-		const game: AppGame = {...pack.game, blocks: pack.game.blocks.map((b: AppGame) => (b.id === id ? {...b, docSec: 'Найденное', showName: '+1 год. Запись'} : b))};
+		const story = {...(pack.game.story ?? {}), docSecNames: ['', '', '', '', '', '', '', '', 'Свой девятый']};
+		const game: AppGame = {...pack.game, story, blocks: pack.game.blocks.map((b: AppGame) => (b.id === id ? {...b, docSec: 8, showName: '+1 год. Запись'} : b))};
 		const built = storyToGame(passagesOf(game), []).game;
 
-		expect(built.blocks.find((b: AppGame) => b.id === id)).toMatchObject({docSec: 'Найденное', showName: '+1 год. Запись'});
+		expect(built.blocks.find((b: AppGame) => b.id === id)).toMatchObject({docSec: 8, showName: '+1 год. Запись'});
+		expect(built.story.docSecNames[8]).toBe('Свой девятый');
 	});
 });
 
@@ -143,14 +161,14 @@ describe('блок «Раскрытие» — движок 39', () => {
 	it('версия 39; sg-published — один раз; разделы движка — те же девять', () => {
 		expect(signalyEngineVersion).toBe(39);
 		expect(signalyEngineBlock().match(/Macro\.add\('sg-published'/g)).toHaveLength(1);
-		expect(signalyEngineBlock()).toContain(`var revealSections = ${JSON.stringify(docSections).replace(/","/g, "', '").replace('["', "['").replace('"]', "']")};`);
+		expect(signalyEngineBlock()).toContain(`var revealSecDefaults = ${JSON.stringify(docSecDefaults).replace(/","/g, "', '").replace('["', "['").replace('"]', "']")};`);
 	});
 
 	it('sec читается и пишется обратно; старое who не теряется', () => {
-		const text = '<<sg-published sec "Новости, Архив" who "2" audio "$x is true" columns 2 headings>>';
+		const text = '<<sg-published sec "2, 5" who "2" audio "$x is true" columns 2 headings>>';
 		const found = findBlocks(text);
 
-		expect(found[0].values).toEqual({sec: 'Новости, Архив', who: '2', audio: '$x is true', columns: 2, headings: true});
+		expect(found[0].values).toEqual({sec: '2, 5', who: '2', audio: '$x is true', columns: 2, headings: true});
 		expect(findBlocks(writeBlock(found[0]))[0].values).toEqual(found[0].values);
 	});
 

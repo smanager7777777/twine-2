@@ -4016,7 +4016,7 @@
 				"pubM": "An \"M\" file is always \"PubCan\": the owner may reveal it.",
 				"sec": "Section",
 				"secDefault": "Default — \"{{sec}}\"",
-				"secHint": "The file's section on the terminal and on phones (the same ones, 860). Default: \"M\" — \"Crew records\", a code with \"Б\" — \"Light-wave link\", \"cycle announcement\" — \"News\", the rest — \"Archive\".",
+				"secHint": "The file's section on the terminal and on phones (the same ones, 860; names — the \"Story files\" tab of the \"App\" window). Default: \"M\" — 6, a code with \"Б\" — 7, \"cycle announcement\" — 2, the rest — 5.",
 				"showName": "Name on screens",
 				"showNameHint": "Everyone sees the file under this name — on the terminal and on other phones; order in the section follows the date at the start of the name. Empty — \"{{title}}\".",
 				"showNameNoDate": "Without the character's number, with the in-world date at the start — the section is ordered by it: \"−2 weeks. Agent's report\", \"+1 year. Letter\". Empty — \"{{title}}\".",
@@ -4071,7 +4071,11 @@
 				"revealMinHint": "How many minutes after \"Read\" the file is not shown in the \"Reveal\" list.",
 				"revealTitle": "Hint title",
 				"revealHint": "Hint text",
-				"revealHintHint": "One window when revealing a file first becomes possible (\"Reveal\" and \"Close\" buttons). Empty — no hint."
+				"revealHintHint": "One window when revealing a file first becomes possible (\"Reveal\" and \"Close\" buttons). Empty — no hint.",
+				"secs": "File sections",
+				"secsHint": "Nine sections — the same on the terminal and on phones (860), in order; a file has a section number (\"Section\" in the story file form). Empty — the default name; the ninth defaults to \"Раздел 9\": set your own.",
+				"sec": "Section",
+				"secDefault": "Empty — \"{{name}}\"."
 			},
 			"sounds": {
 				"own": "Own sounds: {{n}}",

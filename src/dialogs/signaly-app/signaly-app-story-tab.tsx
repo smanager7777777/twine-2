@@ -4,6 +4,7 @@
 // при первом чтении, папка просмотренных вспышек. Поля самого файла — в форме «Блок приложения».
 // Терминал-03 (поля П35; Т51-5): текст повторного окна; записи голосового напоминания — у каждой главы свои
 // (не заданы — без голоса); прежние общие записи игры — «Раздать главам».
+// Терминал-08 (06, 860): названия девяти разделов файлов (docSecNames; пусто — по умолчанию).
 
 import * as React from 'react';
 import {Story, useStoriesContext} from '../../store/stories';
@@ -12,6 +13,7 @@ import {AppGame} from '../../util/signaly/signaly-app';
 import {
 	chapterPick,
 	chapterVoices,
+	docSecDefaults,
 	normStorySettings,
 	remindVoices,
 	spreadVoices,
@@ -115,6 +117,23 @@ export const StoryTab: React.FC<TabProps & {story: Story}> = ({game, setGame, st
 			<NumField hint={l('storySet.revealMinHint')} label={l('storySet.revealMin')} max={1440} onChange={v => set({revealMin: Math.round(v)})} value={s.revealMin} />
 			<TextField label={l('storySet.revealTitle')} onChange={revealTitle => set({revealTitle})} value={s.revealTitle} />
 			<AreaInput hint={l('storySet.revealHintHint')} label={l('storySet.revealHint')} onChange={revealHint => set({revealHint})} value={s.revealHint} />
+			{/* Терминал-08 (06, 860): разделы файлов — одни на терминале и в телефоне; у девятого — своё название. */}
+			<h3>{l('storySet.secs')}</h3>
+			<div className="signaly-field-hint">{l('storySet.secsHint')}</div>
+			{docSecDefaults.map((d, i) => (
+				<TextField
+					hint={l('storySet.secDefault', {name: d})}
+					key={i}
+					label={`${l('storySet.sec')} ${i + 1}`}
+					onChange={v => {
+						const names = docSecDefaults.map((_, k) => String((Array.isArray(game.story?.docSecNames) ? game.story!.docSecNames[k] : '') ?? ''));
+
+						names[i] = v;
+						set({docSecNames: names.some(x => x.trim()) ? names : undefined});
+					}}
+					value={String((Array.isArray(game.story?.docSecNames) ? game.story!.docSecNames[i] : '') ?? '')}
+				/>
+			))}
 			<h3>{l('storySet.vars')}</h3>
 			<div className="signaly-field-hint">
 				{l('storySet.varsHint', {list: storyVars.map(v => `$${v.name} — ${v.label}`).join('; ')})}

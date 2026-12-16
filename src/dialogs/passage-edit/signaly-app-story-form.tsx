@@ -4,13 +4,15 @@
 // ожидаемая минута главы. Всё пишется в слово more первой строки <<app-block …>> (signaly-app-story.ts).
 // Терминал-07 (06, 833): отметка публикации «ОпубМож» / «ОпубСраз» / снята (pub); у любого блока — «объявление цикла»
 // и «редакция того же» (cycle, revOf; П45 — app/05, П-131) — NewsFields.
-// Терминал-08 (06, 860 — меняет 838; 836): «Раздел» (docSec; один из девяти, пусто — по умолчанию) и «Имя на экранах»
-// (showName; без номера персонажа, с датой в мире игры) — для терминала и телефонов; у искажённого файла — подсказка 836.
+// Терминал-08 (06, 860 — меняет 838; 836): «Раздел» (docSec — номер 1…9, пусто — по умолчанию; названия — вкладка
+// «Сюжетные файлы») и «Имя на экранах» (showName; без номера персонажа, с датой в мире игры) — для терминала и
+// телефонов; у искажённого файла — подсказка 836.
 
 import * as React from 'react';
 import {Story} from '../../store/stories';
+import {appSettingsName, readSettings} from '../../util/signaly/signaly-app';
 import {BlockHead} from '../../util/signaly/signaly-app-model';
-import {defaultDocSec, docSections, headMore, looksLikeM, mBase, normStoryBlock, revOfOptions, storyToggle, withHeadMore, worldDays} from '../../util/signaly/signaly-app-story';
+import {defaultDocSec, docSecDefaults, docSecNames, headMore, looksLikeM, mBase, normStoryBlock, revOfOptions, storyToggle, withHeadMore, worldDays} from '../../util/signaly/signaly-app-story';
 import {CheckField, ChoiceField, TextField} from '../signaly-appearance/signaly-appearance-fields';
 import {AppActions, AppRefsContext, NumField, usePhoneL} from '../signaly-app/signaly-app-fields';
 import {AppMediaPick} from '../signaly-app/signaly-app-media-pick';
@@ -35,6 +37,8 @@ export const StoryFileFields: React.FC<{
 	const pairs = refs.blocks.filter(b => b.id !== head.id && b.story && sameWho(b.who ?? [], head.who));
 	const pairOther = s.mOf && pairName && !pairs.some(b => b.id === s.mOf);
 	const stray = !s.story && (s.audio || s.flash || s.readActions.length > 0);
+	// названия разделов — из пассажа «Приложение» (game.story.docSecNames)
+	const secNames = docSecNames(readSettings(story.passages.find(p => p.name === appSettingsName)?.text ?? '').game.story);
 
 	return (
 		<div className="signaly-app-story-file">
@@ -121,9 +125,12 @@ export const StoryFileFields: React.FC<{
 					<ChoiceField
 						hint={l('storyFile.secHint')}
 						label={l('storyFile.sec')}
-						onChange={docSec => set({docSec: docSec || undefined})}
-						options={[{label: l('storyFile.secDefault', {sec: defaultDocSec(more, title)}), value: ''}, ...docSections.map(x => ({label: x, value: x}))]}
-						value={s.docSec}
+						onChange={docSec => set({docSec: Number(docSec) || undefined})}
+						options={[
+							{label: l('storyFile.secDefault', {sec: secNames[defaultDocSec(more, title) - 1]}), value: ''},
+							...docSecDefaults.map((x, i) => ({label: `${i + 1}. ${secNames[i]}`, value: String(i + 1)}))
+						]}
+						value={s.docSec ? String(s.docSec) : ''}
 					/>
 					<TextField
 						hint={l(worldDays(s.showName, title) === null ? 'storyFile.showNameNoDate' : 'storyFile.showNameHint', {title})}
