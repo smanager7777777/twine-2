@@ -192,12 +192,15 @@ await win.waitForTimeout(2500);
 check('предпросмотр: 5 > 4 — перегрузка (первая черточка сбоит), по ширине', (await phone.locator('#bar-vars .hv-bar.hv-fit.hv-over .cells i.ov').count()) === 1);
 check('предпросмотр: 5/10 ниже 6 — тревога', (await phone.locator('#bar-vars .hv.hv-low').count()) === 1);
 const tabs1 = await phone.locator('#tabs button:not([hidden])').allInnerTexts();
-check('предпросмотр, глава 1: «Сканера» нет', !tabs1.includes('СКАНЕР'), tabs1.join(' '));
+// Терминал-09: с П46 приложения «Сканер» — кнопка в КОД (#code-scan), не вкладка меню (плеер предпросмотра обновлён).
+const scanHidden = () => phone.locator('#code-scan').evaluate(el => el.hidden);
+
+check('предпросмотр, глава 1: «Сканера» нет', !tabs1.includes('СКАНЕР') && (await scanHidden()), tabs1.join(' '));
 await win.screenshot({path: shot('preview-ch1')});
 await field('Глава').selectOption('2');
 await win.waitForTimeout(2500);
 const tabs2 = await phone.locator('#tabs button:not([hidden])').allInnerTexts();
-check('предпросмотр, глава 2: «Сканер» есть, вторая строка главы', tabs2.includes('СКАНЕР') && (await phone.locator('#bar-prof').innerText()).includes('ГЛАВА 2'), tabs2.join(' ') + ' / ' + (await phone.locator('#bar-prof').innerText()));
+check('предпросмотр, глава 2: «Сканер» есть (кнопка в КОД), вторая строка главы', !(await scanHidden()) && (await phone.locator('#bar-prof').innerText()).includes('ГЛАВА 2'), tabs2.join(' ') + ' / ' + (await phone.locator('#bar-prof').innerText()));
 await win.screenshot({path: shot('preview-ch2')});
 await appWin().getByRole('button', {name: 'Закрыть'}).click().catch(() => {});
 await win.waitForTimeout(600);

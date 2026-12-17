@@ -177,7 +177,9 @@ export const actionTypes = [
 	'unticker',
 	// Терминал-01 (К0): мини-игра (П25) и вид перехвата (П28, П-104)
 	'game',
-	'spykind'
+	'spykind',
+	// Терминал-09 (К6-а, П-138): задание — выполнено / открыть
+	'task'
 ];
 /** Эффекты сбоя «искажение экрана». */
 export const glitchEffects = [
@@ -369,6 +371,8 @@ export interface AppRefs {
 	voice: AppGame;
 	/** Терминал-01 (К0): мини-игры (окно «Мини-игры») и общие настройки шпионажа (виды перехвата старого пакета). */
 	games: Array<{id: string; name: string}>;
+	/** Терминал-09 (К6-а): задания ЗДН (окно «Задания») — для действия «Задание». */
+	tasks: Array<{id: string; title: string; chapter: number}>;
 	spy: AppGame;
 	/** Сессия 35 (Т4-3): общие с телефонами переменные (StoryInit). */
 	shared: Array<{name: string; label: string; value: unknown; personal?: boolean; byAcc?: Record<string, unknown>; maxBy?: Record<string, number>}>;
@@ -412,6 +416,9 @@ export function appRefs(passages: StoryPassage[], table: CodeTable, settings?: A
 		games: list('games')
 			.filter((x: AppGame) => x && typeof x === 'object')
 			.map((x: AppGame) => ({id: String(x.id ?? ''), name: String(x.name || x.id || '')})),
+		tasks: list('tasks')
+			.filter((x: AppGame) => x && typeof x === 'object')
+			.map((x: AppGame) => ({id: String(x.id ?? ''), title: String(x.title || 'Задание'), chapter: Math.max(1, parseInt(x.chapter, 10) || 1)})),
 		spy: game.spy && typeof game.spy === 'object' ? game.spy : {},
 		shared: withStoryVars(passages, sharedVariables(passages.find(p => p.name === 'StoryInit')?.text ?? ''))
 	};

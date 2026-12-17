@@ -25,6 +25,7 @@ export const AppRefsContext = React.createContext<AppRefs>({
 	palette: defaultPalette,
 	voice: defaultVoice,
 	games: [],
+	tasks: [],
 	spy: {},
 	shared: []
 });
@@ -82,7 +83,7 @@ export const NumField: React.FC<{
 };
 
 /** Галочки по списку: values — выбранные id. */
-const Checks: React.FC<{
+export const Checks: React.FC<{
 	hint?: string;
 	label: string;
 	items: Array<{id: string; label: string}>;
@@ -444,6 +445,13 @@ export function newAction(type: string, self: boolean, refs: AppRefs, loud?: boo
 	if (type === 'game' && refs.games[0]) {
 		a.game = refs.games[0].id;
 	}
+	// Терминал-09 (К6-а): задание — первое из окна «Задания», «выполнено» (как редактор приложения).
+	if (type === 'task') {
+		a.op = 'done';
+		if (refs.tasks[0]) {
+			a.task = refs.tasks[0].id;
+		}
+	}
 	if (type === 'spykind') {
 		a.on = true;
 		a.sound = true;
@@ -764,6 +772,32 @@ const ActionBody: React.FC<{a: AppGame; hit?: boolean; self: boolean; set: (patc
 					/>
 					<NumField label={l('act.gameLevel')} max={3} min={1} onChange={level => set({level: Math.round(level) || 1})} value={Number(a.level) || 1} />
 					{to}
+				</>
+			);
+		// Терминал-09 (К6-а, П-138): задание — выполнено или открыть.
+		case 'task':
+			return (
+				<>
+					<ChoiceField
+						label={l('act.task')}
+						onChange={task => set({task})}
+						options={[
+							...(a.task && !refs.tasks.some(x => x.id === a.task) ? [{label: `? ${a.task}`, value: String(a.task)}] : []),
+							...(a.task ? [] : [{label: l('act.taskNone'), value: ''}]),
+							...refs.tasks.map(x => ({label: `гл.${x.chapter} · ${x.title}`, value: x.id}))
+						]}
+						value={String(a.task ?? '')}
+					/>
+					<ChoiceField
+						label={l('act.what')}
+						onChange={op => set({op})}
+						options={[
+							{label: l('act.taskDone'), value: 'done'},
+							{label: l('act.taskOpen'), value: 'open'}
+						]}
+						value={a.op === 'open' ? 'open' : 'done'}
+					/>
+					<div className="signaly-field-hint">{l(self ? 'act.taskHintSelf' : 'act.taskHintRule')}</div>
 				</>
 			);
 		// Терминал-01 (К0, П28 — П-104): открыть или закрыть вид перехвата шпиону.

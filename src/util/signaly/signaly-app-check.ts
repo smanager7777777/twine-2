@@ -7,6 +7,7 @@ import {AppGame, StoryPassage, storyToGame} from './signaly-app';
 import {gameQr, normBtn, normGame, spyKindKeys, spyKindsOf} from './signaly-app-games';
 import {blockEntries, voiceNorm} from './signaly-app-model';
 import {hasModule, normHack, normSpy, normWave} from './signaly-app-spyhack';
+import {taskProblems} from './signaly-app-tasks';
 import {chapterVoices, docSecDefaults, docSecOf, looksLikeM, mPairOf, mTwin, remindVoices, storyDocSec} from './signaly-app-story';
 
 export interface AppProblem {
@@ -469,6 +470,8 @@ export function appProblems(game: AppGame, files?: Set<string>, blockPassage: (i
 		});
 	}
 	blocks.forEach(b => items(b.items, `Блок «${b.title || '?'}»`, blockPassage(String(b.id))));
+	// Терминал-09 (К6-а): задания — как taskProblems приложения (П47).
+	taskProblems(game, text => err(text, 'settings'), text => warn(text, 'settings'));
 	return out;
 }
 

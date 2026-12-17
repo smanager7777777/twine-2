@@ -2787,7 +2787,8 @@
 					"beep": "Short signal",
 					"unticker": "Remove from the ticker",
 					"game": "Mini-game",
-					"spykind": "Interception kind (spying)"
+					"spykind": "Interception kind (spying)",
+					"task": "Task"
 				},
 				"to": "To whom",
 				"toSelf": "whoever entered the code",
@@ -2895,7 +2896,13 @@
 				"spyAccsHit": "Nothing ticked — the one it fired for.",
 				"spyText": "Window text for the spy (empty — “NEW CHANNEL OPEN: …”)",
 				"spyTextHint": "Works from the next connection to the target. As in the app editor: non-empty window text also opens the “text” kind.",
-				"co": "For all players of the game (otherwise only the one who chose / started)"
+				"co": "For all players of the game (otherwise only the one who chose / started)",
+				"task": "Task",
+				"taskNone": "— choose (Tasks window) —",
+				"taskDone": "completed",
+				"taskOpen": "open (if it opens by an action)",
+				"taskHintSelf": "“Completed” from a phone counts only if the task is now in this character's “Current”; their phone hands out the reward.",
+				"taskHintRule": "From a rule: for an “each has their own” task — for all candidates; the performer's phone hands out the reward."
 			},
 			"block": {
 				"button": "App block",
@@ -4289,6 +4296,46 @@
 				"revOfBlock": "Block: {{name}}",
 				"revOfEvent": "Event: {{name}}",
 				"revOfMissing": "? no block or event {{id}}"
+			},
+			"tasks": {
+				"task": "Task",
+				"title": "Title (seen by the player on the plate)",
+				"text": "Task text",
+				"reward": "Reward (text)",
+				"rewardHint": "What the performer gets (item, access, file) — in words; the actions below hand it out.",
+				"note": "Note for the game master",
+				"chapter": "Chapter",
+				"mode": "For whom",
+				"modes": {
+					"one": "one person (one candidate — straight to them; several — waits for assignment)",
+					"team": "everyone in “Who” together (anyone completes it)",
+					"each": "each person in “Who” has their own"
+				},
+				"who": "Who (candidates; nothing checked — everyone)",
+				"view": "What is visible",
+				"viewHint": "Hidden parts are covered by a grey plate: task text — until assigned, reward — until completed.",
+				"views": {
+					"open": "task and reward open",
+					"hideReward": "task open, reward — after completion",
+					"hideTask": "task — after assignment, reward open",
+					"closed": "all closed: task — after assignment, reward — after completion"
+				},
+				"openLegend": "When it opens and what completes it",
+				"open": "When it opens",
+				"opens": {
+					"start": "from the start of the chapter (and after the listed tasks)",
+					"event": "on an event",
+					"manual": "by the action “Task → open” (code, rule, control panel)"
+				},
+				"openEvent": "Event",
+				"openEventHint": "Event name (code, terminal, rule).",
+				"openMin": "Not later than, minutes from the chapter start (0 — no)",
+				"openMinHint": "The task opens by itself at this time even if the “after tasks” are not done and the event did not happen: a slow player does not hold up the rest.",
+				"after": "After tasks (opens when all checked ones are done)",
+				"afterNone": "No other tasks in this or earlier chapters.",
+				"doneEvent": "Completed on an event (optional)",
+				"doneEventHint": "For example, a terminal event. Otherwise — the action “Task → completed” of a code, rule or mini-game, or the master control panel.",
+				"actions": "Reward — actions (run once by the performer's phone)"
 			}
 		},
 		"eventsWindow": {
@@ -4320,6 +4367,20 @@
 			"none": "No mini-games yet.",
 			"confirmDelete": "Delete mini-game “{{name}}”? Codes and buttons that start it stay — “Check story” will show them.",
 			"forksShort": "forks {{n}}"
+		},
+		"tasksWindow": {
+			"button": "Tasks",
+			"title": "Tasks",
+			"intro": "Tasks of the app's TASKS section. A task lives in its chapter; it opens from the chapter start, on an event or by an action; it can wait for other tasks (“after tasks” — a chain), and with “not later than” N minutes it opens by itself. It is completed by the action “Task → completed” of a code, rule or mini-game, by an event or from the master control panel. The list order is the order in TASKS. The network hub keeps the state: all phones and the terminal see it.",
+			"add": "+ Add",
+			"none": "No tasks yet.",
+			"confirmDelete": "Delete the task “{{name}}”? Links to it in other tasks' “after tasks” will be removed; “Task” actions of codes and rules stay — fix them.",
+			"afterShort": "after {{n}}",
+			"modeShort": {
+				"one": "one",
+				"team": "together",
+				"each": "each"
+			}
 		}
 	}
 }

@@ -35,6 +35,7 @@ import {
 import {arg, plain} from './signaly-link-form';
 import {scanArgs} from './signaly-screen-blocks';
 import {normBtn, normGame} from './signaly-app-games';
+import {normTask} from './signaly-app-tasks';
 import {missingStoryVars, normStorySettings, storyBlockAppDefaults} from './signaly-app-story';
 import {normHack, normSpy, normWave} from './signaly-app-spyhack';
 import {sharedVariables, withShared} from './signaly-variables';
@@ -68,7 +69,9 @@ export const appLists: Array<[string, string]> = [
 	['rules', 'app-rule'],
 	['votes', 'app-vote'],
 	// Терминал-01 (К0, П25): мини-игры — по строке на игру (окно «Мини-игры»); в старой истории — в <<app-general>>.
-	['games', 'app-game']
+	['games', 'app-game'],
+	// Терминал-09 (К6-а, Т74-22 а): задания ЗДН — по строке на задание (окно «Задания»); в старой истории — в <<app-general>>.
+	['tasks', 'app-task']
 ];
 const ownKeys = [
 	'accounts',
@@ -1038,6 +1041,8 @@ export const appSections: Array<[string, string, (x: AppGame) => string]> = [
 	['votes', 'Голосования', x => x.name || x.id],
 	// Терминал-01 (К0): мини-игры (окно «Мини-игры»).
 	['games', 'Мини-игры', x => x.name || x.id],
+	// Терминал-09 (К6-а): задания ЗДН (окно «Задания»).
+	['tasks', 'Задания', x => `гл.${x.chapter ?? 1} · ${x.title || x.id}`],
 	['shared', 'Общие переменные', x => `$${x.name}`],
 	// Сессия 42 (Т32-1 А): окна «за N мин» из условий терминала — центр считает их точно.
 	['termWins', 'Окна терминала «за N мин»', x => `$${x.var}${x.acc ? ` у ${x.acc}` : ''} — ${x.min} мин`]
@@ -1078,6 +1083,8 @@ export function withDefaults(game: AppGame): AppGame {
 		})),
 		// Терминал-01 (К0): у пакета без мини-игр — пустой список (история пишет его всегда, как SG.normalize).
 		games: Array.isArray(game.games) ? game.games : [],
+		// Терминал-09 (К6-а): задания — тоже всегда список (SG.normalize пишет g.tasks всегда).
+		tasks: Array.isArray(game.tasks) ? game.tasks : [],
 		...(Array.isArray(game.shared) && game.shared.length
 			? {shared: game.shared.map((v: AppGame) => ({label: '', value: 0, ...v}))}
 			: {})
@@ -1182,6 +1189,8 @@ function diffDefaults(game: AppGame): AppGame {
 		})),
 		// Терминал-01 (К0): мини-игры — со всеми полями редактора приложения (normGame).
 		games: (Array.isArray(g.games) ? g.games : []).map((x: AppGame) => normGame(x)),
+		// Терминал-09 (К6-а): задания — со всеми полями (SG.normTask).
+		tasks: (Array.isArray(g.tasks) ? g.tasks : []).filter((x: unknown) => x && typeof x === 'object').map((x: AppGame) => normTask(x)),
 		limits: Array.isArray(g.limits) ? g.limits : [],
 		// Терминал-03 (поля П35): записи голосового напоминания у главы — по умолчанию не отличие.
 		chapters: (Array.isArray(g.chapters) ? g.chapters : []).map((c: AppGame) => ({remind2Mp3: '', remind2More: [], remind2Pick: '', ...c})),

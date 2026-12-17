@@ -164,7 +164,9 @@ export const SignalyAppWindow: React.FC<SignalyAppWindowProps> = props => {
 				...work.game,
 				rules: settingsPassage ? readSettings(settingsPassage.text).game.rules ?? [] : work.game.rules ?? [],
 				// Терминал-01 (К0): мини-игры правит окно «Мини-игры» — тоже из истории, как есть сейчас.
-				games: settingsPassage ? readSettings(settingsPassage.text).game.games ?? [] : work.game.games ?? []
+				games: settingsPassage ? readSettings(settingsPassage.text).game.games ?? [] : work.game.games ?? [],
+				// Терминал-09 (К6-а): задания правит окно «Задания» — тоже из истории, как есть сейчас.
+				tasks: settingsPassage ? readSettings(settingsPassage.text).game.tasks ?? [] : work.game.tasks ?? []
 			});
 
 			if (settingsPassage) {
