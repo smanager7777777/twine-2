@@ -1,9 +1,11 @@
 // «Twine СИГНАЛЫ 2»: форма задания окна «Задания» (Терминал-09, блок К6-а; Т74-22 а). Поля — как вкладка
 // «Задания» редактора приложения («Поля для Twine» — app/05, П-138): game.tasks[] (normTask — signaly-app-tasks.ts).
+// Терминал-10 (К6-б, П-140): у задания «одному» — «Назначает», «Сколько назначить», «Влияние за назначение»;
+// у награды задания «вместе» и «одному» нескольким — галочка «Всем участникам задания» (Т78-4 в, поле co).
 
 import * as React from 'react';
 import {AppGame} from '../../util/signaly/signaly-app';
-import {afterChoices, taskLabel, taskModes, taskOpens, taskViews} from '../../util/signaly/signaly-app-tasks';
+import {afterChoices, taskAsgBy, taskHasCo, taskInfKinds, taskLabel, taskModes, taskOpens, taskViews} from '../../util/signaly/signaly-app-tasks';
 import {ChoiceField, TextField} from '../signaly-appearance/signaly-appearance-fields';
 import {AccountsField, AppActions, AreaInput, ChapterField, Checks, NumField, usePhoneL} from '../signaly-app/signaly-app-fields';
 
@@ -44,6 +46,32 @@ export const TaskForm: React.FC<TaskFormProps> = ({set, tasks, x}) => {
 					value={taskModes.includes(x.mode) ? x.mode : 'one'}
 				/>
 				<AccountsField label={l('tasks.who')} onChange={who => set({who})} value={x.who} />
+				{x.mode === 'one' && (
+					<>
+						<ChoiceField
+							hint={l('tasks.asgByHint')}
+							label={l('tasks.asgBy')}
+							onChange={asgBy => set({asgBy})}
+							options={taskAsgBy.map(v => ({label: l(`tasks.asgBys.${v || 'boss'}`), value: v}))}
+							value={x.asgBy === 'master' ? 'master' : ''}
+						/>
+						<NumField
+							hint={l('tasks.picksHint')}
+							label={l('tasks.picks')}
+							max={8}
+							min={1}
+							onChange={picks => set({picks: Math.max(1, Math.min(8, Math.round(picks) || 1))})}
+							value={Number(x.picks) || 1}
+						/>
+						<ChoiceField
+							hint={l('tasks.infKindHint')}
+							label={l('tasks.infKind')}
+							onChange={infKind => set({infKind})}
+							options={taskInfKinds.map(v => ({label: l(`tasks.infKinds.${v}`), value: v}))}
+							value={taskInfKinds.includes(x.infKind) ? x.infKind : 'task'}
+						/>
+					</>
+				)}
 				<ChoiceField
 					hint={l('tasks.viewHint')}
 					label={l('tasks.view')}
@@ -75,7 +103,7 @@ export const TaskForm: React.FC<TaskFormProps> = ({set, tasks, x}) => {
 			</fieldset>
 			<fieldset className="signaly-block-row">
 				<legend>{l('tasks.actions')}</legend>
-				<AppActions actions={x.actions} onChange={actions => set({actions})} self />
+				<AppActions actions={x.actions} co={taskHasCo(x)} coLabel={l('tasks.co')} onChange={actions => set({actions})} self />
 			</fieldset>
 		</>
 	);

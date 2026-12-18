@@ -3,6 +3,9 @@
 // приложения, «Поля для Twine» — app/05, П-138): id, title, text, reward, note, chapter, who, mode, view,
 // after, open, openEvent, openMin, doneEvent, actions. Действие «Задание»: {type: 'task', task: id, op: 'done' | 'open'}.
 // Хранение — пассаж «Приложение», строки <<app-task>>{…} (signaly-app.ts, appLists).
+// Терминал-10 (К6-б — терминальная; «Поля для Twine» — app/05, П-140): у задания asgBy, picks, infKind; у пакета
+// taskBoss и influence (infCfg = SG.infCfg); у действия награды — co («всем участникам задания»). «Проверка» — как
+// taskProblems приложения П48: Т79-2 а, Т79-6 а, «назначить больше, чем кандидатов», «назначающий — удалённый персонаж».
 
 import type {AppGame} from './signaly-app';
 
@@ -19,6 +22,29 @@ export const taskViews = ['open', 'hideReward', 'hideTask', 'closed'];
 export const taskOpens = ['', 'event', 'manual'];
 /** Что делает действие «Задание». */
 export const taskOps = ['done', 'open'];
+/** «Назначает» (П-140): '' — запрос назначающему, master — только пульт и правила (скрытые поручения). */
+export const taskAsgBy = ['', 'master'];
+/** «Влияние за назначение» (TASK_INF приложения; 348, 352). */
+export const taskInfKinds = ['task', 'res', 'dispute'];
+/** Числа влияния по умолчанию (INF_DEF приложения; Т72-33 а, Т72-34 а). */
+export const influenceDefaults: Record<string, number> = {task: 1, res: 1, dispute: 2, thanks: 2, share: 60, top: 3, min: 4, wait: 3};
+/** Порядок полей карточки «Назначение и влияние» (как bossCard редактора приложения). */
+export const influenceKeys = ['wait', 'task', 'res', 'dispute', 'thanks', 'share', 'top', 'min'];
+
+/** Числа влияния пакета со всеми полями — как SG.infCfg: число ≥ 0, иначе умолчание; top ≥ 1 (целое), share ≤ 100. */
+export function infCfg(game: AppGame | undefined): Record<string, number> {
+	const x = game && game.influence && typeof game.influence === 'object' ? game.influence : {};
+	const o: Record<string, number> = {};
+
+	Object.keys(influenceDefaults).forEach(k => {
+		const v = Number(x[k]);
+
+		o[k] = isFinite(v) && v >= 0 && x[k] !== '' && x[k] !== null && x[k] !== undefined ? v : influenceDefaults[k];
+	});
+	o.top = Math.max(1, Math.round(o.top));
+	o.share = Math.min(100, o.share);
+	return o;
+}
 
 /** Задание со всеми полями — как SG.normTask приложения (новый объект, исходный не меняется). */
 export function normTask(raw: unknown): AppGame {
@@ -41,9 +67,29 @@ export function normTask(raw: unknown): AppGame {
 		openEvent: String(t.openEvent || ''),
 		openMin: Math.max(0, Number(t.openMin) || 0),
 		doneEvent: String(t.doneEvent || ''),
-		actions: Array.isArray(t.actions) ? t.actions : []
+		actions: Array.isArray(t.actions) ? t.actions : [],
+		asgBy: t.asgBy === 'master' ? 'master' : '',
+		picks: Math.max(1, Math.min(8, parseInt(t.picks, 10) || 1)),
+		infKind: taskInfKinds.includes(t.infKind) ? t.infKind : 'task'
 	};
 }
+
+/**
+ * Копия задания (Т79-7 а): новый id, «Кто» и «после» — как у исходного; название — с пометкой «(копия)».
+ * Встаёт следом за исходным (это делает окно).
+ */
+export function copyTask(t: AppGame): AppGame {
+	const x = normTask(t);
+
+	return normTask({
+		...JSON.parse(JSON.stringify(x)),
+		id: uid('t'),
+		title: `${x.title} (копия)`
+	});
+}
+
+/** Галочка «всем участникам задания» у действий награды (Т78-4 в): «вместе» и «одному» нескольким (как редактор приложения). */
+export const taskHasCo = (t: AppGame) => t.mode === 'team' || (t.mode === 'one' && (parseInt(t.picks, 10) || 1) > 1);
 
 /** Новое задание (как «+ Добавить» вкладки «Задания» редактора приложения). */
 export function newTask(chapter = 1): AppGame {
@@ -102,6 +148,24 @@ export function taskProblems(game: AppGame, err: (text: string) => void, warn: (
 		if (t.who.length && !taskCandidates(accIds, t).length) {
 			err(`Задание ${nm}: в «Кто» нет ни одного персонажа пакета.`);
 		}
+		// Т79-2 а (П48): «не позже» раньше, чем у задания из «после» той же главы — то закроется заглушкой раньше своего срока.
+		if (t.openMin > 0) {
+			t.after.forEach((id: string) => {
+				const x = byId(id);
+
+				if (x && x.chapter === t.chapter && x.openMin > t.openMin) {
+					warn(`Задание ${nm}: «не позже» (${t.openMin} мин) раньше, чем у задания из «после» «${x.title}» (${x.openMin} мин) — то закроется раньше своего срока.`);
+				}
+			});
+		}
+		// П48: «двоим по выбору» и больше — кандидатов не хватает.
+		if (t.mode === 'one' && t.picks > 1) {
+			const n = taskCandidates(accIds, t).length;
+
+			if (n && n < t.picks) {
+				warn(`Задание ${nm}: назначить ${t.picks}, а кандидатов ${n}.`);
+			}
+		}
 		if (!t.doneEvent && !used.includes(`"task":"${t.id}"`)) {
 			warn(`Задание ${nm}: его нечем выполнить (нет действия «Задание → выполнено» у кода, правила, мини-игры и нет события) — только с пульта.`);
 		}
@@ -134,4 +198,38 @@ export function taskProblems(game: AppGame, err: (text: string) => void, warn: (
 			}
 		}
 	});
+
+	// Т79-6 а (П48): действие «Задание» ведёт на удалённое задание — коды, правила, мини-игры, приборы, награды заданий.
+	const where: Array<[string, (x: AppGame) => string]> = [
+		['codes', c => `код «${c.code || c.note || '?'}»`],
+		['rules', r => `правило «${r.name || r.id || '?'}»`],
+		['games', x => `мини-игра «${x.name || '?'}»`],
+		['apps', a => `прибор «${a.name || '?'}»`],
+		['tasks', x => `награда задания «${x.title || '?'}»`]
+	];
+	const bad: string[] = [];
+	const walk = (o: unknown, label: string) => {
+		if (Array.isArray(o)) {
+			o.forEach(x => walk(x, label));
+			return;
+		}
+		if (!o || typeof o !== 'object') {
+			return;
+		}
+
+		const a = o as AppGame;
+
+		if (a.type === 'task' && a.task && !byId(a.task) && !bad.includes(label)) {
+			bad.push(label);
+		}
+		Object.keys(a).forEach(k => a[k] && typeof a[k] === 'object' && walk(a[k], label));
+	};
+
+	if (T.length || JSON.stringify([game.codes, game.rules, game.games, game.apps]).includes('"type":"task"')) {
+		where.forEach(([key, name]) => (Array.isArray(game[key]) ? game[key] : []).forEach((x: AppGame) => x && walk(x, name(x))));
+	}
+	bad.forEach(label => err(`Действие «Задание» ведёт на удалённое задание: ${label}.`));
+	if (game.taskBoss && !accIds.includes(String(game.taskBoss))) {
+		err('Задания: назначающий — удалённый персонаж.');
+	}
 }

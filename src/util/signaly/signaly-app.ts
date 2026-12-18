@@ -35,7 +35,7 @@ import {
 import {arg, plain} from './signaly-link-form';
 import {scanArgs} from './signaly-screen-blocks';
 import {normBtn, normGame} from './signaly-app-games';
-import {normTask} from './signaly-app-tasks';
+import {infCfg, normTask} from './signaly-app-tasks';
 import {missingStoryVars, normStorySettings, storyBlockAppDefaults} from './signaly-app-story';
 import {normHack, normSpy, normWave} from './signaly-app-spyhack';
 import {sharedVariables, withShared} from './signaly-variables';
@@ -1191,6 +1191,9 @@ function diffDefaults(game: AppGame): AppGame {
 		games: (Array.isArray(g.games) ? g.games : []).map((x: AppGame) => normGame(x)),
 		// Терминал-09 (К6-а): задания — со всеми полями (SG.normTask).
 		tasks: (Array.isArray(g.tasks) ? g.tasks : []).filter((x: unknown) => x && typeof x === 'object').map((x: AppGame) => normTask(x)),
+		// Терминал-10 (К6-б, П-140): назначающий и числа влияния — по умолчанию не отличие (как SG.normalize: taskBoss '', infCfg).
+		taskBoss: typeof g.taskBoss === 'string' ? g.taskBoss : '',
+		influence: infCfg(g),
 		limits: Array.isArray(g.limits) ? g.limits : [],
 		// Терминал-03 (поля П35): записи голосового напоминания у главы — по умолчанию не отличие.
 		chapters: (Array.isArray(g.chapters) ? g.chapters : []).map((c: AppGame) => ({remind2Mp3: '', remind2More: [], remind2Pick: '', ...c})),

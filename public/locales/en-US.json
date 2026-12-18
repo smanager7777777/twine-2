@@ -4335,7 +4335,23 @@
 				"afterNone": "No other tasks in this or earlier chapters.",
 				"doneEvent": "Completed on an event (optional)",
 				"doneEventHint": "For example, a terminal event. Otherwise — the action “Task → completed” of a code, rule or mini-game, or the master control panel.",
-				"actions": "Reward — actions (run once by the performer's phone)"
+				"actions": "Reward — actions (run once by the performer's phone)",
+				"asgBy": "Assigned by",
+				"asgByHint": "More candidates than to assign — a request to the assigner; no answer — the system chooses (less influence).",
+				"asgBys": {
+					"boss": "request to the assigner (choice of candidate)",
+					"master": "master and rules only (hidden)"
+				},
+				"picks": "How many to assign",
+				"picksHint": "1 — to one; 2 — to two of the assigner's choice (e.g. “for two”).",
+				"infKind": "Influence per assignment",
+				"infKindHint": "How many points — in the “Assignment and influence” card at the top of the window.",
+				"infKinds": {
+					"task": "task",
+					"res": "resource or access",
+					"dispute": "dispute (two want one thing)"
+				},
+				"co": "To all task participants (otherwise — only to the one who completed it)"
 			}
 		},
 		"eventsWindow": {
@@ -4380,7 +4396,35 @@
 				"one": "one",
 				"team": "together",
 				"each": "each"
-			}
+			},
+			"copy": "Copy",
+			"chapterHead": "Chapter {{n}}",
+			"boss": "Assignment and influence",
+			"taskBoss": "Who assigns “to one” tasks (request with a choice of candidate)",
+			"bossHint": "They get a window with candidates; no answer within the time below — the system chooses (whoever has less influence). Players don't see influence; the master sees it on the console.",
+			"bossNone": "— nobody: master's console only",
+			"bossGone": "— deleted character —",
+			"inf": {
+				"wait": "Wait for an answer, min",
+				"task": "Task",
+				"res": "Resource or access",
+				"dispute": "Dispute (two want one thing)",
+				"thanks": "Gratitude",
+				"share": "Threshold, %",
+				"top": "“Top”",
+				"min": "Count from, points"
+			},
+			"infHint": {
+				"wait": "How long to wait for the assigner, then the system chooses.",
+				"task": "Influence points per assignment.",
+				"res": "Points for a resource or access.",
+				"dispute": "Points for a won dispute.",
+				"thanks": "Points for “Management's gratitude”.",
+				"share": "Share of the “top” per chapter; above it — imbalance.",
+				"top": "The rest (except the assigner) are “bottom”.",
+				"min": "Fewer points per chapter — no imbalance."
+			},
+			"infNote": "Imbalance: in requests only the “bottom” can be chosen (if there are enough). Influence counts at the moment of assignment, only for shared tasks (more candidates than to assign), per the task's chapter."
 		}
 	}
 }

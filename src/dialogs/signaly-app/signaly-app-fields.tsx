@@ -890,13 +890,15 @@ export const AppActions: React.FC<{
 	actions: unknown;
 	/** Терминал-01 (К0, П30 — Т42-7 В): мини-игра «вдвоём и больше» — у действия галочка «у всех участников». */
 	co?: boolean;
+	/** Терминал-10 (Т78-4 в, П-140): своя подпись галочки co (награда задания — «всем участникам задания»). */
+	coLabel?: string;
 	/** Сессия 40: правило по личной переменной — есть «тому, у кого сработало». */
 	hit?: boolean;
 	/** Терминал-05 (Т61-3 в): провал мини-игры, перегрев программ — новый «Короткий сигнал» с «громко, из динамика». */
 	loud?: boolean;
 	onChange: (actions: AppGame[]) => void;
 	self: boolean;
-}> = ({actions, co, hit, loud, onChange, self}) => {
+}> = ({actions, co, coLabel, hit, loud, onChange, self}) => {
 	const {t} = useTranslation();
 	const l = usePhoneL();
 	const refs = React.useContext(AppRefsContext);
@@ -952,7 +954,7 @@ export const AppActions: React.FC<{
 						/>
 					</legend>
 					<ActionBody a={a} hit={hit} self={self} set={patch => setAt(i, patch)} />
-					{co && <CheckField label={l('act.co')} onChange={on => setAt(i, {co: on || undefined})} value={!!a.co} />}
+					{co && <CheckField label={coLabel ?? l('act.co')} onChange={on => setAt(i, {co: on || undefined})} value={!!a.co} />}
 				</fieldset>
 			))}
 			<ChoiceField

@@ -194,3 +194,16 @@
 	gap: 2px;
 	margin-bottom: calc(var(--grid-size) / 2);
 }
+
+/* Терминал-10 (К6-б; Т79-5 б): окно «Задания» — заголовки глав в списке, карточка «Назначение и влияние». */
+.signaly-tasks-group {
+	font-weight: bold;
+	margin: 0.6em 0 0.2em;
+	opacity: 0.85;
+}
+
+.signaly-tasks-inf {
+	display: grid;
+	gap: 0 1em;
+	grid-template-columns: repeat(auto-fill, minmax(12em, 1fr));
+}

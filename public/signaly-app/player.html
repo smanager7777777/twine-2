@@ -151,6 +151,12 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .zdn-top button .n{color:var(--dim);margin-left:6px}
 /* П47 (К6-а): «Ждут назначения» — приглушённо */
 .item.task.wait{opacity:.65}
+/* П48 (К6-б, Т72-31 а): запрос назначающему — кандидаты, полоса до решения системы; свёрнутый — плашка в ЗДН */
+.item.task.wait.ask{opacity:1;border-color:var(--accent)}
+.task-ask .ask-bar{height:6px;border:1px solid var(--dim);margin:10px 0 12px}
+.task-ask .ask-bar i{display:block;height:100%;background:var(--text);width:100%;transition:width 1s linear}
+.task-ask .ask-cand{display:block;width:100%;margin:6px 0;padding:12px;border:1px solid var(--dim);text-align:left;letter-spacing:.06em}
+.task-ask .ask-cand.on{border-color:var(--text);background:var(--text-30);color:var(--accent)}
 /* «М» (Т53-6 б, Т54-22 а): другим оттенком — цвет приложения светлее, без курсива и полужирного */
 .item.mfile .t,#view-body.mfile .story-main,#view-body.mfile .rich{filter:brightness(1.45) saturate(.7)}
 
@@ -380,6 +386,11 @@ body.alarm-on{--bg:#140202;--panel:#260404;--text:#ff3b30;--dim:#9a1d17;--accent
 .cwho{display:flex;flex-wrap:wrap;gap:6px 14px;margin:6px 0;font-size:13px}
 .cwho label{display:flex;gap:6px;align-items:center}
 .cwho .hint{width:100%;margin:0}
+/* П48 (Т72-35 а): влияние главы на пульте */
+.cinf{width:100%;border-collapse:collapse;font-size:13px}
+.cinf td{padding:3px 6px;border-bottom:1px solid var(--dim)}
+.cinf td.n{text-align:right;color:var(--accent)}
+.ccard .hint.warn{color:var(--warn)}
 .peers{display:flex;flex-direction:column;gap:4px}
 .peer{display:flex;justify-content:space-between;gap:8px;color:var(--dim);font-size:13px}
 .peer.on{color:var(--text)}
@@ -867,8 +878,8 @@ button.co-o{cursor:pointer}
   } catch (e) { /* не важно */ }
 })();
 </script>
-<meta name="generator" content="signaly-app 0.1.0 (2026-12-17)">
-<script>window.SG_APP_VERSION = "0.1.0 (2026-12-17)";</script>
+<meta name="generator" content="signaly-app 0.1.0 (2026-12-18)">
+<script>window.SG_APP_VERSION = "0.1.0 (2026-12-18)";</script>
 </head>
 <body class="fx-scan fx-glow">
 <div id="app">
@@ -11197,7 +11208,12 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     taskWait: 'ЖДУТ НАЗНАЧЕНИЯ',
     taskNew: 'НОВОЕ ЗАДАНИЕ',
     taskDone: 'ЗАДАНИЕ ВЫПОЛНЕНО',
-    taskReward: 'НАГРАДА'
+    taskReward: 'НАГРАДА',
+    // П48 (К6-б; Т72-31 а, Т72-42 а): запрос «кому» тому, кто назначает (game.taskBoss)
+    taskAsk: 'НАЗНАЧЬТЕ ИСПОЛНИТЕЛЯ',
+    taskAskSec: 'НАЗНАЧИТЬ',
+    taskAskBtn: 'НАЗНАЧИТЬ',
+    taskAskLater: 'СВЕРНУТЬ'
   };
   /* Цвета интерфейса персонажей (П-50): палитра пакета. Из основного цвета выводятся фон, панели, приглушённый и выделение. */
   var DEFAULT_PALETTE = [
@@ -11569,6 +11585,8 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       v.term = v.term || '';
     });
     g.tasks = (Array.isArray(g.tasks) ? g.tasks : []).filter(function (t) { return t && typeof t === 'object'; }).map(normTask);
+    g.taskBoss = typeof g.taskBoss === 'string' ? g.taskBoss : '';
+    g.influence = infCfg(g);
     return g;
   }
 
@@ -11588,6 +11606,23 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     ['each', 'каждому из «Кто» своё']];
   var TASK_VIEWS = [['open', 'открыто задание и награда'], ['hideReward', 'открыто задание, награда — после выполнения'],
     ['hideTask', 'задание — после назначения, награда открыта'], ['closed', 'закрыто всё: задание — после назначения, награда — после выполнения']];
+  /* П48 (К6-б; 06, 348, 349, 352, 595, 599; Т72-31…35 а, Т72-42 а): назначение «одному» и влияние.
+     game.taskBoss — персонаж, который назначает задания «одному» с выбором кандидата ('' — только пульт мастера). Ему —
+     окно запроса с кандидатами и полосой (wait мин); нет ответа — система выбирает тех, у кого меньше влияния (Т72-32 а).
+     Задание: asgBy — '' (запрос назначающему) или 'master' (только пульт и правила — скрытые поручения); picks — сколько
+     назначить (1; «двоим по выбору» — 2: Т72-42 а); infKind — сколько влияния даёт назначение (348; числа — game.influence).
+     Влияние — в момент назначения (595), только по общим заданиям (349: кандидатов больше, чем назначить; не asgBy master),
+     за главу задания (Т72-34 а). Стороны (599): назначающий — вне сторон; «верхние» — top с наибольшим влиянием (>0),
+     остальные — «нижние»; доля верхних > share % при сумме ≥ min — перекос: в запросах выбор только из нижних (348). */
+  var TASK_INF = [['task', 'задание'], ['res', 'ресурс или доступ'], ['dispute', 'спор (двое хотят одно)']];
+  var INF_DEF = { task: 1, res: 1, dispute: 2, thanks: 2, share: 60, top: 3, min: 4, wait: 3 };
+  function infCfg(g) {
+    var x = g && g.influence && typeof g.influence === 'object' ? g.influence : {}, o = {};
+    Object.keys(INF_DEF).forEach(function (k) { var v = +x[k]; o[k] = isFinite(v) && v >= 0 && x[k] !== '' && x[k] != null ? v : INF_DEF[k]; });
+    o.top = Math.max(1, Math.round(o.top));
+    o.share = Math.min(100, o.share);
+    return o;
+  }
   var TASK_OPEN = [['', 'с начала главы (и после заданий из списка)'], ['event', 'по событию'],
     ['manual', 'действием «Задание → открыть» (код, правило, пульт)']];
   function normTask(t) {
@@ -11606,10 +11641,13 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     t.openMin = Math.max(0, +t.openMin || 0);
     t.doneEvent = String(t.doneEvent || '');
     t.actions = Array.isArray(t.actions) ? t.actions : [];
+    t.asgBy = t.asgBy === 'master' ? 'master' : '';
+    t.picks = Math.max(1, Math.min(8, parseInt(t.picks, 10) || 1));
+    t.infKind = TASK_INF.some(function (x) { return x[0] === t.infKind; }) ? t.infKind : 'task';
     return t;
   }
   /* П47 (14, ошибка 24): задание из пакета без SG.normalize (Twine, «+ Добавить», проверки) — читать через копию с умолчаниями */
-  function tn(t) { return t && Array.isArray(t.who) && Array.isArray(t.after) && Array.isArray(t.actions) && t.mode && t.view && t.chapter ? t : normTask(Object.assign({}, t)); }
+  function tn(t) { return t && Array.isArray(t.who) && Array.isArray(t.after) && Array.isArray(t.actions) && t.mode && t.view && t.chapter && t.picks && t.infKind ? t : normTask(Object.assign({}, t)); }
   function taskKey(id, acc) { return 'task:' + id + (acc ? '@' + acc : ''); }
   function taskCands(game, t) {
     t = tn(t);
@@ -11634,25 +11672,28 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     if (t.open && !o) return false;
     return t.after.every(function (id) { return id === t.id || taskDoneFor(game, id, st, accId); });
   }
-  /* исполнитель задания one: назначенный, единственный кандидат; '' — ждёт назначения */
-  function taskAssignee(game, t, st) {
+  /* исполнители задания one: назначенные (П48: picks — несколько), или все кандидаты, если их не больше picks; [] — ждёт назначения */
+  function taskAssignees(game, t, st) {
     t = tn(t);
-    if (t.mode !== 'one') return '';
-    var v = st['taskasg:' + t.id];
-    if (v && v.acc) return v.acc;
+    if (t.mode !== 'one') return [];
+    var v = (st || {})['taskasg:' + t.id];
+    if (v && Array.isArray(v.accs) && v.accs.length) return v.accs.slice();
+    if (v && v.acc) return [v.acc];
     var c = taskCands(game, t);
-    return c.length === 1 ? c[0] : '';
+    return c.length && c.length <= t.picks ? c : [];
   }
+  /* исполнитель задания one (первый назначенный); '' — ждёт назначения */
+  function taskAssignee(game, t, st) { return taskAssignees(game, t, st)[0] || ''; }
   /* что видит персонаж: '' — не видит; now — «Текущие»; wait — «Ждут назначения»; done — «Выполненное» */
   function taskStatus(game, t, accId, st, chapter) {
     st = st || {};
     t = tn(t);
     if (!accId || !allowed(t.who, accId)) return '';
     var d = st[taskKey(t.id, t.mode === 'each' ? accId : '')];
-    var a = taskAssignee(game, t, st);
-    if (isDone(d)) { var by1 = a || d.acc || ''; return t.mode === 'one' && by1 && by1 !== accId ? '' : 'done'; }
+    var A = taskAssignees(game, t, st);
+    if (isDone(d)) { var by1 = A.length ? A : d.acc ? [d.acc] : []; return t.mode === 'one' && by1.length && by1.indexOf(accId) < 0 ? '' : 'done'; }
     if ((chapter || 1) !== t.chapter || !taskIsOpen(game, t, st, accId)) return '';
-    if (t.mode === 'one') return !a ? 'wait' : a === accId ? 'now' : '';
+    if (t.mode === 'one') return !A.length ? 'wait' : A.indexOf(accId) >= 0 ? 'now' : '';
     return 'now';
   }
   /* кто выдаёт награду, если выполнено не с телефона исполнителя (пульт, правило): назначенный / первый кандидат / свой у each */
@@ -11668,6 +11709,62 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     t = tn(t);
     var asg = status === 'now' || status === 'done';
     return { text: !((t.view === 'hideTask' || t.view === 'closed') && !asg), reward: !((t.view === 'hideReward' || t.view === 'closed') && status !== 'done') };
+  }
+  /* П48 (Т78-4 в): участники задания — «вместе»: все кандидаты; «одному» с несколькими назначенными — назначенные */
+  function taskParts(game, t, st) {
+    t = tn(t);
+    return t.mode === 'team' ? taskCands(game, t) : t.mode === 'one' ? taskAssignees(game, t, st) : [];
+  }
+  /* П48: общее задание (влияние и запрос назначающему): «одному», не только мастер, кандидатов больше, чем назначить */
+  function taskShared(game, t) { t = tn(t); return t.mode === 'one' && t.asgBy !== 'master' && taskCands(game, t).length > t.picks; }
+  /* П48 (348, 349, 595, 599; Т72-33 а, Т72-34 а): влияние за главу — из назначений (taskasg) общих заданий главы.
+     → { pts: {acc: очки}, top: [ids], bottom: [ids], total, share (доля верхних, %), skew } */
+  function taskInfluence(game, st, chapter) {
+    var cfg = infCfg(game), pts = {}, boss = game.taskBoss || '';
+    st = st || {};
+    accIds(game).forEach(function (id) { pts[id] = 0; });
+    (game.tasks || []).map(tn).forEach(function (t) {
+      if (t.chapter !== (chapter || 1) || !taskShared(game, t)) return;
+      var v = st['taskasg:' + t.id];
+      if (!v) return;
+      var n = cfg[t.infKind] != null ? cfg[t.infKind] : 1;
+      (Array.isArray(v.accs) && v.accs.length ? v.accs : v.acc ? [v.acc] : []).forEach(function (id) { if (id in pts) pts[id] += n; });
+    });
+    var side = accIds(game).filter(function (id) { return id !== boss; });
+    var ord = side.slice().sort(function (a, b) { return pts[b] - pts[a] || side.indexOf(a) - side.indexOf(b); });
+    var top = ord.filter(function (id) { return pts[id] > 0; }).slice(0, cfg.top);
+    var bottom = side.filter(function (id) { return top.indexOf(id) < 0; });
+    var total = side.reduce(function (s, id) { return s + pts[id]; }, 0);
+    var tsum = top.reduce(function (s, id) { return s + pts[id]; }, 0);
+    var share = total ? Math.round(tsum * 100 / total) : 0;
+    return { pts: pts, top: top, bottom: bottom, total: total, share: share, skew: total >= cfg.min && share > cfg.share && bottom.length > 0 };
+  }
+  /* сколько у персонажа текущих заданий главы (595: кандидаты — сначала менее занятые) */
+  function taskLoad(game, st, chapter, acc) {
+    return (game.tasks || []).filter(function (t) { return taskStatus(game, t, acc, st, chapter) === 'now'; }).length;
+  }
+  /* П48: запрос назначающему — задания главы, которые ждут его выбора */
+  function taskRequests(game, st, chapter) {
+    if (!game.taskBoss) return [];
+    st = st || {};
+    return (game.tasks || []).map(tn).filter(function (t) {
+      return t.chapter === (chapter || 1) && taskShared(game, t) && !isDone(st[taskKey(t.id)]) && !taskAssignees(game, t, st).length &&
+        taskIsOpen(game, t, st, '');
+    });
+  }
+  /* П48 (348, 595; Т72-32 а): кандидаты для выбора — при перекосе только «нижние» (если их хватает); порядок: для окна
+     (forBoss) — сначала менее занятые, потом с меньшим влиянием; для системы — сначала с меньшим влиянием */
+  function taskChoice(game, t, st, chapter, forBoss) {
+    t = tn(t);
+    var c = taskCands(game, t), inf = taskInfluence(game, st, chapter);
+    if (inf.skew) { var low = c.filter(function (id) { return inf.bottom.indexOf(id) >= 0; }); if (low.length >= t.picks) c = low; }
+    var load = {};
+    c.forEach(function (id) { load[id] = taskLoad(game, st, chapter, id); });
+    var base = c.slice();
+    return c.sort(function (a, b) {
+      var x = forBoss ? load[a] - load[b] || inf.pts[a] - inf.pts[b] : inf.pts[a] - inf.pts[b] || load[a] - load[b];
+      return x || base.indexOf(a) - base.indexOf(b);
+    });
   }
 
   function normCode(c) {
@@ -12142,7 +12239,8 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
      П38 (Т49-6 б — П-114): ещё remind — окно-напоминание о непрочитанном сюжетном файле (не задан — как note) и read — «Прочтено»
      (не задан — как ok). */
   var SOUND_EVENTS = [['note', 'уведомление'], ['msg', 'сообщение в чате'], ['ok', 'код принят'], ['err', 'код отклонён / ошибка'], ['scan', 'QR отсканирован'],
-    ['glitch', 'сбой'], ['win', 'мини-игра: успех'], ['lose', 'мини-игра: провал'], ['remind', 'напоминание о непрочитанном файле'], ['read', 'Прочтено']];
+    ['glitch', 'сбой'], ['win', 'мини-игра: успех'], ['lose', 'мини-игра: провал'], ['remind', 'напоминание о непрочитанном файле'], ['read', 'Прочтено'],
+    ['task', 'новое задание'], ['ask', 'запрос: назначить исполнителя']];   // П48 (Т78-8 б): task — окно «новое задание»; ask — окно запроса назначающему
   /* Свой звук для события: персонажа (с наибольшей главой ≤ текущей) важнее общего. */
   function soundFor(game, ev, acc, chapter) { var x = soundEntry(game, ev, acc, chapter); return x ? x.file : ''; }
   /* П41: сама запись своего звука (loud, quiet) или null; громкий ли — soundLoud. */
@@ -13317,6 +13415,12 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       t.after.forEach(function (id) { if (!byId(T, id)) err('Задание ' + nm + ': в «после заданий» — удалённое задание.'); });
       if (t.open === 'event' && !t.openEvent) err('Задание ' + nm + ': открывается по событию, но событие не указано.');
       if (t.who.length && !taskCands(game, t).length) err('Задание ' + nm + ': в «Кто» нет ни одного персонажа пакета.');
+      // П48 (Т79-2 а): «не позже» раньше, чем у задания из «после» той же главы — оно закроется заглушкой раньше своей страховки
+      if (t.openMin > 0) t.after.forEach(function (id) {
+        var x = byId(T, id);
+        if (x && x.chapter === t.chapter && x.openMin > t.openMin) warn('Задание ' + nm + ': «не позже» (' + t.openMin + ' мин) раньше, чем у задания из «после» «' + x.title + '» (' + x.openMin + ' мин) — то закроется раньше своего срока.');
+      });
+      if (t.mode === 'one' && t.picks > 1 && taskCands(game, t).length && taskCands(game, t).length < t.picks) warn('Задание ' + nm + ': назначить ' + t.picks + ', а кандидатов ' + taskCands(game, t).length + '.');
       if (!t.doneEvent && used.indexOf('"task":"' + t.id + '"') < 0) warn('Задание ' + nm + ': его нечем выполнить (нет действия «Задание → выполнено» у кода, правила, мини-игры и нет события) — только с пульта.');
       var seen = {}, stack = [t.id];
       while (stack.length) {
@@ -13328,6 +13432,21 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         }
       }
     });
+    // П48 (Т79-6 а): действие «Задание» ведёт на удалённое задание (коды, правила, мини-игры, приборы, награды заданий)
+    var where = [['codes', function (c) { return 'код «' + (c.code || c.note || '?') + '»'; }], ['rules', function (r) { return 'правило «' + (r.name || r.id || '?') + '»'; }],
+      ['games', function (x) { return 'мини-игра «' + (x.name || '?') + '»'; }], ['apps', function (a) { return 'прибор «' + (a.name || '?') + '»'; }],
+      ['tasks', function (x) { return 'награда задания «' + (x.title || '?') + '»'; }]];
+    var bad = {};
+    function walk(o, label) {
+      if (Array.isArray(o)) { o.forEach(function (x) { walk(x, label); }); return; }
+      if (!o || typeof o !== 'object') return;
+      if (o.type === 'task' && o.task && !byId(T, o.task)) bad[label] = 1;
+      Object.keys(o).forEach(function (k) { if (o[k] && typeof o[k] === 'object') walk(o[k], label); });
+    }
+    if (T.length || JSON.stringify([game.codes, game.rules, game.games, game.apps]).indexOf('"type":"task"') >= 0)
+      where.forEach(function (w) { (game[w[0]] || []).forEach(function (x) { walk(x, w[1](x)); }); });
+    Object.keys(bad).forEach(function (l) { err('Действие «Задание» ведёт на удалённое задание: ' + l + '.'); });
+    if (game.taskBoss && accIds(game).indexOf(game.taskBoss) < 0) err('Задания: назначающий — удалённый персонаж.');
   }
 
   /* Простая разметка текста: # заголовок, **жирный**, _курсив_, ~~зачёркнутый~~, переводы строк. */
@@ -13632,7 +13751,8 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     MOD_OFF: MOD_OFF,
     ACTIONS: ACTIONS,
     TASK_MODES: TASK_MODES, TASK_VIEWS: TASK_VIEWS, TASK_OPEN: TASK_OPEN, normTask: normTask, taskNorm: tn, taskKey: taskKey, taskCands: taskCands,
-    taskStatus: taskStatus, taskAssignee: taskAssignee, taskRewarder: taskRewarder, taskShown: taskShown, taskIsOpen: taskIsOpen,
+    taskStatus: taskStatus, taskAssignee: taskAssignee, taskAssignees: taskAssignees, taskParts: taskParts, taskShared: taskShared,
+    taskInfluence: taskInfluence, taskLoad: taskLoad, taskRequests: taskRequests, taskChoice: taskChoice, TASK_INF: TASK_INF, infCfg: infCfg, taskRewarder: taskRewarder, taskShown: taskShown, taskIsOpen: taskIsOpen,
     normCode: normCode,
     normBtn: normBtn,
     normBtnStep: normBtnStep,
@@ -17556,6 +17676,20 @@ var qrcode = function() {
       top.appendChild(b);
     });
     box.appendChild(top);
+    // П48 (Т72-31 а): назначающему — свёрнутые запросы (плашка открывает окно запроса)
+    var asks = P.taskAsks ? P.taskAsks() : [];
+    if (asks.length) {
+      var sa = document.createElement('div');
+      sa.className = 'section zdn-ask';
+      sa.textContent = game.texts.taskAskSec || '';
+      box.appendChild(sa);
+      asks.forEach(function (t) {
+        var el = taskBtn(t, false, true);
+        el.className += ' ask';
+        el.addEventListener('click', function (e) { e.stopImmediatePropagation(); P.taskAskOpen(t); }, true);
+        box.appendChild(el);
+      });
+    }
     var sec = document.createElement('div');
     sec.className = 'section';
     sec.className += ' zdn-now';
@@ -17601,7 +17735,7 @@ var qrcode = function() {
   function alertKind() {
     if (!acc()) return '';
     if (unreadList().length) return 'red';
-    if (tasksOpen().length) return 'yellow';
+    if (tasksOpen().length || (P.taskAsks && P.taskAsks().length)) return 'yellow';   // П48: и запрос назначающему
     if (dataList().some(function (b) { return !b.story && isNewB(b); })) return 'green';
     return 'grey';
   }
@@ -19830,7 +19964,7 @@ var qrcode = function() {
     else if (kind === 'glitch') B(90, 2400, 0.25, 'sawtooth', 0.03);
   }
   P.sounds = function () { var g = P.game; return !!(g && g.sounds && !(P.state && P.state.mute)); };
-  var FALLBACK = { msg: 'note', scan: 'none', win: 'ok', lose: 'err', remind: 'note', read: 'ok' }, own = null;   // scan без своего — тихо (дальше и так звук ответа); П38: remind, read (Т49-6 б)
+  var FALLBACK = { msg: 'note', scan: 'none', win: 'ok', lose: 'err', remind: 'note', read: 'ok', task: 'note', ask: 'note' }, own = null;   // scan без своего — тихо (дальше и так звук ответа); П38: remind, read (Т49-6 б)
   var LOUD = { loud: true };   // П40 (06, 540 (2)): громкий сигнал (провал взлома) — на максимуме, из динамика
   /* П41 (Т61-3 в): громкий звук в APK — переводится в 16 бит моно 22050 Гц и уходит в Java (динамик, громкость тревог на
      максимум); своё — до 10 с. Не вышло — встроенный громкий сигнал Java. */
@@ -21805,17 +21939,19 @@ var qrcode = function() {
   var taskPick = {};
   function tasksCard(g) {
     var s = Object.assign({}, Net.state || {}), ch = (Net.state.chapter && Net.state.chapter.n) || P.state.chapter || 1;
+    var reqs = SG.taskRequests(g, s, ch).map(function (t) { return t.id; }), wait = SG.infCfg(g).wait * 60000;
     var rows = g.tasks.map(SG.taskNorm).filter(function (t) { return t.chapter === ch; }).map(function (t) {
-      var cands = SG.taskCands(g, t), asg = SG.taskAssignee(g, t, s), isOpen = SG.taskIsOpen(g, t, s, '');
+      var cands = SG.taskCands(g, t), asgs = SG.taskAssignees(g, t, s), asg = asgs[0] || '', isOpen = SG.taskIsOpen(g, t, s, '');
       var doneBy = t.mode === 'each' ? cands.filter(function (id) { var v = s[SG.taskKey(t.id, id)]; return v && v.st === 'done'; })
         : (s[SG.taskKey(t.id)] && s[SG.taskKey(t.id)].st === 'done' ? [s[SG.taskKey(t.id)].acc || asg || ''] : []);
       var allDone = t.mode === 'each' ? doneBy.length === cands.length && cands.length > 0 : doneBy.length > 0;
       var stTxt = allDone ? 'ВЫПОЛНЕНО' + (doneBy[0] ? ' — ' + doneBy.map(accName).join(', ') : '') :
-        !isOpen ? 'ЗАКРЫТО' : t.mode === 'one' ? (asg ? 'У: ' + accName(asg) : 'ЖДЁТ НАЗНАЧЕНИЯ') :
+        !isOpen ? 'ЗАКРЫТО' : t.mode === 'one' ? (asg ? 'У: ' + asgs.map(accName).join(', ') + (s['taskasg:' + t.id] && s['taskasg:' + t.id].by === 'auto' ? ' (выбрала система)' : '') :
+          'ЖДЁТ НАЗНАЧЕНИЯ' + (reqs.indexOf(t.id) >= 0 ? reqLine(s['taskreq:' + t.id], wait) : '')) :
         t.mode === 'each' ? 'КАЖДОМУ — ВЫПОЛНИЛИ ' + doneBy.length + ' ИЗ ' + cands.length : 'ВМЕСТЕ: ' + cands.map(accName).join(', ');
       var btns = [];
       if (!allDone && t.open && !s['taskopen:' + t.id]) btns.push(btn('Открыть', function () { if (!need()) return; Net.set('taskopen:' + t.id, { at: Net.now() }); done('ОТКРЫТО'); }, 'dim'));
-      if (!allDone && t.mode === 'one' && cands.length > 1) {
+      if (!allDone && t.mode === 'one' && cands.length > t.picks && t.picks === 1) {
         var ps = sel(cands.map(function (id) { return [id, accName(id)]; }), taskPick[t.id] || asg || cands[0]);
         ps.addEventListener('change', function () { taskPick[t.id] = ps.value; });
         btns.push(ps, btn(asg ? 'Переназначить' : 'Назначить', function () {
@@ -21824,16 +21960,51 @@ var qrcode = function() {
           done('НАЗНАЧЕНО');
         }, 'dim'));
       }
+      // П48 (Т72-42 а): назначить нескольких — отметить picks
+      if (!allDone && t.mode === 'one' && cands.length > t.picks && t.picks > 1) {
+        var pl = taskPick[t.id] = Array.isArray(taskPick[t.id]) ? taskPick[t.id] : asgs.slice();
+        btns.push(h('div', { class: 'cwho' }, cands.map(function (id) {
+          var c = h('input', { type: 'checkbox', checked: pl.indexOf(id) >= 0 });
+          c.addEventListener('change', function () { var i = pl.indexOf(id); if (c.checked && i < 0) pl.push(id); if (!c.checked && i >= 0) pl.splice(i, 1); });
+          return h('label', {}, c, accName(id));
+        })), btn((asg ? 'Переназначить' : 'Назначить') + ' (' + t.picks + ')', function () {
+          if (!need()) return;
+          if (pl.length !== t.picks) { P.dialog({ title: 'ОТМЕТЬТЕ ' + t.picks, warn: true, text: 'Отмечено: ' + pl.length + '.' }); return; }
+          Net.set('taskasg:' + t.id, { acc: pl[0], accs: pl.slice(), at: Net.now(), by: 'master' });
+          done('НАЗНАЧЕНО');
+        }, 'dim'));
+      }
+      // П48 (Т78-5 б): «Выполнено» — через окно «Точно выполнено?»
       if (!allDone) btns.push(btn('Выполнено', function () {
         if (!need()) return;
-        var ids = t.mode === 'each' ? cands.filter(function (id) { return doneBy.indexOf(id) < 0; }) : [''];
-        ids.forEach(function (id) { Net.set(SG.taskKey(t.id, id), { st: 'done', acc: id || asg || '', at: Net.now(), by: 'master' }); });
-        done('ВЫПОЛНЕНО');
+        P.dialog({ title: 'ТОЧНО ВЫПОЛНЕНО?', text: '«' + t.title + '» — засчитать как выполненное' + (t.actions.length ? ' и выдать награду' : '') + '?', buttons: [
+          { label: 'Выполнено', fn: function () {
+            var ids = t.mode === 'each' ? cands.filter(function (id) { return doneBy.indexOf(id) < 0; }) : [''];
+            ids.forEach(function (id) { Net.set(SG.taskKey(t.id, id), { st: 'done', acc: id || asg || '', at: Net.now(), by: 'master' }); });
+            done('ВЫПОЛНЕНО');
+          } }, { label: 'Отмена', cls: 'dim' }] });
       }, 'dim'));
       return h('div', { class: 'ctask', 'data-task': t.id }, h('b', { text: t.title }), h('div', { class: 'hint', text: stTxt + (t.note ? ' · ' + t.note : '') }),
         btns.length ? h('div', { class: 'tbtns' }, btns) : null);
     });
     return card('ЗАДАНИЯ — ГЛАВА ' + ch, rows.length ? rows : h('p', { class: 'hint', text: 'В этой главе заданий нет.' }));
+  }
+  function reqLine(r, wait) {
+    if (!r || !r.at) return ' · ЗАПРОС ОТПРАВЛЯЕТСЯ';
+    var left = Math.max(0, Math.round((r.at + wait - Net.now()) / 1000));
+    return ' · ЗАПРОС: ' + (left ? 'ОСТАЛОСЬ ' + Math.floor(left / 60) + ':' + ('0' + left % 60).slice(-2) : 'РЕШАЕТ СИСТЕМА');
+  }
+  /* П48 (Т72-35 а; 06, 348, 599): влияние главы — мастеру (игрокам не видно) */
+  function influenceCard(g) {
+    var s = Object.assign({}, Net.state || {}), ch = (Net.state.chapter && Net.state.chapter.n) || P.state.chapter || 1;
+    var inf = SG.taskInfluence(g, s, ch), cfg = SG.infCfg(g);
+    var rows = g.accounts.map(function (a) {
+      var side = a.id === g.taskBoss ? 'назначает' : inf.top.indexOf(a.id) >= 0 ? 'верхние' : 'нижние';
+      return h('tr', { 'data-acc': a.id }, h('td', { text: a.name || '?' }), h('td', { class: 'n', text: String(inf.pts[a.id] || 0) }), h('td', { text: side }));
+    });
+    return card('ВЛИЯНИЕ — ГЛАВА ' + ch, h('table', { class: 'cinf' }, h('tbody', {}, rows)),
+      h('p', { class: 'hint' + (inf.skew ? ' warn' : ''), text: 'Доля верхних: ' + inf.share + ' % (порог ' + cfg.share + ' %, считается с ' + cfg.min + ' очков; всего ' + inf.total + '). ' +
+        (inf.skew ? 'ПЕРЕКОС — в запросах выбор только из нижних.' : 'Перекоса нет.') }));
   }
   function fmtVar(x) { return x === true ? 'да' : x === false ? 'нет' : x == null ? '—' : String(x); }
   function card(title) { return h('div', { class: 'ccard' }, h('div', { class: 'ct', text: title }), Array.prototype.slice.call(arguments, 1)); }
@@ -22332,6 +22503,7 @@ var qrcode = function() {
 
     // П47 (К6-а): задания главы — состояние, открыть, назначить (пока нет запроса Капитану — К6-б), выполнено
     if ((g.tasks || []).length) box.appendChild(tasksCard(g));
+    if (g.taskBoss && (g.tasks || []).length) box.appendChild(influenceCard(g));   // П48 (Т72-35 а)
 
     // П20 (Т17-1 А): личные переменные — таблица «персонаж × переменная» (значение у центра, Т17-2 А: и у тех, кто не в сети),
     // окна «за N мин» — в той же ячейке; «выбранным» −1 / +1 / записать; журнал последних 50 изменений (Т17-3 Б)
@@ -25941,7 +26113,12 @@ var qrcode = function() {
    (действия задания, «тому, кто выполнил» — себе). Выполнено с пульта или правилом центра (rw нет) — награду выдаёт телефон
    исполнителя (SG.taskRewarder) один раз и пишет rw: true. Уведомления: новое задание в «Текущих» — «НОВОЕ ЗАДАНИЕ»
    (несколько сразу — одним окном), выполнено — «ЗАДАНИЕ ВЫПОЛНЕНО» с наградой (Т72-36 а: и когда выполнено не им —
-   заглушкой, пультом, событием, 06, 600). Первое чтение сюжетного файла — окна ждут (P.storyHold). */
+   заглушкой, пультом, событием, 06, 600). Первое чтение сюжетного файла — окна ждут (P.storyHold).
+   П48 (К6-б; 06, 348, 352, 595, 599; Т72-31…35 а, Т72-42 а; Т78-4 в, Т78-8 б): у назначающего (game.taskBoss) — окно
+   запроса: кандидаты, отметить picks, полоса до решения системы, звук ask; «СВЕРНУТЬ» — плашка в ЗДН (раздел «НАЗНАЧИТЬ»).
+   Время запроса — taskreq:<id> = {at} у центра (пишет первый телефон в сети, который видит запрос); прошло wait мин, а
+   назначения нет — любой телефон в сети пишет taskasg с by: 'auto' (тот же выбор у всех: SG.taskChoice — меньше влияния).
+   Награда «всем участникам» (действие с co): выполнивший выдаёт себе всё, остальные участники — только действия с co. */
 (function () {
   'use strict';
   var P = window.SGP, SG = window.SG, Net = window.SGNet;
@@ -25956,7 +26133,7 @@ var qrcode = function() {
     var o = {};
     if (P.acc()) { var L = st('taskLoc'); Object.keys(L).forEach(function (k) { o[k] = L[k]; }); }
     var N = Net.state || {};
-    Object.keys(N).forEach(function (k) { if (/^task(open|asg)?:/.test(k) && N[k] != null) o[k] = N[k]; });
+    Object.keys(N).forEach(function (k) { if (/^task(open|asg|req)?:/.test(k) && N[k] != null) o[k] = N[k]; });
     return o;
   }
   function list(kind) {
@@ -25984,12 +26161,13 @@ var qrcode = function() {
     P.dialog({ title: t.title || 'ЗАДАНИЕ', cls: 'task-win task-' + (k || 'none'), text: parts.filter(Boolean).join('\n\n') });
   };
 
-  /* выдать награду (действия задания) — себе, один раз на ключ */
-  function reward(t, key) {
-    var R = st('taskRw');
-    if (R[key]) return false;
-    R[key] = Date.now();
-    if (t.actions.length) P.doActions(t.actions);
+  /* выдать награду (действия задания) — себе, один раз на ключ; co — только действия «всем участникам» (П48, Т78-4 в) */
+  function reward(t, key, co) {
+    var R = st('taskRw'), k = co ? key + '#co' : key;
+    if (R[k] || (co && R[key])) return false;
+    R[k] = Date.now();
+    var acts = co ? t.actions.filter(function (a) { return a && a.co; }) : t.actions;
+    if (acts.length) P.doActions(acts);
     return true;
   }
   function doneWin(t) {
@@ -26030,6 +26208,9 @@ var qrcode = function() {
         setKey(key, Object.assign({}, v, { rw: true }));
         ch2 = true;
       }
+      // П48 (Т78-4 в): участник, который не выполнял, — действия «всем участникам»
+      if (v && v.st === 'done' && t.mode !== 'each' && SG.taskParts(P.game, t, s).indexOf(who) >= 0 &&
+        (v.acc || SG.taskRewarder(P.game, t, s, key)) !== who && t.actions.some(function (a) { return a && a.co; }) && reward(t, key, true)) ch2 = true;
       if (k === 'now' && !seen[t.id]) { seen[t.id] = Date.now(); news.push(t); ch2 = true; }
       if (k === 'done' && !dseen[key]) {
         dseen[key] = 1; ch2 = true;
@@ -26041,9 +26222,93 @@ var qrcode = function() {
     if (ch2) P.save();
     if (news.length) show(function () {
       P.notice(txt('taskNew'), news.length === 1 ? news[0].title : news.map(function (t) { return '— ' + t.title; }).join('\n'),
-        { buttons: [{ label: 'ЗДН', fn: function () { P.setTab('tasks'); } }, { label: 'ЗАКРЫТЬ', cls: 'dim' }] });
+        { sound: 'task', buttons: [{ label: 'ЗДН', fn: function () { P.setTab('tasks'); } }, { label: 'ЗАКРЫТЬ', cls: 'dim' }] });
     });
+    asks();
     redraw();
+  }
+
+  /* ---------- П48 (К6-б): запрос назначающему ---------- */
+  function cfg() { return SG.infCfg(P.game); }
+  function accName(id) { var a = SG.byId(P.game.accounts || [], id); return a ? (a.num ? a.num + ' · ' : '') + (a.name || '?') : '?'; }
+  function reqLeft(t, s) { var r = s['taskreq:' + t.id]; return r && r.at ? r.at + cfg().wait * 60000 - Net.now() : cfg().wait * 60000; }
+  P.taskAsks = function () { return P.game && P.acc() && P.game.taskBoss === me() ? SG.taskRequests(P.game, stateMap(), P.state.chapter || 1) : []; };
+  /* окно запроса: отметить picks кандидатов → «НАЗНАЧИТЬ»; «СВЕРНУТЬ» — плашка в ЗДН */
+  var askWin = null, askTimer = 0;
+  P.taskAskOpen = function (t) {
+    var s = stateMap(), ch = P.state.chapter || 1, pick = [];
+    var c = SG.taskChoice(P.game, t, s, ch, true);
+    var box = document.createElement('div');
+    box.className = 'task-ask';
+    var p = document.createElement('p');
+    p.innerHTML = SG.markup('**' + t.title + '**' + (t.text && SG.taskShown(t, 'now').text ? '\n' + t.text : ''));
+    box.appendChild(p);
+    var bar = document.createElement('div');
+    bar.className = 'ask-bar';
+    bar.appendChild(document.createElement('i'));
+    box.appendChild(bar);
+    c.forEach(function (id) {
+      var b = document.createElement('button');
+      b.className = 'ask-cand';
+      b.setAttribute('data-acc', id);
+      b.textContent = accName(id);
+      b.addEventListener('click', function () {
+        P.sound('key');
+        var k = pick.indexOf(id);
+        if (k >= 0) pick.splice(k, 1); else { if (t.picks === 1) pick = []; if (pick.length < t.picks) pick.push(id); }
+        Array.prototype.forEach.call(box.querySelectorAll('.ask-cand'), function (x) { x.classList.toggle('on', pick.indexOf(x.getAttribute('data-acc')) >= 0); });
+      });
+      box.appendChild(b);
+    });
+    if (t.picks > 1) { var n = document.createElement('p'); n.className = 'hint'; n.textContent = 'ОТМЕТЬТЕ: ' + t.picks; box.appendChild(n); }
+    function tick() {
+      var left = reqLeft(t, stateMap()), w = Math.max(0, Math.min(100, left / (cfg().wait * 600)));
+      bar.firstChild.style.width = w + '%';
+      if (!P.taskAsks().some(function (x) { return x.id === t.id; }) && askWin === t.id) { askWin = null; clearInterval(askTimer); if (P.stack.length && P.stack[P.stack.length - 1].id === 'dlg') P.closeTop(); }
+    }
+    clearInterval(askTimer);
+    askWin = t.id;
+    P.sound('ask');
+    if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
+    P.dialog({ title: txt('taskAsk'), cls: 'task-ask-win', html: box, buttons: [
+      { label: txt('taskAskBtn'), keep: true, fn: function () {
+        if (pick.length !== Math.min(t.picks, c.length)) { P.sound('err'); return; }
+        assign(t, pick, 'boss');
+        askWin = null; clearInterval(askTimer);
+        P.closeTop();
+      } },
+      { label: txt('taskAskLater'), cls: 'dim', fn: function () { askWin = null; clearInterval(askTimer); } }] });
+    tick();
+    askTimer = setInterval(tick, 1000);
+  };
+  function assign(t, accs, by) {
+    var v = { acc: accs[0], at: Net.now(), by: by };
+    if (accs.length > 1) v.accs = accs.slice();
+    setKey('taskasg:' + t.id, v);
+    redraw();
+  }
+  /* время запроса — у центра; истекло — выбор системы (любой телефон в сети; выбор у всех один) */
+  var askSeen = {}, autoT = 0;
+  /* запись времени запроса и выбор системы; пока запросы есть — проверка раз в 1,5 с (без перерисовки ЗДН) */
+  function autoTick() {
+    clearTimeout(autoT);
+    if (!P.game || !P.acc() || !P.game.taskBoss) return [];
+    var s = stateMap(), ch = P.state.chapter || 1, req = SG.taskRequests(P.game, s, ch), online = Net.url && Net.up;
+    req.forEach(function (t) {
+      var r = s['taskreq:' + t.id];
+      if (!r && online) Net.set('taskreq:' + t.id, { at: Net.now() });
+      else if (r && online && reqLeft(t, s) <= 0) assign(t, SG.taskChoice(P.game, t, s, ch, false).slice(0, t.picks), 'auto');
+    });
+    if (req.length) autoT = setTimeout(autoTick, 1500);
+    return req;
+  }
+  function asks() {
+    var req = autoTick();
+    if (!req.length || P.game.taskBoss !== me()) return;
+    req.filter(function (t) { return !askSeen[t.id]; }).forEach(function (t) {
+      askSeen[t.id] = 1;
+      show(function () { if (askWin == null && P.taskAsks().some(function (x) { return x.id === t.id; })) P.taskAskOpen(t); });
+    });
   }
   function redraw() {
     if (P.renderTasks && document.getElementById('tab-tasks').classList.contains('on')) P.renderTasks();
@@ -26051,7 +26316,7 @@ var qrcode = function() {
   }
   var later = 0;
   function soon() { clearTimeout(later); later = setTimeout(sync, 80); }
-  Net.on('state', function (key) { if (/^task(open|asg)?:/.test(key)) soon(); });
+  Net.on('state', function (key) { if (/^task(open|asg|req)?:/.test(key)) soon(); });
   Net.on('welcome', function () {
     soon();
     if (!P.game || !P.acc()) return;
@@ -26062,7 +26327,7 @@ var qrcode = function() {
   // местное (действие «Задание → открыть» без сети — onState без центра) — в свою копию
   P.on('state', function (k, v) { if (/^task(open|asg)?:/.test(k) && v != null && P.acc() && !(Net.state || {})[k]) { st('taskLoc')[k] = v; P.saveSoon(); soon(); } });
   P.on('chapter', soon);
-  P.on('login', function () { first = true; soon(); });
+  P.on('login', function () { first = true; askSeen = {}; soon(); });
   P.on('route', soon);
 })();
 

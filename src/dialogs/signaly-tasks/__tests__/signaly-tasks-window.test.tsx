@@ -4,7 +4,8 @@ import {fireEvent, render, screen, within} from '@testing-library/react';
 import * as React from 'react';
 import {FakeStateProvider, fakePassage, fakeStory, StoryInspector} from '../../../test-util';
 import {useStoriesContext} from '../../../store/stories';
-import {appSettingsName, appSettingsTag, readSettings, writeSettings} from '../../../util/signaly/signaly-app';
+import {appSettingsName, appSettingsTag, gameToStory, readSettings, writeSettings} from '../../../util/signaly/signaly-app';
+import {codesPassageName, codesTag} from '../../../util/signaly/signaly-codes';
 import {withEngine} from '../../../util/signaly/signaly-appearance';
 import {normTask} from '../../../util/signaly/signaly-app-tasks';
 import {SignalyTasksWindow} from '../signaly-tasks-window';
@@ -18,25 +19,35 @@ const Window: React.FC = () => {
 	return <SignalyTasksWindow onClose={jest.fn()} story={stories[0]} />;
 };
 
-function setup(tasks: unknown[]) {
+function setup(tasks: unknown[], more: Record<string, unknown> = {}) {
 	const story = fakeStory(0);
 	const settings = fakePassage({
 		name: appSettingsName,
 		story: story.id,
 		tags: [appSettingsTag],
-		text: writeSettings({version: 1, chapters: [{name: 'Первая'}, {name: 'Вторая'}], tasks})
+		text: writeSettings({version: 1, chapters: [{name: 'Первая'}, {name: 'Вторая'}], tasks, ...more})
 	});
 
 	story.script = withEngine('');
 	story.passages = [settings];
+	// Персонажи — в таблице «Коды» (как у истории из пакета).
+	if (Array.isArray(more.accounts)) {
+		story.passages.push(
+			fakePassage({name: codesPassageName, story: story.id, tags: [codesTag], text: gameToStory([], {version: 1, accounts: more.accounts, codes: []}, []).codesText})
+		);
+	}
 	render(
 		<FakeStateProvider stories={[story]}>
 			<Window />
 			<StoryInspector />
 		</FakeStateProvider>
 	);
-	return () => readSettings(screen.getByTestId(`passage-${settings.id}`).textContent ?? '').game.tasks;
+	const read = () => readSettings(screen.getByTestId(`passage-${settings.id}`).textContent ?? '').game;
+
+	return Object.assign(() => read().tasks, {game: read});
 }
+
+const save = () => fireEvent.click(screen.getByText('signaly.appearance.save'));
 
 describe('<SignalyTasksWindow>', () => {
 	it('пустая история: «+ Добавить» — задание с умолчаниями; правка названия и «Кому»; «Сохранить» пишет <<app-task>>', () => {
@@ -98,5 +109,73 @@ describe('<SignalyTasksWindow>', () => {
 		expect([...add.options].map(o => o.value)).toContain('task');
 		fireEvent.change(add, {target: {value: 'task'}});
 		expect((screen.getByLabelText('signaly.phone.act.task') as HTMLSelectElement).value).toBe('t1');
+	});
+
+	// Терминал-10 (К6-б, П-140; Т79-5 б, Т79-7 а)
+	it('Т79-5 б: группы по главам с заголовками, внутри — порядок пакета; «вверх / вниз» — внутри своей главы', () => {
+		const saved = setup([
+			normTask({id: 't1', title: 'Б', chapter: 2}),
+			normTask({id: 't2', title: 'А', chapter: 1}),
+			normTask({id: 't3', title: 'В', chapter: 2})
+		]);
+		const items = () => [...document.querySelectorAll('.signaly-tasks-list > *')].map(e => (e.getAttribute('role') === 'heading' ? '#' : '') + e.textContent);
+
+		expect(items()).toEqual([
+			'#signaly.tasksWindow.chapterHead — Первая',
+			expect.stringContaining('гл.1 · А'),
+			'#signaly.tasksWindow.chapterHead — Вторая',
+			expect.stringContaining('гл.2 · Б'),
+			expect.stringContaining('гл.2 · В')
+		]);
+		fireEvent.click(screen.getAllByText(/гл\.2 · В/)[0]);
+		fireEvent.click(screen.getByLabelText('signaly.logic.up'));
+		expect((screen.getByLabelText('signaly.logic.up') as HTMLButtonElement).disabled).toBe(true);
+		save();
+		expect(saved().map((t: {id: string}) => t.id)).toEqual(['t3', 't2', 't1']);
+	});
+
+	it('Т79-7 а: «Копировать» — копия следом, новый id, «Кто» и «после» — как у исходного', () => {
+		const saved = setup([normTask({id: 't1', title: 'Первое'}), normTask({id: 't2', title: 'Клапан', who: ['a1'], after: ['t1']}), normTask({id: 't3', title: 'Третье'})]);
+
+		fireEvent.click(screen.getAllByText(/гл\.1 · Клапан/)[0]);
+		fireEvent.click(screen.getByText(W('copy')));
+		expect((screen.getByLabelText(L('title')) as HTMLInputElement).value).toBe('Клапан (копия)');
+		save();
+
+		const list = saved();
+
+		expect(list.map((t: {title: string}) => t.title)).toEqual(['Первое', 'Клапан', 'Клапан (копия)', 'Третье']);
+		expect(list[2].id).not.toBe('t2');
+		expect(list[2]).toMatchObject({who: ['a1'], after: ['t1']});
+	});
+
+	it('«Назначение и влияние»: назначающий и числа — в пакет; не трогали — не пишутся', () => {
+		const saved = setup([normTask({id: 't1', title: 'А'})], {accounts: [{id: 'a1', name: 'Первый', code: '111'}, {id: 'a2', name: 'Второй', code: '222'}]});
+
+		fireEvent.change(screen.getByLabelText(L('title')), {target: {value: 'Б'}});
+		save();
+		expect(saved.game()).not.toHaveProperty('taskBoss');
+		expect(saved.game()).not.toHaveProperty('influence');
+		fireEvent.change(screen.getByLabelText(W('taskBoss')), {target: {value: 'a2'}});
+		fireEvent.change(screen.getByLabelText(W('inf.share')), {target: {value: '150'}});
+		fireEvent.change(screen.getByLabelText(W('inf.wait')), {target: {value: '1'}});
+		save();
+		expect(saved.game().taskBoss).toBe('a2');
+		expect(saved.game().influence).toEqual({task: 1, res: 1, dispute: 2, thanks: 2, share: 100, top: 3, min: 4, wait: 1});
+	});
+
+	it('задание «одному»: «Назначает», «Сколько назначить», «Влияние»; у награды «двоим» — галочка «всем участникам»', () => {
+		const saved = setup([normTask({id: 't1', title: 'Дебаты', actions: [{type: 'say', text: 'x'}]})]);
+
+		expect(screen.queryByLabelText(L('co'))).toBeNull();
+		fireEvent.change(screen.getByLabelText(L('asgBy')), {target: {value: 'master'}});
+		fireEvent.change(screen.getByLabelText(L('picks')), {target: {value: '2'}});
+		fireEvent.change(screen.getByLabelText(L('infKind')), {target: {value: 'dispute'}});
+		fireEvent.click(screen.getByLabelText(L('co')));
+		save();
+		expect(saved()[0]).toMatchObject({asgBy: 'master', picks: 2, infKind: 'dispute', actions: [{type: 'say', text: 'x', co: true}]});
+		fireEvent.change(screen.getByLabelText(L('mode')), {target: {value: 'each'}});
+		expect(screen.queryByLabelText(L('picks'))).toBeNull();
+		expect(screen.queryByLabelText(L('co'))).toBeNull();
 	});
 });

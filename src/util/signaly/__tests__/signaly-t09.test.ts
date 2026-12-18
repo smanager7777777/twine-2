@@ -61,7 +61,11 @@ const defaults = {
 	openEvent: '',
 	openMin: 0,
 	doneEvent: '',
-	actions: []
+	actions: [],
+	// Терминал-10 (П-140): назначение и влияние.
+	asgBy: '',
+	picks: 1,
+	infKind: 'task'
 };
 
 describe('normTask — как SG.normTask', () => {
