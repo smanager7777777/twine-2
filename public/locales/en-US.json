@@ -4406,10 +4406,10 @@
 			"bossGone": "— deleted character —",
 			"inf": {
 				"wait": "Wait for an answer, min",
-				"task": "Task",
-				"res": "Resource or access",
-				"dispute": "Dispute (two want one thing)",
-				"thanks": "Gratitude",
+				"task": "Per task, points",
+				"res": "Per resource or access",
+				"dispute": "Per dispute (two want one thing)",
+				"thanks": "Per gratitude",
 				"share": "Threshold, %",
 				"top": "“Top”",
 				"min": "Count from, points"
