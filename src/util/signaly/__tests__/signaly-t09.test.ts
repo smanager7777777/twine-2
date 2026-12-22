@@ -71,6 +71,7 @@ const defaults = {
 	getActions: [],
 	endMode: 'self',
 	opt: false,
+			till: 0,
 	ideo: false
 };
 

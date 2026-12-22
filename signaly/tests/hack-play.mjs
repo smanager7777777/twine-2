@@ -163,9 +163,16 @@ async function run(url, say) {
 	const onChar = await played(() => page.hover('.sg-hack-c'));
 
 	say('наведение на символ звучит из набора наведения', onChar.length === 1 && hoverOf.includes(onChar[0]), onChar.join());
+	// Терминал-12: поле случайное — слово могло встать на 3–4-й знак (набор падал примерно через раз): берём соседние знаки, где их нет.
+	await page.evaluate(() => {
+		const first = [...document.querySelectorAll('.sg-hack-line:nth-child(n+2) .sg-hack-c')].find(c => c.nextElementSibling?.classList.contains('sg-hack-c'));
+
+		first.setAttribute('data-pair', '1');
+		first.nextElementSibling.setAttribute('data-pair', '2');
+	});
 	const toChars = await played(async () => {
-		await page.hover('.sg-hack-line:nth-child(2) .sg-hack-c:nth-child(3)');
-		await page.hover('.sg-hack-line:nth-child(2) .sg-hack-c:nth-child(4)');
+		await page.hover('[data-pair="1"]');
+		await page.hover('[data-pair="2"]');
 	});
 
 	say('каждый символ звучит отдельно', toChars.length === 2, toChars.join());

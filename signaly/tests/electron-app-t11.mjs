@@ -134,7 +134,7 @@ await closeDialogs();
 await tool('Задания');
 await tasksWin().waitFor({timeout: 10000});
 check('Т81-1 а: карточки свёрнуты в строки', (await tasksWin().getByRole('button', {name: /Назначение и влияние — назначает: .+, ждать \d+ мин/}).count()) === 1 &&
-	(await tasksWin().getByRole('button', {name: /Особые задания: наград за первое/}).count()) === 1 && (await tasksWin().locator('.signaly-tasks-boss').count()) === 0);
+	(await tasksWin().getByRole('button', {name: /Особые задания: \d+, /}).count()) === 1 && (await tasksWin().locator('.signaly-tasks-boss').count()) === 0);
 const total = await tasksWin().locator('.signaly-tasks-list .signaly-kinds-item').count();
 const one = source.tasks[0];
 
@@ -152,20 +152,17 @@ await win.waitForTimeout(400);
 check('Т81-5 а: «!» в списке и ошибка над формой', (await tasksWin().locator('.signaly-kinds-item', {hasText: 'Проверка Т11'}).innerText()).startsWith('!') &&
 	(await tasksWin().locator('.signaly-tasks-problems').innerText()).includes('«не позже» не задано'));
 await win.screenshot({path: shot('bad')});
-await field('Необязательное: не держит «конец дня»', tasksWin()).check();
-await field('Особое: награды — в карточке «Особые задания» вверху окна', tasksWin()).check();
+await field('Необязательное: пока не открылось, не держит «конец дня» (открылось — держит)', tasksWin()).check();
+await field('Особое (идеологическое): награда — ниже, у самого задания', tasksWin()).check();
 await field('При перекосе влияния — только «нижним» (видят только «нижние» из «Кто»)', tasksWin()).check();
 await field('В конце главы (не выполнено)', tasksWin()).selectOption('drop');
 await tasksWin().locator('.signaly-tasks-get').getByLabel('Добавить действие телефона', {exact: true}).selectOption('app');
 await win.waitForTimeout(300);
 check('ошибки больше нет', !(await tasksWin().locator('.signaly-kinds-item', {hasText: 'Проверка Т11'}).innerText()).startsWith('!'));
-await tasksWin().getByRole('button', {name: /Особые задания: наград за первое/}).click();
-const rows = await tasksWin().locator('.signaly-tasks-ideo').getByLabel('Что получит (текст)', {exact: true}).count();
-await tasksWin().getByRole('button', {name: '+ Награда за первое', exact: true}).click();
-await field('Что получит (текст)', tasksWin()).last().fill('Паёк');
-await field('Текст за следующее (пусто — ничего)', tasksWin()).fill('Хорошо');
-if (!(await field('Включить: первому, кто выполнит особое задание главы', tasksWin()).isChecked())) {
-	await field('Включить: первому, кто выполнит особое задание главы', tasksWin()).check();
+// Терминал-12 (П-146): наград «за первое / за следующее» в карточке больше нет — награда у самого задания.
+await tasksWin().getByRole('button', {name: /Особые задания: \d+, /}).click();
+if (!(await field('Включить', tasksWin()).isChecked())) {
+	await field('Включить', tasksWin()).check();
 }
 await field('Текст «Благодарности»', tasksWin()).fill('Образцовая работа');
 await win.screenshot({path: shot('ideo')});
@@ -175,8 +172,7 @@ await win.waitForTimeout(2500);
 const mine = taskLines().find(t => t.title === 'Проверка Т11') || {};
 
 check('«Сохранить»: новые поля задания', mine.opt === true && mine.ideo === true && mine.low === true && mine.endMode === 'drop' && (mine.getActions || []).length === 1, JSON.stringify(mine));
-check('«Сохранить»: особые задания — в общих настройках', general().ideo?.first?.length === rows + 1 && general().ideo.first[rows].text === 'Паёк' && general().ideo.restText === 'Хорошо' &&
-	general().ideo.thanks.on === true && general().ideo.thanks.text === 'Образцовая работа', JSON.stringify(general().ideo));
+check('«Сохранить»: особые задания — в общих настройках', general().ideo?.thanks?.on === true && general().ideo.thanks.text === 'Образцовая работа', JSON.stringify(general().ideo));
 await tasksWin().getByRole('button', {name: 'Закрыть', exact: true}).click();
 await win.waitForTimeout(500);
 
