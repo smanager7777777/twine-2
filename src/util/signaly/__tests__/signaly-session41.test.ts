@@ -103,8 +103,10 @@ describe('своя картинка окна декодера (Т32-3 А, П-28)
 		expect(twee).toContain(`Версия движка: ${signalyEngineVersion}.`);
 		expect(twee).toContain(':: Т11 Номер');
 		// Терминал-07: наверху — новое «Раскрытие» (Т12), потом Т11.
-		expect(twee.indexOf('1. Раскрытие')).toBeLessThan(twee.indexOf('2. Команды «кому: №7»'));
-		expect(twee.indexOf('2. Команды «кому: №7»')).toBeLessThan(twee.indexOf('3. Личные'));
+		// Терминал-11: ещё выше — «Строка событий» (Т14), остальное сдвинулось на номер.
+		const order = ['1. Строка событий', '2. Раскрытие', '3. Команды «кому: №7»', '4. Личные'].map(x => twee.indexOf(x));
+
+		expect(order.every((x, i) => x >= 0 && (i === 0 || x > order[i - 1]))).toBe(true);
 		// Терминал-08: Т12 заменён Т13 («Раскрытие по разделам», 860 — меняет 838).
 		expect(twee).toContain(':: Т13 Разделы');
 	});
