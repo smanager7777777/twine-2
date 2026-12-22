@@ -468,7 +468,8 @@ export function writeTicker(text: string, data: TickerData) {
 
 	const lines = [
 		writeLine(data.line),
-		...(writePhones(data.phones) ? [writePhones(data.phones)] : []),
+		// без phones — данные до Терминал-11 (проверки): по умолчанию
+		...[writePhones(data.phones ?? defaultPhones)].filter(Boolean),
 		...(data.cycle.variable ? writeCycle(data.cycle) : []),
 		...data.news.map(writeNews)
 	];

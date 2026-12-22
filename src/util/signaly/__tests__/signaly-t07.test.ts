@@ -160,7 +160,7 @@ describe('блок экрана «Раскрытие» (К11; движок 38)',
 		expect(blockMacros.published).toBe('sg-published');
 		expect(signalyEngineBlock().match(/Macro\.add\('sg-published'/g)).toHaveLength(1);
 		expect(signalyEngineBlock().match(/Macro\.add\('sg-reveal'/g)).toHaveLength(1);
-		expect(signalyEngineVersion).toBe(39);
+		expect(signalyEngineVersion).toBe(40);
 	});
 
 	it('новый блок — по персонажам с заголовками, один столбец', () => {

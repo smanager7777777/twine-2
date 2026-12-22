@@ -58,13 +58,15 @@ wav(path.join(audioDir, 'a2.wav'), 40, 440);
 wav(path.join(audioDir, 'tx.wav'), 40, 520);
 wav(path.join(audioDir, 'mo.wav'), 5, 600);
 noiseWav(path.join(audioDir, 'noise.wav'), 5);
+// Терминал-11 (06, 931): записи файла, выданного до игры, — не в эфире.
+wav(path.join(audioDir, 'zero.wav'), 5, 900);
 for (let i = 1; i <= 4; i++) {
 	wav(path.join(audioDir, `j${i}.wav`), 5, 700 + i * 50);
 }
 
 const A = 'media/audio/atest/';
 const template = fs.readFileSync(storyPath, 'utf8').replace(/\r\n/g, '\n');
-const jams = [1, 2, 3, 4].map(i => `${A}j${i}.wav|1|80`).join('; ');
+const jams = [1, 2, 3, 4].map(i => `${A}j${i}.wav|1|80`).join('; ') + `; ${A}zero.wav|1|80`;
 const test =
 	template
 		.replace(/^:: Музыка \[sg-music\][^]*?(?=^:: )/m, '')
@@ -89,6 +91,11 @@ const test =
 <<sg-folder "Эфир" section air>>
 <<sg-track "Перехват" "${A}tx.wav" to "Дневники/Капитан" width 1 text "СИГНАЛ SOS">>$open is 1<</sg-track>>
 <<sg-track "Морзе" "${A}mo.wav">><</sg-track>>
+<<sg-track "Личное" "${A}zero.wav">><</sg-track>>
+
+:: Файлы/Личное [app-block] {"position":"500,9500","size":"100,100"}
+<<app-block "bzero" chapter 0 more '{"story":true,"audio":"ZERO.mp3"}'>>
+Текст
 
 :: AHome {"position":"200,9500","size":"100,100"}
 Дом

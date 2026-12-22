@@ -90,7 +90,7 @@ import {tipBase} from './signaly-tip';
 const glitchBase = [...glitchRules(defaultGlitch, ':where(.glitchy)'), glitchKeyframes].join('\n');
 
 /** Версия движка. Увеличивать при каждом изменении кода ниже. */
-export const signalyEngineVersion = 39;
+export const signalyEngineVersion = 40;
 
 export const signalyEngineStart =
 	'/* ===== СИГНАЛЫ: движок терминала — не редактировать вручную ===== */';
@@ -8743,7 +8743,8 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		'.sg-thanks-img { border: var(--sg-border-width, 2px) solid var(--sg-border-color, currentColor); box-shadow: 0 0 3vh var(--sg-glow-color, currentColor); max-height: 58vh; max-width: 80vw; object-fit: contain; animation: sg-thanks-in 5s ease-out; }\n' +
 		'.sg-thanks-img[hidden] { display: none; }\n' +
 		'.sg-thanks-name { font-family: "Times New Roman", "Georgia", serif; font-size: 5vh; }\n' +
-		'.sg-thanks-close { cursor: pointer; }\n' +
+		'button.sg-thanks-close { background: none; border: var(--sg-border-width, 2px) solid var(--sg-border-color, currentColor); color: inherit; cursor: pointer; font: inherit; padding: 0.4em 1.2em; }\n' +
+		'button.sg-thanks-close:hover { box-shadow: 0 0 1em var(--sg-glow-color, currentColor); }\n' +
 		'@keyframes sg-thanks-in { from { opacity: 0; } to { opacity: 1; } }\n';
 
 	// Окно «Благодарности» (06, 417, 927): музыка и голос играют раз, остальные звуки терминала на это время молчат.

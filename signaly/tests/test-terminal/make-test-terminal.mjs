@@ -17,7 +17,7 @@ const {readSgpack, gameToStory} = require(path.join(tools, 'signaly-app.js'));
 const {readCodes, writeCodes} = require(path.join(tools, 'signaly-codes.js'));
 const {signalyEngineVersion} = require(path.join(tools, 'signaly-engine.js'));
 
-const BUILD = 'Терминал-08 (движок ' + signalyEngineVersion + ')';
+const BUILD = 'Терминал-11 (движок ' + signalyEngineVersion + ')';
 const packPath = process.argv[2] || path.join(root, 'src/util/signaly/__tests__/fixtures/app-test-net-pack-p20.sgpack');
 const out = path.join(here, 'test-terminal.twee');
 const pack = readSgpack(new Uint8Array(fs.readFileSync(packPath)));
@@ -52,8 +52,17 @@ const personalRows = people
 	.join('\n');
 
 /* Проверки: [пассаж, заголовок в списке, текст экрана]. Сначала — новое в сборке. */
+const demoPic = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240"><rect width="320" height="240" fill="#234"/><circle cx="160" cy="100" r="50" fill="#9ab"/><rect x="80" y="165" width="160" height="75" rx="30" fill="#9ab"/></svg>').replace(/'/g, '%27');
+const netSet = (key, value) => `<<run SgTermNet.set('${key}', ${value})>>`;
 const CHECKS = [
 	['new'],
+	['Т14 С телефонов', 'Строка событий: кого ждём и «Благодарность» (движок 40)',
+		'Терминал-11 (06, 748, 927; Т83-14 б): строка вверху — только на этом экране. Кнопки ниже ставят то же, что телефоны, — можно проверить и без них.\n\n' +
+		`<<link "№7 завершил день">>${netSet('dayend:aT', '{ch: 1, at: SgTermNet.now()}')}<</link>> · <<link "№1 завершил день">>${netSet('dayend:aA', '{ch: 1, at: SgTermNet.now()}')}<</link>> · ` +
+		`<<link "Завершили все">>${netSet('daydone:1', 'true')}<</link>> · <<link "Сначала">>${netSet('daydone:1', 'null')}${netSet('dayend:aT', 'null')}${netSet('dayend:aA', 'null')}<</link>>\n` +
+		`<<link "Благодарность №7">><<run SgTermNet.set('thanksimg', "${demoPic}")>>${netSet('thanks', "{acc: 'aT', name: 'Психолог', num: '7', at: SgTermNet.now(), closed: SgTermNet.now(), shot: true}")}<</link>>\n\n` +
+		'Должно быть: после «№7 завершил день» на строке — «ЖДЁМ:» и номера остальных, без имён; «Завершили все» — пропало. ' +
+		'«Благодарность» — надпись висит одна, пока не нажмут; нажали — окно на весь экран: заголовок, снимок, имя; закрыли — строка пуста, второй раз не открыть.'],
 	['Т13 Разделы', 'Раскрытие по разделам файлов, имя на экранах, плеер записи (движок 39)',
 		'Терминал-08 (06, 860 — меняет 838; 836; Т70-6): опубликованные файлы — по разделам файлов (как в телефоне), без имён и номеров персонажей; ' +
 		'имя — «Имя на экранах» сюжетного файла (пусто — название блока), в разделе — по дате в мире игры. Ниже — все разделы, потом только «Записи экипажа».\n\n' +
@@ -151,11 +160,12 @@ const twee = [
 	':: StoryTitle\nТест терминала\n',
 	`:: StoryData\n${JSON.stringify({ifid: 'B3F0C5E2-7A41-4C8E-9D2B-5A1E3C7F4D20', format: 'SugarCube', 'format-version': '2.37.3', start: 'Начало', 'tag-colors': {'app-block': 'blue', 'app-settings': 'purple'}, zoom: 1}, null, 2)}\n`,
 	':: StoryScript [script]\n',
-	':: StoryStylesheet [stylesheet]\nbody { background: #000; }\n',
+	':: StoryStylesheet [stylesheet]\nbody { background: #000; display: block; }\n/* Терминал-11: окно от верха экрана — строка событий (экран Т14) видна целиком */\n#story { margin: 0 0 0 18em; }\n#ui-bar.stowed ~ #story { margin-left: 4em; }\n#passages { box-sizing: border-box; height: 100vh; margin: 0; max-width: none; overflow: auto; padding: 20px; width: auto; }\n',
 	passage('StoryInit', [], r.initText ?? '', '0,0'),
 	passage('Начало', [], list, '0,200'),
 	passage('Приложение', ['app-settings'], r.settingsText, '0,400'),
 	passage('Коды', ['sg-codes'], codesText, '0,550'),
+	passage('Строка событий', ['sg-ticker'], '<<sg-ticker screen "Т14 С телефонов" height 48 size 22 speed 60 pause 2 hold 2 change 0.5 mode fade order "new,general,seen">>\n<<sg-news "Обычное">><<sg-text>>Обычное сообщение строки<</sg-news>>', '0,700'),
 	...r.blocks.map((b, i) => passage(b.name, ['app-block'], b.text, `${700 + (i % 6) * 125},550`)),
 	...storyBlocks.map((b, i) => passage(b.name, ['app-block'], b.text, `${700 + (i % 6) * 125},700`)),
 	...screens,
