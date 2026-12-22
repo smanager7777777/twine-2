@@ -9,17 +9,29 @@ PW=/opt/npm-tools/node_modules/playwright
 SH=/opt/npm-tools/node_modules/sharp
 T=signaly/template/27_03_2025.twee
 M=/tmp/run/media
-rm -rf $M; mkdir -p $M /tmp/run/logs /tmp/run/shots
+# Терминал-12: BUDGET=400 bash runall.sh — кусками (вызов — до 10 мин): прошедшие пропускаются, через BUDGET секунд новые наборы не
+# начинаются; повторять до «ВСЁ ПРОШЛО». Начать заново — rm /tmp/run/summary.txt. Без BUDGET — всё подряд, как раньше.
+[ -n "$BUDGET" ] && [ -d $M ] || rm -rf $M; mkdir -p $M /tmp/run/logs /tmp/run/shots
 python3 signaly/tests/make_placeholder_media.py signaly/template/media-list.txt $M >/dev/null
 [ -f /tmp/run/package/fonts/DSEG7-Classic/DSEG7Classic-Regular.woff2 ] || (cd /tmp/run && npm pack dseg >/dev/null 2>&1 && tar xzf dseg-*.tgz)
 cp /tmp/run/package/fonts/DSEG7-Classic/DSEG7Classic-Regular.woff2 $M/media/fonts/DSEG7Classic-Regular.woff2
-S=/tmp/run/summary.txt; : > $S
+S=/tmp/run/summary.txt; [ -n "$BUDGET" ] && touch $S || : > $S
+T0=$(date +%s); LEFT=0
 res() { # имя лог
   local ok=$(grep -c '^OK' $2); local fail=$(grep -c '^FAIL' $2); local tail=$(tail -2 $2 | tr '\n' ' ')
+  # набор, упавший посреди (нет итоговой строки), раньше выглядел как «FAIL=0» (так пропускали hack-play)
+  tail -5 $2 | grep -q 'ВСЁ ХОРОШО' || tail -5 $2 | grep -Eq '(^| )([0-9]+)/\2 ' || { [ "$fail" = 0 ] && fail=УПАЛ; }
+  sed -i "/^$1[: (]/d" $S
   echo "$1: OK=$ok FAIL=$fail | $tail" >> $S
 }
+skip() { # имя: в режиме BUDGET — прошёл или время вышло
+  [ -n "$BUDGET" ] || return 1
+  grep -q "^$1[: (].*FAIL=0 " $S && return 0
+  [ $(( $(date +%s) - T0 )) -gt $BUDGET ] && { LEFT=$((LEFT + 1)); return 0; }
+  return 1
+}
 node signaly/tests/publish-twee.mjs $T $M/game.html > /dev/null
-game() { local name=$1; shift; timeout 900 node signaly/tests/$name.mjs "$@" > /tmp/run/logs/$name.log 2>&1; res $name /tmp/run/logs/$name.log; }
+game() { local name=$1; shift; skip $name && return; timeout 900 node signaly/tests/$name.mjs "$@" > /tmp/run/logs/$name.log 2>&1; res $name /tmp/run/logs/$name.log; }
 game template-play $M/game.html $PW /tmp/run/shots
 game blocks-play $T $M $PW
 # Шаг 7.2: музыка шаблона ушла из StoryInit — «стало» для звуков наборов — шаблон сессии 26.
@@ -53,8 +65,9 @@ game net-play $T $M $PW /home/claude/signaly-app
 game test-terminal-play $PW /home/claude/signaly-app
 # Сессия 41: настоящие телефоны (приложение игрока signaly-app, dist/www — node tools/build.mjs в клоне)
 game real-phone-play $PW /home/claude/signaly-app
-echo "--- программа" >> $S
+[ -n "$BUDGET" ] || echo "--- программа" >> $S
 el() { local name=$1 tw=$2
+  skip $name && return
   for try in 1 2; do
     TWEE=$tw MEDIA=$M SHOT=/tmp/run/shots/$name.png OUT=/tmp/run/out timeout 900 xvfb-run -a -s "-screen 0 1600x1000x24" node signaly/tests/$name.mjs $PW > /tmp/run/logs/$name.log 2>&1
     grep -q "ВСЁ ХОРОШО\|^\([0-9]*\)/\1 " /tmp/run/logs/$name.log && break
@@ -117,4 +130,9 @@ el electron-app-t10 $T
 el electron-app-t11 $T
 # Терминал-12: поля П52, срок «не позже» для главы, «Чьё», «Благодарность» — сигнал и фраза
 el electron-app-t12 $T
-echo DONE >> $S
+if [ -n "$BUDGET" ]; then
+  grep -v 'FAIL=0 ' $S
+  [ $LEFT = 0 ] && ! grep -qv 'FAIL=0 ' $S && echo "ВСЁ ПРОШЛО ($(grep -c 'FAIL=0 ' $S))" || echo "осталось наборов: $LEFT"
+else
+  echo DONE >> $S
+fi
