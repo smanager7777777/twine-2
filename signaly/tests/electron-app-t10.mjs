@@ -138,6 +138,8 @@ const heads = await tasksWin().locator('.signaly-tasks-group').allInnerTexts();
 const chapters = [...new Set(source.tasks.map(t => Math.max(1, parseInt(t.chapter, 10) || 1)))];
 
 check('Т79-5 б: заголовки глав — по одному на главу заданий', heads.length === chapters.length && heads.every(h => /^Глава \d/.test(h)), heads.join(' | '));
+// Терминал-11 (Т81-1 а): карточка свёрнута в строку — раскрыть.
+await tasksWin().getByRole('button', {name: /Назначение и влияние — назначает:/}).click();
 check('«Назначение и влияние»: назначающий пакета выбран', (await field('Кто назначает задания «одному» (запрос с выбором кандидата)', tasksWin()).inputValue()) === boss);
 const first = source.tasks[0];
 

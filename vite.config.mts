@@ -50,6 +50,8 @@ export default defineConfig({
 			registerType: 'autoUpdate',
 			includeAssets: ['locales/**', 'pwa/**', 'story-formats/**'],
 			workbox: {
+				// Терминал-11: программа больше 2 МБ (предел workbox по умолчанию) — сборка падала.
+				maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
 				globPatterns: ['**/*.{js,css,html,svg,woff,woff2}']
 			}
 		})
