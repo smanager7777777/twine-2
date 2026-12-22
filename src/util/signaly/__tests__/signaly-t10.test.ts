@@ -56,7 +56,7 @@ describe('поля задания — как SG.normTask (П-140)', () => {
 
 describe('числа влияния — как SG.infCfg', () => {
 	it('нет — умолчания (Т72-33 а: 1, 1, 2, 2; порог 60, верхних 3, с 4, ждать 3)', () => {
-		expect(infCfg({})).toEqual({task: 1, res: 1, dispute: 2, thanks: 2, share: 60, top: 3, min: 4, wait: 3});
+		expect(infCfg({})).toEqual({task: 1, res: 1, dispute: 2, thanks: 2, share: 60, top: 3, min: 4, wait: 3, read: 5, idle: 3, hold: 5});
 		expect(infCfg(undefined)).toEqual(influenceDefaults);
 	});
 

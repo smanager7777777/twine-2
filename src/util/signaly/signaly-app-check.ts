@@ -5,9 +5,9 @@
 
 import {AppGame, StoryPassage, storyToGame} from './signaly-app';
 import {gameQr, normBtn, normGame, spyKindKeys, spyKindsOf} from './signaly-app-games';
-import {blockEntries, voiceNorm} from './signaly-app-model';
+import {badgeCode, blockEntries, voiceNorm} from './signaly-app-model';
 import {hasModule, normHack, normSpy, normWave} from './signaly-app-spyhack';
-import {taskProblems} from './signaly-app-tasks';
+import {dayProblems, normIdeo, taskProblems} from './signaly-app-tasks';
 import {chapterVoices, docSecDefaults, docSecOf, looksLikeM, mPairOf, mTwin, remindVoices, storyDocSec} from './signaly-app-story';
 
 export interface AppProblem {
@@ -72,6 +72,8 @@ export function appProblems(game: AppGame, files?: Set<string>, blockPassage: (i
 		}
 		claim(a.login, `вход «${a.name || '?'}»`, 'codes');
 	});
+	// Терминал-11 (П-142; как SG.problems): код бейджа ни с чем не совпадает.
+	accounts.forEach(a => claim(badgeCode(a), `бейдж «${a.name || '?'}»`, 'codes'));
 	// Терминал-05 (П40): голос проверки звука — меньше трёх записей приложение не берёт (синтез речи).
 	const checkRec = (Array.isArray(game.soundCheck) ? game.soundCheck : []).slice(0, 9).filter(f => norm(f)).length;
 
@@ -472,6 +474,19 @@ export function appProblems(game: AppGame, files?: Set<string>, blockPassage: (i
 	blocks.forEach(b => items(b.items, `Блок «${b.title || '?'}»`, blockPassage(String(b.id))));
 	// Терминал-09 (К6-а): задания — как taskProblems приложения (П47).
 	taskProblems(game, text => err(text, 'settings'), text => warn(text, 'settings'));
+	// Терминал-11 (П-143, П-144): «конец дня», номера, особые задания и «Благодарность».
+	const refWhere = (ref?: {block?: string}) => (ref?.block ? blockPassage(ref.block) : 'settings');
+
+	dayProblems(game, (text, ref) => err(text, refWhere(ref)), (text, ref) => warn(text, refWhere(ref)));
+	// П49 (как SG.problems): перекос влияния считают телефоны, только когда есть назначающий.
+	rules.forEach(r => {
+		if (r.on === 'skew' && !game.taskBoss) {
+			warn(`Правило «${r.name || '?'}» (перекос влияния): в «Задания» не выбран назначающий — влияние не считается, правило не сработает`, 'settings');
+		}
+		if (r.on === 'skew' && r.acc && !accounts.some(a => String(a.id) === String(r.acc))) {
+			err(`Правило «${r.name || '?'}»: персонажа нет`, 'settings');
+		}
+	});
 	return out;
 }
 
@@ -490,10 +505,23 @@ export function storyAppProblems(passages: StoryPassage[], appFiles?: string[], 
 	}));
 
 	const music = passages.find(p => p.tags.includes('sg-music'))?.name ?? 'Музыка';
+	// Терминал-11 (06, 417, 927): «Благодарность» терминал показывает на строке событий.
+	const strip = passages.find(p => p.tags.includes('sg-ticker') && /<<sg-ticker[\s>]/.test(p.text));
+
+	if (normIdeo(built.game.ideo).thanks.on && (!strip || /<<sg-phones [^>]*\bnothanks\b/.test(strip.text))) {
+		list.push({
+			level: 'warn' as const,
+			text: strip
+				? '«Благодарность» включена, а на терминале её показ снят (окно «Строка событий» → «С телефонов»).'
+				: '«Благодарность» включена, а строки событий на терминале нет (окно «Строка событий») — показать её негде.',
+			passage: strip?.name ?? settings
+		});
+	}
 
 	return [
 		...built.problems.map(text => ({level: 'error' as const, text, passage: settings})),
 		...built.warnings.map(text => ({level: 'warn' as const, text, passage: music})),
+		...built.airErrors.map(text => ({level: 'error' as const, text, passage: music})),
 		...list
 	];
 }

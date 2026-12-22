@@ -138,6 +138,15 @@ export const StoryFileFields: React.FC<{
 						onChange={v => set({showName: v.trim() ? v : undefined})}
 						value={String(more.showName ?? '')}
 					/>
+					{/* Терминал-11 (Т83-16 а — П-144): что держит «конец дня» персонажа. У выданного до игры не действует. */}
+					{head.chapter === 0 ? (
+						<div className="signaly-field-hint">{l('storyFile.preHint')}</div>
+					) : (
+						<>
+							<NumField hint={l('storyFile.openMinHint')} label={l('storyFile.openMin')} onChange={v => set({openMin: Math.max(0, v || 0) || undefined})} value={s.openMin} />
+							<CheckField label={l('storyFile.opt')} onChange={opt => set({opt: opt || undefined})} value={s.opt} />
+						</>
+					)}
 					{head.garble > 0 && <div className="signaly-field-hint">{l('storyFile.garbleHint', {n: head.garble})}</div>}
 					<NumField
 						hint={l('storyFile.expectMinHint')}

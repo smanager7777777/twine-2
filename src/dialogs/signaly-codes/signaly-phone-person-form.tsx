@@ -4,7 +4,7 @@
 
 import * as React from 'react';
 import {AppGame} from '../../util/signaly/signaly-app';
-import {appModules, moduleOff, newAccount, voiceModes} from '../../util/signaly/signaly-app-model';
+import {appModules, badgeOf, moduleOff, newAccount, voiceModes} from '../../util/signaly/signaly-app-model';
 import {PhoneSpy} from './signaly-phone-spy';
 import {CheckField, ChoiceField, TextField} from '../signaly-appearance/signaly-appearance-fields';
 import {AppRefsContext, paletteOptions, usePhoneL} from '../signaly-app/signaly-app-fields';
@@ -171,6 +171,13 @@ export const PhonePersonForm: React.FC<{
 				{l('person.random')}
 			</button>
 			<div className="signaly-field-hint">{l('person.numHint', {num})}</div>
+			{/* Терминал-11 (П-142; 06, 925): код бейджа (QR на груди; не вход). Пусто — из id персонажа. */}
+			<TextField
+				hint={l('person.badgeHint', {code: badgeOf(data.id || `n${num}`)})}
+				label={l('person.badge')}
+				onChange={badge => set({badge: badge.trim() || undefined})}
+				value={String(data.badge ?? '')}
+			/>
 			{/* Терминал-05 (06, 544; П40 — a.rulesText): «Личные правила» — психопортрет персонажа, один текст на игру (Т61-6 а). Свой код
 			    настроек и «Раздать 1111…8888» сняты (06, 791): код настроек у всех 0000. */}
 			<AreaInput hint={l('person.rulesHint')} label={l('person.rulesText')} onChange={rulesText => set({rulesText: rulesText || undefined})} rows={6} value={data.rulesText ?? ''} />

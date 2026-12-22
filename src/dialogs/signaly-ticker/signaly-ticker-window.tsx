@@ -58,7 +58,7 @@ export interface SignalyTickerWindowProps {
 	story: Story;
 }
 
-type Tab = 'news' | 'line' | 'cycle';
+type Tab = 'news' | 'line' | 'cycle' | 'phones';
 
 function numberOf(input: string) {
 	const n = Number(input.replace(',', '.'));
@@ -90,6 +90,7 @@ export const SignalyTickerWindow: React.FC<SignalyTickerWindowProps> = props => 
 	const [saved, setSaved] = React.useState(!!passage);
 	const [refresh, setRefresh] = React.useState(0);
 	const [demo, setDemo] = React.useState(0);
+	const [thanksDemo, setThanksDemo] = React.useState(0);
 	const [colors, setColors] = React.useState(() => (readAppearance(story.stylesheet) ?? defaultAppearance).savedColors);
 	const variables = React.useMemo(() => knownVariables(story.passages), [story.passages]);
 	const row = data.news[selected];
@@ -105,6 +106,7 @@ export const SignalyTickerWindow: React.FC<SignalyTickerWindowProps> = props => 
 	const setRow = (patch: Partial<News>) =>
 		change({news: data.news.map((n, i) => (i === selected ? {...n, ...patch} : n))});
 	const setLine = (patch: Partial<TickerData['line']>) => change({line: {...data.line, ...patch}});
+	const setPhones = (patch: Partial<TickerData['phones']>) => change({phones: {...data.phones, ...patch}});
 	const setCycle = (patch: Partial<TickerData['cycle']>) => change({cycle: {...data.cycle, ...patch}});
 
 	const found = tickerProblems(data);
@@ -547,6 +549,55 @@ export const SignalyTickerWindow: React.FC<SignalyTickerWindowProps> = props => 
 		);
 	}
 
+	// Терминал-11: сообщения с телефонов — «кого ждём» и «Благодарность».
+	function phonesTab() {
+		const p = data.phones;
+		const audio = (label: string, value: string, volume: number, onFile: (f: string) => void, onVolume: (v: number) => void) => (
+			<>
+				<ChoiceField
+					hint={media.audio.length === 0 ? t('signaly.blocks.noFiles') : undefined}
+					label={label}
+					onChange={onFile}
+					options={[{label: l('cycle.noSound'), value: ''}, ...[...new Set([...(value ? [value] : []), ...media.audio])].map(f => ({label: f, value: f}))]}
+					value={value}
+				/>
+				{value && <RangeField label={l('phones.volume', {name: label})} max={100} min={0} onChange={onVolume} unit="%" value={volume} />}
+			</>
+		);
+
+		return (
+			<>
+				<h3>{l('phones.waitTitle')}</h3>
+				<CheckField hint={l('phones.waitHint')} label={l('phones.waitOn')} onChange={waitOn => setPhones({waitOn})} value={p.waitOn} />
+				{p.waitOn && <TextField label={l('phones.wait')} onChange={wait => setPhones({wait})} value={p.wait} />}
+				<h3>{l('phones.thanksHead')}</h3>
+				<CheckField hint={l('phones.thanksHint')} label={l('phones.thanksOn')} onChange={thanksOn => setPhones({thanksOn})} value={p.thanksOn} />
+				{p.thanksOn && (
+					<>
+						<TextField label={l('phones.thanks')} onChange={thanks => setPhones({thanks})} value={p.thanks} />
+						<TextField label={l('phones.title')} onChange={title => setPhones({title})} value={p.title} />
+						<TextField label={l('phones.close')} onChange={closeText => setPhones({close: closeText})} value={p.close} />
+						<ChoiceField
+							label={l('phones.font')}
+							onChange={font => setPhones({font})}
+							options={[
+								{label: l('phones.fontDefault'), value: ''},
+								...systemFonts.map(f => ({label: f, value: f})),
+								...media.fonts.map(f => ({label: f, value: f}))
+							]}
+							value={p.font}
+						/>
+						{audio(l('phones.music'), p.music, p.musicVolume, music => setPhones({music}), musicVolume => setPhones({musicVolume}))}
+						{audio(l('phones.voice'), p.voice, p.voiceVolume, voice => setPhones({voice}), voiceVolume => setPhones({voiceVolume}))}
+						<button className="signaly-button" onClick={() => setThanksDemo(thanksDemo + 1)} type="button">
+							{l('phones.demo')}
+						</button>
+					</>
+				)}
+			</>
+		);
+	}
+
 	return (
 		<div
 			aria-label={l('title')}
@@ -571,7 +622,7 @@ export const SignalyTickerWindow: React.FC<SignalyTickerWindowProps> = props => 
 			<div className="signaly-appearance-body">
 				<div className="signaly-appearance-settings">
 					<div className="signaly-tabs" role="tablist">
-						{(['news', 'line', 'cycle'] as const).map(name => (
+						{(['news', 'line', 'cycle', 'phones'] as const).map(name => (
 							<button
 								aria-selected={tab === name}
 								className="signaly-tab"
@@ -593,6 +644,7 @@ export const SignalyTickerWindow: React.FC<SignalyTickerWindowProps> = props => 
 					{tab === 'news' && newsTab()}
 					{tab === 'line' && lineTab()}
 					{tab === 'cycle' && cycleTab()}
+					{tab === 'phones' && phonesTab()}
 				</div>
 				<div className="signaly-ticker-preview">
 					<div className="signaly-ticker-preview-bar">
@@ -609,6 +661,7 @@ export const SignalyTickerWindow: React.FC<SignalyTickerWindowProps> = props => 
 					<SignalyAppearancePreview
 						baseUrl={folder ? folderToFileUrl(folder) : undefined}
 						cycleDemo={demo}
+						thanksDemo={thanksDemo}
 						mode="passage"
 						passageId={screenId}
 						refresh={refresh}

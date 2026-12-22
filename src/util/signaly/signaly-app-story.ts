@@ -43,9 +43,10 @@ export const storyRevealDefaults = {revealMin: 15, revealTitle: 'СИСТЕМА'
 
 export const storyDefaults = {...storyAppDefaults, ...storyNewDefaults, ...storyRevealDefaults};
 
+// Терминал-11 (П51, app/05, П-144): openMin — «не позже», мин от начала главы; opt — «необязательный» (не держит «конец дня»).
 /** Поля блока, как их дополняет SG.normalize приложения (build-111): так пакеты сравниваются без ложных отличий. */
 // Терминал-03: readDelay по умолчанию у приложения с П34 (build-112) — 15 с (06, 644; было 60).
-export const storyBlockAppDefaults = {story: false, audio: '', flash: '', readSec: 120, readDelay: 15, readActions: [] as AppGame[], mOf: '', cycle: false, revOf: ''};
+export const storyBlockAppDefaults = {story: false, audio: '', flash: '', readSec: 120, readDelay: 15, readActions: [] as AppGame[], mOf: '', cycle: false, revOf: '', openMin: 0, opt: false};
 
 /** Прежнее значение по умолчанию задержки (до П34): у несюжетного блока его ставил SG.normalize. */
 export const oldReadDelay = 60;
@@ -155,6 +156,8 @@ export function normStoryBlock(more: AppGame): AppGame {
 		mOf: str(more.mOf, ''),
 		cycle: !!more.cycle,
 		revOf: str(more.revOf, '').trim(),
+		openMin: Math.max(0, Number(more.openMin) || 0),
+		opt: !!more.opt,
 		pub: storyPub(more),
 		docSec: docSecOf(more),
 		showName: str(more.showName, '').trim(),
@@ -338,6 +341,35 @@ export function mPairOf(blocks: AppGame[], b: AppGame): AppGame | undefined {
 
 	return x && x !== b ? x : undefined;
 }
+
+/** Имя файла без папок и расширения — для сравнения записи файла с передачей («media/audio/X.flac» и «X.mp3» — одно и то же). */
+const fileBase = (path: unknown) => String(path ?? '').trim().replace(/^.*[\\/]/, '').replace(/\.[^.]*$/, '').toLowerCase();
+
+/**
+ * Терминал-11 (06, 931; SG.preFiles приложения П51): записи и видео сюжетных файлов, выданных до игры (глава 0; и их «М»), в
+ * эфир радио не попадают — {имя файла без папок и расширения: название блока}. То же — preAir в движке терминала.
+ */
+export function preFiles(blocks: AppGame[]): Record<string, string> {
+	const out: Record<string, string> = {};
+
+	blocks.forEach(b => {
+		const p = mPairOf(blocks, b);
+
+		if (!b || !b.story || !(b.chapter === 0 || (p && p.chapter === 0))) {
+			return;
+		}
+		[b.audio, b.flash, ...(Array.isArray(b.items) ? b.items : []).filter((i: AppGame) => i && i.type === 'audio').map((i: AppGame) => i.file)].forEach(f => {
+			if (fileBase(f)) {
+				out[fileBase(f)] = String(b.title || '?');
+			}
+		});
+	});
+	return out;
+}
+
+/** Название файла, выданного до игры, если src — его запись; иначе ''. */
+export const preFileOf = (pre: Record<string, string>, src: unknown): string =>
+	Object.prototype.hasOwnProperty.call(pre, fileBase(src)) ? pre[fileBase(src)] : '';
 
 /** Личные переменные сюжетных файлов, которых нет среди общих (если в пакете есть сюжетный файл). */
 export function missingStoryVars(blocks: AppGame[], shared: AppGame[]): AppGame[] {

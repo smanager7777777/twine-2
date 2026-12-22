@@ -1,27 +1,40 @@
 // «Twine СИГНАЛЫ 2»: форма задания окна «Задания» (Терминал-09, блок К6-а; Т74-22 а). Поля — как вкладка
 // «Задания» редактора приложения («Поля для Twine» — app/05, П-138): game.tasks[] (normTask — signaly-app-tasks.ts).
 // Терминал-10 (К6-б, П-140): у задания «одному» — «Назначает», «Сколько назначить», «Влияние за назначение»;
+// Терминал-11 (П-142…П-144): «только нижним», «В конце главы», «необязательно», «особое», «При получении — действия»;
+// ошибки задания — над формой (Т81-5 а).
 // у награды задания «вместе» и «одному» нескольким — галочка «Всем участникам задания» (Т78-4 в, поле co).
 
 import * as React from 'react';
 import {AppGame} from '../../util/signaly/signaly-app';
-import {afterChoices, taskAsgBy, taskHasCo, taskInfKinds, taskLabel, taskModes, taskOpens, taskViews} from '../../util/signaly/signaly-app-tasks';
-import {ChoiceField, TextField} from '../signaly-appearance/signaly-appearance-fields';
+import {afterChoices, taskAsgBy, taskEnds, taskHasCo, taskInfKinds, taskLabel, taskModes, taskOpens, taskViews} from '../../util/signaly/signaly-app-tasks';
+import {CheckField, ChoiceField, TextField} from '../signaly-appearance/signaly-appearance-fields';
 import {AccountsField, AppActions, AreaInput, ChapterField, Checks, NumField, usePhoneL} from '../signaly-app/signaly-app-fields';
 
 export interface TaskFormProps {
+	/** Ошибки и предупреждения этого задания (как в «Проверке истории»). */
+	problems?: Array<{level: 'error' | 'warn'; text: string}>;
 	/** Все задания (для «после заданий»). */
 	tasks: AppGame[];
 	x: AppGame;
 	set: (patch: AppGame) => void;
 }
 
-export const TaskForm: React.FC<TaskFormProps> = ({set, tasks, x}) => {
+export const TaskForm: React.FC<TaskFormProps> = ({problems, set, tasks, x}) => {
 	const l = usePhoneL();
 	const after: string[] = Array.isArray(x.after) ? x.after.map(String) : [];
 
 	return (
 		<>
+			{!!problems?.length && (
+				<ul className="signaly-tasks-problems" role="alert">
+					{problems.map((p, i) => (
+						<li className={p.level} key={i}>
+							{p.text}
+						</li>
+					))}
+				</ul>
+			)}
 			<fieldset className="signaly-block-row">
 				<legend>{l('tasks.task')}</legend>
 				<TextField label={l('tasks.title')} onChange={title => set({title})} value={String(x.title ?? '')} />
@@ -79,6 +92,8 @@ export const TaskForm: React.FC<TaskFormProps> = ({set, tasks, x}) => {
 					options={taskViews.map(v => ({label: l(`tasks.views.${v}`), value: v}))}
 					value={taskViews.includes(x.view) ? x.view : 'open'}
 				/>
+				<CheckField hint={l('tasks.lowHint')} label={l(x.mode === 'one' ? 'tasks.lowOne' : 'tasks.low')} onChange={low => set({low})} value={!!x.low} />
+				<CheckField hint={l('tasks.ideoHint')} label={l('tasks.ideo')} onChange={ideo => set({ideo})} value={!!x.ideo} />
 			</fieldset>
 			<fieldset className="signaly-block-row">
 				<legend>{l('tasks.openLegend')}</legend>
@@ -92,6 +107,7 @@ export const TaskForm: React.FC<TaskFormProps> = ({set, tasks, x}) => {
 					<TextField hint={l('tasks.openEventHint')} label={l('tasks.openEvent')} onChange={openEvent => set({openEvent})} value={String(x.openEvent ?? '')} />
 				)}
 				<NumField hint={l('tasks.openMinHint')} label={l('tasks.openMin')} min={0} onChange={openMin => set({openMin: Math.max(0, openMin || 0)})} value={Number(x.openMin) || 0} />
+				<CheckField hint={l('tasks.optHint')} label={l('tasks.opt')} onChange={opt => set({opt})} value={!!x.opt} />
 				<Checks
 					empty={l('tasks.afterNone')}
 					items={afterChoices(tasks, x).map(t => ({id: String(t.id), label: taskLabel(t)}))}
@@ -99,7 +115,19 @@ export const TaskForm: React.FC<TaskFormProps> = ({set, tasks, x}) => {
 					onChange={next => set({after: next})}
 					value={after}
 				/>
+				<ChoiceField
+					hint={l('tasks.endModeHint')}
+					label={l('tasks.endMode')}
+					onChange={endMode => set({endMode})}
+					options={taskEnds.map(v => ({label: l(`tasks.endModes.${v}`), value: v}))}
+					value={x.endMode === 'drop' ? 'drop' : 'self'}
+				/>
 				<TextField hint={l('tasks.doneEventHint')} label={l('tasks.doneEvent')} onChange={doneEvent => set({doneEvent})} value={String(x.doneEvent ?? '')} />
+			</fieldset>
+			<fieldset className="signaly-block-row signaly-tasks-get">
+				<legend>{l('tasks.getActions')}</legend>
+				<div className="signaly-field-hint">{l('tasks.getActionsHint')}</div>
+				<AppActions actions={x.getActions} onChange={getActions => set({getActions})} self />
 			</fieldset>
 			<fieldset className="signaly-block-row">
 				<legend>{l('tasks.actions')}</legend>

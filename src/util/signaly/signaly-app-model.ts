@@ -43,8 +43,55 @@ export const defaultTexts: Record<string, string> = {
 	alarm: 'АВАРИЙНЫЙ РЕЖИМ',
 	scanFail: 'СКАНЕР НЕ ОТВЕЧАЕТ',
 	busy: 'ЭТОТ ПЕРСОНАЖ УЖЕ В СЕТИ',
-	noPaste: 'ВСТАВКА НЕДОСТУПНА — НАБЕРИТЕ ВРУЧНУЮ'
+	noPaste: 'ВСТАВКА НЕДОСТУПНА — НАБЕРИТЕ ВРУЧНУЮ',
+	// Терминал-11 (П47–П51; app/05, П-138…П-144): ЗДН, запрос назначающему, выбор, конец дня, особые задания — как DEFAULT_TEXTS.
+	inactive: 'КОД ПОКА НЕ АКТИВЕН',
+	taskNow: 'ТЕКУЩИЕ',
+	taskWait: 'ЖДУТ НАЗНАЧЕНИЯ',
+	taskNew: 'НОВОЕ ЗАДАНИЕ',
+	taskDone: 'ЗАДАНИЕ ВЫПОЛНЕНО',
+	taskReward: 'НАГРАДА',
+	taskAsk: 'НАЗНАЧЬТЕ ИСПОЛНИТЕЛЯ',
+	taskAskSec: 'НАЗНАЧИТЬ',
+	taskAskBtn: 'НАЗНАЧИТЬ',
+	taskAskLater: 'СВЕРНУТЬ',
+	taskOffline: 'НЕТ СВЯЗИ',
+	idleTitle: 'ВСЕ ДЕЛА СДЕЛАНЫ',
+	idleText: 'Все ваши задания выполнены. Можно отдохнуть или продолжить работу.',
+	offerTitle: 'НОВОЕ ЗАДАНИЕ — ПРИНЯТЬ?',
+	offerSec: 'ЖДУТ ОТВЕТА',
+	offerYes: 'ПРИНЯТЬ',
+	offerNo: 'ОТКАЗАТЬСЯ',
+	dayBtn: 'КОНЕЦ ДНЯ',
+	dayAsk: 'Перед завершением проверьте, всё ли прочитано.',
+	dayHold: 'УДЕРЖИВАЙТЕ КНОПКУ',
+	dayWait: 'НЕ ЗАВЕРШИЛИ:',
+	dayDone: 'ДЕНЬ ЗАВЕРШЁН',
+	ideoReward: 'ОСОБАЯ НАГРАДА',
+	thanksTitle: 'БЛАГОДАРНОСТЬ',
+	thanksBtn: 'ЗАКРЫТЬ'
 };
+
+/** Терминал-11 (П-142; 06, 925): код бейджа по умолчанию — «ID-» и 5 знаков из id персонажа (то же вычисление, что SG.badgeOf). */
+export function badgeOf(id: unknown): string {
+	const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+	let x = 7;
+	let out = '';
+
+	String(id ?? '')
+		.split('')
+		.forEach(ch => {
+			x = (x * 31 + ch.charCodeAt(0)) >>> 0;
+		});
+	for (let i = 0; i < 5; i++) {
+		x = (x * 1103515245 + 12345) >>> 0;
+		out += abc[(x >>> 11) % abc.length];
+	}
+	return `ID-${out}`;
+}
+
+/** Код бейджа персонажа: свой или по умолчанию. */
+export const badgeCode = (a: AppGame): string => String(a.badge ?? '').trim() || badgeOf(a.id);
 
 export const defaultChat: AppGame = {
 	master: 'Руководитель',
@@ -532,7 +579,11 @@ export function readBlockHead(text: string): BlockHead | undefined {
 				.map(s => s.trim())
 				.filter(Boolean);
 		} else if ((w === 'chapter' || w === 'garble') && words.length) {
-			head[w] = Number(val(words.shift())) || (w === 'chapter' ? 1 : 0);
+			// Терминал-11 (П51): глава 0 — «до игры», не заменять на 1.
+			const raw = String(val(words.shift()) ?? '').trim();
+			const n = Number(raw);
+
+			head[w] = raw !== '' && isFinite(n) ? n : w === 'chapter' ? 1 : 0;
 		} else if ((w === 'title' || w === 'folder' || w === 'more') && words.length) {
 			head.rest.push(w, words.shift()!);
 		} else {
@@ -548,7 +599,7 @@ export function blockHeadLine(head: BlockHead) {
 	if (head.who.length) {
 		words.push('who', arg(head.who.join(', ')));
 	}
-	if (head.chapter > 1) {
+	if (head.chapter !== 1) {
 		words.push('chapter', String(head.chapter));
 	}
 	if (head.start) {

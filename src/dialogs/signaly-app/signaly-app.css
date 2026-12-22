@@ -207,3 +207,27 @@
 	gap: 0 1em;
 	grid-template-columns: repeat(auto-fill, minmax(12em, 1fr));
 }
+
+/* Терминал-11: окно «Задания» — свёрнутые карточки, «!» у задания с ошибкой, ошибки над формой. */
+.signaly-tasks-fold {
+	display: block;
+	margin: 0 0 0.5em;
+	text-align: left;
+	width: 100%;
+}
+
+.signaly-tasks-bad {
+	color: #ff5050;
+	font-weight: bold;
+}
+
+.signaly-tasks-problems {
+	border: 1px solid currentColor;
+	list-style: none;
+	margin: 0 0 0.8em;
+	padding: 0.5em 0.8em;
+}
+
+.signaly-tasks-problems .error {
+	color: #ff5050;
+}

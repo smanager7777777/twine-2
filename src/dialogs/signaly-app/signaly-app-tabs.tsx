@@ -9,6 +9,7 @@ import {
 	defaultChat,
 	defaultPalette,
 	defaultPhoto,
+	badgeCode,
 	defaultTexts,
 	defaultTheme,
 	defaultVoice,
@@ -458,10 +459,15 @@ export const DevicesTab: React.FC<TabProps> = ({game, sel, setGame, setSel, setT
 							className="signaly-button"
 							onClick={() => {
 								const made = table.people
-									.map(p => parseObject(p.phone))
-									.filter((acc): acc is AppGame => !!acc && !!acc.login)
-									.filter(acc => !codes.some(e => normCode(e.code) === normCode(acc.login)))
-									.map(acc => phoneEntry(String(acc.login), `${a.name}: ${acc.name ?? ''}`, {app: a.id}));
+									.map(p => {
+										const acc = parseObject(p.phone);
+
+										return acc && {...acc, id: acc.id || `n${p.id}`};
+									})
+									.filter((acc): acc is AppGame & {id: string} => !!acc)
+									// Терминал-11 (П-142; 06, 925): на груди — код бейджа, а не код входа.
+									.filter(acc => !codes.some(e => normCode(e.code) === normCode(badgeCode(acc))))
+									.map(acc => phoneEntry(badgeCode(acc), `${a.name}: ${acc.name ?? ''}`, {app: a.id}));
 
 								add(made);
 								window.alert(made.length ? l('apps.badgesMade', {n: made.length}) : l('apps.badgesNone'));
@@ -493,6 +499,10 @@ const eventLabel = (sub: EventsSub, x: AppGame, l: (k: string, o?: Record<string
 				? l('rules.shortVar', {name: x.var, op: l(`rules.ops.${x.op || '='}`), value: x.value})
 				: x.on === 'limit'
 				? l('rules.shortLimit', {name: x.var})
+				: x.on === 'skew'
+				? l(`rules.shortSkew.${x.side || 'any'}`)
+				: x.on === 'dayend'
+				? l('rules.shortDayend')
 				: x.on === 'phone'
 				? l('rules.shortPhone', {what: l(`rules.sensors.${x.sensor || 'shake'}`).replace(/ \(.*$/, '')})
 				: l('rules.shortEvent')
@@ -534,8 +544,8 @@ export const PhoneRuleForm: React.FC<{rule: AppGame; set: (patch: AppGame) => vo
 			<TextField label={l('events.name')} onChange={name => set({name})} value={str('name')} />
 			<ChoiceField
 				label={l('rules.on')}
-				onChange={v => set({on: v})}
-				options={['event', 'chapter', 'every', 'var', 'limit', 'phone'].map(v => ({label: l(`rules.onN.${v}`), value: v}))}
+				onChange={v => set({on: v, ...(v === 'skew' ? {side: '', acc: ''} : v === 'limit' ? {side: 'max'} : {})})}
+				options={['event', 'chapter', 'every', 'var', 'limit', 'skew', 'dayend', 'phone'].map(v => ({label: l(`rules.onN.${v}`), value: v}))}
 				value={on}
 			/>
 			{on === 'limit' && (
@@ -561,6 +571,28 @@ export const PhoneRuleForm: React.FC<{rule: AppGame; set: (patch: AppGame) => vo
 					{winAcc}
 				</>
 			)}
+			{/* Терминал-11 (П-142, П-143): перекос влияния; все завершили день. */}
+			{on === 'skew' && (
+				<>
+					<ChoiceField
+						hint={l('rules.skewHint')}
+						label={l('rules.skewWhat')}
+						onChange={side => set({side, ...(side ? {} : {acc: ''})})}
+						options={['', 'low', 'top'].map(v => ({label: l(`rules.skewSides.${v || 'any'}`), value: v}))}
+						value={str('side')}
+					/>
+					{str('side') !== '' && (
+						<ChoiceField
+							hint={l('rules.skewAccHint')}
+							label={l('rules.acc')}
+							onChange={acc => set({acc})}
+							options={[{label: l('rules.accAny'), value: ''}, ...refs.accounts.map(a => ({label: accountLabel(a), value: a.id}))]}
+							value={str('acc')}
+						/>
+					)}
+				</>
+			)}
+			{on === 'dayend' && <div className="signaly-field-hint">{l('rules.dayendHint')}</div>}
 			{on === 'phone' && (
 				<>
 					{/* Сессия 38 (П16, основа 2): событие самого телефона — выполняет телефон. */}
@@ -616,7 +648,7 @@ export const PhoneRuleForm: React.FC<{rule: AppGame; set: (patch: AppGame) => vo
 			)}
 			{on !== 'chapter' && <ChaptersChecks label={l('rules.chapters')} onChange={chapters => set({chapters})} value={x.chapters} />}
 			<h3>{l('code.actions')}</h3>
-			<AppActions actions={x.actions} hit={personal} onChange={actions => set({actions})} self={on === 'phone'} />
+			<AppActions actions={x.actions} hit={personal || (on === 'skew' && str('side') !== '')} onChange={actions => set({actions})} self={on === 'phone'} />
 		</>
 	);
 };

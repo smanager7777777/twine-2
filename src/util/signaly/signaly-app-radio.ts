@@ -8,6 +8,8 @@
 // Аудио радио телефона — только mp3 (П-128): у источника не mp3 берётся файл с тем же именем и «.mp3»
 // (на терминале по-прежнему звучит исходный, например flac); нет — записи нет в пакете, предупреждение «добавьте mp3».
 //
+// Терминал-11 (06, 931): записи сюжетных файлов, выданных до игры (глава 0), в эфир не идут — ни в пакет, ни на шкалу терминала.
+//
 // Контракт (П43 приложения читает то же):
 //   game.radio = {views: [{name, level, type, noise, noiseVolume, noiseRanges, jamsMin, jamsMax, incoming}],
 //                 tx: [{id, name, file, gain, width, text, only?}], jams: [{id, view, name, file, gain, width}]}
@@ -16,6 +18,7 @@
 
 import {readMusic, syncJamFolders, MusicFolder, MusicTrack} from './signaly-music';
 import {readRadios, RadioView} from './signaly-radio';
+import {preFileOf} from './signaly-app-story';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type AppGame = Record<string, any>;
@@ -33,6 +36,8 @@ export interface PhoneRadio {
 	files: Array<{name: string; path: string}>;
 	/** Источник не mp3, а mp3 рядом нет (только если известен список файлов папки игры). */
 	noMp3: Array<{src: string; want: string; what: string}>;
+	/** Терминал-11 (06, 931): передачи и помехи — записи файлов, выданных до игры: в эфир не попадают (ни терминал, ни телефоны). */
+	preAir: Array<{what: string; title: string}>;
 }
 
 /** Путь mp3 для телефона: mp3 — как есть; иначе — то же имя с «.mp3». */
@@ -67,10 +72,10 @@ function storyMusicFolders(passages: Passage[]): MusicFolder[] {
  * game.radio из истории. gameFiles — файлы папки игры («media/audio/x.mp3»; список окна «Проверка» или
  * signalyListMedia): есть — у источника не mp3 проверяется, лежит ли рядом mp3; нет — считается, что лежит.
  */
-export function phoneRadio(passages: Passage[], gameFiles?: string[]): PhoneRadio {
+export function phoneRadio(passages: Passage[], gameFiles?: string[], pre: Record<string, string> = {}): PhoneRadio {
 	const views = storyRadioViews(passages);
 	const air = views.filter(v => v.type !== 'broken');
-	const out: PhoneRadio = {files: [], noMp3: []};
+	const out: PhoneRadio = {files: [], noMp3: [], preAir: []};
 
 	if (!air.length) {
 		return out;
@@ -102,6 +107,15 @@ export function phoneRadio(passages: Passage[], gameFiles?: string[]): PhoneRadi
 	const synced = syncJamFolders({settings: {volume: 30, spin: 0.8, auto: true}, folders: storyMusicFolders(passages)}, views).catalog.folders;
 	const byName = new Map(synced.filter(f => f.section !== 'jam').map(f => [f.name, f]));
 	const track = (t: MusicTrack) => ({gain: t.gain, width: t.width});
+	// 06, 931: запись файла, выданного до игры, — не в эфире.
+	const isPre = (src: string, what: string) => {
+		const title = preFileOf(pre, src);
+
+		if (title) {
+			out.preAir.push({what, title});
+		}
+		return !!title;
+	};
 	const tx: AppGame[] = [];
 	const jams: AppGame[] = [];
 
@@ -109,6 +123,10 @@ export function phoneRadio(passages: Passage[], gameFiles?: string[]): PhoneRadi
 		.filter(f => f.section === 'air')
 		.forEach(f =>
 			f.tracks.forEach(t => {
+				if (isPre(t.src, `передача «${f.name}/${t.name}»`)) {
+					return;
+				}
+
 				const file = fileOf(t.src, `передача «${f.name}/${t.name}»`);
 
 				if (!file) {
@@ -128,6 +146,10 @@ export function phoneRadio(passages: Passage[], gameFiles?: string[]): PhoneRadi
 		.filter(f => f.section === 'jam' && air.some(v => v.name === f.name))
 		.forEach(f =>
 			f.tracks.forEach(t => {
+				if (isPre(t.src, `помеха «${f.name}/${t.name}»`)) {
+					return;
+				}
+
 				const file = fileOf(t.src, `помеха «${f.name}/${t.name}»`);
 
 				if (file) {
@@ -157,3 +179,7 @@ export function phoneRadio(passages: Passage[], gameFiles?: string[]): PhoneRadi
 /** Текст предупреждения «добавьте mp3» (П-128). */
 export const noMp3Text = (x: {src: string; want: string; what: string}) =>
 	`Радио телефона: ${x.what} — только «${x.src}», добавьте mp3 «${x.want}» (в радио телефона — только mp3)`;
+
+/** Текст ошибки «запись файла, выданного до игры» (06, 931; «Проверка»). */
+export const preAirText = (x: {what: string; title: string}) =>
+	`Радио: ${x.what} — запись файла «${x.title}», выданного до игры: в эфир (терминала и телефонов) она не попадёт. Уберите её из «Эфира» и «Помех».`;

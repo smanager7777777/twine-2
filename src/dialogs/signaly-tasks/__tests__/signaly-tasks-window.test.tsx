@@ -89,7 +89,9 @@ describe('<SignalyTasksWindow>', () => {
 		fireEvent.click(within(group).getByLabelText('гл.1 · Первое'));
 		fireEvent.change(screen.getByLabelText(L('chapter')), {target: {value: '1'}});
 		fireEvent.click(screen.getByText('signaly.appearance.save'));
-		expect(saved()[2]).toMatchObject({chapter: 1, after: ['t1']});
+		// Т81-2 б: в конец новой главы.
+		expect(saved().map((t: {id: string}) => t.id)).toEqual(['t1', 't3', 't2']);
+		expect(saved()[1]).toMatchObject({chapter: 1, after: ['t1']});
 	});
 
 	it('удаление: задание пропадает и из «после» других', () => {
@@ -156,12 +158,15 @@ describe('<SignalyTasksWindow>', () => {
 		save();
 		expect(saved.game()).not.toHaveProperty('taskBoss');
 		expect(saved.game()).not.toHaveProperty('influence');
+		// Т81-1 а: карточка свёрнута — открыть.
+		expect(screen.queryByLabelText(W('taskBoss'))).toBeNull();
+		fireEvent.click(screen.getByText(/bossLine/));
 		fireEvent.change(screen.getByLabelText(W('taskBoss')), {target: {value: 'a2'}});
 		fireEvent.change(screen.getByLabelText(W('inf.share')), {target: {value: '150'}});
 		fireEvent.change(screen.getByLabelText(W('inf.wait')), {target: {value: '1'}});
 		save();
 		expect(saved.game().taskBoss).toBe('a2');
-		expect(saved.game().influence).toEqual({task: 1, res: 1, dispute: 2, thanks: 2, share: 100, top: 3, min: 4, wait: 1});
+		expect(saved.game().influence).toEqual({task: 1, res: 1, dispute: 2, thanks: 2, share: 100, top: 3, min: 4, wait: 1, read: 5, idle: 3, hold: 5});
 	});
 
 	it('задание «одному»: «Назначает», «Сколько назначить», «Влияние»; у награды «двоим» — галочка «всем участникам»', () => {
@@ -177,5 +182,45 @@ describe('<SignalyTasksWindow>', () => {
 		fireEvent.change(screen.getByLabelText(L('mode')), {target: {value: 'each'}});
 		expect(screen.queryByLabelText(L('picks'))).toBeNull();
 		expect(screen.queryByLabelText(L('co'))).toBeNull();
+	});
+
+	// Терминал-11 (Т81-3 а, 4 а, 5 а; П-142…П-144)
+	it('«Найти» — по названию и тексту; «×2», «мастер»; «!» у задания с ошибкой и текст над формой', () => {
+		setup([
+			normTask({id: 't1', title: 'Клапан', text: 'Проверить шлюз', open: 'event', openEvent: 'e', doneEvent: 'd', who: ['a1']}),
+			normTask({id: 't2', title: 'Насос', picks: 2, asgBy: 'master', doneEvent: 'd'})
+		], {accounts: [{id: 'a1', name: 'Первый', code: '111'}, {id: 'a2', name: 'Второй', code: '222'}, {id: 'a3', name: 'Третий', code: '333'}]});
+
+		const items = () => [...document.querySelectorAll('.signaly-tasks-list button')].map(e => e.textContent);
+
+		expect(items()[0]).toMatch(/^! гл\.1 · Клапан/);
+		expect(items()[1]).toContain('×2');
+		expect(items()[1]).toContain('signaly.tasksWindow.masterShort');
+		expect(screen.getByRole('alert').textContent).toContain('«не позже» не задано');
+		fireEvent.click(screen.getByLabelText(L('opt')));
+		expect(screen.queryByRole('alert')).toBeNull();
+		fireEvent.change(screen.getByLabelText(W('find')), {target: {value: 'ШЛЮЗ'}});
+		expect(items()).toHaveLength(1);
+		fireEvent.change(screen.getByLabelText(W('find')), {target: {value: 'нет такого'}});
+		expect(items()).toHaveLength(0);
+		expect(screen.getByText(W('notFound'))).toBeTruthy();
+	});
+
+	it('новые поля задания и карточка «Особые задания» — в пакет; не трогали — ideo не пишется', () => {
+		const saved = setup([normTask({id: 't1', title: 'А'})], {accounts: [{id: 'a1', name: 'Первый', code: '111'}]});
+
+		fireEvent.click(screen.getByLabelText(L('lowOne')));
+		fireEvent.click(screen.getByLabelText(L('ideo')));
+		fireEvent.change(screen.getByLabelText(L('endMode')), {target: {value: 'drop'}});
+		save();
+		expect(saved()[0]).toMatchObject({low: true, ideo: true, endMode: 'drop', opt: false, getActions: []});
+		expect(saved.game()).not.toHaveProperty('ideo');
+		fireEvent.click(screen.getByText(/ideoLine/));
+		fireEvent.click(screen.getByText(W('ideo.add')));
+		fireEvent.change(screen.getByLabelText(W('ideo.text')), {target: {value: 'Паёк'}});
+		fireEvent.click(screen.getByLabelText(W('ideo.thanksOn')));
+		fireEvent.change(screen.getByLabelText(W('ideo.thanksText')), {target: {value: 'Спасибо'}});
+		save();
+		expect(saved.game().ideo).toMatchObject({first: [{who: [], text: 'Паёк', actions: []}], restText: '', rest: [], thanks: {on: true, chapter: 1, title: '', text: 'Спасибо'}});
 	});
 });

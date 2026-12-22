@@ -65,7 +65,13 @@ const defaults = {
 	// Терминал-10 (П-140): назначение и влияние.
 	asgBy: '',
 	picks: 1,
-	infKind: 'task'
+	infKind: 'task',
+	// Терминал-11 (П-142…П-144).
+	low: false,
+	getActions: [],
+	endMode: 'self',
+	opt: false,
+	ideo: false
 };
 
 describe('normTask — как SG.normTask', () => {
@@ -186,7 +192,7 @@ describe('«Проверка» — как taskProblems приложения', ()
 	});
 
 	it('в общей «Проверке истории» — у пассажа «Приложение»', () => {
-		const list = appProblems({masterCode: '123456', tasks: [{id: 't1', title: 'А', open: 'event'}]});
+		const list = appProblems({masterCode: '123456', tasks: [{id: 't1', title: 'А', open: 'event', opt: true}]});
 
 		expect(list.filter(p => p.text.startsWith('Задание'))).toEqual([
 			{level: 'error', text: 'Задание «А»: открывается по событию, но событие не указано.', where: 'settings'},

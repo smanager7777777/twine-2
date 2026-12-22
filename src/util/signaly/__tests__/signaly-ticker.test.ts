@@ -3,6 +3,7 @@ import {
 	copyNews,
 	defaultCycle,
 	defaultLine,
+	defaultPhones,
 	newNews,
 	newsConds,
 	readTicker,
@@ -15,6 +16,7 @@ import {
 } from '../signaly-ticker';
 
 const sample: TickerData = {
+	phones: {...defaultPhones, waitOn: false, title: 'СЛАВА "1"', music: 'media/audio/m.mp3', musicVolume: 60, voice: 'media/audio/v.mp3', font: 'Georgia'},
 	line: {...defaultLine('Start'), height: 60, font: 'media/fonts/a b.woff2', mode: 'scroll', order: ['general', 'new', 'seen']},
 	cycle: {...defaultCycle, variable: 'progress', spin: 4, gap: 0.7, from: [30, 30, 25, 20, 10], to: [20, 20, 15, 5, 1], sound: 'media/audio/c.wav', volume: 70, rows: [{progress: 0, value: '00012'}, {progress: 7, value: '00487'}]},
 	news: [

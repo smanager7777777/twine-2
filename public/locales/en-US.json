@@ -2005,12 +2005,14 @@
 			"tabs": {
 				"news": "Messages",
 				"line": "Line",
-				"cycle": "Cycle"
+				"cycle": "Cycle",
+				"phones": "С телефонов"
 			},
 			"intro": {
 				"news": "Messages of the top line on the main screen. Conditions and limits are checked all the time on any screen; the line is shown on the main screen only.",
 				"line": "The line sits on one screen only. Its frame matches the terminal window. On-screen buttons from the top corners move down by the line height.",
-				"cycle": "“Цикл XXXXX” in the top right corner. Its value depends on the progress variable."
+				"cycle": "“Цикл XXXXX” in the top right corner. Its value depends on the progress variable.",
+				"phones": "Сообщения, которые включают телефоны игроков (приложение, сеть). На строке они появляются сами — условий не нужно."
 			},
 			"up": "Up",
 			"down": "Down",
@@ -2123,6 +2125,24 @@
 				"badCycle": "A cycle is 1 to 5 digits.",
 				"duplicateProgress": "Duplicate progress: {{values}}.",
 				"noScreen": "No main screen selected."
+			},
+			"phones": {
+				"waitTitle": "Кого ждём",
+				"waitOn": "Показывать, кто ещё не завершил день",
+				"waitHint": "Когда кто-то удержал кнопку конца дня: номера остальных персонажей. Завершили все — пропадает.",
+				"wait": "Слово перед номерами",
+				"thanksHead": "«Благодарность»",
+				"thanksOn": "Показывать «Благодарность»",
+				"thanksHint": "Игрок дочитал и закрыл её на телефоне: надпись висит на строке, пока не нажмут; нажали — окно на весь экран: заголовок, снимок, имя, музыка и голос. Закрыли — снимок стирается, снова не открыть. Кому и за что — окно «Задания» → «Особые задания».",
+				"thanks": "Надпись на строке",
+				"title": "Заголовок окна",
+				"close": "Кнопка окна",
+				"font": "Шрифт окна",
+				"fontDefault": "с засечками (по умолчанию)",
+				"music": "Музыка окна",
+				"voice": "Голос окна",
+				"volume": "{{name}}: громкость",
+				"demo": "Показать окно в предпросмотре"
 			}
 		},
 		"screens": {
@@ -2943,7 +2963,8 @@
 				"mediaHint": "The image or sound line goes where the cursor is in the passage text (at the start of a line — before it, otherwise after it). Put new files into the game folder media/app/.",
 				"remove": "Not an app block",
 				"confirmRemove": "Remove the block's first line and the app-block tag? The passage text stays.",
-				"hidden": "Hidden: opened only by a code, not shown in the list"
+				"hidden": "Hidden: opened only by a code, not shown in the list",
+				"chapterZero": "до игры (выдан заранее, считается прочитанным)"
 			},
 			"code": {
 				"app": "Where it's entered",
@@ -3093,7 +3114,9 @@
 				"noteAdd": "+ Note",
 				"noteDel": "Remove note",
 				"tester": "Tester",
-				"testerHint": "Notes from the pack get a «Send to master» button (arrives in the master phone «ПЕРЕПИСКА»)."
+				"testerHint": "Notes from the pack get a «Send to master» button (arrives in the master phone «ПЕРЕПИСКА»).",
+				"badge": "Код бейджа (QR на груди)",
+				"badgeHint": "Сканируют другие игроки: имя и должность, приборы — свой ответ. Это не код входа. Пусто — {{code}}."
 			},
 			"general": {
 				"pack": "Package",
@@ -3211,7 +3234,32 @@
 					"alarm": "Alarm mode (title)",
 					"scanFail": "Scanner not responding",
 					"busy": "Character already online",
-					"noPaste": "Pasting unavailable"
+					"noPaste": "Pasting unavailable",
+					"inactive": "Код с условием «когда»: «пока не активен»",
+					"taskNow": "ЗДН: группа текущих заданий",
+					"taskWait": "ЗДН: группа «ждут назначения»",
+					"taskNew": "Окно нового задания",
+					"taskDone": "Окно «задание выполнено»",
+					"taskReward": "ЗДН: подпись награды",
+					"taskAsk": "Окно запроса назначающему",
+					"taskAskSec": "ЗДН: группа запросов назначающему",
+					"taskAskBtn": "Кнопка «назначить»",
+					"taskAskLater": "Кнопка «свернуть»",
+					"taskOffline": "Кандидат не в сети",
+					"idleTitle": "Окно «все дела сделаны» (заголовок)",
+					"idleText": "Все дела сделаны: текст окна и строки в ЗДН",
+					"offerTitle": "Окно задания с выбором",
+					"offerSec": "ЗДН: группа «ждут ответа»",
+					"offerYes": "Кнопка «принять»",
+					"offerNo": "Кнопка «отказаться»",
+					"dayBtn": "ЗДН: строка и кнопка конца дня",
+					"dayAsk": "Экран конца дня: вопрос",
+					"dayHold": "Экран конца дня: подсказка у кнопки",
+					"dayWait": "Конец дня: кого ждём (перед номерами)",
+					"dayDone": "Конец дня: все завершили",
+					"ideoReward": "Окно «выполнено»: подпись награды особого задания",
+					"thanksTitle": "«Благодарность»: заголовок (если не задан в «Заданиях»)",
+					"thanksBtn": "«Благодарность»: кнопка"
 				},
 				"autoNet": "The phone finds the center itself after login (no NETWORK QR)",
 				"autoNetHint": "First the Wi-Fi gateway (the hotspot on the game master's phone), then the whole Wi-Fi network. The phone remembers the address it found. The NETWORK QR stays as a fallback."
@@ -3429,7 +3477,9 @@
 					"every": "every N minutes",
 					"var": "shared variable (when the condition becomes true)",
 					"limit": "a shared variable hit its limit",
-					"phone": "on the phone itself: shaken, turned over, screen… (run by the phone)"
+					"phone": "on the phone itself: shaken, turned over, screen… (run by the phone)",
+					"skew": "перекос влияния (задания раздаются неровно)",
+					"dayend": "день завершён: все удержали кнопку конца дня"
 				},
 				"event": "Event name",
 				"eventHint": "The terminal or a code with the «Event» action sends this name.",
@@ -3493,7 +3543,22 @@
 				"winHint": "0 — the value itself; otherwise — the sum of additions over the last N minutes (counted by the centre).",
 				"acc": "Whose personal value",
 				"accHint": "Personal variable: the rule works for each character separately; actions can go «to the one it fired for».",
-				"accAny": "anyone (each separately)"
+				"accAny": "anyone (each separately)",
+				"skewWhat": "Что",
+				"skewSides": {
+					"any": "перекос появился (доля «верхних» выше порога)",
+					"low": "персонаж стал «нижним» при перекосе",
+					"top": "персонаж стал «верхним» при перекосе"
+				},
+				"skewHint": "Порог и «верхние» — окно «Задания» → «Назначение и влияние». Считается за текущую главу.",
+				"skewAccHint": "Действия «тому, у кого сработало» — этому персонажу (например, поломка, которую чинит только обделённый).",
+				"shortSkew": {
+					"any": "перекос",
+					"low": "перекос: стал «нижним»",
+					"top": "перекос: стал «верхним»"
+				},
+				"shortDayend": "день завершён",
+				"dayendHint": "Срабатывает один раз в главе, когда все персонажи (кроме тех, кто в авторежиме) удержали кнопку конца дня или мастер завершил день за всех. Например: объявление, переход главы."
 			},
 			"votes": {
 				"title": "Question for players",
@@ -4027,7 +4092,11 @@
 				"showName": "Name on screens",
 				"showNameHint": "Everyone sees the file under this name — on the terminal and on other phones; order in the section follows the date at the start of the name. Empty — \"{{title}}\".",
 				"showNameNoDate": "Without the character's number, with the in-world date at the start — the section is ordered by it: \"−2 weeks. Agent's report\", \"+1 year. Letter\". Empty — \"{{title}}\".",
-				"garbleHint": "The file is garbled (until chapter {{n}}): it gets into \"Reveal\" and onto the terminal only after the tablet is fully decoded (836)."
+				"garbleHint": "The file is garbled (until chapter {{n}}): it gets into \"Reveal\" and onto the terminal only after the tablet is fully decoded (836).",
+				"openMin": "Не позже, минут от начала главы (0 — нет)",
+				"openMinHint": "Сюжетный файл откроется сам в это время, если его ещё не открыли кодом или событием.",
+				"opt": "Необязательный: не держит «конец дня»",
+				"preHint": "Выдан до игры: «конец дня» не держит, напоминаний нет, раскрыть можно сразу; его запись в эфир радио (терминала и телефонов) не попадает."
 			},
 			"storySet": {
 				"intro": "Common settings of the app's story files. Fields of a file itself are in the \"App block\" form (\"Story file\" box).",
@@ -4330,14 +4399,14 @@
 				"openEvent": "Event",
 				"openEventHint": "Event name (code, terminal, rule).",
 				"openMin": "Not later than, minutes from the chapter start (0 — no)",
-				"openMinHint": "The task opens by itself at this time even if the “after tasks” are not done and the event did not happen: a slow player does not hold up the rest.",
+				"openMinHint": "Задание откроется само в это время, даже если события не было; невыполненные задания из «после заданий» (и их «после») тогда выполнятся сами, с наградой: медленный не держит остальных.",
 				"after": "After tasks (opens when all checked ones are done)",
 				"afterNone": "No other tasks in this or earlier chapters.",
 				"doneEvent": "Completed on an event (optional)",
 				"doneEventHint": "For example, a terminal event. Otherwise — the action “Task → completed” of a code, rule or mini-game, or the master control panel.",
 				"actions": "Reward — actions (run once by the performer's phone)",
 				"asgBy": "Assigned by",
-				"asgByHint": "More candidates than to assign — a request to the assigner; no answer — the system chooses (less influence).",
+				"asgByHint": "Кандидатов больше, чем назначить, — запрос назначающему; нет ответа — выбирает система (менее занятый; при перекосе — у кого меньше влияния).",
 				"asgBys": {
 					"boss": "request to the assigner (choice of candidate)",
 					"master": "master and rules only (hidden)"
@@ -4351,7 +4420,22 @@
 					"res": "resource or access",
 					"dispute": "dispute (two want one thing)"
 				},
-				"co": "To all task participants (otherwise — only to the one who completed it)"
+				"co": "To all task participants (otherwise — only to the one who completed it)",
+				"low": "При перекосе влияния — только «нижним» (видят только «нижние» из «Кто»)",
+				"lowOne": "При перекосе влияния — только «нижним» (кандидаты — только они)",
+				"lowHint": "Перекос — доля «верхних» выше порога карточки «Назначение и влияние». Кто «нижний», запоминается, когда задание открылось.",
+				"ideo": "Особое: награды — в карточке «Особые задания» вверху окна",
+				"ideoHint": "За первое выполненное персонажем — своя награда, за следующие — общая; из них же — «Благодарность».",
+				"opt": "Необязательное: не держит «конец дня»",
+				"optHint": "Личному заданию, которое открывается не сразу, нужно «не позже» или эта галочка — иначе «Проверка» покажет ошибку.",
+				"endMode": "В конце главы (не выполнено)",
+				"endModeHint": "Когда мастер переходит к следующей главе, невыполненные задания закрываются: «само» — как выполненное, с наградой; «снимается» — пропадает без награды.",
+				"endModes": {
+					"self": "само — выполнено, с наградой (есть сюжетный итог)",
+					"drop": "снимается — без награды (нет сюжетного итога)"
+				},
+				"getActions": "При получении — действия (телефон исполнителя, один раз)",
+				"getActionsHint": "Когда задание пришло в «Текущие»: например, «Открыть прибор» — скрытый прибор-сканер, которым начинают задание сканом бейджа напарника (ответ прибора на код бейджа — в «Кодах»)."
 			}
 		},
 		"eventsWindow": {
@@ -4401,7 +4485,7 @@
 			"chapterHead": "Chapter {{n}}",
 			"boss": "Assignment and influence",
 			"taskBoss": "Who assigns “to one” tasks (request with a choice of candidate)",
-			"bossHint": "They get a window with candidates; no answer within the time below — the system chooses (whoever has less influence). Players don't see influence; the master sees it on the console.",
+			"bossHint": "Ему приходит окно с кандидатами; не ответил за время ниже — выбирает система (менее занятый; при перекосе — у кого меньше влияния). Игроки влияние не видят, мастер — на пульте.",
 			"bossNone": "— nobody: master's console only",
 			"bossGone": "— deleted character —",
 			"inf": {
@@ -4412,19 +4496,51 @@
 				"thanks": "Per gratitude",
 				"share": "Threshold, %",
 				"top": "“Top”",
-				"min": "Count from, points"
+				"min": "Count from, points",
+				"read": "Чтение: минут = одно задание",
+				"idle": "«Все дела сделаны» через, мин",
+				"hold": "Конец дня: держать кнопку, с"
 			},
 			"infHint": {
-				"wait": "How long to wait for the assigner, then the system chooses.",
+				"wait": "И назначающего (потом выбирает система), и персонажа на «принять / отказаться» (нет ответа — отказ).",
 				"task": "Influence points per assignment.",
 				"res": "Points for a resource or access.",
 				"dispute": "Points for a won dispute.",
 				"thanks": "Points for “Management's gratitude”.",
 				"share": "Share of the “top” per chapter; above it — imbalance.",
 				"top": "The rest (except the assigner) are “bottom”.",
-				"min": "Fewer points per chapter — no imbalance."
+				"min": "Fewer points per chapter — no imbalance.",
+				"read": "Занятость кандидата — задания и непрочитанные сюжетные файлы (время чтения).",
+				"idle": "Все задания персонажа на главу выполнены и все его файлы прочитаны: окно и кнопка конца дня.",
+				"hold": "Сколько держать кнопку ⏻."
 			},
-			"infNote": "Imbalance: in requests only the “bottom” can be chosen (if there are enough). Influence counts at the moment of assignment, only for shared tasks (more candidates than to assign), per the task's chapter."
+			"infNote": "Imbalance: in requests only the “bottom” can be chosen (if there are enough). Influence counts at the moment of assignment, only for shared tasks (more candidates than to assign), per the task's chapter.",
+			"masterShort": "мастер",
+			"bossLine": "Назначение и влияние — назначает: {{name}}, ждать {{n}} мин",
+			"bossNobody": "только мастер",
+			"find": "Найти (название, текст)",
+			"notFound": "Ничего не найдено.",
+			"ideoLine": "Особые задания: наград за первое — {{n}}, {{thanks}}",
+			"ideoThanksOn": "«Благодарность» — глава {{n}}",
+			"ideoThanksOff": "«Благодарности» нет",
+			"ideo": {
+				"title": "Особые задания (идеологические): награды",
+				"hint": "Задание отмечают галочкой «Особое». За первое выполненное персонажем — своя награда, за каждое следующее — общая ниже (можно не задавать). Это сверх награды самого задания.",
+				"first": "За первое, {{n}}",
+				"who": "Кому (ничего не отмечено — всем, у кого нет своей строки)",
+				"text": "Что получит (текст)",
+				"remove": "Удалить награду",
+				"add": "+ Награда за первое",
+				"rest": "За каждое следующее",
+				"restText": "Текст за следующее (пусто — ничего)",
+				"thanks": "«Благодарность» (одна на игру)",
+				"thanksOn": "Включить: первому, кто выполнит особое задание главы",
+				"thanksHint": "Пролистал текст до 3/4 — снимок фронтальной камерой; закрыл — терминал получает событие и снимок. Предупредите игроков в правилах, что приложение снимает камерой.",
+				"thanksChapter": "Глава «Благодарности»",
+				"thanksTitle": "Заголовок «Благодарности»",
+				"thanksTitleHint": "Пусто — служебная надпись.",
+				"thanksText": "Текст «Благодарности»"
+			}
 		}
 	}
 }

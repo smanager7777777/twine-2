@@ -72,6 +72,9 @@
 //   модуль сети добавляет acc:<id> (телефон П20 узнаёт только свой acc); <<sg-net chapter N>> — с force (и назад).
 //   Ответ Т32-3 А (П-28): у <<sg-sstv …>> — show "media/img/….png": окно декодера набирает свою картинку вместо расшифрованной.
 //   Предпросмотр программы: заглушки <<sg-shared>>, <<sg-personal…>>, sgPersonal(), sgPersonalWin() (раньше — ошибка StoryInit).
+// - Терминал-11 (движок 40; 06, 417, 748, 927, 931, 932; Т72-39 а, Т83-14 б): строка событий — сообщения с телефонов
+//   (<<sg-phones …>> пассажа sg-ticker): «кого ждём» номерами и «Благодарность» (висит, пока не откроют; окно со снимком,
+//   музыка и голос; закрыли — снимок стёрт); записи файлов, выданных до игры (глава 0), на шкалу радио не попадают.
 //
 // Код написан без обратных кавычек и без «${», потому что хранится в шаблонной
 // строке.
@@ -3182,7 +3185,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			}
 
 			var w = revArgs(head, 'app-block');
-			var rec = {id: revVal(w.shift()), title: p.title.split('/').pop(), more: {}, items: [], garble: 0};
+			var rec = {id: revVal(w.shift()), title: p.title.split('/').pop(), more: {}, items: [], garble: 0, chapter: 1};
 			var buf = [];
 			var flush = function () {
 				var text = buf.join('\n').replace(/^\s*\n/, '').replace(/\s+$/, '');
@@ -3208,7 +3211,9 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 					rec.who = revVal(w.shift()).split(',')[0].trim();
 				} else if (word === 'garble' && w.length) {
 					rec.garble = Math.max(0, Math.round(Number(revVal(w.shift()))) || 0);
-				} else if (word === 'chapter' || word === 'folder') {
+				} else if (word === 'chapter' && w.length) {
+					rec.chapter = revVal(w.shift()).trim() === '0' ? 0 : 1;
+				} else if (word === 'folder') {
 					w.shift();
 				}
 			}
@@ -3964,6 +3969,14 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		c.folders = c.folders.filter(function (f) {
 			return f.section !== 'jam';
 		});
+		// Терминал-11 (06, 931): записи файлов, выданных до игры, — не в эфире: ни передачей, ни помехой.
+		c.folders.concat(jamFolders).forEach(function (f) {
+			if (f.section === 'air' || f.section === 'jam') {
+				f.tracks = f.tracks.filter(function (t) {
+					return !preAir(t.src);
+				});
+			}
+		});
 		musTable = {
 			volume: musClamp(musNum(c.settings.volume, 30)),
 			spin: Math.max(0, musNum(c.settings.spin, 0.8)),
@@ -4012,6 +4025,42 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		return musTable;
 	}
 
+	// Терминал-11 (06, 931): запись (или видео) сюжетного файла, выданного до игры (глава 0; и его «М»), — по имени файла без
+	// папок и расширения: «media/audio/X.flac» и «media/app/X.mp3» — одна запись. То же — preFiles в signaly-app-story.ts.
+	var preAirNames = null;
+
+	function preAirBase(src) {
+		return String(src === undefined || src === null ? '' : src).trim().replace(/^.*[\\/]/, '').replace(/\.[^.]*$/, '').toLowerCase();
+	}
+
+	function preAir(src) {
+		if (!preAirNames) {
+			var table = revealBlocks();
+
+			preAirNames = {};
+			Object.keys(table).forEach(function (id) {
+				var b = table[id];
+				var pair = b.more.mOf ? table[String(b.more.mOf)] : null;
+
+				if (!b.more.story || !(b.chapter === 0 || (pair && pair !== b && pair.chapter === 0))) {
+					return;
+				}
+				[b.more.audio, b.more.flash].concat(b.items.filter(function (i) {
+					return i.type === 'audio';
+				}).map(function (i) {
+					return i.file;
+				})).forEach(function (f) {
+					if (preAirBase(f)) {
+						preAirNames['f:' + preAirBase(f)] = true;
+					}
+				});
+			});
+		}
+		return preAirNames['f:' + preAirBase(src)] === true;
+	}
+
+	setup.signaly.preAir = preAir;
+
 	// Помехи по видам радио (сессия 30). Нет папки — старая запись jam у вида. Пойманная помеха —
 	// трек папки радио «Помехи» (своя папка радио «Помехи» — она, иначе папка появляется сама).
 	function musJams(jamFolders) {
@@ -4026,6 +4075,9 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			})) {
 				return;
 			}
+			view.jams = view.jams.filter(function (j) {
+				return !preAir(j.src);
+			});
 
 			var used = {};
 
@@ -8350,6 +8402,16 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		}
 	});
 
+	// Терминал-11: сообщения с телефонов — <<sg-phones wait "ЖДЁМ:" thanks "…" title "…" music "…" musicvolume 100 voice "…"
+	// voicevolume 100 font "…" [nowait] [nothanks]>>; команды нет — оба сообщения с надписями по умолчанию.
+	Macro.add('sg-phones', {
+		handler: function () {
+			if (tickerCollect) {
+				tickerCollect.phones = blockArgs(this, [], ['wait', 'thanks', 'title', 'music', 'musicvolume', 'voice', 'voicevolume', 'font', 'close'], ['nowait', 'nothanks']);
+			}
+		}
+	});
+
 	Macro.add('sg-cycle', {
 		handler: function () {
 			if (tickerCollect) {
@@ -8449,6 +8511,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 				return x.progress - y.progress;
 			});
 		}
+		tickerPhones(t);
 		tickerTable = t;
 		return t;
 	}
@@ -8573,7 +8636,267 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		}
 	}
 
+	/* ----- Сообщения с телефонов (Терминал-11, движок 40) ----- */
+
+	// Состояние центра (docs/06_NETWORK.md приложения): dayend:<персонаж> = {ch, at} — удержал кнопку конца дня,
+	// daydone:<глава> = true — завершили все, auto:<персонаж> — авторежим (считается завершившим; на терминале не
+	// показывается — Т72-44 б); thanks = {acc, name, num, closed, shot, shown}, thanksimg — снимок (data:image…).
+	function tickerPhones(t) {
+		var a = t.phones || {};
+		var word = function (v, d) {
+			return v === undefined ? d : String(v);
+		};
+		var level = function (v) {
+			var n = Number(v);
+
+			return v === undefined || isNaN(n) ? 1 : Math.max(0, Math.min(1, n / 100));
+		};
+
+		t.phones = {
+			wait: word(a.wait, 'ЖДЁМ:'),
+			thanks: word(a.thanks, 'ОСОБАЯ БЛАГОДАРНОСТЬ'),
+			title: word(a.title, 'БЛАГОДАРНОСТЬ'),
+			close: word(a.close, 'ЗАКРЫТЬ'),
+			music: word(a.music, ''),
+			musicVolume: level(a.musicvolume),
+			voice: word(a.voice, ''),
+			voiceVolume: level(a.voicevolume),
+			font: word(a.font, '')
+		};
+		// «Благодарность» висит, пока не откроют; «кого ждём» — по очереди с остальными сообщениями.
+		if (!a.nothanks) {
+			t.news.push({name: 'sg:thanks', net: 'thanks', pin: true, text: t.phones.thanks, expr: '', priority: 0, minutes: 0, times: 0, bold: true, index: t.news.length});
+		}
+		if (!a.nowait) {
+			t.news.push({name: 'sg:wait', net: 'wait', text: '', expr: '', priority: 0, minutes: 0, times: 0, index: t.news.length});
+		}
+	}
+
+	function netState() {
+		var N = window.SgTermNet;
+
+		return !preview && N && N.state ? N.state : {};
+	}
+
+	// Номера тех, кто ещё не завершил день (Т83-14 б — только номера); никто не завершил или завершили все — пусто.
+	function dayWait() {
+		var st = netState();
+		var ch = revealChapter();
+		var pressed = 0;
+		var left = [];
+		var list = [].concat(st.accs || []);
+
+		if (st['daydone:' + ch]) {
+			return [];
+		}
+		if (!list.length) {
+			list = codes().people.filter(function (p) {
+				return p.app;
+			}).map(function (p) {
+				return {id: p.app, num: p.id};
+			});
+		}
+		list.forEach(function (p) {
+			var v = st['dayend:' + p.id];
+
+			if (v && Number(v.ch) === ch) {
+				pressed++;
+			} else if (!st['auto:' + p.id]) {
+				left.push(String(p.num || '?'));
+			}
+		});
+		return pressed ? left.sort(function (x, y) {
+			return (Number(x) || 1e9) - (Number(y) || 1e9);
+		}) : [];
+	}
+
+	function thanksWaits() {
+		var v = netState().thanks;
+
+		return !!(v && v.closed && !v.shown);
+	}
+
+	function netNews(n) {
+		if (n.net === 'thanks') {
+			return thanksWaits();
+		}
+
+		var nums = dayWait();
+		var text = tickerTable && tickerTable.phones ? (tickerTable.phones.wait + ' ' + nums.join(' ')).trim() : '';
+
+		if (nums.length && n.text !== text) {
+			n.text = text;
+			// завершил ещё один — список на строке меняется сразу
+			if (tk.cur && tk.cur.news === n) {
+				tk.cur.el.firstChild.textContent = text;
+				tk.cur.width = tk.cur.el.getBoundingClientRect().width;
+			}
+		}
+		return nums.length > 0;
+	}
+
+	engineStyle.textContent +=
+		'.sg-tk-open { cursor: pointer; text-decoration: underline; }\n' +
+		'.sg-thanks { align-items: center; background: var(--sg-win-bg, #000); box-sizing: border-box; display: flex; flex-direction: column; gap: 3vh; inset: 0; ' +
+		'justify-content: center; padding: 4vh; position: fixed; text-align: center; z-index: 2147482000; }\n' +
+		'.sg-thanks-title { font-family: "Times New Roman", "Georgia", serif; font-size: 9vh; font-weight: bold; letter-spacing: 0.12em; line-height: 1.1; animation: sg-thanks-in 3s ease-out; }\n' +
+		'.sg-thanks-img { border: var(--sg-border-width, 2px) solid var(--sg-border-color, currentColor); box-shadow: 0 0 3vh var(--sg-glow-color, currentColor); max-height: 58vh; max-width: 80vw; object-fit: contain; animation: sg-thanks-in 5s ease-out; }\n' +
+		'.sg-thanks-img[hidden] { display: none; }\n' +
+		'.sg-thanks-name { font-family: "Times New Roman", "Georgia", serif; font-size: 5vh; }\n' +
+		'.sg-thanks-close { cursor: pointer; }\n' +
+		'@keyframes sg-thanks-in { from { opacity: 0; } to { opacity: 1; } }\n';
+
+	// Окно «Благодарности» (06, 417, 927): музыка и голос играют раз, остальные звуки терминала на это время молчат.
+	// Открыли — центру thanks.shown; закрыли — снимок стёрт у центра и на экране (Т84-19 а: снова не открыть).
+	var thanksLayer = null;
+
+	function thanksSounds(p, stop) {
+		[[p.music, p.musicVolume], [p.voice, p.voiceVolume]].forEach(function (x) {
+			if (!x[0]) {
+				return;
+			}
+
+			var audio = signalFor(x[0]);
+
+			if (stop) {
+				audio.pause();
+				return;
+			}
+			audio.volume = x[1];
+			audio.currentTime = 0;
+			audio.play().then(function () {
+				duckStart(x[0], ':playing', 0);
+			}).catch(function (e) {
+				console.error('СИГНАЛЫ: звук «Благодарности»', e);
+			});
+		});
+	}
+
+	function thanksImage() {
+		var src = String(netState().thanksimg || '');
+
+		return /^data:image\//.test(src) ? src : '';
+	}
+
+	function thanksClose() {
+		var N = window.SgTermNet;
+		var layer = thanksLayer;
+
+		if (!layer) {
+			return;
+		}
+		thanksLayer = null;
+		thanksSounds(layer.sgPhones, true);
+		layer.parentNode && layer.parentNode.removeChild(layer);
+		if (!preview && N) {
+			N.set('thanksimg', '');
+		}
+	}
+
+	function thanksOpen(demo) {
+		var t = ticker();
+		var N = window.SgTermNet;
+		var v = netState().thanks || {};
+
+		if (!t || thanksLayer || (!demo && !thanksWaits())) {
+			return;
+		}
+
+		var p = t.phones;
+		var font = tickerFont(p.font);
+		var layer = document.createElement('div');
+		var part = function (tag, cls, text) {
+			var el = document.createElement(tag);
+
+			el.className = cls;
+			if (text) {
+				el.textContent = text;
+			}
+			layer.appendChild(el);
+			return el;
+		};
+
+		layer.className = 'sg-thanks';
+		layer.sgPhones = p;
+		part('div', 'sg-thanks-title', p.title).style.fontFamily = font;
+
+		var img = part('img', 'sg-thanks-img');
+
+		img.hidden = true;
+		if (thanksImage()) {
+			img.src = thanksImage();
+			img.hidden = false;
+		}
+		part('div', 'sg-thanks-name', demo ? '…' : String(v.name || '')).style.fontFamily = font;
+
+		var button = part('button', 'sg-thanks-close', p.close);
+
+		button.type = 'button';
+		button.addEventListener('click', thanksClose);
+		thanksLayer = layer;
+		document.body.appendChild(layer);
+		if (!preview) {
+			thanksSounds(p, false);
+		}
+		if (!demo && N) {
+			var sent = {};
+
+			Object.keys(v).forEach(function (k) {
+				sent[k] = v[k];
+			});
+			sent.shown = N.now();
+			// у себя — сразу: строка больше не зовёт, даже если связи нет (модуль отправит, когда появится)
+			N.state.thanks = sent;
+			N.set('thanks', sent);
+			tickerCheck();
+		}
+	}
+
+	setup.signaly.thanksOpen = thanksOpen;
+	setup.signaly.thanksDemo = function () {
+		thanksClose();
+		thanksOpen(true);
+	};
+	setup.signaly.dayWait = dayWait;
+
+	// Снимок остался от прошлого запуска (терминал перезагрузили, пока окно было открыто) — стереть; снимок пришёл позже
+	// события — показать в открытом окне. Модуль сети ниже: слушать — с первой проверки строки (14, ошибка 47).
+	var thanksHeard = false;
+
+	function thanksListen() {
+		var N = window.SgTermNet;
+
+		if (thanksHeard || preview || !N) {
+			return;
+		}
+		thanksHeard = true;
+
+		var tidy = function () {
+			var st = netState();
+
+			if (!thanksLayer && st.thanks && st.thanks.shown && st.thanksimg) {
+				N.state.thanksimg = '';
+				N.set('thanksimg', '');
+			}
+		};
+
+		N.listen(function (type, o) {
+			if (type === 'status' && o && o.t === 'welcome') {
+				setTimeout(tidy, 0);
+			} else if (type === 'state' && o && o.key === 'thanksimg' && thanksLayer && thanksImage()) {
+				var img = thanksLayer.querySelector('.sg-thanks-img');
+
+				img.src = thanksImage();
+				img.hidden = false;
+			}
+		});
+		tidy();
+	}
+
 	function newsTrue(n) {
+		if (n.net) {
+			return netNews(n);
+		}
 		if (n.expr === '') {
 			return true;
 		}
@@ -8627,6 +8950,8 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		if (!t) {
 			return;
 		}
+
+		thanksListen();
 
 		var store = varObject('sgTicker');
 		var marks = store.msgs || (store.msgs = {});
@@ -8771,7 +9096,19 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		if (n.italic) {
 			inner.style.fontStyle = 'italic';
 		}
-		$(inner).wiki(n.text);
+		if (n.net) {
+			inner.textContent = n.text;
+			if (n.net === 'thanks') {
+				inner.className = 'sg-tk-open';
+				inner.setAttribute('role', 'button');
+				inner.tabIndex = 0;
+				inner.addEventListener('click', function () {
+					thanksOpen(false);
+				});
+			}
+		} else {
+			$(inner).wiki(n.text);
+		}
 		if (n.effect === 'blink') {
 			inner.className = 'sg-blink';
 		} else if (n.effect === 'glitch') {
@@ -8786,6 +9123,15 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 	function tickerPick(t) {
 		if (!tk.active.length) {
 			return null;
+		}
+
+		// Терминал-11: «Благодарность» висит одна, пока не откроют.
+		var pin = tk.active.filter(function (n) {
+			return n.pin;
+		})[0];
+
+		if (pin) {
+			return pin;
 		}
 
 		var marks = varObject('sgTicker').msgs || {};
@@ -8879,7 +9225,10 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			return;
 		}
 		if (cur && (tk.phase === 'hold' || tk.phase === 'run')) {
-			var gone = !tk.live[cur.news.name] || (cur.news.general && tk.general && tk.general !== cur.news);
+			var pin = tk.active.some(function (n) {
+				return n.pin;
+			});
+			var gone = !tk.live[cur.news.name] || (cur.news.general && tk.general && tk.general !== cur.news) || (pin && !cur.news.pin);
 
 			if (gone) {
 				tickerNext(t, now);
@@ -8906,6 +9255,9 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		} else if (tk.phase === 'hold') {
 			var over = cur.width > width;
 
+			if (cur.news.pin && !over) {
+				return;
+			}
 			if (now - tk.at >= (over ? line.pause : line.hold) * 1000) {
 				if (over) {
 					tk.phase = 'run';

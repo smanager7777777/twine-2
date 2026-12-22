@@ -134,7 +134,8 @@ export const AppBlockForm: React.FC<{
 				</div>
 				<div className="signaly-field-hint">{head.who.length ? l('block.whoHint') : l('allAccounts')}</div>
 			</div>
-			<ChapterField label={l('block.chapter')} onChange={chapter => write({chapter})} value={head.chapter} />
+			{/* Терминал-11 (П51; 06, 931): глава 0 — выдан до игры. */}
+			<ChapterField label={l('block.chapter')} onChange={chapter => write({chapter})} value={head.chapter} zero={l('block.chapterZero')} />
 			<CheckField hint={l('block.startHint')} label={l('block.start')} onChange={start => write({start})} value={head.start} />
 			<CheckField label={l('block.share')} onChange={share => write({share})} value={head.share} />
 			<CheckField label={l('block.hidden')} onChange={hidden => write({hidden})} value={!!head.hidden} />

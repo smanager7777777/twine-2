@@ -8,6 +8,9 @@
 //   <<sg-cycle-at 7 "00487">>                — прогресс 7 = цикл 00487
 //   <<sg-news "ВИП" general priority 1 minutes 10 times 3 color "#ff0000"
 //     bold italic effect blink>>условие<<sg-text>>текст<</sg-news>>
+//   <<sg-phones wait "ЖДЁМ:" thanks "…" title "…" close "…" music "media/audio/x.mp3" musicvolume 100
+//     voice "media/audio/y.mp3" voicevolume 100 font "…" nowait nothanks>> — сообщения с телефонов (Терминал-11,
+//     движок 40): «кого ждём» и «Благодарность»; всё по умолчанию — команды нет.
 // Условие пустое — сообщение включено всегда. Движок (с версии 11) рисует
 // строку на экране screen, а условия и смену цикла проверяет на любом экране.
 
@@ -86,7 +89,42 @@ export interface News {
 	effect: '' | 'blink' | 'glitch';
 }
 
+/** Сообщения с телефонов (Терминал-11): кого ждём (06, 748; Т83-14 б) и «Благодарность» (06, 417, 927). */
+export interface TickerPhones {
+	waitOn: boolean;
+	/** Слово перед номерами. */
+	wait: string;
+	thanksOn: boolean;
+	/** Строка, пока не откроют. */
+	thanks: string;
+	/** Заголовок окна. */
+	title: string;
+	/** Кнопка окна. */
+	close: string;
+	music: string;
+	musicVolume: number;
+	voice: string;
+	voiceVolume: number;
+	/** Шрифт окна: '' — с засечками, системный или файл из media/fonts. */
+	font: string;
+}
+
+export const defaultPhones: TickerPhones = {
+	waitOn: true,
+	wait: 'ЖДЁМ:',
+	thanksOn: true,
+	thanks: 'ОСОБАЯ БЛАГОДАРНОСТЬ',
+	title: 'БЛАГОДАРНОСТЬ',
+	close: 'ЗАКРЫТЬ',
+	music: '',
+	musicVolume: 100,
+	voice: '',
+	voiceVolume: 100,
+	font: ''
+};
+
 export interface TickerData {
+	phones: TickerPhones;
 	line: TickerLine;
 	cycle: TickerCycle;
 	news: News[];
@@ -312,7 +350,44 @@ export function readTicker(text: string, startScreen: string): TickerData {
 		} as News;
 	});
 
-	return {line, cycle, news};
+	const phones: TickerPhones = {...defaultPhones};
+	const phonesHead = findAll(text, 'sg-phones', false)[0];
+
+	if (phonesHead) {
+		const {values, flags} = readWords(phonesHead.tokens, ['wait', 'thanks', 'title', 'close', 'music', 'musicvolume', 'voice', 'voicevolume', 'font']);
+
+		phones.waitOn = !flags.has('nowait');
+		phones.thanksOn = !flags.has('nothanks');
+		phones.wait = values.wait ?? phones.wait;
+		phones.thanks = values.thanks ?? phones.thanks;
+		phones.title = values.title ?? phones.title;
+		phones.close = values.close ?? phones.close;
+		phones.music = values.music ?? '';
+		phones.musicVolume = num(values.musicvolume, 100);
+		phones.voice = values.voice ?? '';
+		phones.voiceVolume = num(values.voicevolume, 100);
+		phones.font = values.font ?? '';
+	}
+
+	return {line, cycle, news, phones};
+}
+
+/** Команда сообщений с телефонов: только то, что отличается от умолчаний; всё по умолчанию — ''. */
+export function writePhones(p: TickerPhones): string {
+	const d = defaultPhones;
+	const words = [
+		...(p.waitOn ? [] : ['nowait']),
+		...(p.wait !== d.wait ? [`wait ${arg(p.wait)}`] : []),
+		...(p.thanksOn ? [] : ['nothanks']),
+		...(p.thanks !== d.thanks ? [`thanks ${arg(p.thanks)}`] : []),
+		...(p.title !== d.title ? [`title ${arg(p.title)}`] : []),
+		...(p.close !== d.close ? [`close ${arg(p.close)}`] : []),
+		...(p.music ? [`music ${arg(p.music)}`, `musicvolume ${p.musicVolume}`] : []),
+		...(p.voice ? [`voice ${arg(p.voice)}`, `voicevolume ${p.voiceVolume}`] : []),
+		...(p.font ? [`font ${arg(p.font)}`] : [])
+	];
+
+	return words.length ? `<<sg-phones ${words.join(' ')}>>` : '';
 }
 
 export function writeNews(n: News) {
@@ -381,7 +456,7 @@ function writeCycle(c: TickerCycle) {
 
 /** Записывает настройки в текст пассажа; всё остальное в нём остаётся. */
 export function writeTicker(text: string, data: TickerData) {
-	const found = ['sg-ticker', 'sg-cycle', 'sg-cycle-at']
+	const found = ['sg-ticker', 'sg-phones', 'sg-cycle', 'sg-cycle-at']
 		.flatMap(name => findAll(text, name, false))
 		.concat(findAll(text, 'sg-news', true))
 		.sort((a, b) => b.from - a.from);
@@ -393,6 +468,7 @@ export function writeTicker(text: string, data: TickerData) {
 
 	const lines = [
 		writeLine(data.line),
+		...(writePhones(data.phones) ? [writePhones(data.phones)] : []),
 		...(data.cycle.variable ? writeCycle(data.cycle) : []),
 		...data.news.map(writeNews)
 	];

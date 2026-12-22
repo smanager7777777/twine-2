@@ -66,6 +66,8 @@ export interface SignalyAppearancePreviewProps {
 	sampleDialog?: number;
 	/** Меняется — во фрейме проигрывается смена цикла (окно «Строка событий»). */
 	cycleDemo?: number;
+	/** Терминал-11: окно «Благодарности» — показать образец. */
+	thanksDemo?: number;
 	/** Увеличивается — показать появление при первом посещении (шаг 4.5). */
 	firstDemo?: number;
 	/** Показать или убрать образец подсказки: растёт на 1. */
@@ -88,7 +90,7 @@ export interface SignalyAppearancePreviewProps {
 export const SignalyAppearancePreview: React.FC<
 	SignalyAppearancePreviewProps
 > = props => {
-	const {baseUrl, cycleDemo, drag, firstDemo, firstWay, mode, passageId, refresh, sampleDialog, sounds, story, tipDemo, zoom} = props;
+	const {baseUrl, cycleDemo, drag, firstDemo, firstWay, mode, passageId, refresh, sampleDialog, sounds, story, thanksDemo, tipDemo, zoom} = props;
 	const {dispatch, formats} = useStoryFormatsContext();
 	const {prefs} = usePrefsContext();
 	const muteRef = React.useRef(prefs.signalyPreviewMute);
@@ -219,6 +221,14 @@ export const SignalyAppearancePreview: React.FC<
 			sugar.setup.signaly.cycleDemo();
 		}
 	}, [cycleDemo]);
+
+	React.useEffect(() => {
+		const sugar = (frameRef.current?.contentWindow as any)?.SugarCube;
+
+		if (thanksDemo && sugar?.setup?.signaly?.thanksDemo) {
+			sugar.setup.signaly.thanksDemo();
+		}
+	}, [thanksDemo]);
 
 	// Первое посещение — показать появление элементов.
 	React.useEffect(() => {

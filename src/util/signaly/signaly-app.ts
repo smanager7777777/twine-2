@@ -35,11 +35,12 @@ import {
 import {arg, plain} from './signaly-link-form';
 import {scanArgs} from './signaly-screen-blocks';
 import {normBtn, normGame} from './signaly-app-games';
-import {infCfg, normTask} from './signaly-app-tasks';
-import {missingStoryVars, normStorySettings, storyBlockAppDefaults} from './signaly-app-story';
+import {infCfg, normIdeo, normTask} from './signaly-app-tasks';
+import {badgeCode, defaultTexts} from './signaly-app-model';
+import {missingStoryVars, normStorySettings, preFiles, storyBlockAppDefaults} from './signaly-app-story';
 import {normHack, normSpy, normWave} from './signaly-app-spyhack';
 import {sharedVariables, withShared} from './signaly-variables';
-import {noMp3Text, phoneRadio} from './signaly-app-radio';
+import {noMp3Text, phoneRadio, preAirText} from './signaly-app-radio';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export type AppGame = Record<string, any>;
@@ -536,6 +537,8 @@ export interface BuiltGame {
 	problems: string[];
 	/** Терминал-06: предупреждения сборки (радио телефона — «добавьте mp3», П-128). */
 	warnings: string[];
+	/** Терминал-11 (06, 931): записи файлов, выданных до игры, среди передач и помех (пассаж «Музыка»). */
+	airErrors: string[];
 }
 
 export function codesPassageOf<T extends StoryPassage>(passages: T[]) {
@@ -666,7 +669,7 @@ export function storyToGame(
 		})
 	);
 	// Терминал-06 (06, 829; Т64-2 — П-128): всё, что может попасть на шкалу радио терминала, — в пакет; только mp3.
-	const radio = phoneRadio(passages, gameFiles);
+	const radio = phoneRadio(passages, gameFiles, preFiles(game.blocks));
 
 	if (radio.radio) {
 		game.radio = radio.radio;
@@ -678,7 +681,8 @@ export function storyToGame(
 		game,
 		files: [...files].map(([name, path]) => ({name, path})),
 		problems,
-		warnings: radio.noMp3.map(noMp3Text)
+		warnings: radio.noMp3.map(noMp3Text),
+		airErrors: radio.preAir.map(preAirText)
 	};
 }
 
@@ -1168,6 +1172,8 @@ function diffDefaults(game: AppGame): AppGame {
 				? {sensor: 'shake', seconds: 0, every: 0, who: [], screen: '', ...r}
 				: r.on === 'var' || r.on === 'limit'
 				? {win: 0, acc: '', ...r}
+				: r.on === 'skew'
+				? {side: '', acc: '', ...r}
 				: r
 		),
 		// Терминал-02 (К2): поля сюжетного файла и общие настройки — по умолчанию не отличие (как SG.normalize).
@@ -1185,7 +1191,9 @@ function diffDefaults(game: AppGame): AppGame {
 			hackFreq: '',
 			spyCam: 'both',
 			spyCodes: [],
-			...a
+			...a,
+			// Терминал-11 (П-142): код бейджа по умолчанию — из id.
+			badge: badgeCode(a)
 		})),
 		// Терминал-01 (К0): мини-игры — со всеми полями редактора приложения (normGame).
 		games: (Array.isArray(g.games) ? g.games : []).map((x: AppGame) => normGame(x)),
@@ -1194,6 +1202,10 @@ function diffDefaults(game: AppGame): AppGame {
 		// Терминал-10 (К6-б, П-140): назначающий и числа влияния — по умолчанию не отличие (как SG.normalize: taskBoss '', infCfg).
 		taskBoss: typeof g.taskBoss === 'string' ? g.taskBoss : '',
 		influence: infCfg(g),
+		// Терминал-11 (К6-г, П-144): награды особых заданий; служебные надписи — недостающие дописывает и приложение.
+		// (id строк «За первое» — служебные: у строки без id он каждый раз новый, не отличие)
+		ideo: (x => ({...x, first: x.first.map((r: AppGame) => ({...r, id: ''}))}))(normIdeo(g.ideo)),
+		texts: {...defaultTexts, ...(isObject(g.texts) ? g.texts : {})},
 		limits: Array.isArray(g.limits) ? g.limits : [],
 		// Терминал-03 (поля П35): записи голосового напоминания у главы — по умолчанию не отличие.
 		chapters: (Array.isArray(g.chapters) ? g.chapters : []).map((c: AppGame) => ({remind2Mp3: '', remind2More: [], remind2Pick: '', ...c})),

@@ -530,7 +530,7 @@ export const SignalyAppWindow: React.FC<SignalyAppWindowProps> = props => {
 			if (missing.length) {
 				notes.push(l('missing', {list: missing.join(', ')}));
 			}
-			notes.push(...built.problems, ...built.warnings);
+			notes.push(...built.problems, ...built.airErrors, ...built.warnings);
 			setMessage(notes);
 		} catch (e) {
 			setMessage([String((e as Error).message ?? e)]);
