@@ -9,6 +9,8 @@
 // Терминал-11 (Т81-1…6 — twine2/05, 36; «Поля для Twine» — app/05, П-142…П-144): карточка «Назначение и влияние»
 // свёрнута в строку, карточка «Особые задания» (game.ideo) — тоже; «Найти» по названию и тексту; «×2» и «мастер» в
 // подписи; «!» у задания с ошибкой и текст над формой; сменило главу — в конец новой.
+// Терминал-12 (Т85-24 в, 25 б; app/05, П-146): карточка «Сроки» — «не позже» по умолчанию для главы (game.taskMins; в пакет —
+// openMin заданий без своего срока); список «Чьё» — задания персонажа и общие; «Благодарность» — за выбранное задание.
 
 import * as React from 'react';
 import {useTranslation} from 'react-i18next';
@@ -36,11 +38,16 @@ import {
 	newTask,
 	normIdeo,
 	normTask,
+	normTaskMins,
+	oldIdeoRewards,
 	taskFound,
 	taskLabel,
+	taskNeedsMin,
+	taskOfPerson,
 	taskProblems,
 	withoutTask,
-	withoutTaskActions
+	withoutTaskActions,
+	withTaskMins
 } from '../../util/signaly/signaly-app-tasks';
 import {appRefs, newSettings} from '../../util/signaly/signaly-app-model';
 import {readCodes} from '../../util/signaly/signaly-codes';
@@ -93,14 +100,15 @@ export const SignalyTasksWindow: React.FC<SignalyTasksWindowProps> = ({onClose, 
 	const [tasks, setTasks] = React.useState<AppGame[]>(() => fromText(settingsPassage?.text));
 	// Назначающий и числа влияния (П-140): undefined — в истории не было и не трогали (не писать).
 	const gameOf = (text: string | undefined): AppGame => (text ? readSettings(text).game : {});
-	const [boss, setBoss] = React.useState<{taskBoss?: string; influence?: AppGame; ideo?: AppGame}>(() => {
+	const [boss, setBoss] = React.useState<{taskBoss?: string; influence?: AppGame; ideo?: AppGame; taskMins?: AppGame}>(() => {
 		const g = gameOf(settingsPassage?.text);
 
-		return {taskBoss: g.taskBoss, influence: g.influence, ideo: g.ideo && normIdeo(g.ideo)};
+		return {taskBoss: g.taskBoss, influence: g.influence, ideo: g.ideo && normIdeo(g.ideo), taskMins: g.taskMins};
 	});
 	// Т81-1 а, Т81-3 а: карточки свёрнуты, «Найти» — пустое.
-	const [open, setOpen] = React.useState<{boss?: boolean; ideo?: boolean}>({});
+	const [open, setOpen] = React.useState<{boss?: boolean; ideo?: boolean; mins?: boolean}>({});
 	const [query, setQuery] = React.useState('');
+	const [person, setPerson] = React.useState('');
 	const [dirty, setDirty] = React.useState(false);
 	const [sel, setSel] = React.useState(0);
 	const i = Math.min(sel, tasks.length - 1);
@@ -120,7 +128,7 @@ export const SignalyTasksWindow: React.FC<SignalyTasksWindowProps> = ({onClose, 
 			const g = gameOf(settingsPassage?.text);
 
 			setTasks(fromText(settingsPassage?.text));
-			setBoss({taskBoss: g.taskBoss, influence: g.influence, ideo: g.ideo && normIdeo(g.ideo)});
+			setBoss({taskBoss: g.taskBoss, influence: g.influence, ideo: g.ideo && normIdeo(g.ideo), taskMins: g.taskMins});
 		}
 	}, [settingsPassage?.text]); // eslint-disable-line
 
@@ -133,7 +141,7 @@ export const SignalyTasksWindow: React.FC<SignalyTasksWindowProps> = ({onClose, 
 		return name === `Глава ${n}` ? '' : name;
 	};
 	const inf = infCfg(boss);
-	const setBossPart = (patch: {taskBoss?: string; influence?: AppGame; ideo?: AppGame}) => {
+	const setBossPart = (patch: {taskBoss?: string; influence?: AppGame; ideo?: AppGame; taskMins?: AppGame}) => {
 		setBoss({...boss, ...patch});
 		setDirty(true);
 	};
@@ -156,7 +164,7 @@ export const SignalyTasksWindow: React.FC<SignalyTasksWindowProps> = ({onClose, 
 	const storyGame = React.useMemo(() => storyToGame(story.passages).game, [story.passages]);
 	const problems = React.useMemo(() => {
 		const out: Record<string, Array<{level: 'error' | 'warn'; text: string}>> = {};
-		const game = {...storyGame, tasks, taskBoss: boss.taskBoss, ideo: boss.ideo};
+		const game = withTaskMins({...storyGame, tasks, taskBoss: boss.taskBoss, ideo: boss.ideo, taskMins: boss.taskMins});
 		const add = (level: 'error' | 'warn') => (text: string, id?: string) => {
 			if (id) {
 				(out[id] = out[id] ?? []).push({level, text});
@@ -166,7 +174,7 @@ export const SignalyTasksWindow: React.FC<SignalyTasksWindowProps> = ({onClose, 
 		taskProblems(game, add('error'), add('warn'));
 		dayProblems(game, (text, ref) => add('error')(text, ref?.task), (text, ref) => add('warn')(text, ref?.task));
 		return out;
-	}, [storyGame, tasks, boss.taskBoss, boss.ideo]);
+	}, [storyGame, tasks, boss.taskBoss, boss.ideo, boss.taskMins]);
 	const broken = (g: AppGame) => (problems[g.id] ?? []).some(p => p.level === 'error');
 
 	function save() {
@@ -181,7 +189,8 @@ export const SignalyTasksWindow: React.FC<SignalyTasksWindowProps> = ({onClose, 
 			tasks,
 			...(boss.taskBoss !== undefined ? {taskBoss: String(boss.taskBoss)} : {}),
 			...(boss.influence !== undefined ? {influence: infCfg(boss)} : {}),
-			...(boss.ideo !== undefined ? {ideo: normIdeo(boss.ideo)} : {})
+			...(boss.ideo !== undefined ? {ideo: normIdeo(boss.ideo)} : {}),
+			...(boss.taskMins !== undefined ? {taskMins: normTaskMins(boss.taskMins)} : {})
 		});
 
 		if (current) {
@@ -234,7 +243,12 @@ export const SignalyTasksWindow: React.FC<SignalyTasksWindowProps> = ({onClose, 
 	const label = (g: AppGame) =>
 		`${taskLabel(g)} · ${l(`modeShort.${g.mode}`)}${g.mode === 'one' && g.picks > 1 ? ` ×${g.picks}` : ''}${g.mode === 'one' && g.asgBy === 'master' ? ` · ${l('masterShort')}` : ''}${Array.isArray(g.after) && g.after.length ? ` · ${l('afterShort', {n: g.after.length})}` : ''}`;
 
-	const shown = taskOrder(tasks).filter(k => taskFound(tasks[k], query));
+	const shown = taskOrder(tasks).filter(k => taskFound(tasks[k], query) && taskOfPerson(tasks[k], person));
+	const mins = normTaskMins(boss.taskMins);
+	const minChapters = [...new Set([...refs.chapters.map(c => c.n), ...tasks.map(chapterOf)])].filter(n => n >= 1).sort((a, b) => a - b);
+	const accIds = accounts.map(a => String(a.id));
+	const ideo = normIdeo(boss.ideo);
+	const thanksTask = tasks.find(g => g.id === ideo.thanks.task);
 
 	return (
 		<div aria-label={l('title')} aria-modal="true" className="signaly-appearance-window signaly-check-window signaly-app-window signaly-tasks-window" role="dialog">
@@ -291,13 +305,43 @@ export const SignalyTasksWindow: React.FC<SignalyTasksWindowProps> = ({onClose, 
 					)}
 					<button aria-expanded={!!open.ideo} className="signaly-button signaly-tasks-fold" onClick={() => setOpen({...open, ideo: !open.ideo})} type="button">
 						{`${open.ideo ? '▾' : '▸'} ${l('ideoLine', {
-							n: normIdeo(boss.ideo).first.length,
-							thanks: normIdeo(boss.ideo).thanks.on ? l('ideoThanksOn', {n: normIdeo(boss.ideo).thanks.chapter}) : l('ideoThanksOff')
+							n: tasks.filter(g => g.ideo).length,
+							thanks: !ideo.thanks.on
+								? l('ideoThanksOff')
+								: ideo.thanks.task
+								? l('ideoThanksTask', {name: thanksTask ? thanksTask.title : l('taskGone')})
+								: l('ideoThanksOn', {n: ideo.thanks.chapter})
+						})}${oldIdeoRewards(boss.ideo) ? ` · ${l('ideoOldShort')}` : ''}`}
+					</button>
+					{open.ideo && <IdeoForm ideo={ideo} onChange={next => setBossPart({ideo: next})} tasks={tasks} />}
+					<button aria-expanded={!!open.mins} className="signaly-button signaly-tasks-fold" onClick={() => setOpen({...open, mins: !open.mins})} type="button">
+						{`${open.mins ? '▾' : '▸'} ${l('minsLine', {
+							list: Object.keys(mins).length ? Object.keys(mins).map(n => l('minsShort', {n, min: mins[n]})).join(', ') : l('minsNone')
 						})}`}
 					</button>
-					{open.ideo && <IdeoForm ideo={normIdeo(boss.ideo)} onChange={ideo => setBossPart({ideo})} />}
+					{open.mins && (
+						<fieldset className="signaly-block-row signaly-tasks-mins">
+							<legend>{l('mins')}</legend>
+							<p className="signaly-field-hint">{l('minsHint')}</p>
+							{minChapters.map(n => (
+								<NumField
+									key={n}
+									label={l('minsChapter', {n})}
+									min={0}
+									onChange={v => setBossPart({taskMins: normTaskMins({...mins, [n]: v})})}
+									value={mins[String(n)] ?? 0}
+								/>
+							))}
+						</fieldset>
+					)}
 					<div className="signaly-phone-split">
 						<div className="signaly-phone-list">
+							<ChoiceField
+								label={l('whose')}
+								onChange={setPerson}
+								options={[{label: l('whoseAll'), value: ''}, ...accounts.map(a => ({label: String(a.name || '?'), value: String(a.id)}))]}
+								value={person}
+							/>
 							<TextField label={l('find')} onChange={setQuery} value={query} />
 							<div className="signaly-kinds-list signaly-tasks-list">
 								{shown.map((k, n, order) => {
@@ -331,6 +375,7 @@ export const SignalyTasksWindow: React.FC<SignalyTasksWindowProps> = ({onClose, 
 										// Новое — в главе выбранного (как ui.taskCh редактора приложения), в конец пакета.
 										put([...tasks, newTask(x ? chapterOf(x) : 1)]);
 										setQuery('');
+										setPerson('');
 										setSel(tasks.length);
 									}}
 									type="button"
@@ -344,6 +389,7 @@ export const SignalyTasksWindow: React.FC<SignalyTasksWindowProps> = ({onClose, 
 										// Т79-7 а: копия — следом за исходным.
 										put([...tasks.slice(0, i + 1), copyTask(x), ...tasks.slice(i + 1)]);
 										setQuery('');
+										setPerson('');
 										setSel(i + 1);
 									}}
 									type="button"
@@ -393,6 +439,7 @@ export const SignalyTasksWindow: React.FC<SignalyTasksWindowProps> = ({onClose, 
 							<div className="signaly-phone-form">
 								<TaskForm
 									key={String(x.id)}
+									chapterMin={taskNeedsMin(accIds, x) ? mins[String(chapterOf(x))] : 0}
 									problems={problems[x.id]}
 									set={patch => {
 										const next = tasks.map((g, k) => (k === i ? {...g, ...patch} : g));

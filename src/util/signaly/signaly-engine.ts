@@ -75,6 +75,9 @@
 // - Терминал-11 (движок 40; 06, 417, 748, 927, 931, 932; Т72-39 а, Т83-14 б): строка событий — сообщения с телефонов
 //   (<<sg-phones …>> пассажа sg-ticker): «кого ждём» номерами и «Благодарность» (висит, пока не откроют; окно со снимком,
 //   музыка и голос; закрыли — снимок стёрт); записи файлов, выданных до игры (глава 0), на шкалу радио не попадают.
+// - Терминал-12 (движок 41; Т85-18 б, 19 б, 21 в, 22 б): «Благодарность» — signal "…" signalvolume N (сигнал на любом экране, раз),
+//   phrase "…" (фраза под снимком); кнопка «закрыть» появляется, когда голос дочитал; никто не открыл — окно открывается само,
+//   когда день завершён (daydone:<глава>) или глава, в которой её получили (thanks.ch), прошла.
 //
 // Код написан без обратных кавычек и без «${», потому что хранится в шаблонной
 // строке.
@@ -90,7 +93,7 @@ import {tipBase} from './signaly-tip';
 const glitchBase = [...glitchRules(defaultGlitch, ':where(.glitchy)'), glitchKeyframes].join('\n');
 
 /** Версия движка. Увеличивать при каждом изменении кода ниже. */
-export const signalyEngineVersion = 40;
+export const signalyEngineVersion = 41;
 
 export const signalyEngineStart =
 	'/* ===== СИГНАЛЫ: движок терминала — не редактировать вручную ===== */';
@@ -8404,10 +8407,11 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 
 	// Терминал-11: сообщения с телефонов — <<sg-phones wait "ЖДЁМ:" thanks "…" title "…" music "…" musicvolume 100 voice "…"
 	// voicevolume 100 font "…" [nowait] [nothanks]>>; команды нет — оба сообщения с надписями по умолчанию.
+	// Терминал-12: signal "…" signalvolume 100 (сигнал при появлении «Благодарности») и phrase "…" (под снимком).
 	Macro.add('sg-phones', {
 		handler: function () {
 			if (tickerCollect) {
-				tickerCollect.phones = blockArgs(this, [], ['wait', 'thanks', 'title', 'music', 'musicvolume', 'voice', 'voicevolume', 'font', 'close'], ['nowait', 'nothanks']);
+				tickerCollect.phones = blockArgs(this, [], ['wait', 'thanks', 'title', 'music', 'musicvolume', 'voice', 'voicevolume', 'font', 'close', 'signal', 'signalvolume', 'phrase'], ['nowait', 'nothanks']);
 			}
 		}
 	});
@@ -8661,7 +8665,11 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			musicVolume: level(a.musicvolume),
 			voice: word(a.voice, ''),
 			voiceVolume: level(a.voicevolume),
-			font: word(a.font, '')
+			font: word(a.font, ''),
+			signal: word(a.signal, ''),
+			signalVolume: level(a.signalvolume),
+			phrase: word(a.phrase, ''),
+			on: !a.nothanks
 		};
 		// «Благодарность» висит, пока не откроют; «кого ждём» — по очереди с остальными сообщениями.
 		if (!a.nothanks) {
@@ -8743,6 +8751,8 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		'.sg-thanks-img { border: var(--sg-border-width, 2px) solid var(--sg-border-color, currentColor); box-shadow: 0 0 3vh var(--sg-glow-color, currentColor); max-height: 58vh; max-width: 80vw; object-fit: contain; animation: sg-thanks-in 5s ease-out; }\n' +
 		'.sg-thanks-img[hidden] { display: none; }\n' +
 		'.sg-thanks-name { font-family: "Times New Roman", "Georgia", serif; font-size: 5vh; }\n' +
+		'.sg-thanks-phrase { font-family: "Times New Roman", "Georgia", serif; font-size: 3.6vh; font-style: italic; max-width: 80vw; }\n' +
+		'button.sg-thanks-close[disabled] { visibility: hidden; }\n' +
 		'button.sg-thanks-close { background: none; border: var(--sg-border-width, 2px) solid var(--sg-border-color, currentColor); color: inherit; cursor: pointer; font: inherit; padding: 0.4em 1.2em; }\n' +
 		'button.sg-thanks-close:hover { box-shadow: 0 0 1em var(--sg-glow-color, currentColor); }\n' +
 		'@keyframes sg-thanks-in { from { opacity: 0; } to { opacity: 1; } }\n';
@@ -8771,6 +8781,66 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 				console.error('СИГНАЛЫ: звук «Благодарности»', e);
 			});
 		});
+	}
+
+	// Т85-18 б: появилась «Благодарность» — сигнал на любом экране, один раз (и после перезагрузки терминала не повторяется).
+	function thanksSignal(p) {
+		var audio = signalFor(p.signal);
+
+		audio.volume = p.signalVolume;
+		audio.currentTime = 0;
+		audio.play().then(function () {
+			duckStart(p.signal, ':playing', 0);
+		}).catch(function (e) {
+			console.error('СИГНАЛЫ: сигнал «Благодарности»', e);
+		});
+	}
+
+	// Т85-19 б: кнопка — когда голос дочитал; файл не читается или стоит на месте 8 с — тоже (окно не должно остаться навсегда).
+	function thanksHold(layer, button, src) {
+		var audio = signalFor(src);
+		var last = -1;
+		var moved = Date.now();
+		var timer = setInterval(function () {
+			var now = Date.now();
+
+			if (audio.currentTime !== last) {
+				last = audio.currentTime;
+				moved = now;
+			}
+			if (thanksLayer !== layer) {
+				clearInterval(timer);
+			} else if (audio.ended || audio.error || now - moved > 8000) {
+				clearInterval(timer);
+				button.disabled = false;
+			}
+		}, 250);
+
+		button.disabled = true;
+	}
+
+	// Проверка вместе со строкой событий (любой экран): сигнал; Т85-22 б — день завершён, а её никто не открыл: открывается сама.
+	function thanksWatch(t, store) {
+		if (preview || !t.phones.on || thanksLayer || !thanksWaits()) {
+			return;
+		}
+
+		var st = netState();
+		var ch = revealChapter();
+		var got = Number(st.thanks.ch) || 0;
+		var key = String(st.thanks.at || st.thanks.closed);
+
+		if (st['daydone:' + ch] || (got && got < ch)) {
+			thanksOpen(false);
+			return;
+		}
+		if (store.thanksRang !== key) {
+			store.thanksRang = key;
+			saveVars();
+			if (t.phones.signal) {
+				thanksSignal(t.phones);
+			}
+		}
 	}
 
 	function thanksImage() {
@@ -8830,6 +8900,10 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		}
 		part('div', 'sg-thanks-name', demo ? '…' : String(v.name || '')).style.fontFamily = font;
 
+		if (p.phrase) {
+			part('div', 'sg-thanks-phrase', p.phrase).style.fontFamily = font;
+		}
+
 		var button = part('button', 'sg-thanks-close', p.close);
 
 		button.type = 'button';
@@ -8837,7 +8911,13 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		thanksLayer = layer;
 		document.body.appendChild(layer);
 		if (!preview) {
+			if (p.signal) {
+				signalFor(p.signal).pause();
+			}
 			thanksSounds(p, false);
+			if (p.voice) {
+				thanksHold(layer, button, p.voice);
+			}
 		}
 		if (!demo && N) {
 			var sent = {};
@@ -8972,6 +9052,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			}
 		});
 		tickerRefresh(t, marks, now);
+		thanksWatch(t, store);
 
 		var target = cycleTarget(t);
 

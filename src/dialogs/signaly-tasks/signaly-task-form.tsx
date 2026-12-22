@@ -3,6 +3,7 @@
 // Терминал-10 (К6-б, П-140): у задания «одному» — «Назначает», «Сколько назначить», «Влияние за назначение»;
 // Терминал-11 (П-142…П-144): «только нижним», «В конце главы», «необязательно», «особое», «При получении — действия»;
 // ошибки задания — над формой (Т81-5 а).
+// Терминал-12 (П-146; Т85-24 в): «Действует до главы», «Случайное» у действий награды, срок главы у «Не позже»;
 // у награды задания «вместе» и «одному» нескольким — галочка «Всем участникам задания» (Т78-4 в, поле co).
 
 import * as React from 'react';
@@ -14,13 +15,15 @@ import {AccountsField, AppActions, AreaInput, ChapterField, Checks, NumField, us
 export interface TaskFormProps {
 	/** Ошибки и предупреждения этого задания (как в «Проверке истории»). */
 	problems?: Array<{level: 'error' | 'warn'; text: string}>;
+	/** Срок «не позже» по умолчанию, который возьмёт это задание (0 — свой есть, не нужен или у главы не задан). */
+	chapterMin?: number;
 	/** Все задания (для «после заданий»). */
 	tasks: AppGame[];
 	x: AppGame;
 	set: (patch: AppGame) => void;
 }
 
-export const TaskForm: React.FC<TaskFormProps> = ({problems, set, tasks, x}) => {
+export const TaskForm: React.FC<TaskFormProps> = ({chapterMin, problems, set, tasks, x}) => {
 	const l = usePhoneL();
 	const after: string[] = Array.isArray(x.after) ? x.after.map(String) : [];
 
@@ -106,7 +109,7 @@ export const TaskForm: React.FC<TaskFormProps> = ({problems, set, tasks, x}) => 
 				{x.open === 'event' && (
 					<TextField hint={l('tasks.openEventHint')} label={l('tasks.openEvent')} onChange={openEvent => set({openEvent})} value={String(x.openEvent ?? '')} />
 				)}
-				<NumField hint={l('tasks.openMinHint')} label={l('tasks.openMin')} min={0} onChange={openMin => set({openMin: Math.max(0, openMin || 0)})} value={Number(x.openMin) || 0} />
+				<NumField hint={chapterMin ? `${l('tasks.openMinChapter', {n: chapterMin})} ${l('tasks.openMinHint')}` : l('tasks.openMinHint')} label={l('tasks.openMin')} min={0} onChange={openMin => set({openMin: Math.max(0, openMin || 0)})} value={Number(x.openMin) || 0} />
 				<CheckField hint={l('tasks.optHint')} label={l('tasks.opt')} onChange={opt => set({opt})} value={!!x.opt} />
 				<Checks
 					empty={l('tasks.afterNone')}
@@ -122,6 +125,7 @@ export const TaskForm: React.FC<TaskFormProps> = ({problems, set, tasks, x}) => 
 					options={taskEnds.map(v => ({label: l(`tasks.endModes.${v}`), value: v}))}
 					value={x.endMode === 'drop' ? 'drop' : 'self'}
 				/>
+				<NumField hint={l('tasks.tillHint')} label={l('tasks.till')} min={0} onChange={till => set({till: Math.max(0, Math.round(till) || 0)})} value={Number(x.till) || 0} />
 				<TextField hint={l('tasks.doneEventHint')} label={l('tasks.doneEvent')} onChange={doneEvent => set({doneEvent})} value={String(x.doneEvent ?? '')} />
 			</fieldset>
 			<fieldset className="signaly-block-row signaly-tasks-get">
@@ -131,7 +135,7 @@ export const TaskForm: React.FC<TaskFormProps> = ({problems, set, tasks, x}) => 
 			</fieldset>
 			<fieldset className="signaly-block-row">
 				<legend>{l('tasks.actions')}</legend>
-				<AppActions actions={x.actions} co={taskHasCo(x)} coLabel={l('tasks.co')} onChange={actions => set({actions})} self />
+				<AppActions actions={x.actions} co={taskHasCo(x)} coLabel={l('tasks.co')} onChange={actions => set({actions})} rnd self />
 			</fieldset>
 		</>
 	);

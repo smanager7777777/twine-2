@@ -67,6 +67,10 @@ export const defaultTexts: Record<string, string> = {
 	dayHold: 'УДЕРЖИВАЙТЕ КНОПКУ',
 	dayWait: 'НЕ ЗАВЕРШИЛИ:',
 	dayDone: 'ДЕНЬ ЗАВЕРШЁН',
+	// Терминал-12 (П52; app/05, П-146): свободен, но на главу ещё что-то придёт; повторное назначение; отказались все.
+	dayRest: 'ОЖИДАЙТЕ',
+	taskOrder: 'НАЗНАЧЕНО ПРИКАЗОМ',
+	taskAgain: 'ОТКАЗАЛИСЬ ВСЕ',
 	ideoReward: 'ОСОБАЯ НАГРАДА',
 	thanksTitle: 'БЛАГОДАРНОСТЬ',
 	thanksBtn: 'ЗАКРЫТЬ'

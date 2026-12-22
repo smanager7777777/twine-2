@@ -17,7 +17,7 @@ const {readSgpack, gameToStory} = require(path.join(tools, 'signaly-app.js'));
 const {readCodes, writeCodes} = require(path.join(tools, 'signaly-codes.js'));
 const {signalyEngineVersion} = require(path.join(tools, 'signaly-engine.js'));
 
-const BUILD = 'Терминал-11 (движок ' + signalyEngineVersion + ')';
+const BUILD = 'Терминал-12 (движок ' + signalyEngineVersion + ')';
 const packPath = process.argv[2] || path.join(root, 'src/util/signaly/__tests__/fixtures/app-test-net-pack-p20.sgpack');
 const out = path.join(here, 'test-terminal.twee');
 const pack = readSgpack(new Uint8Array(fs.readFileSync(packPath)));
@@ -53,16 +53,34 @@ const personalRows = people
 
 /* Проверки: [пассаж, заголовок в списке, текст экрана]. Сначала — новое в сборке. */
 const demoPic = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240"><rect width="320" height="240" fill="#234"/><circle cx="160" cy="100" r="50" fill="#9ab"/><rect x="80" y="165" width="160" height="75" rx="30" fill="#9ab"/></svg>').replace(/'/g, '%27');
+// Терминал-12: сигнал и «голос» — короткие тоны внутри истории (папки медиа у «Теста терминала» нет): [Гц, секунд]…, 8 кГц, 8 бит.
+function tones(...list) {
+	const rate = 8000;
+	const data = Buffer.concat(list.map(([hz, sec]) => Buffer.from(Array.from({length: Math.round(rate * sec)}, (_, i) =>
+		Math.round(128 + 60 * Math.sin((2 * Math.PI * hz * i) / rate) * Math.min(1, i / 200, (rate * sec - i) / 200))))));
+	const head = Buffer.alloc(44);
+
+	head.write('RIFF', 0);
+	head.writeUInt32LE(36 + data.length, 4);
+	head.write('WAVEfmt ', 8);
+	[[16, 16, 4], [20, 1, 2], [22, 1, 2], [24, rate, 4], [28, rate, 4], [32, 1, 2], [34, 8, 2]].forEach(([at, v, n]) => head.writeUIntLE(v, at, n));
+	head.write('data', 36);
+	head.writeUInt32LE(data.length, 40);
+	return 'data:audio/wav;base64,' + Buffer.concat([head, data]).toString('base64');
+}
+const signalSound = tones([392, 0.2], [523, 0.2], [659, 0.5]);
+const voiceSound = tones([196, 1.2], [165, 1.3]);
 const netSet = (key, value) => `<<run SgTermNet.set('${key}', ${value})>>`;
 const CHECKS = [
 	['new'],
-	['Т14 С телефонов', 'Строка событий: кого ждём и «Благодарность» (движок 40)',
-		'Терминал-11 (06, 748, 927; Т83-14 б): строка вверху — только на этом экране. Кнопки ниже ставят то же, что телефоны, — можно проверить и без них.\n\n' +
+	['Т14 С телефонов', 'Строка событий: кого ждём и «Благодарность» (движок 41)',
+		'Терминал-11, 12 (06, 748, 927; Т83-14 б, Т85-18…22): строка вверху — только на этом экране. Кнопки ниже ставят то же, что телефоны, — можно проверить и без них.\n\n' +
 		`<<link "№7 завершил день">>${netSet('dayend:aT', '{ch: 1, at: SgTermNet.now()}')}<</link>> · <<link "№1 завершил день">>${netSet('dayend:aA', '{ch: 1, at: SgTermNet.now()}')}<</link>> · ` +
 		`<<link "Завершили все">>${netSet('daydone:1', 'true')}<</link>> · <<link "Сначала">>${netSet('daydone:1', 'null')}${netSet('dayend:aT', 'null')}${netSet('dayend:aA', 'null')}<</link>>\n` +
-		`<<link "Благодарность №7">><<run SgTermNet.set('thanksimg', "${demoPic}")>>${netSet('thanks', "{acc: 'aT', name: 'Психолог', num: '7', at: SgTermNet.now(), closed: SgTermNet.now(), shot: true}")}<</link>>\n\n` +
+		`<<link "Благодарность №7">><<run SgTermNet.set('thanksimg', "${demoPic}")>>${netSet('thanks', "{acc: 'aT', name: 'Психолог', num: '7', at: SgTermNet.now(), closed: SgTermNet.now(), shot: true}")}<</link>> · <<link "Благодарность через 5 с (уйти на другой экран)">><<run setTimeout(function () { SgTermNet.set('thanks', {acc: 'aT', name: 'Психолог', num: '7', at: SgTermNet.now(), closed: SgTermNet.now(), shot: false}); }, 5000)>><</link>>\n\n` +
 		'Должно быть: после «№7 завершил день» на строке — «ЖДЁМ:» и номера остальных, без имён; «Завершили все» — пропало. ' +
-		'«Благодарность» — надпись висит одна, пока не нажмут; нажали — окно на весь экран: заголовок, снимок, имя; закрыли — строка пуста, второй раз не открыть.'],
+		'«Благодарность» — надпись висит одна, пока не нажмут; нажали — окно на весь экран: заголовок, снимок, имя, фраза; кнопка «ЗАКРЫТЬ» появляется, когда «голос» (низкий тон, 2,5 с) дочитал; закрыли — строка пуста, второй раз не открыть. ' +
+		'Появление — сигнал из трёх нот на любом экране (кнопка «через 5 с»), один раз. Не открыли, а «Завершили все» — окно открывается само.'],
 	['Т13 Разделы', 'Раскрытие по разделам файлов, имя на экранах, плеер записи (движок 39)',
 		'Терминал-08 (06, 860 — меняет 838; 836; Т70-6): опубликованные файлы — по разделам файлов (как в телефоне), без имён и номеров персонажей; ' +
 		'имя — «Имя на экранах» сюжетного файла (пусто — название блока), в разделе — по дате в мире игры. Ниже — все разделы, потом только «Записи экипажа».\n\n' +
@@ -165,7 +183,8 @@ const twee = [
 	passage('Начало', [], list, '0,200'),
 	passage('Приложение', ['app-settings'], r.settingsText, '0,400'),
 	passage('Коды', ['sg-codes'], codesText, '0,550'),
-	passage('Строка событий', ['sg-ticker'], '<<sg-ticker screen "Т14 С телефонов" height 48 size 22 speed 60 pause 2 hold 2 change 0.5 mode fade order "new,general,seen">>\n<<sg-news "Обычное">><<sg-text>>Обычное сообщение строки<</sg-news>>', '0,700'),
+	passage('Строка событий', ['sg-ticker'], '<<sg-ticker screen "Т14 С телефонов" height 48 size 22 speed 60 pause 2 hold 2 change 0.5 mode fade order "new,general,seen">>\n<<sg-news "Обычное">><<sg-text>>Обычное сообщение строки<</sg-news>>\n' +
+		`<<sg-phones voice "${voiceSound}" voicevolume 100 signal "${signalSound}" signalvolume 100 phrase "Проверка фразы под снимком">>`, '0,700'),
 	...r.blocks.map((b, i) => passage(b.name, ['app-block'], b.text, `${700 + (i % 6) * 125},550`)),
 	...storyBlocks.map((b, i) => passage(b.name, ['app-block'], b.text, `${700 + (i % 6) * 125},700`)),
 	...screens,

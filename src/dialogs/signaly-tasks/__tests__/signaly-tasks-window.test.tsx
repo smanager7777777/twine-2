@@ -216,11 +216,64 @@ describe('<SignalyTasksWindow>', () => {
 		expect(saved()[0]).toMatchObject({low: true, ideo: true, endMode: 'drop', opt: false, getActions: []});
 		expect(saved.game()).not.toHaveProperty('ideo');
 		fireEvent.click(screen.getByText(/ideoLine/));
-		fireEvent.click(screen.getByText(W('ideo.add')));
-		fireEvent.change(screen.getByLabelText(W('ideo.text')), {target: {value: 'Паёк'}});
+		// П-146: прежних наград в пакете нет — и в карточке нет
+		expect(screen.queryByText(W('ideo.old'))).toBeNull();
 		fireEvent.click(screen.getByLabelText(W('ideo.thanksOn')));
 		fireEvent.change(screen.getByLabelText(W('ideo.thanksText')), {target: {value: 'Спасибо'}});
+		// задание не выбрано — есть глава; выбрано — главы нет
+		expect(screen.getByLabelText(W('ideo.thanksChapter'))).toBeTruthy();
+		fireEvent.change(screen.getByLabelText(W('ideo.thanksTask')), {target: {value: 't1'}});
+		expect(screen.queryByLabelText(W('ideo.thanksChapter'))).toBeNull();
 		save();
-		expect(saved.game().ideo).toMatchObject({first: [{who: [], text: 'Паёк', actions: []}], restText: '', rest: [], thanks: {on: true, chapter: 1, title: '', text: 'Спасибо'}});
+		expect(saved.game().ideo).toEqual({first: [], restText: '', rest: [], thanks: {on: true, task: 't1', chapter: 1, title: '', text: 'Спасибо'}});
+	});
+
+	// Терминал-12 (app/05, П-146; Т85-24 в, 25 б)
+	it('прежние награды по счёту — видны, только если есть; «Удалить прежние награды»', () => {
+		const saved = setup([normTask({id: 't1', title: 'А'})], {ideo: {first: [{id: 'x', text: 'Паёк'}], restText: 'ещё', thanks: {on: false}}});
+
+		fireEvent.click(screen.getByText(/ideoLine.*ideoOldShort/));
+		expect((screen.getByLabelText(W('ideo.text')) as HTMLTextAreaElement).value).toBe('Паёк');
+		fireEvent.click(screen.getByText(W('ideo.oldRemove')));
+		expect(screen.queryByText(W('ideo.old'))).toBeNull();
+		save();
+		expect(saved.game().ideo).toMatchObject({first: [], rest: [], restText: ''});
+	});
+
+	it('«Действует до главы» и «Случайное» у награды', () => {
+		const saved = setup([normTask({id: 't1', title: 'А', actions: [{type: 'task', task: 't1', op: 'open'}]})]);
+
+		fireEvent.change(screen.getByLabelText(L('till')), {target: {value: '2'}});
+		fireEvent.click(screen.getByLabelText('signaly.phone.act.rnd'));
+		save();
+		expect(saved()[0]).toMatchObject({till: 2, actions: [{type: 'task', rnd: true}]});
+		fireEvent.click(screen.getByLabelText('signaly.phone.act.rnd'));
+		save();
+		expect(saved()[0].actions[0]).not.toHaveProperty('rnd');
+	});
+
+	it('Т85-24 в: срок главы — у кого своего нет; ошибка пропадает, в задание не пишется', () => {
+		const saved = setup([normTask({id: 't1', title: 'А', who: ['a1'], open: 'event', openEvent: 'e'})], {accounts: [{id: 'a1', name: 'Первый', code: '111', num: '1'}]});
+
+		expect(screen.getByText(/может не открыться/)).toBeTruthy();
+		fireEvent.click(screen.getByText(/minsLine/));
+		fireEvent.change(screen.getAllByLabelText(W('minsChapter'))[0], {target: {value: '45'}});
+		expect(screen.queryByText(/может не открыться/)).toBeNull();
+		expect(screen.getByText(/openMinChapter/)).toBeTruthy();
+		save();
+		expect(saved.game().taskMins).toEqual({1: 45});
+		expect(saved()[0].openMin).toBe(0);
+	});
+
+	it('Т85-25 б: «Чьё» — задания персонажа и общие; добавили — снова все', () => {
+		setup([normTask({id: 't1', title: 'А', who: ['a1']}), normTask({id: 't2', title: 'Б', who: ['a2']}), normTask({id: 't3', title: 'В'})], {
+			accounts: [{id: 'a1', name: 'Первый', code: '111'}, {id: 'a2', name: 'Второй', code: '222'}]
+		});
+		const items = () => [...document.querySelectorAll('.signaly-tasks-list button')].map(e => /· (.) ·/.exec(e.textContent ?? '')?.[1]);
+
+		fireEvent.change(screen.getByLabelText(W('whose')), {target: {value: 'a2'}});
+		expect(items()).toEqual(['Б', 'В']);
+		fireEvent.click(screen.getByText(W('add')));
+		expect(items()).toHaveLength(4);
 	});
 });

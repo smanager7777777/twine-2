@@ -8,6 +8,7 @@ import {gameQr, normBtn, normGame, spyKindKeys, spyKindsOf} from './signaly-app-
 import {badgeCode, blockEntries, voiceNorm} from './signaly-app-model';
 import {hasModule, normHack, normSpy, normWave} from './signaly-app-spyhack';
 import {dayProblems, normIdeo, taskProblems} from './signaly-app-tasks';
+import {readTicker} from './signaly-ticker';
 import {chapterVoices, docSecDefaults, docSecOf, looksLikeM, mPairOf, mTwin, remindVoices, storyDocSec} from './signaly-app-story';
 
 export interface AppProblem {
@@ -515,6 +516,15 @@ export function storyAppProblems(passages: StoryPassage[], appFiles?: string[], 
 				? '«Благодарность» включена, а на терминале её показ снят (окно «Строка событий» → «С телефонов»).'
 				: '«Благодарность» включена, а строки событий на терминале нет (окно «Строка событий») — показать её негде.',
 			passage: strip?.name ?? settings
+		});
+	}
+
+	// Терминал-12 (Т85-18 б): строка событий видна только на главном экране — без сигнала появления не заметят.
+	if (normIdeo(built.game.ideo).thanks.on && strip && !/<<sg-phones [^>]*\bnothanks\b/.test(strip.text) && !readTicker(strip.text, '').phones.signal) {
+		list.push({
+			level: 'warn' as const,
+			text: '«Благодарность»: не выбран звук-сигнал появления (окно «Строка событий» → «С телефонов») — на других экранах её не заметят.',
+			passage: strip.name
 		});
 	}
 

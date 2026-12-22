@@ -2133,7 +2133,7 @@
 				"wait": "Слово перед номерами",
 				"thanksHead": "«Благодарность»",
 				"thanksOn": "Показывать «Благодарность»",
-				"thanksHint": "Игрок дочитал и закрыл её на телефоне: надпись висит на строке, пока не нажмут; нажали — окно на весь экран: заголовок, снимок, имя, музыка и голос. Закрыли — снимок стирается, снова не открыть. Кому и за что — окно «Задания» → «Особые задания».",
+				"thanksHint": "The player finished reading and closed it on the phone: the signal sounds, the line stays on the main screen strip until it is pressed; pressed — a full-screen window: title, photo, name, phrase, music and voice. The window button appears when the voice has finished. Nobody pressed before the end of the day — the window opens by itself. Closed — the photo is erased and cannot be opened again. Who gets it and for what — the “Tasks” window → “Special tasks”.",
 				"thanks": "Надпись на строке",
 				"title": "Заголовок окна",
 				"close": "Кнопка окна",
@@ -2142,7 +2142,10 @@
 				"music": "Музыка окна",
 				"voice": "Голос окна",
 				"volume": "{{name}}: громкость",
-				"demo": "Показать окно в предпросмотре"
+				"demo": "Показать окно в предпросмотре",
+				"signal": "Signal when it appears (on any screen)",
+				"phrase": "Phrase under the photo",
+				"phraseHint": "Empty — no phrase."
 			}
 		},
 		"screens": {
@@ -2922,7 +2925,8 @@
 				"taskDone": "completed",
 				"taskOpen": "open (if it opens by an action)",
 				"taskHintSelf": "“Completed” from a phone counts only if the task is now in this character's “Current”; their phone hands out the reward.",
-				"taskHintRule": "From a rule: for an “each has their own” task — for all candidates; the performer's phone hands out the reward."
+				"taskHintRule": "From a rule: for an “each has their own” task — for all candidates; the performer's phone hands out the reward.",
+				"rnd": "Random: one of the reward actions marked so is performed"
 			},
 			"block": {
 				"button": "App block",
@@ -3259,7 +3263,10 @@
 					"dayDone": "Конец дня: все завершили",
 					"ideoReward": "Окно «выполнено»: подпись награды особого задания",
 					"thanksTitle": "«Благодарность»: заголовок (если не задан в «Заданиях»)",
-					"thanksBtn": "«Благодарность»: кнопка"
+					"thanksBtn": "«Благодарность»: кнопка",
+					"dayRest": "Tasks: free now, something is still to come in this chapter",
+					"taskOrder": "Task window after everyone refused (no choice)",
+					"taskAgain": "Assigner’s window: everyone refused"
 				},
 				"autoNet": "The phone finds the center itself after login (no NETWORK QR)",
 				"autoNetHint": "First the Wi-Fi gateway (the hotspot on the game master's phone), then the whole Wi-Fi network. The phone remembers the address it found. The NETWORK QR stays as a fallback."
@@ -4095,7 +4102,7 @@
 				"garbleHint": "The file is garbled (until chapter {{n}}): it gets into \"Reveal\" and onto the terminal only after the tablet is fully decoded (836).",
 				"openMin": "Не позже, минут от начала главы (0 — нет)",
 				"openMinHint": "Сюжетный файл откроется сам в это время, если его ещё не открыли кодом или событием.",
-				"opt": "Необязательный: не держит «конец дня»",
+				"opt": "Optional: does not hold the end of the day until it arrives (once arrived — it does)",
 				"preHint": "Выдан до игры: «конец дня» не держит, напоминаний нет, раскрыть можно сразу; его запись в эфир радио (терминала и телефонов) не попадает."
 			},
 			"storySet": {
@@ -4424,10 +4431,10 @@
 				"low": "При перекосе влияния — только «нижним» (видят только «нижние» из «Кто»)",
 				"lowOne": "При перекосе влияния — только «нижним» (кандидаты — только они)",
 				"lowHint": "Перекос — доля «верхних» выше порога карточки «Назначение и влияние». Кто «нижний», запоминается, когда задание открылось.",
-				"ideo": "Особое: награды — в карточке «Особые задания» вверху окна",
-				"ideoHint": "За первое выполненное персонажем — своя награда, за следующие — общая; из них же — «Благодарность».",
-				"opt": "Необязательное: не держит «конец дня»",
-				"optHint": "Личному заданию, которое открывается не сразу, нужно «не позже» или эта галочка — иначе «Проверка» покажет ошибку.",
+				"ideo": "Special (ideological): the reward is below, in the task itself",
+				"ideoHint": "“Gratitude” — in the “Special tasks” card at the top of the window.",
+				"opt": "Optional: does not hold the end of the day until it opens (once open — it does)",
+				"optHint": "A personal task that does not open at once needs “not later than” (its own or the chapter’s) or this checkbox — otherwise the check shows an error.",
 				"endMode": "В конце главы (не выполнено)",
 				"endModeHint": "Когда мастер переходит к следующей главе, невыполненные задания закрываются: «само» — как выполненное, с наградой; «снимается» — пропадает без награды.",
 				"endModes": {
@@ -4435,7 +4442,10 @@
 					"drop": "снимается — без награды (нет сюжетного итога)"
 				},
 				"getActions": "При получении — действия (телефон исполнителя, один раз)",
-				"getActionsHint": "Когда задание пришло в «Текущие»: например, «Открыть прибор» — скрытый прибор-сканер, которым начинают задание сканом бейджа напарника (ответ прибора на код бейджа — в «Кодах»)."
+				"getActionsHint": "Когда задание пришло в «Текущие»: например, «Открыть прибор» — скрытый прибор-сканер, которым начинают задание сканом бейджа напарника (ответ прибора на код бейджа — в «Кодах»).",
+				"openMinChapter": "No value of its own — the chapter’s is used: {{n}} min.",
+				"till": "Active until chapter (0 — only in its own)",
+				"tillHint": "Not completed by the end of its chapter — continues from the same place until the end of the given one; “at the end of the chapter” works after it."
 			}
 		},
 		"eventsWindow": {
@@ -4520,27 +4530,43 @@
 			"bossNobody": "только мастер",
 			"find": "Найти (название, текст)",
 			"notFound": "Ничего не найдено.",
-			"ideoLine": "Особые задания: наград за первое — {{n}}, {{thanks}}",
+			"ideoLine": "Special tasks: {{n}}, {{thanks}}",
 			"ideoThanksOn": "«Благодарность» — глава {{n}}",
 			"ideoThanksOff": "«Благодарности» нет",
 			"ideo": {
-				"title": "Особые задания (идеологические): награды",
-				"hint": "Задание отмечают галочкой «Особое». За первое выполненное персонажем — своя награда, за каждое следующее — общая ниже (можно не задавать). Это сверх награды самого задания.",
+				"title": "Special tasks (ideological)",
+				"hint": "A task is marked with the “Special” checkbox. The reward belongs to the task itself, in its form: each has its own, given to the performer (with “To all participants” — to everyone). To hide it beforehand — “What is visible”: reward closed.",
 				"first": "За первое, {{n}}",
 				"who": "Кому (ничего не отмечено — всем, у кого нет своей строки)",
 				"text": "Что получит (текст)",
 				"remove": "Удалить награду",
-				"add": "+ Награда за первое",
 				"rest": "За каждое следующее",
 				"restText": "Текст за следующее (пусто — ничего)",
 				"thanks": "«Благодарность» (одна на игру)",
-				"thanksOn": "Включить: первому, кто выполнит особое задание главы",
-				"thanksHint": "Пролистал текст до 3/4 — снимок фронтальной камерой; закрыл — терминал получает событие и снимок. Предупредите игроков в правилах, что приложение снимает камерой.",
-				"thanksChapter": "Глава «Благодарности»",
+				"thanksOn": "Enable",
+				"thanksHint": "Scrolled the text to 3/4 — a front camera photo; closed — the terminal gets the event and the photo.",
+				"thanksChapter": "From which chapter (nobody completed — the next one)",
 				"thanksTitle": "Заголовок «Благодарности»",
 				"thanksTitleHint": "Пусто — служебная надпись.",
-				"thanksText": "Текст «Благодарности»"
-			}
+				"thanksText": "Текст «Благодарности»",
+				"old": "Old rewards by count (on top of task rewards)",
+				"oldHint": "Left from an old package. Move them to the task rewards and delete.",
+				"oldRemove": "Delete the old rewards",
+				"thanksTask": "For which task",
+				"thanksTaskHint": "Counts only if the character completed it personally: not by a stub, not at the end of the chapter, not in auto mode. To keep the task after the end of the chapter — “Active until chapter” in the task.",
+				"thanksTaskNone": "— not chosen: the first who completes any special task"
+			},
+			"ideoThanksTask": "“Gratitude” — “{{name}}”",
+			"ideoOldShort": "has old rewards",
+			"taskGone": "— deleted task —",
+			"whose": "Whose",
+			"whoseAll": "all tasks",
+			"minsLine": "“Not later than” by chapter: {{list}}",
+			"minsShort": "ch.{{n}} — {{min}} min",
+			"minsNone": "none",
+			"mins": "Default “not later than”",
+			"minsHint": "Used for personal tasks of the chapter that do not open at once and have no “not later than” of their own (goes to the package as the task’s own value). Not used for optional and shared tasks: they do not hold the end of the day. 0 — the chapter has none.",
+			"minsChapter": "Chapter {{n}}, minutes from the start (0 — no)"
 		}
 	}
 }

@@ -9,6 +9,9 @@
 // Терминал-11 («Поля для Twine» — app/05, П-142…П-144): у задания low, getActions, endMode, opt, ideo; у пакета
 // influence.read / idle / hold и ideo (normIdeo = SG.normIdeo); dayProblems — как dayProblems приложения П51:
 // что может держать «конец дня» вечно, номера, особые задания (эфир — signaly-app-radio.ts, preAir).
+// Терминал-12 («Поля для Twine» — app/05, П-146; Т85-24 в, 25 б): у задания till («действует до главы»), у действия награды
+// rnd («случайное из отмеченных»), у «Благодарности» task; прежние награды по счёту — только если есть; taskMins — срок
+// «не позже» по умолчанию для главы: подставляется в openMin при сборке пакета (withTaskMins), приложению менять нечего.
 
 import type {AppGame} from './signaly-app';
 import {mPairOf} from './signaly-app-story';
@@ -83,11 +86,15 @@ export function normTask(raw: unknown): AppGame {
 		getActions: Array.isArray(t.getActions) ? t.getActions : [],
 		endMode: t.endMode === 'drop' ? 'drop' : 'self',
 		opt: !!t.opt,
+		till: Math.max(0, parseInt(t.till, 10) || 0),
 		ideo: !!t.ideo
 	};
 }
 
-/** Награды особых заданий и «Благодарность» (game.ideo) — как SG.normIdeo приложения (П-144). */
+/** Последняя глава задания с учётом «действует до главы» (SG.taskLast). */
+export const taskLast = (t: AppGame) => Math.max(Math.max(1, parseInt(t.chapter, 10) || 1), Number(t.till) || 0);
+
+/** «Благодарность» и прежние награды особых заданий по счёту (game.ideo) — как SG.normIdeo приложения (П-144, П-146). */
 export function normIdeo(raw: unknown): AppGame {
 	const x: AppGame = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as AppGame) : {};
 	const th: AppGame = x.thanks && typeof x.thanks === 'object' ? x.thanks : {};
@@ -105,6 +112,7 @@ export function normIdeo(raw: unknown): AppGame {
 		rest: Array.isArray(x.rest) ? x.rest : [],
 		thanks: {
 			on: !!th.on,
+			task: String(th.task || ''),
 			chapter: Math.max(1, parseInt(th.chapter, 10) || 1),
 			title: String(th.title || ''),
 			text: String(th.text || '')
@@ -112,14 +120,11 @@ export function normIdeo(raw: unknown): AppGame {
 	};
 }
 
-/** Новая строка «За первое» (как «+ Награда за первое» редактора приложения). */
-export const newIdeoFirst = (): AppGame => ({id: uid('if'), who: [], text: '', actions: []});
+/** Есть ли прежние награды «за первое / за следующее» (П51): в новом пакете их нет, показываются только из старого. */
+export function oldIdeoRewards(raw: unknown): boolean {
+	const x = normIdeo(raw);
 
-/** Награда за первое особое задание персонажа: своя строка, иначе общая (пустое «Кто») — SG.ideoFirst. */
-export function ideoFirst(ideo: AppGame, acc: string): AppGame | undefined {
-	const list: AppGame[] = normIdeo(ideo).first;
-
-	return list.find(r => r.who.map(String).includes(acc)) ?? list.find(r => !r.who.length);
+	return x.first.length > 0 || x.rest.length > 0 || x.restText !== '';
 }
 
 /**
@@ -170,6 +175,75 @@ export function taskFound(t: AppGame, query: string): boolean {
 	const q = plain(query).trim();
 
 	return !q || plain(t.title).includes(q) || plain(t.text).includes(q);
+}
+
+/** Т85-25 б: «Чьё» — задания персонажа и общие (в «Кто» никого не отмечено); '' — все. */
+export const taskOfPerson = (t: AppGame, acc: string) => !acc || !Array.isArray(t.who) || !t.who.length || t.who.map(String).includes(acc);
+
+/* ----- срок «не позже» по умолчанию для главы (Т85-24 в) ----- */
+
+/** Сроки по главам: {'1': минут}; пустые и нулевые — нет. */
+export function normTaskMins(raw: unknown): Record<string, number> {
+	const out: Record<string, number> = {};
+
+	if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+		Object.keys(raw).forEach(k => {
+			const n = parseInt(k, 10);
+			const v = Number((raw as AppGame)[k]);
+
+			if (n >= 1 && isFinite(v) && v > 0) {
+				out[String(n)] = v;
+			}
+		});
+	}
+	return out;
+}
+
+/**
+ * Может ли задание не открыться и держать «конец дня» (условие ошибки dayProblems приложения): личное, не «необязательное»,
+ * открывается не с начала главы, своего «не позже» нет. Общее (кандидатов больше, чем назначить) никого не держит.
+ */
+export function taskNeedsMin(accountIds: string[], raw: AppGame): boolean {
+	const t = normTask(raw);
+
+	return !t.opt && !(t.openMin > 0) && !(t.mode === 'one' && taskCandidates(accountIds, t).length > t.picks) && !!(t.open || t.after.length);
+}
+
+/** Пакет для телефонов: заданиям без своего срока — срок главы; пометка openDef — чтобы обратная загрузка его сняла. */
+export function withTaskMins(game: AppGame): AppGame {
+	const mins = normTaskMins(game.taskMins);
+	const ids = (Array.isArray(game.accounts) ? game.accounts : []).map((a: AppGame) => String(a.id));
+
+	if (!Object.keys(mins).length || !Array.isArray(game.tasks)) {
+		return game;
+	}
+	return {
+		...game,
+		tasks: game.tasks.map((t: AppGame) => {
+			const min = t && typeof t === 'object' ? mins[String(Math.max(1, parseInt(t.chapter, 10) || 1))] : 0;
+
+			return min && taskNeedsMin(ids, t) ? {...t, openMin: min, openDef: min} : t;
+		})
+	};
+}
+
+/** Пакет → история: подставленный срок снять (поменяли его в редакторе приложения — остаётся как свой). */
+export function withoutTaskMins(game: AppGame): AppGame {
+	if (!Array.isArray(game.tasks)) {
+		return game;
+	}
+	return {
+		...game,
+		tasks: game.tasks.map((t: AppGame) => {
+			if (!t || typeof t !== 'object' || t.openDef === undefined) {
+				return t;
+			}
+
+			const {openDef, ...x} = t;
+
+			return Number(x.openMin) === Number(openDef) ? {...x, openMin: 0} : x;
+		})
+	};
 }
 
 /** Подпись задания в списках: «гл.N · Название». */
@@ -331,7 +405,8 @@ export function taskShared(accountIds: string[], t: AppGame): boolean {
 /**
  * Терминал-11: как dayProblems приложения (П51; Т83-14 б, Т83-16 а; П-144) — личное задание и сюжетный файл, которые могут
  * не открыться и держать «конец дня»; персонаж без номера;
- * особые задания без награды за первое; «Благодарность» без особых заданий главы. Записи файлов, выданных до игры, в эфире (931) — signaly-app-radio.ts (preAir).
+ * П52: особое задание без награды, прежние награды по счёту, «действует до» главы, которой нет, «Благодарность» за
+ * удалённое или не выбранное задание. Записи файлов, выданных до игры, в эфире (931) — signaly-app-radio.ts (preAir).
  */
 export function dayProblems(
 	game: AppGame,
@@ -343,15 +418,10 @@ export function dayProblems(
 	const accounts = list(game.accounts);
 	const accIds = accounts.map(a => String(a.id));
 	const ideo = normIdeo(game.ideo);
-	const nameOf = (id: string) => String(accounts.find(a => String(a.id) === id)?.name || '?');
 
 	if (T.length) {
 		T.forEach(t => {
-			// общее (или «только мастер» с выбором) никого не держит, пока не назначено
-			if (t.opt || t.openMin > 0 || (t.mode === 'one' && taskCandidates(accIds, t).length > t.picks)) {
-				return;
-			}
-			if (t.open || t.after.length) {
+			if (taskNeedsMin(accIds, t)) {
 				err(`Задание «${t.title}»: личное и открывается не с начала главы, а «не позже» не задано — может не открыться и держать «конец дня». Поставьте «не позже» или «необязательно».`, {task: t.id});
 			}
 		});
@@ -372,22 +442,36 @@ export function dayProblems(
 	}
 
 	const special = T.filter(t => t.ideo);
+	const th = ideo.thanks;
+	const chapters = list(game.chapters).length;
 
-	if (special.length) {
-		const who = [...new Set(special.flatMap(t => taskCandidates(accIds, t)))];
-		const no = who.filter(id => !ideoFirst(ideo, id));
-
-		if (no.length) {
-			warn(`Особые задания: нет награды за первое — ${no.map(nameOf).join(', ')}.`);
+	// П52 (Т85-2 б): награда — у самого задания.
+	special.forEach(t => {
+		if (!t.actions.length && t.id !== th.task) {
+			warn(`Особое задание «${t.title}»: награды нет (действия награды у задания пусты).`, {task: t.id});
 		}
+	});
+	if (oldIdeoRewards(ideo)) {
+		warn('Особые задания: заданы прежние награды «за первое / за следующее» — они выдаются сверх наград самих заданий. Перенесите их в награды заданий и удалите.');
 	}
-	if (ideo.thanks.on) {
-		if (ideo.thanks.chapter > list(game.chapters).length) {
-			err(`«Благодарность»: главы ${ideo.thanks.chapter} нет.`);
-		} else if (!special.some(t => t.chapter === ideo.thanks.chapter)) {
-			err(`«Благодарность»: в главе ${ideo.thanks.chapter} нет особых заданий — её никто не получит.`);
+	T.forEach(t => {
+		if (t.till > chapters) {
+			warn(`Задание «${t.title}»: действует до главы ${t.till}, а её нет.`, {task: t.id});
 		}
-		if (!ideo.thanks.text.trim()) {
+	});
+	if (th.on) {
+		if (th.task) {
+			if (!T.some(t => t.id === th.task)) {
+				err('«Благодарность»: выбрано удалённое задание — её никто не получит.');
+			}
+		} else if (th.chapter > chapters) {
+			err(`«Благодарность»: главы ${th.chapter} нет.`);
+		} else if (!special.some(t => t.chapter >= th.chapter)) {
+			err(`«Благодарность»: с главы ${th.chapter} нет особых заданий — её никто не получит.`);
+		} else {
+			warn('«Благодарность»: не выбрано задание — достанется первому, кто выполнит любое особое.');
+		}
+		if (!th.text.trim()) {
 			warn('«Благодарность»: нет текста.');
 		}
 	}

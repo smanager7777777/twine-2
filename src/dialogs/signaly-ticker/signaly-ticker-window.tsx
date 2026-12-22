@@ -575,7 +575,9 @@ export const SignalyTickerWindow: React.FC<SignalyTickerWindowProps> = props => 
 				{p.thanksOn && (
 					<>
 						<TextField label={l('phones.thanks')} onChange={thanks => setPhones({thanks})} value={p.thanks} />
+						{audio(l('phones.signal'), p.signal, p.signalVolume, signal => setPhones({signal}), signalVolume => setPhones({signalVolume}))}
 						<TextField label={l('phones.title')} onChange={title => setPhones({title})} value={p.title} />
+						<TextField hint={l('phones.phraseHint')} label={l('phones.phrase')} onChange={phrase => setPhones({phrase})} value={p.phrase} />
 						<TextField label={l('phones.close')} onChange={closeText => setPhones({close: closeText})} value={p.close} />
 						<ChoiceField
 							label={l('phones.font')}

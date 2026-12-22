@@ -85,7 +85,7 @@ try {
 	await page.waitForSelector('.passage');
 	await page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
 	await page.waitForFunction(() => window.SgTermNet && window.SgTermNet.on, null, {timeout: 6000});
-	check('«Тест терминала»: движок 40, связь с центром', await page.evaluate(() => SugarCube.setup.signaly.engine === 40 && SgTermNet.on));
+	check('«Тест терминала»: движок 41, связь с центром', await page.evaluate(() => SugarCube.setup.signaly.engine === 41 && SgTermNet.on));
 	const list = await page.evaluate(() => document.querySelector('.passage').innerText);
 	// Терминал-07: наверху — «1. Раскрытие» (Т12), потом Т11; старое сдвинулось на один номер. Терминал-08: Т12 заменён Т13
 	// («Раскрытие по разделам», 860 — меняет 838), номера те же.
@@ -128,8 +128,26 @@ try {
 	put(p7, 'thanks', thanks);
 	await sleep(700);
 	check('«Благодарность»: не дочитана — строки нет', !(await strip()).includes('БЛАГОДАРНОСТЬ'));
+	// Терминал-12 (движок 41; Т85-18 б): сигнал — на любом экране, один раз; надпись — на главном.
+	await page.evaluate(() => {
+		window.sgPlays = [];
+		const play = HTMLMediaElement.prototype.play;
+		HTMLMediaElement.prototype.play = function () {
+			window.sgPlays.push(this.src.length);
+			return play.call(this);
+		};
+		SugarCube.Engine.play('Т1 Личные');
+	});
+	await page.waitForTimeout(500);
+	const lens = await page.evaluate(() => {
+		const cmd = SugarCube.Story.get('Строка событий').text;
+		return {signal: /signal "([^"]+)"/.exec(cmd)[1].length, voice: /voice "([^"]+)"/.exec(cmd)[1].length};
+	});
+	const plays = len => page.evaluate(n => window.sgPlays.filter(x => x === n).length, len);
 	put(p7, 'thanksimg', pic);
 	put(p7, 'thanks', {...thanks, closed: Date.now(), shot: true});
+	check('сигнал — на другом экране, окна нет', await stripIs(n => window.sgPlays.includes(n), lens.signal) && await page.evaluate(() => !document.querySelector('.sg-thanks')));
+	await page.evaluate(() => SugarCube.Engine.play('Т14 С телефонов'));
 	check('«Благодарность»: закрыл на телефоне — надпись на строке', await lineHas('ОСОБАЯ БЛАГОДАРНОСТЬ'), await strip());
 	await page.waitForTimeout(3500);
 	check('надпись висит одна, остальные сообщения ждут', (await strip()) === 'ОСОБАЯ БЛАГОДАРНОСТЬ', await strip());
@@ -139,6 +157,16 @@ try {
 		const w = document.querySelector('.sg-thanks');
 		return !!w && w.querySelector('.sg-thanks-title').textContent === 'БЛАГОДАРНОСТЬ' && w.querySelector('img').src === p && !w.querySelector('img').hidden && w.querySelector('.sg-thanks-name').textContent === 'Психолог';
 	}, pic));
+	check('фраза под снимком', (await page.evaluate(() => document.querySelector('.sg-thanks-phrase')?.textContent)) === 'Проверка фразы под снимком');
+	check('сигнал был один раз, голос пошёл', (await plays(lens.signal)) === 1 && (await plays(lens.voice)) === 1, JSON.stringify(await page.evaluate(() => window.sgPlays)));
+	check('голос ещё читает — кнопки нет', await page.evaluate(() => {
+		const b = document.querySelector('.sg-thanks-close');
+		return b.disabled && getComputedStyle(b).visibility === 'hidden';
+	}));
+	check('голос дочитал — кнопка появилась', await stripIs(() => {
+		const b = document.querySelector('.sg-thanks-close');
+		return b && !b.disabled && getComputedStyle(b).visibility === 'visible';
+	}, null, 10000));
 	check('центру — thanks.shown, снимок пока есть', !!(await p7.wait(o => o.t === 'state' && o.key === 'thanks' && o.value && o.value.shown > 0 && o.value.closed > 0 && o.value.acc === 'aT')) && !p7.got.some(o => o.t === 'state' && o.key === 'thanksimg' && !o.value));
 	await page.click('.sg-thanks-close');
 	check('закрыли — снимок у центра стёрт', !!(await p7.wait(o => o.t === 'state' && o.key === 'thanksimg' && !o.value)));
@@ -152,8 +180,18 @@ try {
 	await page.evaluate(() => SgTermNet.connect());
 	await sleep(1500);
 	check('снимок остался после перезагрузки терминала — стёрт при подключении', p7.got.filter(o => o.t === 'state' && o.key === 'thanksimg' && !o.value).length > wipes);
+	// Терминал-12 (Т85-22 б): никто не открыл — открывается сама, когда день завершён; на любом экране.
+	await page.evaluate(() => SugarCube.Engine.play('Т1 Личные'));
+	put(p7, 'thanks', {...thanks, at: Date.now(), closed: Date.now(), shot: false});
+	check('новая «Благодарность» — новый сигнал, сама до конца дня не открывается', (await page.waitForFunction(n => window.sgPlays.filter(x => x === n).length === 2, lens.signal, {timeout: 6000}).then(() => true, () => false)) && await page.evaluate(() => !document.querySelector('.sg-thanks')));
 	put(p7, 'daydone:1', true);
 	check('завершили все — «кого ждём» нет', await stripIs(() => SugarCube.setup.signaly.dayWait().length === 0, null));
+	check('день завершён — окно открылось само', await stripIs(() => !!document.querySelector('.sg-thanks'), null));
+	check('кнопка — после голоса; закрыли — снова не открывается', (await page.waitForFunction(() => !document.querySelector('.sg-thanks-close').disabled, null, {timeout: 10000}).then(() => true, () => false)) && await page.evaluate(async () => {
+		document.querySelector('.sg-thanks-close').click();
+		await new Promise(r => setTimeout(r, 1500));
+		return !document.querySelector('.sg-thanks');
+	}));
 
 	// Терминал-07 (движок 38): телефон раскрыл файл — ключ центра reveal:… — экран «Раскрытие» показывает его сразу.
 	// Терминал-08 (движок 39; 860): по разделам, без номера и имени персонажа; «Журнал смены 1» (без «М» и «Б») — «Архив».

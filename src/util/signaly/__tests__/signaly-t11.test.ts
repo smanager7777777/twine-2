@@ -3,7 +3,7 @@ import {AppGame, diffGames, StoryPassage, storyToGame} from '../signaly-app';
 import {appProblems, storyAppProblems} from '../signaly-app-check';
 import {badgeOf, blockHeadLine, defaultTexts, readBlockHead} from '../signaly-app-model';
 import {normStoryBlock, preFileOf, preFiles} from '../signaly-app-story';
-import {dayProblems, ideoFirst, infCfg, moveToChapterEnd, newTask, normIdeo, normTask, taskFound, taskProblems, withoutTask} from '../signaly-app-tasks';
+import {dayProblems, infCfg, moveToChapterEnd, newTask, normIdeo, normTask, taskFound, taskProblems, withoutTask} from '../signaly-app-tasks';
 import {signalyEngineBlock, signalyEngineVersion} from '../signaly-engine';
 import {defaultPhones, readTicker, writePhones, writeTicker} from '../signaly-ticker';
 
@@ -26,13 +26,12 @@ describe('задание — поля П49–П51 (как SG.normTask)', () => {
 		expect(infCfg({influence: {hold: 99}}).hold).toBe(30);
 	});
 
-	it('normIdeo — со всеми полями; за первое — своя строка, иначе общая', () => {
-		expect(normIdeo(undefined)).toEqual({first: [], restText: '', rest: [], thanks: {on: false, chapter: 1, title: '', text: ''}});
+	it('normIdeo — со всеми полями', () => {
+		expect(normIdeo(undefined)).toEqual({first: [], restText: '', rest: [], thanks: {on: false, task: '', chapter: 1, title: '', text: ''}});
 
 		const ideo = normIdeo({first: [{id: 'x', text: 'всем'}, {id: 'y', who: ['a2'], text: 'свой'}], thanks: {on: 1, chapter: '2'}});
 
-		expect(ideoFirst(ideo, 'a2')?.text).toBe('свой');
-		expect(ideoFirst(ideo, 'a1')?.text).toBe('всем');
+		expect(ideo.first.map((r: AppGame) => r.text)).toEqual(['всем', 'свой']);
 		expect(ideo.thanks).toMatchObject({on: true, chapter: 2});
 	});
 
@@ -74,11 +73,11 @@ describe('«Проверка» — как dayProblems приложения', () 
 		[{start: true}, {opt: true}, {openMin: 3}, {chapter: 0}, {mOf: 'p'}, {story: false}].forEach(x => expect(f(x)).toEqual([]));
 	});
 
-	it('номера, награда за первое, «Благодарность»', () => {
+	it('номера, награда особого задания, «Благодарность»', () => {
 		const out = run({accounts: [{id: 'a1', name: 'Один'}], chapters: [{}], tasks: [{id: 't', ideo: true}], ideo: {thanks: {on: true, chapter: 1}}});
 
 		expect(out.some(s => s.includes('без номера'))).toBe(true);
-		expect(out.some(s => s.includes('нет награды за первое — Один'))).toBe(true);
+		expect(out.some(s => s.startsWith('W t') && s.includes('награды нет'))).toBe(true);
 		expect(out.some(s => s.includes('нет текста'))).toBe(true);
 		expect(run({accounts, chapters: [{}], tasks: [{id: 't'}], ideo: {thanks: {on: true, chapter: 1, text: 'x'}}}).join()).toContain('нет особых заданий');
 		expect(run({accounts, chapters: [{}], tasks: [], ideo: {thanks: {on: true, chapter: 3, text: 'x'}}}).join()).toContain('главы 3 нет');
@@ -174,6 +173,6 @@ describe('строка событий: сообщения с телефонов'
 
 	it('движок: команда одна, версия', () => {
 		expect(signalyEngineBlock().split("Macro.add('sg-phones'")).toHaveLength(2);
-		expect(signalyEngineVersion).toBe(40);
+		expect(signalyEngineVersion).toBe(41);
 	});
 });

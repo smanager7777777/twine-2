@@ -897,8 +897,10 @@ export const AppActions: React.FC<{
 	/** Терминал-05 (Т61-3 в): провал мини-игры, перегрев программ — новый «Короткий сигнал» с «громко, из динамика». */
 	loud?: boolean;
 	onChange: (actions: AppGame[]) => void;
+	/** Терминал-12 (Т85-6 а, П-146): награда задания — галочка «Случайное» (из отмеченных выполняется одно, поле rnd). */
+	rnd?: boolean;
 	self: boolean;
-}> = ({actions, co, coLabel, hit, loud, onChange, self}) => {
+}> = ({actions, co, coLabel, hit, loud, onChange, rnd, self}) => {
 	const {t} = useTranslation();
 	const l = usePhoneL();
 	const refs = React.useContext(AppRefsContext);
@@ -955,6 +957,7 @@ export const AppActions: React.FC<{
 					</legend>
 					<ActionBody a={a} hit={hit} self={self} set={patch => setAt(i, patch)} />
 					{co && <CheckField label={coLabel ?? l('act.co')} onChange={on => setAt(i, {co: on || undefined})} value={!!a.co} />}
+					{rnd && <CheckField label={l('act.rnd')} onChange={on => setAt(i, {rnd: on || undefined})} value={!!a.rnd} />}
 				</fieldset>
 			))}
 			<ChoiceField

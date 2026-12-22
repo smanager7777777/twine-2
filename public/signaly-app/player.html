@@ -382,13 +382,19 @@ body.alarm-on{--bg:#140202;--panel:#260404;--text:#ff3b30;--dim:#9a1d17;--accent
 .item.note .sm{font-size:12px;color:var(--dim)}
 
 /* ---------- пульт мастера ---------- */
-.ctabs{display:flex;border-bottom:1px solid var(--dim);background:var(--panel)}
-.ctabs button{flex:1;padding:12px 4px;font-size:13px;letter-spacing:.1em;color:var(--dim);border-bottom:2px solid transparent}
+.ctabs{display:flex;flex:none;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;border-bottom:1px solid var(--dim);background:var(--panel)}
+.ctabs::-webkit-scrollbar{display:none}
+.ctabs button{flex:1 0 auto;white-space:nowrap;padding:12px 10px;font-size:13px;letter-spacing:.1em;color:var(--dim);border-bottom:2px solid transparent}
 .ctabs button.on{color:var(--accent);border-bottom-color:var(--text)}
 #console-body{flex:1;overflow-y:auto;padding:12px}
 #console-net{margin-left:auto;font-size:12px}
 .ccard{border:1px solid var(--dim);background:var(--panel);padding:12px;margin-bottom:12px}
-.ccard .ct{color:var(--accent);letter-spacing:.15em;font-size:13px;margin-bottom:8px}
+.ccard .ct{display:block;width:100%;padding:0;text-align:left;color:var(--accent);letter-spacing:.15em;font-size:13px;margin-bottom:8px}
+.ccard .ct::before{content:'▾ ';color:var(--dim)}
+.ccard.fold .ct{margin-bottom:0}
+.ccard.fold .ct::before{content:'▸ '}
+.ccard.fold>:not(.ct){display:none}
+.ask-again{color:var(--warn);letter-spacing:.1em;text-align:center}
 .ccard p{margin:6px 0}
 .ccard .warn{color:var(--warn)}
 .cin{display:block;width:100%;margin-top:6px;padding:9px;background:var(--bg);color:var(--text);border:1px solid var(--dim);font:inherit;user-select:text;-webkit-user-select:text}
@@ -11264,6 +11270,10 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     dayHold: 'УДЕРЖИВАЙТЕ КНОПКУ',
     dayWait: 'НЕ ЗАВЕРШИЛИ:',
     dayDone: 'ДЕНЬ ЗАВЕРШЁН',
+    // П52 (06, 938, 939): сейчас свободен, но на главу ещё есть непришедшее; повторное назначение (отказаться нельзя); все отказались
+    dayRest: 'ОЖИДАЙТЕ',
+    taskOrder: 'НАЗНАЧЕНО ПРИКАЗОМ',
+    taskAgain: 'ОТКАЗАЛИСЬ ВСЕ',
     // П51 (К6-г; 06, 537, 620, 927): награда за особое задание и «Благодарность»
     ideoReward: 'ОСОБАЯ НАГРАДА',
     thanksTitle: 'БЛАГОДАРНОСТЬ',
@@ -11722,16 +11732,21 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     // П50 (К6-в; 06, 817 (3), 920; Т79-3 а): в конце главы невыполненное — self «само» (выполнено, с наградой: есть сюжетный
     // итог) или drop «снимается» (без награды: идеологические, мини-события, тайники, чужие каюты)
     t.endMode = t.endMode === 'drop' ? 'drop' : 'self';
-    // П51 (Т83-16 а): «необязательно» — не держит «конец дня», в конце главы закрывается по endMode
+    // П51 (Т83-16 а), П52 (06, 938): «необязательно» — пока не открылось, не держит «конец дня»; открылось — держит
     t.opt = !!t.opt;
+    // П52 (Т84-18 б, Т85-14 б): «действует до главы» N — не выполнено к концу своей главы: продолжается с того же места до конца
+    // главы N (0 или не больше своей — как обычное)
+    t.till = Math.max(0, parseInt(t.till, 10) || 0);
     // П51 (К6-г; 06, 537, 620, 927): особое (идеологическое) задание — награды по game.ideo
     t.ideo = !!t.ideo;
     return t;
   }
-  /* П51 (К6-г; 06, 537, 620, 927; Т83-23 б): награды особых (идеологических) заданий — tasks[].ideo.
-     game.ideo.first — [{id, who, text, actions}]: за первое выполненное персонажем (строка, где он отмечен; пустое «Кто» — все
-     остальные); restText / rest — за каждое следующее (пусто — ничего); thanks — «Благодарность», одна на игру: первому, кто
-     выполнил особое задание главы chapter: {on, chapter, title, text}. */
+  /* П51 (К6-г; 06, 537, 620, 927; Т83-23 б): особые (идеологические) задания — tasks[].ideo.
+     П52 (Т85-2 б, Т85-15 а): награда — у самого задания (его действия; у действия rnd — «случайное одно из отмеченных»);
+     thanks — «Благодарность», одна на игру: {on, task, chapter, title, text}: task — задание, за которое она даётся (особо
+     важное; выполнено в любой главе); не выбрано — первому, кто выполнил особое задание главы chapter, а если в ней никто —
+     следующей (Т84-18 б).
+     first / restText / rest — прежние награды по счёту персонажа (П51): в старом пакете действуют, в новом не нужны. */
   function normIdeo(x) {
     x = x && typeof x === 'object' ? x : {};
     var th = x.thanks && typeof x.thanks === 'object' ? x.thanks : {};
@@ -11740,7 +11755,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         return { id: r.id || uid('if'), who: Array.isArray(r.who) ? r.who : [], text: String(r.text || ''), actions: Array.isArray(r.actions) ? r.actions : [] };
       }),
       restText: String(x.restText || ''), rest: Array.isArray(x.rest) ? x.rest : [],
-      thanks: { on: !!th.on, chapter: Math.max(1, parseInt(th.chapter, 10) || 1), title: String(th.title || ''), text: String(th.text || '') }
+      thanks: { on: !!th.on, task: String(th.task || ''), chapter: Math.max(1, parseInt(th.chapter, 10) || 1), title: String(th.title || ''), text: String(th.text || '') }
     };
   }
   var TASK_END = [['self', 'само — выполнено, с наградой (есть сюжетный итог)'], ['drop', 'снимается — без награды (нет сюжетного итога)']];
@@ -11752,6 +11767,9 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     var ids = accIds(game);
     return t.who.length ? t.who.filter(function (id) { return ids.indexOf(id) >= 0; }) : ids;
   }
+  /* П52: последняя глава задания («действует до главы») и живёт ли оно в этой главе */
+  function taskLast(t) { return Math.max(t.chapter, +t.till || 0); }
+  function taskIn(t, chapter) { return (chapter || 1) >= t.chapter && (chapter || 1) <= taskLast(t); }
   function isDone(v) { return !!(v && v.st === 'done'); }
   /* П50 (К6-в): снято в конце главы (drop) — закрыто, но не выполнено: игроку не видно, для «после заданий» — как выполнено */
   function isGone(v) { return !!(v && v.st === 'drop'); }
@@ -11795,7 +11813,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     var A = taskAssignees(game, t, st);
     if (isDone(d)) { var by1 = A.length ? A : d.acc ? [d.acc] : []; return t.mode === 'one' && by1.length && by1.indexOf(accId) < 0 ? '' : 'done'; }
     if (isGone(d)) return '';
-    if ((chapter || 1) !== t.chapter || !taskIsOpen(game, t, st, accId)) return '';
+    if (!taskIn(t, chapter) || !taskIsOpen(game, t, st, accId)) return '';
     var low = taskLowList(game, t, st, chapter);
     if (t.mode === 'one') return !A.length ? (low && low.indexOf(accId) < 0 || taskRefused(st, t, accId) || dayEnded(st, accId, chapter) ? '' : 'wait') :
       A.indexOf(accId) >= 0 ? (taskOffered(game, t, st, accId) ? 'offer' : 'now') : '';
@@ -11809,6 +11827,12 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     var v = st[key];
     if (v && v.acc) return v.acc;
     return taskAssignee(game, t, st) || taskCands(game, t)[0] || '';
+  }
+  /* П52 (Т85-6 а): действия награды: без пометки rnd — все, из отмеченных rnd — одно случайное; co — только «всем участникам» */
+  function taskReward(t, co, rnd) {
+    var acts = (t.actions || []).filter(function (a) { return a && (!co || a.co); });
+    var pool = acts.filter(function (a) { return a.rnd; }), one = pool.length ? pool[Math.min(pool.length - 1, Math.floor((rnd == null ? Math.random() : rnd) * pool.length))] : null;
+    return acts.filter(function (a) { return !a.rnd || a === one; });
   }
   /* показ: текст и награда скрыты серой плашкой до назначения / выполнения (352, 417) */
   function taskShown(t, status) {
@@ -11838,7 +11862,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       (Array.isArray(v.accs) && v.accs.length ? v.accs : v.acc ? [v.acc] : []).forEach(function (id) { if (id in pts) pts[id] += n; });
     });
     var th = st.thanks;   // П51 (Т72-33 а): «Благодарность» — в главе, за которую дана
-    if (th && th.acc in pts && ideoCfg(game).thanks.chapter === (chapter || 1)) pts[th.acc] += cfg.thanks;
+    if (th && th.acc in pts && (+th.ch || ideoCfg(game).thanks.chapter) === (chapter || 1)) pts[th.acc] += cfg.thanks;   // П52: ch — глава, когда получил
     var side = accIds(game).filter(function (id) { return id !== boss; });
     var ord = side.slice().sort(function (a, b) { return pts[b] - pts[a] || side.indexOf(a) - side.indexOf(b); });
     var top = ord.filter(function (id) { return pts[id] > 0; }).slice(0, cfg.top);
@@ -11861,14 +11885,15 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     var v = st[key] || {}, l = taskParts(game, t, st);
     return v.acc && l.indexOf(v.acc) < 0 ? l.concat([v.acc]) : l;
   }
-  /* «Благодарность» (927; Т83-23 б): первый, кто сам выполнил особое задание главы N (заглушка, конец главы и авторежим — не в
-     счёт); null — ещё никто или выключено */
+  /* «Благодарность» (927): кто сам выполнил задание thanks.task (П52, Т85-15 а); задание не выбрано — первый, кто сам выполнил
+     особое задание главы N, никто — следующих глав (Т84-18 б). Заглушка, конец главы и авторежим — не в счёт; null — ещё
+     никто или выключено */
   function thanksWinner(game, st) {
     var th = ideoCfg(game).thanks, best = null;
     if (!th.on) return null;
     st = st || {};
     (game.tasks || []).map(tn).forEach(function (t) {
-      if (!t.ideo || t.chapter !== th.chapter) return;
+      if (th.task ? t.id !== th.task : !t.ideo || t.chapter < th.chapter) return;
       taskKeysOf(game, t, st, true).forEach(function (o) {
         var v = st[o.key];
         if (!isDone(v) || v.by === 'stub' || v.by === 'end' || v.by === 'auto') return;
@@ -11930,7 +11955,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     if (t.mode !== 'one' || !taskShared(game, t)) return false;
     var v = st['taskasg:' + t.id], idle = st['idle:' + acc], ans = st['taskans:' + t.id + '@' + acc];
     if (v && (v.again || (Array.isArray(v.yes) && v.yes.indexOf(acc) >= 0))) return false;   // П51: повторный запрос — без выбора; принял раньше
-    if (!v || (v.by !== 'boss' && v.by !== 'auto') || !idle || idle.ch !== t.chapter || !(+v.at >= +idle.at)) return false;
+    if (!v || (v.by !== 'boss' && v.by !== 'auto') || !idle || !taskIn(t, idle.ch) || !(+v.at >= +idle.at)) return false;
     return !(ans && ans.ok && +ans.at >= +v.at);
   }
   /* ключи задания и кому они: each — у каждого кандидата свой, иначе — один (исполнитель или первый по выбору системы) */
@@ -11967,7 +11992,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     st = st || {};
     var out = {};
     (game.tasks || []).map(tn).forEach(function (t) {
-      if (t.chapter !== (chapter || 1) - 1) return;
+      if (taskLast(t) !== (chapter || 1) - 1) return;   // П52: «действует до главы» — закрывается после неё
       taskOpenKeys(game, t, st).forEach(function (o) {
         out[o.key] = t.endMode === 'drop' ? { st: 'drop', acc: o.acc, by: 'end' } : { st: 'done', acc: o.acc, by: 'end' };
       });
@@ -12002,11 +12027,11 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     var low = t.low && (open || st['taskskew:' + t.id]) ? taskLowList(game, t, st, t.chapter) : null;
     return !low || low.indexOf(acc) >= 0;
   }
-  /* незакрытые задания главы, которые держат «конец дня» (и ещё не открывшиеся) */
+  /* незакрытые задания главы, которые держат «конец дня» (и ещё не открывшиеся); «необязательное» — только открывшееся (П52, 938) */
   function dayTasks(game, st, chapter, acc) {
     st = st || {};
     return (game.tasks || []).map(tn).filter(function (t) {
-      return t.chapter === (chapter || 1) && !t.opt && !isClosed(st[taskKey(t.id, t.mode === 'each' ? acc : '')]) && taskMine(game, t, st, acc);
+      return taskIn(t, chapter) && (!t.opt || taskIsOpen(game, t, st, acc)) && !isClosed(st[taskKey(t.id, t.mode === 'each' ? acc : '')]) && taskMine(game, t, st, acc);
     });
   }
   /* сюжетный файл — чей и какой главы: «М» — по своей паре; искажённый — с главы, где читается */
@@ -12016,19 +12041,20 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     c = Math.max(c, +b.garble || 0);
     return p ? Math.max(c, +p.chapter || 0, +p.garble || 0) : c;
   }
-  /* непрочитанные сюжетные файлы, которые держат «конец дня»: уже открытые и ещё не пришедшие файлы этой главы */
+  /* непрочитанные сюжетные файлы, которые держат «конец дня»: уже открытые (и «необязательные» — П52, 938) и ещё не пришедшие
+     файлы этой главы */
   function dayFiles(game, state, read) {
     var ch = state.chapter || 1, vis = {};
     visibleBlocks(game, state).forEach(function (b) { vis[b.id] = 1; });
     return (game.blocks || []).filter(function (b) {
-      if (!b.story || b.opt || b.chapter === 0 || (read || {})[b.id]) return false;
-      return !!vis[b.id] || (fileOwn(game, b, state.account) && fileChapter(game, b) === ch);
+      if (!b.story || b.chapter === 0 || (read || {})[b.id]) return false;
+      return !!vis[b.id] || (!b.opt && fileOwn(game, b, state.account) && fileChapter(game, b) === ch);
     });
   }
   /* было ли у персонажа в главе хоть что-то (нет — «конец дня» сразу, Т83-У7) */
   function dayHas(game, st, chapter, acc) {
     var ch = chapter || 1;
-    return (game.tasks || []).map(tn).some(function (t) { return t.chapter === ch && taskMine(game, t, st || {}, acc); }) ||
+    return (game.tasks || []).map(tn).some(function (t) { return taskIn(t, ch) && taskMine(game, t, st || {}, acc); }) ||
       (game.blocks || []).some(function (b) { return b.story && b.chapter !== 0 && fileOwn(game, b, acc) && fileChapter(game, b) === ch; });
   }
   /* кандидаты, которым общее задание ещё можно дать (не завершили день; noRef — и не отказались) */
@@ -12044,7 +12070,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     st = st || {};
     var out = {};
     (game.tasks || []).map(tn).forEach(function (t) {
-      if (t.chapter !== (chapter || 1) || !taskShared(game, t) || isClosed(st[taskKey(t.id)]) || taskAssignees(game, t, st).length || !taskIsOpen(game, t, st, '')) return;
+      if (taskLast(t) !== (chapter || 1) || !taskShared(game, t) || isClosed(st[taskKey(t.id)]) || taskAssignees(game, t, st).length || !taskIsOpen(game, t, st, '')) return;
       if (!taskAvail(game, t, st, chapter).length) out[taskKey(t.id)] = { st: 'drop', acc: '', by: 'none' };
     });
     return out;
@@ -12076,7 +12102,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     if (!game.taskBoss) return [];
     st = st || {};
     return (game.tasks || []).map(tn).filter(function (t) {
-      return t.chapter === (chapter || 1) && taskShared(game, t) && !isClosed(st[taskKey(t.id)]) && !taskAssignees(game, t, st).length &&
+      return taskIn(t, chapter) && taskShared(game, t) && !isClosed(st[taskKey(t.id)]) && !taskAssignees(game, t, st).length &&
         taskIsOpen(game, t, st, '') && taskAvail(game, t, st, chapter, true).length > 0;
     });
   }
@@ -13461,11 +13487,12 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     function watch(part, min) { var k = part + ':' + min; if (!watched[k]) watched[k] = { id: 'win-' + k, on: 'win', key: 'var:' + part, min: min, emit: [] }; }
     // П47 (К6-а): задания — открыть по событию / через N мин от начала главы; выполнено по событию
     (game.tasks || []).map(tn).forEach(function (t) {
-      var ok = { t: 'set', key: 'taskopen:' + t.id, value: { at: '{{now}}' } };
-      if (t.open === 'event' && t.openEvent) list.push({ id: 'tko-' + t.id, on: 'event', event: t.openEvent, chapters: [t.chapter], emit: [ok] });
+      var ok = { t: 'set', key: 'taskopen:' + t.id, value: { at: '{{now}}' } }, chs = [];
+      for (var c = t.chapter; c <= taskLast(t); c++) chs.push(c);   // П52: и главы, до которой действует
+      if (t.open === 'event' && t.openEvent) list.push({ id: 'tko-' + t.id, on: 'event', event: t.openEvent, chapters: chs, emit: [ok] });
       if (t.openMin > 0) list.push({ id: 'tkm-' + t.id, on: 'state', key: 'chapter', n: t.chapter,
         emit: delayAll([{ t: 'set', key: 'taskopen:' + t.id, value: { at: '{{now}}', late: true } }], t.openMin * 60000) });
-      if (t.doneEvent) list.push({ id: 'tkd-' + t.id, on: 'event', event: t.doneEvent, chapters: [t.chapter], emit: emit([{ type: 'task', task: t.id }]) });
+      if (t.doneEvent) list.push({ id: 'tkd-' + t.id, on: 'event', event: t.doneEvent, chapters: chs, emit: emit([{ type: 'task', task: t.id }]) });
     });
     // П51 (Т83-16 а): сюжетный файл «не позже» — откроется сам у тех, кому виден (уже открыт — телефон ничего не покажет)
     (game.blocks || []).forEach(function (b) {
@@ -13782,7 +13809,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   }
   /* П51 (06, 930, 931; Т83-14 б, Т83-16 а; К6-г): что может держать «конец дня» вечно; номера; эфир; особые задания */
   function dayProblems(game, err, warn) {
-    var T = (game.tasks || []).map(tn), ideo = ideoCfg(game), nameOf = function (id) { var a = byId(game.accounts || [], id); return (a && a.name) || '?'; };
+    var T = (game.tasks || []).map(tn), ideo = ideoCfg(game);
     if (T.length) {
       T.forEach(function (t) {
         if (t.opt || t.openMin > 0 || taskShared(game, t) || (t.mode === 'one' && taskCands(game, t).length > t.picks)) return;
@@ -13799,15 +13826,15 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       if (pre[t.file]) err('Радио: «' + (t.name || t.file) + '» — запись файла «' + pre[t.file] + '», выданного до игры: в эфир она не попадёт. Уберите её из передач.');
     });
     var its = T.filter(function (t) { return t.ideo; }), th = ideo.thanks;
-    if (its.length) {
-      var who = {};
-      its.forEach(function (t) { taskCands(game, t).forEach(function (id) { who[id] = 1; }); });
-      var no = Object.keys(who).filter(function (id) { return !ideoFirst(game, id); });
-      if (no.length) warn('Особые задания: нет награды за первое — ' + no.map(nameOf).join(', ') + '.');
-    }
+    // П52 (Т85-2 б): награда — у самого задания; прежние награды по счёту — предупреждение
+    its.forEach(function (t) { if (!t.actions.length && t.id !== th.task) warn('Особое задание «' + t.title + '»: награды нет (действия награды у задания пусты).'); });
+    if (ideo.first.length || ideo.rest.length || ideo.restText) warn('Особые задания: заданы прежние награды «за первое / за следующее» — они выдаются сверх наград самих заданий. Перенесите их в награды заданий и удалите.');
+    T.forEach(function (t) { if (t.till > (game.chapters || []).length) warn('Задание «' + t.title + '»: действует до главы ' + t.till + ', а её нет.'); });
     if (th.on) {
-      if (th.chapter > (game.chapters || []).length) err('«Благодарность»: главы ' + th.chapter + ' нет.');
-      else if (!its.some(function (t) { return t.chapter === th.chapter; })) err('«Благодарность»: в главе ' + th.chapter + ' нет особых заданий — её никто не получит.');
+      if (th.task) { if (!byId(T, th.task)) err('«Благодарность»: выбрано удалённое задание — её никто не получит.'); }
+      else if (th.chapter > (game.chapters || []).length) err('«Благодарность»: главы ' + th.chapter + ' нет.');
+      else if (!its.some(function (t) { return t.chapter >= th.chapter; })) err('«Благодарность»: с главы ' + th.chapter + ' нет особых заданий — её никто не получит.');
+      else warn('«Благодарность»: не выбрано задание — достанется первому, кто выполнит любое особое.');
       if (!th.text.trim()) warn('«Благодарность»: нет текста.');
     }
   }
@@ -14172,7 +14199,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     taskInfluence: taskInfluence, taskLowList: taskLowList, taskSkewKeys: taskSkewKeys, taskOnline: taskOnline, HERE_MS: HERE_MS, taskLoad: taskLoad, taskRequests: taskRequests, taskChoice: taskChoice, TASK_INF: TASK_INF,
     TASK_END: TASK_END, taskOffered: taskOffered, taskRefused: taskRefused, taskAuto: taskAuto, taskKeysOf: taskKeysOf, taskStubKeys: taskStubKeys,
     taskEndKeys: taskEndKeys, taskAutoKeys: taskAutoKeys, dayTasks: dayTasks, dayFiles: dayFiles, dayHas: dayHas, dayEnded: dayEnded, dayWaiting: dayWaiting,
-    taskMine: taskMine, taskAvail: taskAvail, taskNoneKeys: taskNoneKeys, taskRefuse: taskRefuse, normIdeo: normIdeo, ideoCfg: ideoCfg, ideoFirst: ideoFirst, ideoWho: ideoWho,
+    taskMine: taskMine, taskIn: taskIn, taskLast: taskLast, taskReward: taskReward, taskAvail: taskAvail, taskNoneKeys: taskNoneKeys, taskRefuse: taskRefuse, normIdeo: normIdeo, ideoCfg: ideoCfg, ideoFirst: ideoFirst, ideoWho: ideoWho,
     thanksWinner: thanksWinner, preFiles: preFiles, isTaskClosed: isClosed, infCfg: infCfg, taskRewarder: taskRewarder, taskShown: taskShown, taskIsOpen: taskIsOpen,
     normCode: normCode,
     normBtn: normBtn,
@@ -18114,6 +18141,13 @@ var qrcode = function() {
       il.className = 'zdn-idle';
       il.textContent = game.texts.idleText || '';
       box.appendChild(il);
+    }
+    // П52 (06, 938): свободен сейчас, но на главу ещё есть непришедшее
+    if (P.dayRest && P.dayRest()) {
+      var rs = document.createElement('p');
+      rs.className = 'zdn-idle zdn-rest';
+      rs.textContent = game.texts.dayRest || '';
+      box.appendChild(rs);
     }
     var dr = P.dayRow ? P.dayRow() : null;
     if (dr) {
@@ -22312,7 +22346,7 @@ var qrcode = function() {
   'use strict';
   var P = window.SGP, SG = window.SG, Net = window.SGNet, $ = P.$;
   var plugin = Net.plugin;
-  var tab = 'net';
+  var tab = 'net', GAME_TABS = ['chapter', 'tasks', 'effects', 'voices', 'vars'];   // П52: бывшая «ИГРА»
   var log = [];          // вся переписка, которую видит мастерский телефон
   var center = null;     // состояние центра на этом телефоне (APK)
 
@@ -22414,7 +22448,7 @@ var qrcode = function() {
   function tasksCard(g) {
     var s = Object.assign({}, Net.state || {}), ch = (Net.state.chapter && Net.state.chapter.n) || P.state.chapter || 1;
     var reqs = SG.taskRequests(g, s, ch).map(function (t) { return t.id; }), wait = SG.infCfg(g).wait * 60000;
-    var rows = g.tasks.map(SG.taskNorm).filter(function (t) { return t.chapter === ch; }).map(function (t) {
+    var rows = g.tasks.map(SG.taskNorm).filter(function (t) { return SG.taskIn(t, ch); }).map(function (t) {
       var cands = SG.taskCands(g, t), asgs = SG.taskAssignees(g, t, s), asg = asgs[0] || '', isOpen = SG.taskIsOpen(g, t, s, '');
       var doneBy = t.mode === 'each' ? cands.filter(function (id) { var v = s[SG.taskKey(t.id, id)]; return v && v.st === 'done'; })
         : (s[SG.taskKey(t.id)] && s[SG.taskKey(t.id)].st === 'done' ? [s[SG.taskKey(t.id)].acc || asg || ''] : []);
@@ -22422,7 +22456,7 @@ var qrcode = function() {
       var v0 = s[SG.taskKey(t.id)], gone = v0 && v0.st === 'drop';   // П51: снято (все кандидаты завершили день) — без награды
       var stTxt = gone ? 'СНЯТО' + (v0.by === 'none' ? ' — все кандидаты завершили день' : '') : allDone ? 'ВЫПОЛНЕНО' + (doneBy[0] ? ' — ' + doneBy.map(accName).join(', ') : '') :
         !isOpen ? 'ЗАКРЫТО' : t.mode === 'one' ? (asg ? 'У: ' + asgs.map(accName).join(', ') + (s['taskasg:' + t.id] && s['taskasg:' + t.id].by === 'auto' ? ' (выбрала система)' : '') :
-          'ЖДЁТ НАЗНАЧЕНИЯ' + (reqs.indexOf(t.id) >= 0 ? reqLine(s['taskreq:' + t.id], wait) + callLine(g, s, t) : '')) :
+          'ЖДЁТ НАЗНАЧЕНИЯ' + ((s['taskasg:' + t.id] || {}).again ? ' · ОТКАЗАЛИСЬ ВСЕ' : '') + (reqs.indexOf(t.id) >= 0 ? reqLine(s['taskreq:' + t.id], wait) + callLine(g, s, t) : '')) :
         t.mode === 'each' ? 'КАЖДОМУ — ВЫПОЛНИЛИ ' + doneBy.length + ' ИЗ ' + cands.length : 'ВМЕСТЕ: ' + cands.map(accName).join(', ');
       var btns = [];
       if (gone) allDone = true;
@@ -22493,7 +22527,13 @@ var qrcode = function() {
       var lf = s['dayleft:' + a.id], nt = SG.dayTasks(g, s, ch, a.id).length, nf = lf && lf.ch === ch ? +lf.f || 0 : null;
       var left = nt || nf ? 'осталось: ' + [nt ? 'заданий ' + nt : '', nf ? 'файлов ' + nf : ''].filter(Boolean).join(', ') : '';
       return h('tr', { 'data-acc': a.id }, h('td', { text: (a.num ? a.num + ' · ' : '') + (a.name || '?') }),
-        h('td', { class: 'cleft', text: left || (idle && idle.ch === ch ? 'свободен' : '') }), h('td', { text: de && de.ch === ch ? 'конец дня' : '' }),
+        h('td', { class: 'cleft', text: left || (idle && idle.ch === ch ? 'свободен' : '') }),
+        // П52 (Т84-6 б, Т85-У24): «завершить за него» — с подтверждением, отменить нельзя
+        h('td', {}, de && de.ch === ch ? 'конец дня' + (de.by === 'master' ? ' (мастер)' : '') : au ? null : btn('ЗАВЕРШИТЬ', function () {
+          if (!need()) return;
+          P.dialog({ title: 'ЗАВЕРШИТЬ ДЕНЬ ЗА ПЕРСОНАЖА?', text: (a.name || '?') + (left ? ' — ' + left : '') + '. Новые общие задания ему больше не придут, невыполненное закроется в конце главы. Отменить нельзя.', buttons: [
+            { label: 'Завершить', fn: function () { Net.set('dayend:' + a.id, { ch: ch, at: Net.now(), by: 'master' }); done('ДЕНЬ ЗАВЕРШЁН'); } }, { label: 'Отмена', cls: 'dim' }] });
+        }, 'dim cday-end')),
         h('td', {}, btn(au ? 'АВТО: ВКЛ' : 'АВТО: ВЫКЛ', function () {
           if (!need()) return;
           P.dialog({ title: au ? 'ВЫКЛЮЧИТЬ АВТОРЕЖИМ?' : 'ВКЛЮЧИТЬ АВТОРЕЖИМ?', text: au ? (a.name || '?') + ' снова получает задания как обычно.' :
@@ -22521,14 +22561,31 @@ var qrcode = function() {
     });
     // П51 (927): «Благодарность» — кому и что с ней (снимок — только терминалу, здесь не показывается: Т72-41)
     var tc = SG.ideoCfg(g).thanks, th = s.thanks;
-    var thl = !tc.on ? null : h('p', { class: 'hint cthanks', text: 'БЛАГОДАРНОСТЬ (глава ' + tc.chapter + '): ' + (!th ? 'ещё никому.' :
+    var thl = !tc.on ? null : h('p', { class: 'hint cthanks', text: 'БЛАГОДАРНОСТЬ (' + (tc.task ? '«' + ((SG.byId(g.tasks || [], tc.task) || {}).title || '?') + '»' : 'глава ' + tc.chapter + ' и дальше') + '): ' + (!th ? 'ещё никому.' :
       accName(th.acc) + ' — ' + (!th.closed ? 'читает.' : (th.shown ? 'открыта на терминале.' : 'ждёт на терминале.') + (th.shot ? '' : ' Снимка нет.'))) });
     return card('ВЛИЯНИЕ — ГЛАВА ' + ch, thl, h('table', { class: 'cinf' }, h('tbody', {}, rows)),
       h('p', { class: 'hint' + (inf.skew ? ' warn' : ''), text: 'Доля верхних: ' + inf.share + ' % (порог ' + cfg.share + ' %, считается с ' + cfg.min + ' очков; всего ' + inf.total + '). ' +
         (inf.skew ? 'ПЕРЕКОС — в запросах выбор только из нижних.' : 'Перекоса нет.') }));
   }
   function fmtVar(x) { return x === true ? 'да' : x === false ? 'нет' : x == null ? '—' : String(x); }
-  function card(title) { return h('div', { class: 'ccard' }, h('div', { class: 'ct', text: title }), Array.prototype.slice.call(arguments, 1)); }
+  /* П52 (Т85-28 б): карточка сворачивается нажатием на заголовок; что свёрнуто — помнит этот телефон. Ключ — заголовок без
+     меняющегося хвоста (« — ИДЁТ», « · 3 из 8», « (2)») */
+  var FOLD_KEY = 'sg-cfold' + (window.SG_SLOT ? '-' + window.SG_SLOT : ''), folds = {};
+  try { folds = JSON.parse(localStorage.getItem(FOLD_KEY) || '{}') || {}; } catch (e) { folds = {}; }
+  function foldSet(k, on) {
+    if (on) folds[k] = 1; else delete folds[k];
+    try { localStorage.setItem(FOLD_KEY, JSON.stringify(folds)); } catch (e) { /* память недоступна — до перезапуска */ }
+  }
+  function card(title) {
+    var k = String(title).replace(/( — | · | \().*$/, '');
+    var c = h('div', { class: 'ccard' + (folds[k] ? ' fold' : '') }, h('button', { class: 'ct', type: 'button', 'aria-expanded': folds[k] ? 'false' : 'true', text: title, on: { click: function () {
+      var f = !c.classList.contains('fold');
+      foldSet(k, f);
+      c.classList.toggle('fold', f);
+      c.firstChild.setAttribute('aria-expanded', f ? 'false' : 'true');
+    } } }), Array.prototype.slice.call(arguments, 1));
+    return c;
+  }
   function btn(label, fn, cls) { return h('button', { class: 'btn ' + (cls || ''), text: label, on: { click: fn } }); }
   function need() {
     if (Net.url) return true;
@@ -22591,12 +22648,17 @@ var qrcode = function() {
       if (tab === 'log' && $('console').classList.contains('on')) render();
     }
   });
-  P.on('vars', function () { if ($('console').classList.contains('on') && tab === 'game' && !document.activeElement.matches('#console input, #console textarea')) render(); });
+  P.on('vars', function () { if ($('console').classList.contains('on') && GAME_TABS.indexOf(tab) >= 0 && !document.activeElement.matches('#console input, #console textarea')) render(); });
   P.on('net', function () { if ($('console').classList.contains('on')) { dot(); if (tab === 'net') render(); } });
   Net.on('later', function () { if ($('console').classList.contains('on') && tab === 'log' && !typing()) render(); });
   Net.on('peers', function () { if ($('console').classList.contains('on') && (tab === 'net' || tab === 'phones') && !typing()) { render(); refreshCenter(); } });
   Net.on('state', function (k) { if ((k === 'probe' || k === 'handsProbe' || /^spyk:/.test(k)) && $('console').classList.contains('on') && tab === 'phones' && !typing()) render(); });
-  Net.on('state', function (k) { if (/^task(open|asg)?:/.test(k) && $('console').classList.contains('on') && tab === 'game' && !typing()) render(); });   // П47
+  Net.on('state', function (k) {   // П47; П52: задания, влияние — вкладка ЗАДАНИЯ, день — ГЛАВА (только своя карточка: выбор главы не сбивать)
+    if (!$('console').classList.contains('on') || typing()) return;
+    if (tab === 'tasks' && /^(task(open|asg)?:|thanks$)/.test(k)) render();
+    if (tab === 'chapter' && /^(task(open|asg)?:|idle:|auto:|dayend:|daydone:|dayleft:)/.test(k)) dayRefresh();
+  });
+  function dayRefresh() { var b = $('cday-box'); if (b && P.game) { b.innerHTML = ''; b.appendChild(dayCard(P.game)); } }
   // П16: проба голоса — что услышал каждый телефон (центр шлёт только мастеру)
   var heardLog = [];
   Net.on('heard', function (o) {
@@ -22612,17 +22674,26 @@ var qrcode = function() {
   function typing() { var a = document.activeElement; return a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA') && $('console').contains(a); }
   function dot() { var d = $('console-net'); d.classList.toggle('up', Net.up); d.textContent = Net.up ? '● СВЯЗЬ' : Net.url ? '○ НЕТ СВЯЗИ' : '○ НЕТ СЕТИ'; }
 
+  /* П52 (дополнение к Т84; Т85-26 б…28 б): «ИГРА» разделена по вкладкам; уведомление — в ПЕРЕПИСКЕ (всё, что мастер пишет игрокам) */
+  var TABS = [['net', 'СЕТЬ'], ['phones', 'ТЕЛЕФОНЫ'], ['chapter', 'ГЛАВА'], ['tasks', 'ЗАДАНИЯ'], ['effects', 'ЭФФЕКТЫ'], ['voices', 'ГОЛОСА'], ['vars', 'ПЕРЕМЕННЫЕ'], ['log', 'ПЕРЕПИСКА']];
+  var tabAt = '', tabsX = 0;
+  $('console-tabs').addEventListener('scroll', function () { tabsX = $('console-tabs').scrollLeft; });
   function render() {
     dot();
     var tabs = $('console-tabs');
     tabs.innerHTML = '';
-    [['net', 'СЕТЬ'], ['phones', 'ТЕЛЕФОНЫ'], ['game', 'ИГРА'], ['log', 'ПЕРЕПИСКА']].forEach(function (t) {
-      tabs.appendChild(h('button', { class: tab === t[0] ? 'on' : '', text: t[1], on: { click: function () { tab = t[0]; render(); } } }));
+    TABS.forEach(function (t) {
+      tabs.appendChild(h('button', { class: tab === t[0] ? 'on' : '', 'data-ctab': t[0], text: t[1], on: { click: function () { tab = t[0]; render(); } } }));
     });
+    // П52 (Т85-27 б): строка вкладок листается; открытая — на виду
+    tabs.scrollLeft = tabsX;
+    var on = tabs.querySelector('.on');
+    if (on && tabAt !== tab) tabs.scrollLeft = tabsX = Math.max(0, on.offsetLeft - tabs.offsetLeft - (tabs.clientWidth - on.offsetWidth) / 2);
     var body = $('console-body');
-    var keep = body.scrollTop;
+    var keep = tabAt === tab ? body.scrollTop : 0;
+    tabAt = tab;
     body.innerHTML = '';
-    ({ net: pNet, phones: pPhones, game: pGame, log: pLog })[tab](body);
+    ({ net: pNet, phones: pPhones, chapter: pChapter, tasks: pTasks, effects: pEffects, voices: pVoices, vars: pVars, log: pLog })[tab](body);
     body.scrollTop = keep;
   }
 
@@ -22697,7 +22768,7 @@ var qrcode = function() {
     var termOn = terms.some(function (p) { return p.online; });
     box.appendChild(card('В СЕТИ · ' + netCount(peers),
       st.masterDev ? h('div', { class: 'row2' }, h('span', { class: 'term-line', text: 'Терминал: ' + (termOn ? '● в сети' : terms.length ? '○ нет связи' : '○ не подключался') }),
-        btn('Записать в терминал', function () { tab = 'game'; render(); setTimeout(function () { var x = document.querySelector('#console .term-name'); if (x) { x.scrollIntoView(); x.focus(); } }, 50); }, 'dim')) : null,
+        btn('Записать в терминал', function () { tab = 'vars'; if (folds['АВТОМАТИКА И ТЕРМИНАЛ']) foldSet('АВТОМАТИКА И ТЕРМИНАЛ', false); render(); setTimeout(function () { var x = document.querySelector('#console .term-name'); if (x) { x.scrollIntoView(); x.focus(); } }, 50); }, 'dim')) : null,
       st.masterDev ? (peers.length ? h('div', { class: 'peers' }, peers.map(function (p) {
         var ago = p.online ? '' : ' · ' + Math.round((Net.now() - p.last) / 60000) + ' мин назад';
         return h('div', { class: 'peer' + (p.online ? ' on' : '') }, h('span', { text: (p.online ? '● ' : '○ ') + (p.dev === st.dev ? 'ЭТОТ ТЕЛЕФОН · ' : '') + (p.role === 'terminal' ? 'ТЕРМИНАЛ' : p.role === 'master' ? 'МАСТЕР' + (p.acc ? ' · ' + accName(p.acc) : '') : accName(p.acc)) }),
@@ -22912,21 +22983,41 @@ var qrcode = function() {
     if (P.spyCard) { var sc = P.spyCard(card, h, btn, need); if (sc) box.appendChild(sc); }
   }
 
-  /* ---------- ИГРА ---------- */
+  /* ---------- ГЛАВА, ЗАДАНИЯ, ЭФФЕКТЫ, ГОЛОСА, ПЕРЕМЕННЫЕ (П52; до П52 — одна вкладка «ИГРА») ---------- */
   var form = { cto: [], color: '', notice: '', title: '', text: '', to: [], glitch: '', gto: [], cd: 10, cdTitle: '', vote: '', alarm: '', term: '', termv: '' };
-  function pGame(box) {
+  function pChapter(box) {
     var g = P.game;
     // глава для всех
-    var ch = sel(g.chapters.map(function (c, i) { return [i + 1, c.name]; }), (Net.state.chapter && Net.state.chapter.n) || P.state.chapter);
+    var ch = sel(g.chapters.map(function (c, i) { return [i + 1, c.name]; }), form.ch || (Net.state.chapter && Net.state.chapter.n) || P.state.chapter);
+    ch.addEventListener('change', function () { form.ch = +ch.value; });   // П52: выбор не сбивает перерисовка
     box.appendChild(card('ГЛАВА ДЛЯ ВСЕХ', h('label', { class: 'field' }, 'Глава', ch),
       btn('Перевести все телефоны', function () {
         if (!need()) return;
         var n = +ch.value;
         P.dialog({ title: 'ГЛАВА ДЛЯ ВСЕХ?', text: 'Все телефоны перейдут в «' + g.chapters[n - 1].name + '» (и назад тоже).', buttons: [
-          { label: 'Да', fn: function () { Net.set('chapter', { n: n, at: Net.now(), force: true }); done(); } }, { label: 'Отмена', cls: 'dim' }] });
+          { label: 'Да', fn: function () { Net.set('chapter', { n: n, at: Net.now(), force: true }); form.ch = 0; done(); } }, { label: 'Отмена', cls: 'dim' }] });
       }),
       h('p', { class: 'hint', text: 'Запасной путь — QR перехода с терминала: он меняет главу только на отсканировавшем телефоне.' })));
 
+    if ((g.tasks || []).length) box.appendChild(h('div', { id: 'cday-box' }, dayCard(g)));   // П50 (К6-в)
+    countdownCard(box);
+    voteCard(box);
+  }
+  function pTasks(box) {
+    var g = P.game;
+    // П47 (К6-а): задания главы — состояние, открыть, назначить, выполнено
+    if ((g.tasks || []).length) box.appendChild(tasksCard(g));
+    if (g.taskBoss && (g.tasks || []).length) box.appendChild(influenceCard(g));   // П48 (Т72-35 а)
+    // П25 (06, 147): мини-игры — запустить выбранным
+    if (P.gamesCard) { var gc = P.gamesCard(card, h, btn, need, sel); if (gc) box.appendChild(gc); }
+    if (!box.children.length) box.appendChild(h('p', { class: 'hint', text: 'В пакете нет заданий и мини-игр.' }));
+  }
+  function pVoices(box) {
+    // П49: «Новые голоса» — свои голосовые команды со звуком (vox.js)
+    if (P.voxCard) box.appendChild(P.voxCard({ h: h, card: card, btn: btn, need: need, render: render }));
+  }
+  function pEffects(box) {
+    var g = P.game;
     // авария
     var al = Net.state.alarm && Net.state.alarm.on ? Net.state.alarm : null;
     var as = sel([['', 'общий (все эффекты)']].concat(g.alarms.map(function (a) { return [a.id, a.name]; })), form.alarm);
@@ -22949,7 +23040,19 @@ var qrcode = function() {
       btn('Поставить', function () { if (!need()) return; Net.msg(to(form.cto), 'color', { set: form.color }); done('ЦВЕТ ПОСТАВЛЕН'); }, 'dim'),
       h('p', { class: 'hint', text: 'Игрок видит «Хотите сменить цвет?» — «Да» / «Нет» и выбирает из цветов, разрешённых в главе. «◐ Разрешить» — игрок меняет цвет в любое время кнопкой ◐ в шапке, до конца главы. Цвет главы для всех (редактор) перебивает всё.' })));
 
-    // уведомление
+    // сбой
+    if (g.glitches.length) {
+      var gs = sel(g.glitches.map(function (x) { return [x.id, (x.state ? 'состояние: ' : 'сбой: ') + x.name]; }), form.glitch || g.glitches[0].id);
+      gs.addEventListener('change', function () { form.glitch = gs.value; });
+      box.appendChild(card('СБОЙ / СОСТОЯНИЕ', h('label', { class: 'field' }, 'Что', gs), h('div', { class: 'field', text: 'Кому' }), whoPicker(form.gto),
+        h('div', { class: 'row2' },
+          btn('Запустить', function () { if (!need()) return; Net.msg(to(form.gto), 'glitch', { id: gs.value }); done(); }),
+          btn('Снять', function () { if (!need()) return; Net.msg(to(form.gto), 'fix', { id: gs.value }); done('СНЯТО'); }, 'dim'))));
+    }
+  }
+  // уведомление — вкладка ПЕРЕПИСКА (П52, Т85-26 б)
+  function noticeCard(box) {
+    var g = P.game;
     var ns = sel([['', '— свой текст —']].concat(g.notices.map(function (n) { return [n.id, n.name || n.title]; })), form.notice);
     var ti = h('input', { type: 'text', class: 'cin', value: form.title, placeholder: 'Заголовок' });
     var tx = h('textarea', { class: 'cin', rows: 3, value: form.text, placeholder: 'Текст' });
@@ -22975,16 +23078,8 @@ var qrcode = function() {
         }),
         btn('Убрать строку', function () { if (!need()) return; Net.msg(to(form.to), 'unticker', { ev: '' }); done('УБРАНО'); }, 'dim'))));
 
-    // сбой
-    if (g.glitches.length) {
-      var gs = sel(g.glitches.map(function (x) { return [x.id, (x.state ? 'состояние: ' : 'сбой: ') + x.name]; }), form.glitch || g.glitches[0].id);
-      gs.addEventListener('change', function () { form.glitch = gs.value; });
-      box.appendChild(card('СБОЙ / СОСТОЯНИЕ', h('label', { class: 'field' }, 'Что', gs), h('div', { class: 'field', text: 'Кому' }), whoPicker(form.gto),
-        h('div', { class: 'row2' },
-          btn('Запустить', function () { if (!need()) return; Net.msg(to(form.gto), 'glitch', { id: gs.value }); done(); }),
-          btn('Снять', function () { if (!need()) return; Net.msg(to(form.gto), 'fix', { id: gs.value }); done('СНЯТО'); }, 'dim'))));
-    }
-
+  }
+  function countdownCard(box) {
     // отсчёт
     var cd = Net.state.countdown && Net.state.countdown.on ? Net.state.countdown : null;
     var cm = h('input', { type: 'number', class: 'cin', value: form.cd, min: 1 });
@@ -22996,6 +23091,9 @@ var qrcode = function() {
         btn('Запустить', function () { if (!need()) return; P.doActions([{ type: 'countdown', seconds: form.cd * 60, title: form.cdTitle, on: true }]); done(); }),
         btn('Остановить', function () { if (!need()) return; P.doActions([{ type: 'countdown', on: false }]); done('ОСТАНОВЛЕН'); }, 'dim'))));
 
+  }
+  function voteCard(box) {
+    var g = P.game;
     // голосование
     var v = Net.state.vote;
     var vs = sel(g.votes.map(function (x) { return [x.id, x.name]; }), form.vote);
@@ -23006,6 +23104,9 @@ var qrcode = function() {
       btn('Начать сейчас', function () { if (!need()) return; P.doActions([{ type: 'vote', vote: vs.value || g.votes[0].id }]); done('НАЧАТО'); })] :
       h('p', { class: 'hint', text: 'Голосования задаются в редакторе (вкладка «Сеть и события»).' }), res));
 
+  }
+  function pVars(box) {
+    var g = P.game;
     // П13 (Т4-3): общие переменные терминала и телефонов
     if ((g.shared || []).some(function (v) { return !v.personal; })) {
       var vals = SG.sharedValues(g, varsNow());
@@ -23022,17 +23123,10 @@ var qrcode = function() {
       }), h('p', { class: 'hint', text: 'Видят и меняют терминал, коды телефонов и пульт. В текстах блоков, ответов и уведомлений — {{имя}}. Правила «общая переменная» — в редакторе («Сеть и события» → «Правила»).' })));
     }
 
-    // П47 (К6-а): задания главы — состояние, открыть, назначить (пока нет запроса Капитану — К6-б), выполнено
-    if ((g.tasks || []).length) box.appendChild(tasksCard(g));
-    if (g.taskBoss && (g.tasks || []).length) box.appendChild(influenceCard(g));   // П48 (Т72-35 а)
-    if ((g.tasks || []).length) box.appendChild(dayCard(g));   // П50 (К6-в)
-
     // П20 (Т17-1 А): личные переменные — таблица «персонаж × переменная» (значение у центра, Т17-2 А: и у тех, кто не в сети),
     // окна «за N мин» — в той же ячейке; «выбранным» −1 / +1 / записать; журнал последних 50 изменений (Т17-3 Б)
     var pvs = (g.shared || []).filter(function (v) { return v.personal; });
     if (pvs.length) box.appendChild(personalCard(g, pvs));
-    // П49: «Новые голоса» — свои голосовые команды со звуком (vox.js)
-    if (P.voxCard) box.appendChild(P.voxCard({ h: h, card: card, btn: btn, need: need, render: render }));
 
     // автоматика и терминал
     var auto = Net.state.auto !== false;
@@ -23048,8 +23142,6 @@ var qrcode = function() {
       h('div', { class: 'row2' }, tn, tv),
       btn('Записать в терминал', function () { if (!need() || !form.term) return; P.doActions([{ type: 'term', name: form.term.replace(/^\$/, ''), value: SG.termValue(form.termv) }]); done(); }, 'dim'),
       h('p', { class: 'hint', text: 'Терминал (Twine СИГНАЛЫ, движок 28+) запишет переменную сразу; без связи — когда подключится. Число пишется числом, «да»/«нет» (true/false) — включено/выключено, остальное — текстом.' })));
-    // П25 (06, 147): мини-игры — запустить выбранным
-    if (P.gamesCard) { var gc = P.gamesCard(card, h, btn, need, sel); if (gc) box.appendChild(gc); }
 
     box.appendChild(card('СБРОС ЦЕНТРА',
       h('p', { class: 'hint', text: 'Перед новой игрой: стирает переписку, общее состояние, счёт выдач (ящики, ампулы) и голоса. Правила останутся.' }),
@@ -23095,6 +23187,7 @@ var qrcode = function() {
       } } }),
       h('p', { class: 'hint', text: 'Меняется только имя отправителя: в чужой аккаунт входить не нужно. «Система» — в канал «СИСТЕМА».' })));
 
+    noticeCard(box);
     // отложенные сообщения на центре: мастер может удалить
     var later = (Net.later || []).slice().sort(function (a, b) { return a.at - b.at; });
     box.appendChild(card('ОТЛОЖЕННЫЕ (' + later.length + ')', h('div', { id: 'clog-later' }, later.length ? later.map(function (x) {
@@ -23364,13 +23457,14 @@ var qrcode = function() {
 </script>
 <script>
 /* СИГНАЛЫ — П49: «Новые голоса» — свои голосовые команды со звуком (просьба автора для показа движка; правил игры не касается).
-   Пульт мастера («ИГРА» → «НОВЫЕ ГОЛОСА»): «+ ДОБАВИТЬ КОМАНДУ» — аудиофайл с телефона, фраза активации и фраза отмены;
+   Пульт мастера («ГОЛОСА» → «НОВЫЕ ГОЛОСА»): «+ ДОБАВИТЬ КОМАНДУ» — аудиофайл с телефона, фраза активации и фраза отмены;
    нажатие на команду — изменить или «УДАЛИТЬ КОМАНДУ». Команда действует на всех телефонах игровой сети: список фраз —
    общее состояние центра (vox = [{id, name, on, off, v, size, type}]), звук — сообщением voxfile {id, v, type, b64} всем
    при добавлении; телефон, у которого звука нет (подключился позже, был без сети), просит его у мастера (voxneed) и
    получает voxfile на свой адрес dev:<телефон>. Звуки и список хранятся на каждом телефоне (IndexedDB «sg-vox»).
    Телефон, который услышал фразу активации, сразу играет звук и показывает сбой (на экране — обе фразы); фраза отмены
-   останавливает звук и сбой (звук кончился — сбой тоже). П51: фразы отмены нет — сбой всегда снимается сам после одного
+   останавливает звук и сбой; П52 (Т84-24 б): есть фраза отмены — звук по кругу, пока её не скажут (или «Стоп на всех»;
+   прервали — включается снова, замок у центра продлевается). П51: фразы отмены нет — сбой всегда снимается сам после одного
    воспроизведения (и когда звука нет, он не запустился или его прервали). Фразы слушает тот же голос (Vosk в службе, P.voiceCode);
    у персонажа без функции «Голос» на время команд микрофон слушает и в фоне (П50, Т82-8 в). П50 (Т82-7, Т82-13 а): звук —
    только у первого услышавшего (замок voxplay:<id>), пульт — «звук у N из M телефонов» (voxhave:<телефон>). Пульт: «СТОП НА ВСЕХ». */
@@ -23573,16 +23667,23 @@ var qrcode = function() {
     if (urls[x.id]) {
       var a = new Audio(urls[x.id]);
       a.volume = 1;
+      a.loop = !!x.off;   // П52: по кругу до фразы отмены
       a.addEventListener('ended', function () { if (cur && cur.audio === a) stop(''); });
       cur.audio = a;
       a.addEventListener('playing', function () { selfStop((isFinite(a.duration) && a.duration > 0 ? a.duration - a.currentTime : 300) + 1); });
       a.addEventListener('durationchange', function () { if (!a.paused && isFinite(a.duration)) selfStop(a.duration - a.currentTime + 1); });
-      a.addEventListener('pause', function () { if (cur === me && !a.ended) selfStop(2); });   // прервали (другой звук, экран) — не висит
+      a.addEventListener('pause', function () {
+        if (cur !== me || a.ended) return;
+        if (!x.off) { selfStop(2); return; }   // прервали (другой звук, экран) — не висит
+        setTimeout(function () { if (cur === me && a.paused) { var r = a.play(); if (r && r.catch) r.catch(function () {}); } }, 1500);
+      });
       a.addEventListener('error', function () { selfStop(2); });
       if (P.audioTrack) P.audioTrack(a);
       var pr = a.play();
       if (pr && pr.catch) pr.catch(function () { /* нет разрешения на звук без нажатия — сбой остаётся */ });
     }
+    // П52: замок старше LOCK_MS не держит — пока звук идёт по кругу, продлевать свой
+    if (x.off) me.lock = setInterval(function () { var v = lockOf(x.id); if (cur === me && Net.url && Net.up && v && v.dev === myDev()) Net.set('voxplay:' + x.id, { on: true, dev: myDev(), at: Net.now() }); }, 60000);
     if (P.hook) P.hook('vox', x.id, 'on');
   }
   function stop(id, quiet) {
@@ -23590,6 +23691,7 @@ var qrcode = function() {
     var was = cur;
     cur = null;
     clearTimeout(was.timer);
+    clearInterval(was.lock);
     var lk = !quiet && Net.url && Net.up ? lockOf(was.id) : null;   // свой замок — снять (кончился звук, отмена, «Стоп на всех»)
     if (lk && lk.dev === myDev()) Net.set('voxplay:' + was.id, { on: false, dev: lk.dev, at: Net.now() });
     if (was.audio) { try { was.audio.pause(); was.audio.currentTime = 0; } catch (e) { /* уже */ } }
@@ -23628,7 +23730,7 @@ var qrcode = function() {
     box.appendChild(U.h('label', { class: 'field' }, 'Аудиофайл на телефоне', fi));
     box.appendChild(fn);
     field('Фраза активации', 'on', 'что сказать, чтобы включить');
-    field('Фраза отмены (необязательно)', 'off', 'пусто — сбой прекратится сам, когда звук сыграет один раз');
+    field('Фраза отмены (необязательно)', 'off', 'есть — звук по кругу, пока её не скажут; пусто — сыграет один раз');
     box.appendChild(U.h('p', { class: 'hint', text: 'Фразы — обычными словами, по-русски. Команда уйдёт на все телефоны сети (и на те, что подключатся позже).' }));
     var btns = [{ label: 'СОХРАНИТЬ', keep: true, fn: function () {
       x.on = String(x.on || '').trim(); x.off = String(x.off || '').trim();
@@ -23673,7 +23775,7 @@ var qrcode = function() {
         U.h('b', { text: x.name || x.on }), U.h('span', { class: 'vox-sub', text: '«' + x.on + '»' + (x.off ? ' / «' + x.off + '»' : '') + ' · ' + (have[x.id] === x.v ? sizeText(x.size) : 'звука нет') + spread(x) }));
     });
     return U.card('НОВЫЕ ГОЛОСА',
-      U.h('p', { class: 'hint', text: 'Свои голосовые команды: телефон, который услышал фразу активации, играет звук и показывает сбой; фраза отмены — стоп. Команды и звуки уходят на все телефоны сети.' }),
+      U.h('p', { class: 'hint', text: 'Свои голосовые команды: телефон, который услышал фразу активации, играет звук и показывает сбой; фраза отмены — стоп (пока её не сказали, звук идёт по кругу). Команды и звуки уходят на все телефоны сети.' }),
       rows.length ? U.h('div', { class: 'vox-list' }, rows) : U.h('p', { class: 'hint', text: 'Команд пока нет.' }),
       U.h('div', { class: 'row2' },
         U.btn('+ Добавить команду', function () { edit(null, U); }),
@@ -25660,7 +25762,7 @@ var qrcode = function() {
   };
   P.on('login', function () { if (run && !run.done) { run.done = true; } });
 
-  /* Пульт мастера → «ИГРА» → «МИНИ-ИГРЫ»: запустить выбранным (или всем). */
+  /* Пульт мастера → «ЗАДАНИЯ» → «МИНИ-ИГРЫ»: запустить выбранным (или всем). */
   var form = { id: '', who: {} };
   P.gamesCard = function (card, h, btn, need, sel) {
     var G = P.game;
@@ -26991,7 +27093,10 @@ var qrcode = function() {
    откроет приложение (не дольше срока запроса); открыл — телефон пишет on: false, ack; назначено — on: false.
    П51 (06, 930; Т83): «конец дня» — одно условие с «все дела сделаны» (SG.dayTasks, P.dayFiles); ответ на задание с выбором —
    wait мин; dayleft:<персонаж> = {ch, t, f} — сколько заданий и файлов держит (пульт). К6-г (06, 537, 620, 927; Т83-23 б):
-   особые задания — ideoGive (ideo:<персонаж> = {first, got}), «Благодарность» — thanks, thanksimg (thanksTick, P.thanksOpen). */
+   особые задания — ideoGive (ideo:<персонаж> = {first, got}), «Благодарность» — thanks, thanksimg (thanksTick, P.thanksOpen).
+   П52 (06, 938, 939; Т85): P.dayRest — строка ЗДН «сейчас свободен, на главу ещё есть непришедшее»; повторное назначение — окно
+   со своей надписью (taskOrder), назначающему — «отказались все» (taskAgain); награда — у самого задания (rnd — одно случайное
+   из отмеченных, SG.taskReward); «Благодарность» — за выбранное задание; dayend с by: 'master' — завершил мастер. */
 (function () {
   'use strict';
   var P = window.SGP, SG = window.SG, Net = window.SGNet;
@@ -27043,7 +27148,7 @@ var qrcode = function() {
     var R = st('taskRw'), k = co ? key + '#co' : key;
     if (R[k] || (co && R[key])) return false;
     R[k] = Date.now();
-    var acts = co ? t.actions.filter(function (a) { return a && a.co; }) : t.actions;
+    var acts = SG.taskReward(t, co);   // П52 (Т85-6 а): из отмеченных «случайно» — одно
     if (acts.length) P.doActions(acts);
     return true;
   }
@@ -27095,7 +27200,7 @@ var qrcode = function() {
   function sync() {
     if (!P.game || !P.acc() || !T().length) return;
     var s = stateMap(), who = me(), ch = P.state.chapter || 1;
-    var seen = st('taskSeen'), dseen = st('taskDoneSeen'), news = [], offers = [], ch2 = false;
+    var seen = st('taskSeen'), dseen = st('taskDoneSeen'), news = [], orders = [], offers = [], ch2 = false;
     T().forEach(function (t) {
       var key = SG.taskKey(t.id, t.mode === 'each' ? who : '');
       var v = s[key], k = SG.taskStatus(P.game, t, who, s, ch);
@@ -27108,7 +27213,8 @@ var qrcode = function() {
       if (v && v.st === 'done' && t.mode !== 'each' && SG.taskParts(P.game, t, s).indexOf(who) >= 0 &&
         (v.acc || SG.taskRewarder(P.game, t, s, key)) !== who && t.actions.some(function (a) { return a && a.co; }) && reward(t, key, true)) ch2 = true;
       if (v && v.st === 'done' && t.ideo && SG.ideoWho(P.game, t, s, key).indexOf(who) >= 0) ideoGive(t, key);   // П51 (К6-г)
-      if (k === 'now' && !seen[t.id]) { seen[t.id] = Date.now(); news.push(t); ch2 = true; }
+      // П52 (Т84-9 б): повторное назначение (отказались все) — без выбора, окно со своей надписью
+      if (k === 'now' && !seen[t.id]) { seen[t.id] = Date.now(); ((s['taskasg:' + t.id] || {}).again ? orders : news).push(t); ch2 = true; }
       // П50 (Т72-37 а): задание с выбором — окно один раз на назначение; закрыл без выбора — плашка «ждут ответа» в ЗДН
       if (k === 'offer') { var ok = t.id + '@' + ((s['taskasg:' + t.id] || {}).at || 0); if (!st('taskOfferSeen')[ok]) { st('taskOfferSeen')[ok] = Date.now(); offers.push(t); ch2 = true; } }
       // П49 (Т81-8 в; 06, 924): действия при получении — один раз на задание у этого персонажа (выдать прибор и т. п.)
@@ -27121,9 +27227,11 @@ var qrcode = function() {
     });
     first = false;
     if (ch2) P.save();
-    if (news.length) show(function () {
-      P.notice(txt('taskNew'), news.length === 1 ? news[0].title : news.map(function (t) { return '— ' + t.title; }).join('\n'),
-        { sound: 'task', buttons: [{ label: 'ЗДН', fn: function () { P.setTab('tasks'); } }, { label: 'ЗАКРЫТЬ', cls: 'dim' }] });
+    [[news, 'taskNew'], [orders, 'taskOrder']].forEach(function (x) {
+      if (x[0].length) show(function () {
+        P.notice(txt(x[1]), x[0].length === 1 ? x[0][0].title : x[0].map(function (t) { return '— ' + t.title; }).join('\n'),
+          { sound: 'task', buttons: [{ label: 'ЗДН', fn: function () { P.setTab('tasks'); } }, { label: 'ЗАКРЫТЬ', cls: 'dim' }] });
+      });
     });
     offers.forEach(function (t) { show(function () { if (P.tasksOffer().some(function (x) { return x.id === t.id; })) P.taskOfferOpen(t); }); });
     asks();
@@ -27145,6 +27253,12 @@ var qrcode = function() {
     var c = SG.taskChoice(P.game, t, s, ch, true, Net.now());
     var box = document.createElement('div');
     box.className = 'task-ask';
+    if ((s['taskasg:' + t.id] || {}).again) {   // П52 (Т84-10 б): без имён
+      var ag = document.createElement('p');
+      ag.className = 'ask-again';
+      ag.textContent = txt('taskAgain');
+      box.appendChild(ag);
+    }
     var p = document.createElement('p');
     p.innerHTML = SG.markup('**' + t.title + '**' + (t.text && SG.taskShown(t, 'now').text ? '\n' + t.text : ''));
     box.appendChild(p);
@@ -27242,7 +27356,7 @@ var qrcode = function() {
   /* П49 (Т81-21 б): снимок «нижних» у открывшегося задания с галочкой «только нижним» — видят одни и те же, пока задание живо */
   function lowSnaps(s, ch) {
     T().forEach(function (t) {
-      if (!t.low || t.chapter !== ch || s['taskskew:' + t.id] || !SG.taskIsOpen(P.game, t, s, '')) return;
+      if (!t.low || !SG.taskIn(t, ch) || s['taskskew:' + t.id] || !SG.taskIsOpen(P.game, t, s, '')) return;
       var inf = SG.taskInfluence(P.game, s, ch);
       Net.set('taskskew:' + t.id, { on: !!inf.skew, low: inf.skew ? inf.bottom.slice() : [], at: Net.now() });
     });
@@ -27296,6 +27410,16 @@ var qrcode = function() {
     o.t = SG.dayTasks(P.game, stateMap(), P.state.chapter || 1, me()).map(function (t) { return t.id; });
     o.f = (P.dayFiles ? P.dayFiles() : []).map(function (b) { return b.id; });
     return o;
+  };
+  /* П52 (06, 938 (2)): сейчас делать нечего (нет текущих, выбора и пришедших непрочитанных файлов), но на главу ещё что-то придёт */
+  P.dayRest = function () {
+    if (!P.game || !P.acc() || !T().length || SG.dayEnded(stateMap(), me(), P.state.chapter || 1)) return false;
+    var l = P.dayLeft();
+    if (!l.t.length && !l.f.length) return false;
+    if (list('now').length || list('offer').length || (P.storyPending && P.storyPending())) return false;
+    if (!l.f.length) return true;
+    var vis = SG.visibleBlocks(P.game, P.flatState ? P.flatState() : P.state).map(function (b) { return b.id; });
+    return !l.f.some(function (id) { return vis.indexOf(id) >= 0; });
   };
   function busyNow() { var l = P.dayLeft(); return l.t.length || l.f.length || (P.storyPending && P.storyPending()); }
   function idleMine() { var s = stateMap(), v = s['idle:' + me()]; return v && v.ch === (P.state.chapter || 1) ? v : null; }
@@ -27366,7 +27490,7 @@ var qrcode = function() {
     if (!P.game || !P.acc() || !online() || !(cfg().wait > 0)) return;
     var s = stateMap(), ch = P.state.chapter || 1;
     T().forEach(function (t) {
-      if (t.chapter !== ch || t.mode !== 'one' || !s['taskasg:' + t.id] || SG.isTaskClosed(s[SG.taskKey(t.id)])) return;
+      if (!SG.taskIn(t, ch) || t.mode !== 'one' || !s['taskasg:' + t.id] || SG.isTaskClosed(s[SG.taskKey(t.id)])) return;
       var late = -offerLeft(t, s);
       if (late < 0) return;
       SG.taskAssignees(P.game, t, s).some(function (id) {
@@ -27453,7 +27577,7 @@ var qrcode = function() {
       thT = setTimeout(function () {
         thT = 0;
         var x = P.game && P.acc() && online() && !(Net.state || {}).thanks && SG.thanksWinner(P.game, stateMap()), a = x && SG.byId(P.game.accounts, x.acc);
-        if (x && x.acc === me()) Net.set('thanks', { acc: x.acc, name: (a && a.name) || '', num: (a && a.num) || '', task: x.title, at: Net.now() });
+        if (x && x.acc === me()) Net.set('thanks', { acc: x.acc, name: (a && a.name) || '', num: (a && a.num) || '', task: x.title, ch: P.state.chapter || 1, at: Net.now() });
       }, 1500);
       return;
     }

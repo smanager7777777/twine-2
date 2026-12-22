@@ -35,7 +35,7 @@ import {
 import {arg, plain} from './signaly-link-form';
 import {scanArgs} from './signaly-screen-blocks';
 import {normBtn, normGame} from './signaly-app-games';
-import {infCfg, normIdeo, normTask} from './signaly-app-tasks';
+import {infCfg, normIdeo, normTask, normTaskMins, withoutTaskMins, withTaskMins} from './signaly-app-tasks';
 import {badgeCode, defaultTexts} from './signaly-app-model';
 import {missingStoryVars, normStorySettings, preFiles, storyBlockAppDefaults} from './signaly-app-story';
 import {normHack, normSpy, normWave} from './signaly-app-spyhack';
@@ -678,7 +678,8 @@ export function storyToGame(
 	}
 	radio.files.forEach(f => files.has(f.name) || files.set(f.name, f.path));
 	return {
-		game,
+		// Терминал-12 (Т85-24 в): заданиям без своего «не позже» — срок по умолчанию их главы.
+		game: withTaskMins(game),
 		files: [...files].map(([name, path]) => ({name, path})),
 		problems,
 		warnings: radio.noMp3.map(noMp3Text),
@@ -749,9 +750,11 @@ export interface AppImport {
 
 export function gameToStory(
 	passages: StoryPassage[],
-	game: AppGame,
+	pack: AppGame,
 	fileNames: string[]
 ): AppImport {
+	// Терминал-12 (Т85-24 в): подставленный при сборке срок задания — снять, в истории он хранится у главы.
+	const game = withoutTaskMins(pack);
 	const codesPassage = codesPassageOf(passages);
 	const table = readCodes(codesPassage?.text ?? '');
 	const numbered: string[] = [];
@@ -1202,6 +1205,8 @@ function diffDefaults(game: AppGame): AppGame {
 		// Терминал-10 (К6-б, П-140): назначающий и числа влияния — по умолчанию не отличие (как SG.normalize: taskBoss '', infCfg).
 		taskBoss: typeof g.taskBoss === 'string' ? g.taskBoss : '',
 		influence: infCfg(g),
+		// Терминал-12 (Т85-24 в): сроки глав по умолчанию (в старом пакете их нет) — пустые не отличие.
+		taskMins: normTaskMins(g.taskMins),
 		// Терминал-11 (К6-г, П-144): награды особых заданий; служебные надписи — недостающие дописывает и приложение.
 		// (id строк «За первое» — служебные: у строки без id он каждый раз новый, не отличие)
 		ideo: (x => ({...x, first: x.first.map((r: AppGame) => ({...r, id: ''}))}))(normIdeo(g.ideo)),
