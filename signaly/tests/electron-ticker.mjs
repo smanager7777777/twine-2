@@ -89,7 +89,7 @@ const open = async () => {
 const frame = () => win.frameLocator('.signaly-preview-frame iframe');
 let dlg = await open();
 
-check('окно открывается, вкладки', (await dlg.getByRole('tab').allTextContents()).join() === 'Сообщения,Строка,Цикл');
+check('окно открывается, вкладки', (await dlg.getByRole('tab').allTextContents()).join() === 'Сообщения,Строка,Цикл,С телефонов');
 check('сообщений нет, подсказка', (await dlg.textContent()).includes('Сообщений пока нет'));
 
 /* Сообщения */
