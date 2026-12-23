@@ -13252,6 +13252,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     g.menuIcons = {};
     MENU_GROUPS.forEach(function (x) { var r = iconRows(mi[x[0]]); if (r) g.menuIcons[x[0]] = r; });
     Object.keys(SEC_ICONS).forEach(function (k) { var r = iconRows(mi[k]); if (r) g.menuIcons[k] = r; });   // П39: иконки разделов
+    Object.keys(mi).forEach(function (k) { var r = /^(app|tab)-./.test(k) && iconRows(mi[k]); if (r) g.menuIcons[k] = r; });   // Сверка-1 (Т71-3; twine2/05, 40): своя иконка прибора — app-<id>
   }
   /* ---------- П25 (06, 140, 146): шпионаж текстом — программа «ПЕРЕХВАТ» ----------
      game.spy: name — название вкладки; mode — как выбирается жертва: code (по «коду прослушки»), list (из списка), random (случайно),
@@ -29329,18 +29330,22 @@ var qrcode = function() {
       }, 1500);
       return;
     }
+    if (v.acc === me() && v.closed && m().thanksImg) { delete m().thanksImg; P.saveSoon(); }   // дошло до центра — на телефоне снимок не хранится
     if (v.acc !== me() || v.closed) return;
     if (m().thanksRead === v.at) { thanksSend(v); return; }   // прочитал без сети — отдать
     if (document.querySelector('#dlg.on.thanks-win')) return;
     show(function () { if (m().thanksRead !== v.at && !document.querySelector('#dlg.on.thanks-win')) P.thanksOpen(); });
   }
   setInterval(function () { var v = (Net.state || {}).thanks; if (v && v.acc === me() && !v.closed && !P.stack.length) thanksTick(); }, 3000);
+  P.thanksSync = thanksTick;   // проверки
+  // Сверка-1: пока центр не ответил, повторный вызов (таймер, состояние) уходил без снимка и стирал отметку shot — терминал его не показывал
+  var thSent = 0, thSentAt = 0;
   function thanksSend(v) {
+    if (thSent === v.at && Date.now() - thSentAt < 8000) return;
+    thSent = v.at; thSentAt = Date.now();
     var img = m().thanksImg || '';
     if (img) Net.set('thanksimg', img);
     Net.set('thanks', Object.assign({}, v, { shot: !!img, closed: Net.now() }));
-    delete m().thanksImg;
-    P.save();
   }
   /* снимок фронтальной камерой: data:image/jpeg (до 640 пикс.), нет камеры или права — '' */
   P.frontShot = function () {
@@ -30269,7 +30274,7 @@ var qrcode = function() {
    неудач — ввод текстом), secs (срок), cancel (можно закрыть), cls, onOk, onFail, onTry}. Длинный текст засчитывается по частям.
    Фильтр: game.censor (SG.normCensor). Сработал — звук, красный экран: ответ крупно, над ним — что сработало; снять — произнести ответ.
    Молчит: пауза, интерлюдия, авторежим, своё «произнесите» и особое задание, censor:all / censor:<персонаж> = {off} или {until},
-   P.censorHold(мс) — горячая линия (879). */
+   P.censorHold(мс) — горячая линия (879); речь с телефонов (P.speechOn) — её слышат все микрофоны рядом. */
 (function () {
   'use strict';
   var P = window.SGP, SG = window.SG, Net = window.SGNet;
@@ -30388,7 +30393,7 @@ var qrcode = function() {
   P.censorOn = function () {
     var c = P.game && P.game.censor;
     return !!(c && c.on && P.acc() && !P.preview && (P.state.chapter || 1) >= c.fromCh && !P.censorOff() && !(P.greyOn && P.greyOn()) && !(P.autoMe && P.autoMe()) &&
-      !(P.restOn && P.restOn()) && Date.now() > holdTo && !cur && !(P.perfOn && P.perfOn()));
+      !(P.restOn && P.restOn()) && !(P.speechOn && P.speechOn()) && Date.now() > holdTo && !cur && !(P.perfOn && P.perfOn()));
   };
   function fire(hit, answer) {
     P.sound('censor');

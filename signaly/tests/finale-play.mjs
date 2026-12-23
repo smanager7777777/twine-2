@@ -219,6 +219,33 @@ await go('Меню финала');
 await page.click('.passage .sg-finale-row >> nth=0');
 await page.waitForTimeout(700);
 check('мастер снял фильтр — запись терминала его не возвращает', await page.evaluate(() => window.holds.length === 2));
+/* Сверка-1: чужое «не слушать N секунд» короткая запись терминала не обрывает */
+await go('Фильтр');
+await page.evaluate(() => {
+	const now = window.SgTermNet.now();
+
+	delete SugarCube.State.variables.sgFinale;
+	window.holds = [];
+	window.SgTermNet.state['censor:all'] = {until: now + 600000, at: now};
+	window.alien = now + 600000;
+});
+await go('Меню финала');
+await page.click('.passage .sg-finale-row >> nth=0');
+await page.waitForTimeout(700);
+await go('Фильтр');
+await page.waitForTimeout(300);
+check('чужое «не слушать 10 минут» — запись началась и кончилась, срок прежний', await page.evaluate(() => window.answers.length > 0 && window.SgTermNet.state['censor:all'].until === window.alien), await page.evaluate(() => window.holds));
+await page.evaluate(() => {
+	delete SugarCube.State.variables.sgFinale;
+	window.holds = [];
+	window.SgTermNet.state['censor:all'] = {off: false, at: window.SgTermNet.now()};
+});
+await go('Меню финала');
+await page.click('.passage .sg-finale-row >> nth=0');
+await page.waitForTimeout(700);
+await go('Фильтр');
+await page.waitForTimeout(300);
+check('фильтр вернули — срок снова только пока звучит голос', await page.evaluate(() => window.holds.length >= 2 && window.holds[0].until > window.holds[0].at && window.holds[window.holds.length - 1].until === window.holds[window.holds.length - 1].at && window.holds[0].until !== window.alien), await page.evaluate(() => window.holds));
 
 check('ошибок в консоли нет', errors.length === 0, errors);
 await browser.close();

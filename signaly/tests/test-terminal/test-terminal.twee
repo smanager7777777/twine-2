@@ -18,7 +18,7 @@
 
 :: StoryScript [script]
 /* ===== СИГНАЛЫ: движок терминала — не редактировать вручную ===== */
-/* Версия движка: 52. Обновляется программой «Twine СИГНАЛЫ».
+/* Версия движка: 53. Обновляется программой «Twine СИГНАЛЫ».
    Настройки — в окне «Оформление терминала» (они лежат в таблице стилей).
    Свой код пишите ниже конца этого блока. */
 (function () {
@@ -63,7 +63,7 @@
 	// Предпросмотр в программе: без стартового экрана, автокопии и защиты.
 	var preview = window.SIGNALY_PREVIEW;
 
-	setup.signaly = {engine: 52, preview: !!preview};
+	setup.signaly = {engine: 53, preview: !!preview};
 
 	// Русские служебные надписи SugarCube (этап 6, ответ 4А). Код автора стоит
 	// ниже движка, поэтому его надписи главнее.
@@ -185,7 +185,12 @@
 
 	// Экспресс Т19 (06, 354; П-155): пока терминал говорит вслух, телефоны его не слушают — ключ censor:all = {until}. Фильтра в пакете
 	// нет или мастер снял его сам — ключ не трогаем. Замолчал раньше — слушают сразу.
+	// Сверка-1 (движок 53): срок — самый поздний из звучащих голосов и чужого «не слушать N секунд» (мастер, правило, команда):
+	// короткая запись терминала их не обрывает.
 	var censorHas = null;
+	var censorTalk = [];
+	var censorOwn = {};
+	var censorAlien = 0;
 
 	function speakHold(audio) {
 		var hold = function (sec) {
@@ -199,7 +204,31 @@
 			if (preview || !N || !censorHas || !N.state || (N.state['censor:all'] && N.state['censor:all'].off)) {
 				return;
 			}
-			N.set('censor:all', {until: N.now() + Math.round(sec * 1000), at: N.now()});
+
+			var now = N.now();
+			var cur = N.state['censor:all'] || {};
+
+			censorTalk = censorTalk.filter(function (x) {
+				return x.audio && x.audio !== audio && x.until > now;
+			});
+			if (sec > 0) {
+				censorTalk.push({audio: audio, until: now + Math.round(sec * 1000)});
+			}
+			if (cur.until > now && !censorOwn[cur.until]) {
+				censorAlien = cur.until;
+			} else if (!cur.until) {
+				censorAlien = 0;
+			}
+
+			var until = censorTalk.reduce(function (m, x) {
+				return Math.max(m, x.until);
+			}, Math.max(now, censorAlien));
+
+			if (cur.until === until) {
+				return;
+			}
+			censorOwn[until] = 1;
+			N.set('censor:all', {until: until, at: now});
 		};
 
 		if (audio.sgHold) {
@@ -14744,7 +14773,7 @@ body { background: #000; display: block; }
 
 
 :: Начало {"position":"0,200","size":"100,100"}
-ТЕСТ ТЕРМИНАЛА — сборка: Экспресс Т23 (движок 52)
+ТЕСТ ТЕРМИНАЛА — сборка: Сверка-1 (движок 53)
 Пакет телефонов: test-net-pack из релиза signaly-app (П20). Центр — мастерский телефон; терминал: Ctrl+Shift+N → адрес центра или «QR камерой».
 
 НОВОЕ В СБОРКЕ:

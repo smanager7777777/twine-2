@@ -94,7 +94,7 @@ import {tipBase} from './signaly-tip';
 const glitchBase = [...glitchRules(defaultGlitch, ':where(.glitchy)'), glitchKeyframes].join('\n');
 
 /** Версия движка. Увеличивать при каждом изменении кода ниже. */
-export const signalyEngineVersion = 52;
+export const signalyEngineVersion = 53;
 
 export const signalyEngineStart =
 	'/* ===== СИГНАЛЫ: движок терминала — не редактировать вручную ===== */';
@@ -268,7 +268,12 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 
 	// Экспресс Т19 (06, 354; П-155): пока терминал говорит вслух, телефоны его не слушают — ключ censor:all = {until}. Фильтра в пакете
 	// нет или мастер снял его сам — ключ не трогаем. Замолчал раньше — слушают сразу.
+	// Сверка-1 (движок 53): срок — самый поздний из звучащих голосов и чужого «не слушать N секунд» (мастер, правило, команда):
+	// короткая запись терминала их не обрывает.
 	var censorHas = null;
+	var censorTalk = [];
+	var censorOwn = {};
+	var censorAlien = 0;
 
 	function speakHold(audio) {
 		var hold = function (sec) {
@@ -282,7 +287,31 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			if (preview || !N || !censorHas || !N.state || (N.state['censor:all'] && N.state['censor:all'].off)) {
 				return;
 			}
-			N.set('censor:all', {until: N.now() + Math.round(sec * 1000), at: N.now()});
+
+			var now = N.now();
+			var cur = N.state['censor:all'] || {};
+
+			censorTalk = censorTalk.filter(function (x) {
+				return x.audio && x.audio !== audio && x.until > now;
+			});
+			if (sec > 0) {
+				censorTalk.push({audio: audio, until: now + Math.round(sec * 1000)});
+			}
+			if (cur.until > now && !censorOwn[cur.until]) {
+				censorAlien = cur.until;
+			} else if (!cur.until) {
+				censorAlien = 0;
+			}
+
+			var until = censorTalk.reduce(function (m, x) {
+				return Math.max(m, x.until);
+			}, Math.max(now, censorAlien));
+
+			if (cur.until === until) {
+				return;
+			}
+			censorOwn[until] = 1;
+			N.set('censor:all', {until: until, at: now});
 		};
 
 		if (audio.sgHold) {
