@@ -14,7 +14,7 @@ function screenWords(macro: string) {
 		...(macro === 'sg-access' || macro === 'sg-entry' ? ['lock'] : []),
 		...(macro === 'sg-rule' ? ['from', 'to'] : []),
 		...(macro === 'sg-ticker' ? ['screen'] : []),
-		...(macro === 'sg-hack' ? ['win', 'fail'] : [])
+		...(macro === 'sg-hack' || macro === 'sg-cascade' ? ['win', 'fail'] : [])
 	];
 }
 

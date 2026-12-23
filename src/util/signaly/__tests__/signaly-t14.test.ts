@@ -31,6 +31,19 @@ it('Т15: «Системы» и «Кучи» — со строками, туда
 	['sg-systems', 'sg-heaps'].forEach(m => expect(signalyEngineBlock().split(`Macro.add('${m}'`)).toHaveLength(2));
 });
 
+it('Т17: каскад — строки и поля туда и обратно; новый — девять систем с разными событиями; экраны переименовываются', () => {
+	const text = '<<sg-cascade ok 3 every 45 win "Конец" inline>>\n<<sg-cascade-row "А" event "fix-1" code "Q1">>\n<<sg-cascade-row "Б">>\n<</sg-cascade>>';
+	const [block] = findBlocks(text);
+	const fresh = newBlock('cascade');
+
+	expect(block).toMatchObject({type: 'cascade', values: {ok: 3, every: 45, win: 'Конец', inline: true}});
+	expect(block.options!.map(o => o.values)).toEqual([{label: 'А', event: 'fix-1', code: 'Q1'}, {label: 'Б'}]);
+	expect(writeBlock(block)).toBe(text);
+	expect(new Set(fresh.options!.map(o => o.values.event)).size).toBe(9);
+	expect(renameScreen(text, 'Конец', 'Финал')).toContain('win "Финал"');
+	expect(signalyEngineBlock().split("Macro.add('sg-cascade'")).toHaveLength(2);
+});
+
 it('порядок разделов в движке — как в формах', () => {
 	expect(signalyEngineBlock()).toContain(`var revealSecOrder = [${docSecOrder.join(', ')}];`);
 });

@@ -668,7 +668,7 @@ setup.signalySounds = {
 
 
 /* ===== СИГНАЛЫ: движок терминала — не редактировать вручную ===== */
-/* Версия движка: 44. Обновляется программой «Twine СИГНАЛЫ».
+/* Версия движка: 45. Обновляется программой «Twine СИГНАЛЫ».
    Настройки — в окне «Оформление терминала» (они лежат в таблице стилей).
    Свой код пишите ниже конца этого блока. */
 (function () {
@@ -713,7 +713,7 @@ setup.signalySounds = {
 	// Предпросмотр в программе: без стартового экрана, автокопии и защиты.
 	var preview = window.SIGNALY_PREVIEW;
 
-	setup.signaly = {engine: 44, preview: !!preview};
+	setup.signaly = {engine: 45, preview: !!preview};
 
 	// Русские служебные надписи SugarCube (этап 6, ответ 4А). Код автора стоит
 	// ниже движка, поэтому его надписи главнее.
@@ -4772,7 +4772,7 @@ setup.signalySounds = {
 	// «Показать код» (886): QR на весь экран N секунд; щелчок или Esc — раньше.
 	var qrMake = null;
 
-	function qrShow(code, caption, seconds) {
+	function qrSvg(code) {
 		if (!qrMake) {
 			(function () {
 				var module = {exports: {}};
@@ -4783,7 +4783,6 @@ setup.signalySounds = {
 				qrMake = module.exports;
 			})();
 		}
-		$('.sg-qr-show').remove();
 
 		var q = qrMake(0, 'M');
 		var path = '';
@@ -4801,7 +4800,13 @@ setup.signalySounds = {
 			}
 		}
 
-		var over = $('<div class="sg-qr-show"><svg viewBox="0 0 ' + (n + 8) + ' ' + (n + 8) + '" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#ffffff"/><path fill="#000000" d="' + path + '"/></svg><div class="sg-qr-name"></div><div class="sg-qr-bar"><div></div></div></div>').appendTo(document.body);
+		return '<svg viewBox="0 0 ' + (n + 8) + ' ' + (n + 8) + '" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#ffffff"/><path fill="#000000" d="' + path + '"/></svg>';
+	}
+
+	function qrShow(code, caption, seconds) {
+		$('.sg-qr-show').remove();
+
+		var over = $('<div class="sg-qr-show">' + qrSvg(code) + '<div class="sg-qr-name"></div><div class="sg-qr-bar"><div></div></div></div>').appendTo(document.body);
 		var close = function () {
 			clearTimeout(timer);
 			$(document).off('.sgQr');
@@ -4821,6 +4826,300 @@ setup.signalySounds = {
 	}
 
 	setup.signaly.qrShow = qrShow;
+
+	/* ----- Каскад поломок (Экспресс Т17, движок 45; 06, 241, 286, 886, 893; Т45-3 б) ----- */
+
+	// <<sg-cascade columns 3 ok 4 every 60 limit 10 miss "событие" siren "…" volume 100 breaksound "…" fixsound "…" lastsound "…" soundvolume 100
+	// failtext "…" failtime 15 win "Экран" fail "Экран" winevent "…" failevent "…" var "$итог" seconds 30 [inline] [manual]>>
+	// со строками <<sg-cascade-row "Система" event "событие ремонта" code "QR">>. Первый показ экрана — начало: ok систем целы (случайные),
+	// каждые every секунд ломается случайная из целых. Ремонт — событие телефона (мини-игра после скана); событие miss — внеочередная
+	// поломка, время до следующей — заново. Все целы — тишина 2 с, win; все сломаны или вышло limit минут — failtext, fail. Идёт на любом
+	// экране и после перезагрузки: всё нужное — в $sgCascade. Телефонам — ключ центра cascade = {on, ok, total, last, fixed, at, end}.
+	var cascadeSiren = null;
+	var cascadeBoxes = [];
+
+	function cascadeCount(name) {
+		var net = State.variables.sgNet;
+		var key = netNorm(name);
+
+		return key && net && net.got ? net.got['event|' + key + '|'] || 0 : 0;
+	}
+
+	function cascadeOk(c) {
+		return c.tiles.filter(Boolean).length;
+	}
+
+	function cascadeTell(c) {
+		var N = window.SgTermNet;
+
+		if (N && !preview) {
+			N.set('cascade', {on: !c.end, ok: cascadeOk(c), total: c.tiles.length, last: c.last || '', fixed: c.fixed || 0, at: N.now(), end: c.end || ''});
+		}
+	}
+
+	function cascadeSound(src, a) {
+		if (src) {
+			signalPlay(src, a.soundvolume === undefined ? 100 : a.soundvolume);
+		}
+	}
+
+	// Сирена — тем тише, чем больше целых; кончилось — молчит.
+	function cascadeAlarm(c) {
+		var src = c && !c.end ? String(c.args.siren || '') : '';
+
+		if (cascadeSiren && cascadeSiren.sgSrc !== src) {
+			cascadeSiren.pause();
+			cascadeSiren = null;
+		}
+		if (!src || preview) {
+			return;
+		}
+		if (!cascadeSiren) {
+			cascadeSiren = new Audio(src);
+			cascadeSiren.sgSrc = src;
+			cascadeSiren.loop = true;
+		}
+		cascadeSiren.volume = Math.max(0, Math.min(1, (Number(c.args.volume === undefined ? 100 : c.args.volume) / 100) * ((c.tiles.length - cascadeOk(c)) / c.tiles.length)));
+		if (cascadeSiren.paused) {
+			cascadeSiren.play().catch(function () {});
+		}
+	}
+
+	function cascadeStart(args, rows) {
+		var total = rows.length;
+		var ok = Math.max(0, Math.min(total - 1, Math.round(Number(args.ok === undefined ? 4 : args.ok)) || 0));
+		var order = rows.map(function (_, i) {
+			return i;
+		}).sort(function () {
+			return Math.random() - 0.5;
+		}).slice(0, ok);
+		var now = Date.now();
+		var c = {
+			args: args,
+			rows: rows,
+			tiles: rows.map(function (_, i) {
+				return order.indexOf(i) === -1 ? 0 : 1;
+			}),
+			base: rows.map(function (row) {
+				return cascadeCount(row.event);
+			}),
+			miss: cascadeCount(args.miss),
+			start: now,
+			next: now + cascadeEvery(args),
+			fixed: 0,
+			end: ''
+		};
+
+		State.variables.sgCascade = c;
+		saveVars();
+		cascadeTell(c);
+		return c;
+	}
+
+	function cascadeEvery(args) {
+		return Math.max(1, Number(args.every) || 60) * 1000;
+	}
+
+	function cascadeBreak(c, now) {
+		var whole = [];
+
+		c.tiles.forEach(function (x, i) {
+			if (x) {
+				whole.push(i);
+			}
+		});
+		c.next = now + cascadeEvery(c.args);
+		if (whole.length) {
+			var i = whole[Math.floor(Math.random() * whole.length)];
+
+			c.tiles[i] = 0;
+			c.last = String(c.rows[i].label || '');
+			c.hit = i;
+			c.hitAt = now;
+			cascadeSound(c.args.breaksound, c.args);
+		}
+	}
+
+	function cascadeEnd(c, kind, now) {
+		c.end = kind;
+		c.endAt = now;
+		if (kind === 'fail') {
+			c.tiles = c.tiles.map(function () {
+				return 0;
+			});
+		}
+	}
+
+	// После конца: победа — 2 с тишины, провал — надпись failtime секунд; потом итог, событие телефонам и экран.
+	function cascadeFinish(c) {
+		var win = c.end === 'win';
+		var name = String(c.args['var'] || '');
+		var N = window.SgTermNet;
+		var go = String((win ? c.args.win : c.args.fail) || '');
+		var event = String((win ? c.args.winevent : c.args.failevent) || '');
+
+		c.done = true;
+		if (name) {
+			State.setVar(/^[$_]/.test(name) ? name : '$' + name, win ? 1 : 2);
+		}
+		saveVars();
+		if (event && N && !preview) {
+			N.event(event);
+		}
+		if (go && Story.has(go)) {
+			Engine.play(go);
+		}
+	}
+
+	function cascadeTick() {
+		var c = State.variables.sgCascade;
+
+		cascadeBoxes = cascadeBoxes.filter(function (box) {
+			return document.body.contains(box);
+		});
+		if (!c || !c.rows || preview) {
+			cascadeAlarm(null);
+			return;
+		}
+		if (c.done) {
+			cascadeAlarm(null);
+			cascadeBoxes.forEach(cascadeDraw);
+			return;
+		}
+
+		var now = Date.now();
+		var was = JSON.stringify([c.tiles, c.end, c.fixed]);
+
+		if (c.end) {
+			if (now - c.endAt >= (c.end === 'win' ? 2 : Math.max(0, Number(c.args.failtime === undefined ? 15 : c.args.failtime))) * 1000) {
+				cascadeFinish(c);
+			}
+			cascadeBoxes.forEach(cascadeDraw);
+			return;
+		}
+		// терминал был выключен — пропущенные поломки не накапливаются
+		if (now - c.next > cascadeEvery(c.args)) {
+			c.next = now + cascadeEvery(c.args);
+		}
+		c.rows.forEach(function (row, i) {
+			var n = cascadeCount(row.event);
+
+			if (n === c.base[i]) {
+				return;
+			}
+			c.base[i] = n;
+			if (!c.tiles[i]) {
+				c.tiles[i] = 1;
+				c.fixed++;
+				if (cascadeOk(c) === c.tiles.length) {
+					cascadeSound(c.args.lastsound || c.args.fixsound, c.args);
+					cascadeEnd(c, 'win', now);
+				} else {
+					cascadeSound(c.args.fixsound, c.args);
+				}
+			}
+		});
+		if (!c.end) {
+			var miss = cascadeCount(c.args.miss);
+
+			if (miss !== c.miss || now >= c.next) {
+				c.miss = miss;
+				cascadeBreak(c, now);
+			}
+			if (!cascadeOk(c) || (Number(c.args.limit === undefined ? 10 : c.args.limit) > 0 && now - c.start >= Number(c.args.limit === undefined ? 10 : c.args.limit) * 60000)) {
+				cascadeEnd(c, 'fail', now);
+			}
+		}
+		cascadeAlarm(c);
+		if (JSON.stringify([c.tiles, c.end, c.fixed]) !== was) {
+			saveVars();
+			cascadeTell(c);
+		}
+		cascadeBoxes.forEach(cascadeDraw);
+	}
+
+	function cascadeDraw(box) {
+		var c = State.variables.sgCascade;
+		var rows = box.sgRows;
+		var a = box.sgArgs;
+
+		if (!c || !c.tiles || preview) {
+			c = {args: a, rows: rows, tiles: rows.map(function (_, i) {
+				return i < (Number(a.ok === undefined ? 4 : a.ok) || 0) ? 1 : 0;
+			}), next: 0, end: '', idle: true};
+		}
+
+		var now = Date.now();
+		var left = c.idle || c.end ? null : Math.max(0, Math.ceil((c.next - now) / 1000));
+		var stamp = JSON.stringify([c.tiles, c.end]);
+		var fail = c.end === 'fail';
+
+		if (box.sgStamp !== stamp) {
+			box.sgStamp = stamp;
+			box.innerHTML = '';
+			$('<div class="sg-cascade-head"><span class="sg-cascade-ok"></span><span class="sg-cascade-left"></span></div>').appendTo(box);
+
+			var grid = $('<div class="sg-bridge-tiles"></div>').css('gridTemplateColumns', 'repeat(' + Math.max(1, Math.round(Number(a.columns)) || 3) + ', minmax(0, 1fr))').appendTo(box);
+
+			c.rows.forEach(function (row, i) {
+				var ok = !!c.tiles[i];
+				var tile = bridgeTile(String(row.label || ''), !ok && !c.end && row.code && !a.inline ? function () {
+					qrShow(String(row.code), String(row.label || ''), Number(a.seconds) || 30);
+				} : null);
+
+				tile.classList.remove('sg-bridge-dim');
+				tile.classList.add('sg-system', ok ? 'sg-system-ok' : 'sg-system-broken');
+				if (!ok && c.hit === i && now - c.hitAt < 3000 && !c.end) {
+					tile.classList.add('sg-system-fast');
+					setTimeout(function () {
+						tile.classList.remove('sg-system-fast');
+					}, 3000);
+				}
+				if (!ok && !c.end && row.code && a.inline) {
+					$('<div class="sg-cascade-qr"></div>').html(qrSvg(String(row.code))).appendTo(tile);
+				}
+				grid.append(tile);
+			});
+			if (fail) {
+				$('<div class="sg-cascade-fail"></div>').text(String(a.failtext === undefined ? 'УПРАВЛЕНИЕ ПОТЕРЯНО. ЗАПУСК АВТОМАТИЧЕСКОГО УСТРАНЕНИЯ.' : a.failtext)).appendTo(box);
+			}
+		}
+		box.querySelector('.sg-cascade-ok').textContent = cascadeOk(c) + ' / ' + c.tiles.length;
+		box.querySelector('.sg-cascade-left').textContent = left === null ? '' : Math.floor(left / 60) + ':' + ('0' + (left % 60)).slice(-2);
+	}
+
+	setup.signaly.cascadeTick = cascadeTick;
+	// Мастеру и для «manual»: начать (или начать заново) — на экране с каскадом.
+	setup.signaly.cascadeStart = function () {
+		var box = cascadeBoxes[cascadeBoxes.length - 1];
+
+		if (box) {
+			cascadeStart(box.sgArgs, box.sgRows);
+			cascadeTick();
+		}
+	};
+	Macro.add('sg-cascade', {
+		tags: ['sg-cascade-row'],
+		handler: function () {
+			var box = document.createElement('div');
+
+			box.className = 'sg-cascade';
+			box.sgArgs = blockArgs(this, [], ['columns', 'ok', 'every', 'limit', 'miss', 'siren', 'volume', 'breaksound', 'fixsound', 'lastsound', 'soundvolume', 'failtext', 'failtime', 'win', 'fail', 'winevent', 'failevent', 'var', 'seconds'], ['inline', 'manual']);
+			box.sgRows = this.payload.slice(1).map(function (part) {
+				return blockArgs({args: part.args}, ['label'], ['event', 'code'], []);
+			});
+			if (!box.sgRows.length) {
+				return;
+			}
+			if (!preview && !box.sgArgs.manual && !(State.variables.sgCascade && State.variables.sgCascade.rows)) {
+				cascadeStart(box.sgArgs, box.sgRows);
+			}
+			cascadeBoxes.push(box);
+			cascadeDraw(box);
+			this.output.appendChild(box);
+		}
+	});
+	setInterval(cascadeTick, 250);
 
 	// «Все плакаты» (860, 545): плакат на всё окно, стрелки по бокам; щелчок по плакату или минута без движения — слайд-шоу в
 	// случайном порядке (смена — 30 с); щелчок в слайд-шоу — снова стрелки; «✕», Esc — закрыть.
@@ -5010,7 +5309,12 @@ setup.signalySounds = {
 		'.sg-qr-name { font-size: 4vh; }\n' +
 		'.sg-qr-bar { border: 1px solid currentColor; height: 1.2vh; width: 78vh; }\n' +
 		'.sg-qr-bar div { animation: sg-qr-bar 30s linear forwards; background: currentColor; height: 100%; width: 100%; }\n' +
-		'@keyframes sg-qr-bar { to { width: 0; } }\n';
+		'@keyframes sg-qr-bar { to { width: 0; } }\n' +
+		'.sg-cascade-head { display: flex; font-size: 1.6em; justify-content: space-between; margin-bottom: 0.6em; }\n' +
+		'.sg-cascade button.sg-bridge-tile { min-height: 6.5em; }\n' +
+		'.sg-cascade button.sg-bridge-tile:disabled { cursor: default; }\n' +
+		'.sg-cascade-qr svg { display: block; height: auto; margin-top: 0.5em; max-width: 11em; position: relative; width: 100%; z-index: 1; }\n' +
+		'.sg-cascade-fail { animation: sg-system-blink 2.4s ease-in-out infinite; color: #ff3322; font-size: 1.4em; margin-top: 1em; text-align: center; }\n';
 
 	/* ----- Список состояний (шаг 5.1) ----- */
 

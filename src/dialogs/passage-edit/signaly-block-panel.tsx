@@ -71,7 +71,7 @@ import {TipForm} from './signaly-tip-form';
 import {AppBlockForm} from './signaly-app-block-form';
 import {appBlockTag, appSettingsName, readSettings} from '../../util/signaly/signaly-app';
 import {blockEntries} from '../../util/signaly/signaly-app-model';
-import {BoardForm} from './signaly-board-form';
+import {BoardForm, CascadeForm} from './signaly-board-form';
 import {docSecNames, docSecOrder} from '../../util/signaly/signaly-app-story';
 import {hasBlockHead, removeBlockHead} from '../../util/signaly/signaly-app-model';
 import {addPassageEditors, useDialogsContext} from '../context';
@@ -926,6 +926,11 @@ export const SignalyBlockPanel: React.FC<SignalyBlockPanelProps> = props => {
 				);
 				break;
 			}
+
+			case 'cascade':
+				title = l('cascade.title');
+				body = <CascadeForm audio={media.audio} block={block} fileChoice={fileChoice} passages={passages} write={write} />;
+				break;
 
 			case 'systems':
 			case 'heaps': {

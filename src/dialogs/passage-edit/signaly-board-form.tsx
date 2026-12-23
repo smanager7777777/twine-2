@@ -142,3 +142,88 @@ export const BoardForm: React.FC<BoardFormProps> = ({block, blocks, names, passa
 		</>
 	);
 };
+
+export interface CascadeFormProps {
+	audio: string[];
+	block: ScreenBlock;
+	fileChoice: (label: string, value: string, files: string[], onChange: (value: string) => void, none?: string) => React.ReactNode;
+	passages: string[];
+	write: (next: Omit<ScreenBlock, 'from' | 'to'>) => void;
+}
+
+/** Каскад поломок (экспресс Т17; 06, 241, 286, 886, 893). */
+export const CascadeForm: React.FC<CascadeFormProps> = ({audio, block, fileChoice, passages, write}) => {
+	const {t} = useTranslation();
+	const l = (key: string, options?: Record<string, unknown>) => t(`signaly.blocks.cascade.${key}`, options);
+	const v = block.values;
+	const rows = block.options ?? [];
+	const setRows = (next: PickOption[]) => write({...block, options: next});
+	const set = (key: string, value: Value | undefined) => write({...block, values: {...v, [key]: value}});
+	const setRow = (index: number, key: string, value: Value | undefined) =>
+		setRows(rows.map((o, i) => (i === index ? {...o, values: {...o.values, [key]: value}} : o)));
+	const num = (key: string, min: number, max: number, def: number, unit = '') => (
+		<RangeField hint={['limit', 'ok'].includes(key) ? l(`${key}Hint`) : undefined} label={l(key)} max={max} min={min} onChange={x => set(key, x === def ? undefined : x)} unit={unit} value={Number(v[key] ?? def)} />
+	);
+	const text = (key: string) => (
+		<TextField hint={l(`${key}Hint`)} label={l(key)} onChange={x => set(key, x.trim() === '' ? undefined : x)} value={String(v[key] ?? '')} />
+	);
+	const sound = (key: string) => <React.Fragment key={key}>{fileChoice(l(key), String(v[key] ?? ''), audio, x => set(key, x || undefined), l('noSound'))}</React.Fragment>;
+	const screen = (key: string) => (
+		<ChoiceField
+			label={l(key)}
+			onChange={x => set(key, x || undefined)}
+			options={[{label: l('stay'), value: ''}, ...[...new Set([...(v[key] ? [String(v[key])] : []), ...passages])].map(p => ({label: p, value: p}))]}
+			value={String(v[key] ?? '')}
+		/>
+	);
+	const flag = (key: string) => <CheckField hint={l(`${key}Hint`)} label={l(key)} onChange={on => set(key, on || undefined)} value={v[key] === true} />;
+
+	return (
+		<>
+			<p className="signaly-field-hint">{l('hint')}</p>
+			{num('columns', 1, 5, 3)}
+			{num('ok', 0, Math.max(1, rows.length - 1), 4)}
+			{num('every', 5, 300, 60, l('s'))}
+			{num('limit', 0, 60, 10, l('m'))}
+			{text('miss')}
+			{flag('inline')}
+			{flag('manual')}
+			<h4 className="signaly-block-subtitle">{l('sounds')}</h4>
+			{sound('siren')}
+			{v.siren !== undefined && num('volume', 0, 100, 100, '%')}
+			{['breaksound', 'fixsound', 'lastsound'].map(sound)}
+			{num('soundvolume', 0, 100, 100, '%')}
+			<h4 className="signaly-block-subtitle">{l('ends')}</h4>
+			{screen('win')}
+			{text('winevent')}
+			{text('failtext')}
+			{num('failtime', 0, 60, 15, l('s'))}
+			{screen('fail')}
+			{text('failevent')}
+			{text('var')}
+			<h4 className="signaly-block-subtitle">{l('rows')}</h4>
+			{rows.map((o, i) => (
+				<fieldset className="signaly-block-row" key={i}>
+					<legend>
+						{i + 1}
+						<IconButton disabled={rows.length === 1} icon={<IconTrash />} iconOnly label={t('signaly.blocks.pick.remove')} onClick={() => setRows(rows.filter((_, k) => k !== i))} />
+					</legend>
+					{['label', 'event', 'code'].map(key => (
+						<TextField
+							hint={key === 'label' ? undefined : l(`${key}Hint`)}
+							key={key}
+							label={l(key)}
+							onChange={x => setRow(i, key, x.trim() === '' && key !== 'label' ? undefined : x)}
+							value={String(o.values[key] ?? '')}
+						/>
+					))}
+				</fieldset>
+			))}
+			<div className="signaly-block-buttons">
+				<button className="signaly-button" onClick={() => setRows([...rows, {values: {label: l('newRow', {n: rows.length + 1}), event: `fix-${rows.length + 1}`}, extra: []}])} type="button">
+					{l('add')}
+				</button>
+			</div>
+		</>
+	);
+};

@@ -161,7 +161,7 @@ describe('«Проверка» (Терминал-08)', () => {
 
 describe('блок «Раскрытие» — движок 39', () => {
 	it('версия 39; sg-published — один раз; разделы движка — те же девять', () => {
-		expect(signalyEngineVersion).toBe(44);
+		expect(signalyEngineVersion).toBe(45);
 		expect(signalyEngineBlock().match(/Macro\.add\('sg-published'/g)).toHaveLength(1);
 		expect(signalyEngineBlock()).toContain(`var revealSecDefaults = ${JSON.stringify(docSecDefaults).replace(/","/g, "', '").replace('["', "['").replace('"]', "']")};`);
 	});

@@ -85,7 +85,7 @@ try {
 	await page.waitForSelector('.passage');
 	await page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
 	await page.waitForFunction(() => window.SgTermNet && window.SgTermNet.on, null, {timeout: 6000});
-	check('«Тест терминала»: движок 44, связь с центром', await page.evaluate(() => SugarCube.setup.signaly.engine === 44 && SgTermNet.on));
+	check('«Тест терминала»: движок 45, связь с центром', await page.evaluate(() => SugarCube.setup.signaly.engine === 45 && SgTermNet.on));
 	const list = await page.evaluate(() => document.querySelector('.passage').innerText);
 	// Терминал-07: наверху — «1. Раскрытие» (Т12), потом Т11; старое сдвинулось на один номер. Терминал-08: Т12 заменён Т13
 	// («Раскрытие по разделам», 860 — меняет 838), номера те же.
@@ -99,7 +99,7 @@ try {
 		await page.waitForTimeout(250);
 		if (await page.evaluate(() => !!document.querySelector('.passage .error, .passage .error-view'))) bad.push(s);
 	}
-	check(`все ${screens.length} экранов проверок — без ошибок SugarCube`, screens.length === 14 && bad.length === 0, bad.join(', '));
+	check(`все ${screens.length} экранов проверок — без ошибок SugarCube`, screens.length === 15 && bad.length === 0, bad.join(', '));
 
 	// Терминал-11 (движок 40; 06, 748, 927): «кого ждём» и «Благодарность» — ключи центра с телефонов.
 	const strip = () => page.evaluate(() => (document.querySelector('#sg-ticker .sg-tk-line')?.innerText || '').trim());
@@ -215,6 +215,16 @@ try {
 	await page.evaluate(() => document.querySelector('.sg-thanks-close')?.click());
 	put(p7, 'chapter', {n: 1, at: Date.now()});
 	await stripIs(() => SgTermNet.state.chapter && SgTermNet.state.chapter.n === 1, null);
+
+	// Экспресс Т17 (движок 45): ремонт в каскаде — событием телефона через настоящий центр; телефонам — ключ cascade.
+	await page.evaluate(() => { SugarCube.Engine.play('Т16 Каскад'); });
+	await page.waitForTimeout(300);
+	await page.evaluate(() => SugarCube.setup.signaly.cascadeStart());
+	const red = await page.evaluate(() => SugarCube.State.variables.sgCascade.tiles.indexOf(0) + 1);
+	p7.ws.send(JSON.stringify({t: 'msg', id: 'cascade-1', to: ['role:terminal'], kind: 'event', body: {name: 'fix-' + red}}));
+	check('каскад: событие телефона чинит систему', await stripIs(n => SugarCube.State.variables.sgCascade.tiles[n - 1] === 1, red));
+	check('каскад: телефонам — ключ cascade', !!(await p7.wait(o => o.t === 'state' && o.key === 'cascade' && o.value && o.value.on && o.value.total === 9 && o.value.fixed === 1)));
+	await page.evaluate(() => { SugarCube.State.variables.sgCascade.done = true; SugarCube.State.variables.sgCascade.end = 'win'; });
 
 	// Экспресс Т14 (движок 43): сводка главы — по ключам телефонов.
 	const duty = () => page.evaluate(() => SugarCube.setup.signaly.dutyRows());

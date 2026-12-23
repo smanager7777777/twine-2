@@ -207,4 +207,16 @@ describe('<SignalyBlockPanel> — блок «Раскрытие» (<<sg-publishe
 		fireEvent.change(screen.getByLabelText(H('from')), {target: {value: '3'}});
 		expect(onHeap.mock.calls[1][0]).toContain('<<sg-heap "К" from 3>>');
 	});
+
+	it('Экспресс Т17: каскад — исход, событие строки, новая система', () => {
+		const C = (k: string) => `signaly.blocks.cascade.${k}`;
+		const onText = renderPanel('<<sg-cascade>>\n<<sg-cascade-row "А" event "fix-1">>\n<</sg-cascade>>');
+
+		fireEvent.change(screen.getByLabelText(C('win')), {target: {value: 'Раздел'}});
+		expect(onText.mock.calls[0][0]).toContain('<<sg-cascade win "Раздел">>');
+		fireEvent.click(screen.getByLabelText(C('inline')));
+		expect(onText.mock.calls[1][0]).toContain('<<sg-cascade inline>>');
+		fireEvent.click(screen.getByText(C('add')));
+		expect(onText.mock.calls[2][0]).toContain('event "fix-2"');
+	});
 });

@@ -17,7 +17,7 @@ const {readSgpack, gameToStory} = require(path.join(tools, 'signaly-app.js'));
 const {readCodes, writeCodes} = require(path.join(tools, 'signaly-codes.js'));
 const {signalyEngineVersion} = require(path.join(tools, 'signaly-engine.js'));
 
-const BUILD = 'Экспресс Т15 (движок ' + signalyEngineVersion + ')';
+const BUILD = 'Экспресс Т17 (движок ' + signalyEngineVersion + ')';
 const packPath = process.argv[2] || path.join(root, 'src/util/signaly/__tests__/fixtures/app-test-net-pack-p20.sgpack');
 const out = path.join(here, 'test-terminal.twee');
 const pack = readSgpack(new Uint8Array(fs.readFileSync(packPath)));
@@ -72,9 +72,19 @@ const signalSound = tones([392, 0.2], [523, 0.2], [659, 0.5]);
 const voiceSound = tones([196, 1.2], [165, 1.3]);
 // Терминал-13 (Т87-6 б): музыка длиннее голоса — слышно, как она затихает после «ЗАКРЫТЬ».
 const musicSound = tones([98, 3], [110, 3], [98, 3], [82, 5]);
+const sirenSound = tones([520, 0.6], [390, 0.6]);
 const netSet = (key, value) => `<<run SgTermNet.set('${key}', ${value})>>`;
 const CHECKS = [
 	['new'],
+	['Т16 Каскад', 'Каскад поломок (движок 45)',
+		'Экспресс Т17 (06, 241, 286, 886, 893).\n\n' +
+		`<<sg-cascade every 20 limit 5 miss "cascade-miss" siren "${sirenSound}" volume 40 breaksound "${voiceSound}" fixsound "${signalSound}" soundvolume 60 failtime 5>>\n` +
+		Array.from({length: 9}, (_, i) => `<<sg-cascade-row "Система ${i + 1}" event "fix-${i + 1}" code "T16-${i + 1}">>`).join('\n') +
+		'\n<</sg-cascade>>\n\n<<link "Заново">><<run setup.signaly.cascadeStart()>><</link>> · ' +
+		Array.from({length: 9}, (_, i) => `<<link "Починить ${i + 1}">><<sg-net event "fix-${i + 1}">><</link>>`).join(' · ') +
+		' · <<link "Провал мини-игры">><<sg-net event "cascade-miss">><</link>>\n\n' +
+		'Должно быть: девять плиток, четыре зелёные; раз в 20 секунд (в игре — минута) ломается случайная; сирена тем тише, чем больше зелёных. Кнопки «Починить» шлют то же событие, что телефон. ' +
+		'Починили все — сирена замолчала; сломались все или прошло 5 минут — надпись. Щелчок по красной — QR.'],
 	['Т15 Мостик', 'Мостик: разделы файлов плитками, плакаты; сводка главы по щелчку на цикл; системы, находки с кодом (движок 44)',
 		'Экспресс Т14, Т15 (06, 860, 423, 886, 890…892, 901, 916…918).\n\n<<sg-bridge title "ФАЙЛЫ" columns 2 audio "true">>\n' +
 		'<<sg-systems title "СИСТЕМЫ" columns 1>>\n<<sg-system "Не открыта" var "$t15a">>\n<<sg-system "Требует ремонта" var "$t15b" urgent "$t15b is 1">>\n<<sg-system "Работает" goto "Т13 Разделы">>\n<</sg-systems>>\n' +

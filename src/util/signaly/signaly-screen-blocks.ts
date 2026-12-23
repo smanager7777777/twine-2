@@ -62,9 +62,10 @@ export type BlockType =
 	| 'published'
 	| 'bridge'
 	| 'systems'
-	| 'heaps';
+	| 'heaps'
+	| 'cascade';
 export type CaseKind = 'case' | 'wrong';
-type PartKind = CaseKind | 'step' | 'state' | 'row' | 'win' | 'fail' | 'miss' | 'opt' | 'system' | 'heap';
+type PartKind = CaseKind | 'step' | 'state' | 'row' | 'win' | 'fail' | 'miss' | 'opt' | 'system' | 'heap' | 'cascade-row';
 export type Value = string | number | boolean;
 export type Values = Record<string, Value | undefined>;
 
@@ -92,7 +93,8 @@ export const blockMacros: Record<BlockType, string> = {
 	published: 'sg-published',
 	bridge: 'sg-bridge',
 	systems: 'sg-systems',
-	heaps: 'sg-heaps'
+	heaps: 'sg-heaps',
+	cascade: 'sg-cascade'
 };
 
 const partMacros: Record<PartKind, string> = {
@@ -106,11 +108,12 @@ const partMacros: Record<PartKind, string> = {
 	miss: 'sg-hack-miss',
 	opt: 'sg-opt',
 	system: 'sg-system',
-	heap: 'sg-heap'
+	heap: 'sg-heap',
+	'cascade-row': 'sg-cascade-row'
 };
 
 /** Блоки со строками options: чем пишется строка. */
-const optionParts = {pick: 'opt', systems: 'system', heaps: 'heap'} as const;
+const optionParts = {pick: 'opt', systems: 'system', heaps: 'heap', cascade: 'cascade-row'} as const;
 const hasOptions = (type: string): type is keyof typeof optionParts => type in optionParts;
 
 export const blockTypes = Object.keys(blockMacros) as BlockType[];
@@ -331,6 +334,34 @@ const specs: Record<BlockType | PartKind, ArgSpec> = {
 		flags: [],
 		container: false
 	},
+	// Экспресс Т17 (06, 241, 286, 886, 893): каскад поломок — строка: event — событие ремонта с телефона, code — QR системы.
+	cascade: {
+		pos: [],
+		keys: {
+			columns: 'number',
+			ok: 'number',
+			every: 'number',
+			limit: 'number',
+			miss: 'string',
+			siren: 'string',
+			volume: 'number',
+			breaksound: 'string',
+			fixsound: 'string',
+			lastsound: 'string',
+			soundvolume: 'number',
+			failtext: 'string',
+			failtime: 'number',
+			win: 'string',
+			fail: 'string',
+			winevent: 'string',
+			failevent: 'string',
+			var: 'string',
+			seconds: 'number'
+		},
+		flags: ['inline', 'manual'],
+		container: true
+	},
+	'cascade-row': {pos: ['label'], keys: {event: 'string', code: 'string'}, flags: [], container: false},
 	// Шаг 5.1: список состояний. form: link / button / tile (плитка).
 	list: {pos: [], keys: {form: 'string', columns: 'number'}, flags: [], container: true},
 	// value — значение переменной; do: row (экран строки) / window (он же в окне);
@@ -675,7 +706,7 @@ function writeArgs(values: Values, extra: string[], spec: ArgSpec) {
 
 /* ----- Поиск блоков в тексте ----- */
 
-const openRe = /<<(sg-(?:image|video|alarm|dialog|code|place|timer|chain|articles|list|hack|camera|pick|volume|radio|ambient|published|bridge|systems|heaps)|include)(?=[\s>])/g;
+const openRe = /<<(sg-(?:image|video|alarm|dialog|code|place|timer|chain|articles|list|hack|camera|pick|volume|radio|ambient|published|bridge|systems|heaps|cascade)|include)(?=[\s>])/g;
 
 function macroType(name: string): BlockType | undefined {
 	return blockTypes.find(type => blockMacros[type] === name);
@@ -787,7 +818,7 @@ export function findBlocks(text: string): ScreenBlock[] {
 					.map(({values, extra, content}) => ({values, extra, content}));
 				block.rows = parts.filter(part => part.kind === 'row').map(({values, extra}) => ({values, extra}));
 			} else if (hasOptions(type)) {
-				block.options = parseCases(content, /<<sg-(opt|system|heap)(?=[\s>])/g).map(({values, extra}) => ({values, extra}));
+				block.options = parseCases(content, /<<sg-(opt|system|heap|cascade-row)(?=[\s>])/g).map(({values, extra}) => ({values, extra}));
 			} else if (type === 'hack') {
 				const parts = (parseCases(content, /<<sg-hack-(win|fail|miss)(?=[\s>])/g) as unknown) as Array<{
 					kind: keyof HackActions;
@@ -954,6 +985,13 @@ export function newBlock(type: BlockType): Omit<ScreenBlock, 'from' | 'to'> {
 			return {type, values: {columns: 1, headings: true}, extra: []};
 		case 'systems':
 			return {type, values: {title: 'СИСТЕМЫ', columns: 2}, extra: [], options: [{values: {label: 'Система 1'}, extra: []}]};
+		case 'cascade':
+			return {
+				type,
+				values: {},
+				extra: [],
+				options: Array.from({length: 9}, (_, i) => ({values: {label: `Система ${i + 1}`, event: `fix-${i + 1}`}, extra: []}))
+			};
 		case 'heaps':
 			return {type, values: {}, extra: [], options: [{values: {label: 'Находка 1'}, extra: []}]};
 		case 'bridge':

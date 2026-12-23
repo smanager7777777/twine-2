@@ -50,6 +50,8 @@ game articles-play $T $M $PW
 game published-play $T $M $PW
 # Экспресс Т14 (движок 43): мостик <<sg-bridge>> — разделы плитками, плакаты; сводка главы по щелчку на цикл
 game bridge-play $T $M $PW /tmp/run/shots
+# Экспресс Т17 (движок 45): каскад поломок <<sg-cascade>>
+game cascade-play $T $M $PW /tmp/run/shots
 game first-play $T $M $PW ""
 game list-play $T $M $PW ""
 game hack-play $T $M $PW ""
