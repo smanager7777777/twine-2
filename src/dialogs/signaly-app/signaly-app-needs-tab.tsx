@@ -38,7 +38,7 @@ const VarField: React.FC<{hint?: string; label: string; onChange: (v: string) =>
 	);
 };
 
-const RefField: React.FC<{hint?: string; items: Array<{id: string; name: string}>; label: string; none: string; onChange: (v: string) => void; value: string}> = props => {
+export const RefField: React.FC<{hint?: string; items: Array<{id: string; name: string}>; label: string; none: string; onChange: (v: string) => void; value: string}> = props => {
 	const l = usePhoneL();
 	const {hint, items, label, none, onChange, value} = props;
 
@@ -148,6 +148,9 @@ export const ResTab: React.FC<TabProps> = ({game, sel, setGame, setSel, table}) 
 						<TextField label={l('res.boxName')} onChange={name => setBox(at, {name})} value={b.name} />
 						<TextField label={l('res.boxCode')} onChange={code => setBox(at, {code})} value={b.code} />
 						<TextField label={l('res.boxText')} onChange={text => setBox(at, {text})} value={b.text} />
+						{/* Экспресс Т22 (П-158; 06, 863): хранилище синтеза — «сколько отдать» в общую переменную. */}
+						<VarField hint={l('res.boxVarHint')} label={l('res.boxVar')} onChange={v => setBox(at, {var: v})} personal={false} value={b.var} />
+						{!!b.var && <RefField items={refs.res} label={l('res.boxRes')} none={l('res.choose')} onChange={v => setBox(at, {res: v})} value={b.res} />}
 					</fieldset>
 				);
 			})}
@@ -272,7 +275,7 @@ export const DepsTab: React.FC<TabProps & {story: Story}> = ({game, sel, setGame
 };
 
 /** «90, 60» — список чисел; пока набирают — как набрано. */
-const NumbersField: React.FC<{hint: string; label: string; onChange: (v: number[]) => void; value: number[]}> = ({hint, label, onChange, value}) => {
+export const NumbersField: React.FC<{hint: string; label: string; onChange: (v: number[]) => void; value: number[]}> = ({hint, label, onChange, value}) => {
 	const [text, setText] = React.useState(value.join(', '));
 
 	return (

@@ -7,7 +7,7 @@ import {AppGame} from './signaly-app';
 import {baseTools, parseObject} from './signaly-app-model';
 import {CodeTable} from './signaly-codes';
 
-export type QrGroup = 'codes' | 'rooms' | 'devices' | 'logins' | 'chapters' | 'master';
+export type QrGroup = 'codes' | 'rooms' | 'scenes' | 'devices' | 'logins' | 'chapters' | 'master';
 
 export interface QrCodeRow {
 	key: string;
@@ -58,6 +58,16 @@ export function qrList(game: AppGame, table: CodeTable): QrCodeRow[] {
 	// Экспресс Т19 (П-153): шкафчик и ящики.
 	add('rooms', game.cabinet?.on ? game.cabinet.code : '', String(game.cabinet?.name || 'Шкафчик'));
 	list(game, 'boxes').forEach(b => add('rooms', b.code, String(b.name || 'Ящик')));
+	// Экспресс Т22 (П-159, П-160): багаж, экспедиции, Рекреация.
+	list(game, 'bags').forEach(b => add('scenes', b.code, String(b.name || 'Багаж')));
+	list(game, 'trips').forEach(t => {
+		add('scenes', t.code, String(t.name || 'Экспедиция'));
+		(Array.isArray(t.points) ? t.points : []).forEach((p: AppGame) => add('scenes', p.code, `${t.name || 'Экспедиция'}: ${p.title || '?'}`));
+	});
+	if (game.rest?.on) {
+		add('scenes', game.rest.code, String(game.rest.name || 'РЕКРЕАЦИЯ'));
+		(Array.isArray(game.rest.music) ? game.rest.music : []).forEach((m: AppGame) => add('scenes', m.code, String(m.title || 'музыка')));
+	}
 	list(game, 'chapters').forEach((c, i) => add('chapters', c.code, String(c.name ?? `Глава ${i + 1}`)));
 	add('master', game.masterCode, 'мастерский код');
 	// Терминал-05 (06, 791): код настроек один у всех; свои коды персонажей (Терминал-04) не действуют — в QR их нет.

@@ -797,6 +797,9 @@ const ActionBody: React.FC<{a: AppGame; hit?: boolean; self: boolean; set: (patc
 					<ToField a={a} hit={hit} self={self} set={set} />
 				</>
 			);
+		// Экспресс Т22 (П-158): потасовка — участники (никто не отмечен — все).
+		case 'duel':
+			return <AccountsField hint={l('act.duelHint')} label={l('act.duelWho')} onChange={to => set({to})} value={a.to} />;
 		// Экспресс Т21 (П-156): временный перехват.
 		case 'temp':
 			return (

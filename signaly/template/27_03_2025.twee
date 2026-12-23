@@ -668,7 +668,7 @@ setup.signalySounds = {
 
 
 /* ===== СИГНАЛЫ: движок терминала — не редактировать вручную ===== */
-/* Версия движка: 50. Обновляется программой «Twine СИГНАЛЫ».
+/* Версия движка: 51. Обновляется программой «Twine СИГНАЛЫ».
    Настройки — в окне «Оформление терминала» (они лежат в таблице стилей).
    Свой код пишите ниже конца этого блока. */
 (function () {
@@ -713,7 +713,7 @@ setup.signalySounds = {
 	// Предпросмотр в программе: без стартового экрана, автокопии и защиты.
 	var preview = window.SIGNALY_PREVIEW;
 
-	setup.signaly = {engine: 50, preview: !!preview};
+	setup.signaly = {engine: 51, preview: !!preview};
 
 	// Русские служебные надписи SugarCube (этап 6, ответ 4А). Код автора стоит
 	// ниже движка, поэтому его надписи главнее.
@@ -4735,6 +4735,271 @@ setup.signalySounds = {
 			bridgeRender(box);
 		}
 	});
+
+	/* ----- Сцены (Экспресс Т22, движок 51; 06, 418, 527, 591, 863; app/05, П-158, П-159) ----- */
+
+	// Порицание — ключ центра shame = {acc, name, role, photo, at}: снимок, роль, слово и отсчёт на весь экран, потом исчезает само; можно
+	// повторить. Музыка сцены — ключ scene = {st, victim, at}: пока st = fall — играет с того места, где должна; дальше — затихает.
+	var shameLayer = null;
+	var sceneAudio = null;
+
+	function shameClose() {
+		if (shameLayer) {
+			shameLayer.remove();
+			shameLayer = null;
+		}
+	}
+
+	function shameCheck(p, store) {
+		var N = window.SgTermNet;
+		var v = netState().shame;
+		var left = v && N ? p.shameSec - (N.now() - (Number(v.at) || 0)) / 1000 : 0;
+
+		if (preview || !p.shameOn || !N || !v || left <= 0 || left > p.shameSec + 5) {
+			shameClose();
+			return false;
+		}
+		if (!shameLayer) {
+			var photo = /^data:image\//.test(String(v.photo || '')) ? String(v.photo) : '';
+
+			shameLayer = $('<div class="sg-shame" role="alert"><div class="sg-shame-word"></div><img class="sg-shame-img" alt=""><div class="sg-shame-role"></div><div class="sg-shame-left"></div></div>').appendTo(document.body)[0];
+			$(shameLayer).attr('data-at', String(v.at)).find('.sg-shame-word').text(p.shame);
+			$(shameLayer).find('.sg-shame-role').text(String(v.role || v.name || ''));
+			$(shameLayer).find('.sg-shame-img').attr('src', photo).prop('hidden', !photo);
+		} else if (shameLayer.getAttribute('data-at') !== String(v.at)) {
+			shameClose();
+			return shameCheck(p, store);
+		}
+		$(shameLayer).find('.sg-shame-left').text(Math.ceil(left));
+		if (store.shame !== v.at) {
+			store.shame = v.at;
+			signalPlay(p.shameSound, p.shameVolume);
+			return true;
+		}
+		return false;
+	}
+
+	function sceneMusic(p) {
+		var v = netState().scene;
+		var N = window.SgTermNet;
+		var on = !preview && !!p.sceneMusic && !!v && v.st === 'fall';
+
+		if (!on) {
+			if (sceneAudio && !sceneAudio.sgOff) {
+				var old = sceneAudio;
+				var from = old.volume;
+				var start = Date.now();
+
+				old.sgOff = setInterval(function () {
+					var rest = 1 - (Date.now() - start) / 3000;
+
+					if (rest <= 0) {
+						clearInterval(old.sgOff);
+						old.pause();
+					} else {
+						old.volume = from * rest;
+					}
+				}, 100);
+				sceneAudio = null;
+			}
+			return;
+		}
+		if (!sceneAudio) {
+			var at = Math.max(0, (N.now() - (Number(v.at) || 0)) / 1000);
+			var audio = new Audio(p.sceneMusic);
+
+			sceneAudio = audio;
+			audio.volume = p.sceneVolume;
+			// фон терминала молчит, пока идёт сцена
+			musPause();
+			audio.addEventListener('loadedmetadata', function () {
+				if (at < audio.duration) {
+					audio.currentTime = at;
+				}
+			});
+			audio.play().catch(function () {});
+		}
+	}
+
+	setup.signaly.sceneNow = function () {
+		return {shame: !!shameLayer, music: sceneAudio ? {src: sceneAudio.src, paused: sceneAudio.paused, at: sceneAudio.currentTime} : null};
+	};
+
+	// <<sg-synth title "…" ask "…" yes "ДА" box "QR ящика" boxvar "$…" stock "$…" hand "личная" extra 5 text "… {x} {need} {now}" go "ПРОДОЛЖИТЬ"
+	// back "НАЗАД" seconds 60 step 10 least 10 glitch "сбой" event "…" show "scene-info" exit "Экран" [always]>> — строка синтеза есть с события
+	// show и до конца сцены. Подтвердили — хранилище (stock) переходит в синтез: нужно хранилище + всё на руках + extra, поэтому не
+	// хватит никогда; полоса доходит до 90 % — сбой у всех телефонов и назад, каждый раз быстрее.
+	function synthVar(name) {
+		var n = String(name || '').replace(/^\$/, '');
+
+		return n ? Math.max(0, Math.floor(Number(State.variables[n]) || 0)) : 0;
+	}
+
+	function synthShown(a) {
+		var got = (State.variables.sgNet || {}).got || {};
+		var v = netState().scene;
+
+		return preview || !!a.always || (!!got['event|' + netNorm(a.show === undefined ? 'scene-info' : a.show) + '|'] && !(v && v.st !== 'fall'));
+	}
+
+	function synthDraw(box) {
+		var a = box.sgSynth;
+		var s = varObject('sgSynth');
+		var shown = synthShown(a);
+		var now = (s.x || 0) + synthVar(a.boxvar);
+		var stamp = JSON.stringify([shown, s.st, s.tries, now, box.sgOpen]);
+
+		if (box.sgStamp === stamp) {
+			return;
+		}
+		box.sgStamp = stamp;
+		box.innerHTML = '';
+		if (!shown) {
+			return;
+		}
+
+		var button = function (text, cls, act) {
+			return $('<button type="button"></button>').addClass(cls).text(text).appendTo(box).on('click', act);
+		};
+		var word = function (key, def) {
+			return String(a[key] === undefined ? def : a[key]);
+		};
+		var save = function () {
+			saveVars();
+			synthDraw(box);
+		};
+
+		if (!box.sgOpen && s.st !== 'load') {
+			button(word('title', 'Синтез'), 'sg-bridge-file sg-synth-line', function () {
+				box.sgOpen = true;
+				synthDraw(box);
+			});
+			return;
+		}
+		if (!s.st) {
+			$('<div class="sg-finale-ask"></div>').text(word('ask', 'Запустить синтез?')).appendTo(box);
+			// вариантов два, и оба — «да»
+			[1, 2].forEach(function () {
+				button(word('yes', 'ДА'), 'sg-bridge-file sg-synth-yes', function () {
+					var hand = String(a.hand || '').replace(/^\$/, '');
+					var st = netState();
+					var y = 0;
+
+					if (preview) {
+						return;
+					}
+					Object.keys(st).forEach(function (k) {
+						if (hand && k.indexOf('var:' + hand + '@') === 0) {
+							y += Math.max(0, Math.floor(Number(st[k]) || 0));
+						}
+					});
+					s.x = synthVar(a.stock);
+					s.need = s.x + y + (a.extra === undefined ? 5 : Math.max(0, Number(a.extra) || 0));
+					s.st = 'add';
+					s.tries = 0;
+					if (a.stock) {
+						State.variables[String(a.stock).replace(/^\$/, '')] = 0;
+					}
+					save();
+				});
+			});
+			return;
+		}
+		if (s.st === 'load') {
+			var bar = $('<div class="sg-synth-bar"><div></div></div>').appendTo(box);
+
+			bar.find('div').css('width', Math.min(90, s.pct || 0) + '%');
+			return;
+		}
+
+		var text = word('text', 'Извлечено: {x}. Недостаточно для запуска. Требуется: {need}. Добавьте и продолжите. Сейчас: {now}.');
+
+		$('<div class="sg-synth-text"></div>').html(revMarkup(text.replace(/\{x\}/g, s.x).replace(/\{need\}/g, s.need).replace(/\{now\}/g, now).replace(/\\n/g, '\n'))).appendTo(box);
+		if (a.box) {
+			$('<div class="sg-synth-qr"></div>').html(qrSvg(String(a.box))).appendTo(box);
+		}
+		button(word('go', 'ПРОДОЛЖИТЬ'), 'sg-synth-go', function () {
+			var least = a.least === undefined ? 10 : Math.max(1, Number(a.least) || 1);
+
+			s.sec = Math.max(least, (a.seconds === undefined ? 60 : Number(a.seconds) || 60) - (a.step === undefined ? 10 : Number(a.step) || 0) * (s.tries || 0));
+			s.st = 'load';
+			s.at = Date.now();
+			s.pct = 0;
+			save();
+		});
+		button(word('back', 'НАЗАД'), 'sg-synth-back', function () {
+			box.sgOpen = false;
+			if (a.exit && Story.has(String(a.exit))) {
+				Engine.play(String(a.exit));
+			} else {
+				synthDraw(box);
+			}
+		});
+	}
+
+	var synthBoxes = [];
+
+	function synthTick() {
+		synthBoxes = synthBoxes.filter(function (box) {
+			return document.body.contains(box);
+		});
+		synthBoxes.forEach(function (box) {
+			var a = box.sgSynth;
+			var s = varObject('sgSynth');
+
+			if (!preview && s.st === 'load') {
+				s.pct = Math.min(90, (100 * (Date.now() - s.at)) / 1000 / s.sec);
+				$(box).find('.sg-synth-bar div').css('width', s.pct + '%');
+				if (s.pct >= 90) {
+					var N = window.SgTermNet;
+
+					s.st = 'add';
+					s.tries = (s.tries || 0) + 1;
+					box.sgOpen = true;
+					if (N && a.glitch) {
+						N.glitch(String(a.glitch), []);
+					}
+					if (N && a.event) {
+						N.event(String(a.event));
+					}
+					saveVars();
+				}
+			}
+			synthDraw(box);
+		});
+	}
+
+	Macro.add('sg-synth', {
+		handler: function () {
+			var box = document.createElement('div');
+
+			box.className = 'sg-synth';
+			box.sgSynth = blockArgs(
+				this,
+				[],
+				['title', 'ask', 'yes', 'box', 'boxvar', 'stock', 'hand', 'extra', 'text', 'go', 'back', 'seconds', 'step', 'least', 'glitch', 'event', 'show', 'exit'],
+				['always']
+			);
+			box.sgOpen = preview;
+			synthBoxes.push(box);
+			this.output.appendChild(box);
+			synthDraw(box);
+		}
+	});
+	setInterval(synthTick, 250);
+	setup.signaly.synthTick = synthTick;
+	engineStyle.textContent +=
+		'.sg-shame { align-items: center; background: #1a0000; color: #ff3322; display: flex; flex-direction: column; gap: 2.5vh; inset: 0; justify-content: center; position: fixed; text-align: center; z-index: 2147482500; }\n' +
+		'.sg-shame-word { font-size: 14vh; font-weight: bold; letter-spacing: 0.1em; line-height: 1; }\n' +
+		'.sg-shame-img { border: 0.6vh solid currentColor; filter: grayscale(1) contrast(1.2); max-height: 52vh; max-width: 80vw; object-fit: contain; }\n' +
+		'.sg-shame-img[hidden] { display: none; }\n' +
+		'.sg-shame-role { font-size: 5vh; }\n' +
+		'.sg-shame-left { font-size: 4vh; opacity: 0.7; }\n' +
+		'.sg-synth { display: flex; flex-direction: column; gap: 0.7em; }\n' +
+		'.sg-synth-bar { border: 2px solid currentColor; height: 2em; }\n' +
+		'.sg-synth-bar div { background: currentColor; height: 100%; transition: width 0.25s linear; }\n' +
+		'.sg-synth-qr svg { height: auto; max-height: 40vh; max-width: 40vh; }\n' +
+		'button.sg-synth-go, button.sg-synth-back { align-self: flex-start; }\n';
 
 	/* ----- Отсеки (Экспресс Т18, движок 48; 06, 411, 874, 886, 529) ----- */
 
@@ -10639,7 +10904,7 @@ setup.signalySounds = {
 	Macro.add('sg-phones', {
 		handler: function () {
 			if (tickerCollect) {
-				tickerCollect.phones = blockArgs(this, [], ['wait', 'thanks', 'title', 'music', 'musicvolume', 'voice', 'voicevolume', 'font', 'close', 'signal', 'signalvolume', 'phrase', 'photo', 'late', 'duty', 'dutynames', 'interimg', 'daymusic', 'dayvolume', 'chapsound', 'chapvolume', 'chapsec', 'after1', 'after2', 'issue'], ['nowait', 'noduty', 'noday', 'nothanks', 'norooms', 'noissue']);
+				tickerCollect.phones = blockArgs(this, [], ['wait', 'thanks', 'title', 'music', 'musicvolume', 'voice', 'voicevolume', 'font', 'close', 'signal', 'signalvolume', 'phrase', 'photo', 'late', 'duty', 'dutynames', 'interimg', 'daymusic', 'dayvolume', 'chapsound', 'chapvolume', 'chapsec', 'after1', 'after2', 'issue', 'shame', 'shamesec', 'shamesound', 'shamevolume', 'scenemusic', 'scenevolume'], ['nowait', 'noduty', 'noday', 'nothanks', 'norooms', 'noissue', 'noshame']);
 			}
 		}
 	});
@@ -10912,6 +11177,13 @@ setup.signalySounds = {
 			after: {1: word(a.after1, ''), 2: word(a.after2, '')},
 			duty: !a.noduty,
 			issue: word(a.issue, 'ВЫДАНО:'),
+			shameOn: !a.noshame,
+			shame: word(a.shame, 'НАРУШИТЕЛЬ'),
+			shameSec: Math.max(5, Number(a.shamesec) || 60),
+			shameSound: word(a.shamesound, ''),
+			shameVolume: a.shamevolume === undefined ? 100 : Number(a.shamevolume),
+			sceneMusic: word(a.scenemusic, ''),
+			sceneVolume: level(a.scenevolume),
 			dutyTitle: word(a.duty, 'СВОДКА ГЛАВЫ'),
 			dutyNames: a.dutynames === 'name' ? 'name' : 'prof',
 			on: !a.nothanks
@@ -11861,6 +12133,8 @@ setup.signalySounds = {
 		tickerRefresh(t, marks, now);
 		thanksWatch(t, store);
 		changed = dayCheck(t, store) || changed;
+		changed = shameCheck(t.phones, store) || changed;
+		sceneMusic(t.phones);
 
 		var target = cycleTarget(t);
 

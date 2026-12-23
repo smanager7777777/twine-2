@@ -56,6 +56,8 @@ game cascade-play $T $M $PW /tmp/run/shots
 game finale-play $T $M $PW /tmp/run/shots
 # Экспресс Т18 (движок 48): отсеки на терминале, запрос персонажу
 game rooms-play $T $M $PW /tmp/run/shots
+# Экспресс Т22 (движок 51): порицание, музыка сцены, синтез
+game scenes-play $T $M $PW /tmp/run/shots
 # Экспресс Т16 (движок 46): конец дня, интерлюдия, экран главы
 game day-play $T $M $PW /tmp/run/shots
 game first-play $T $M $PW ""

@@ -598,6 +598,18 @@ export const SignalyTickerWindow: React.FC<SignalyTickerWindowProps> = props => 
 				<CheckField hint={l('phones.roomsHint')} label={l('phones.roomsOn')} onChange={roomsOn => setPhones({roomsOn})} value={p.roomsOn} />
 				<CheckField hint={l('phones.issueHint')} label={l('phones.issueOn')} onChange={issueOn => setPhones({issueOn})} value={p.issueOn} />
 				{p.issueOn && <TextField label={l('phones.issue')} onChange={issue => setPhones({issue})} value={p.issue} />}
+				{/* Экспресс Т22 (06, 418, 591): порицание на весь экран, музыка сцены. */}
+				<h3>{l('phones.sceneHead')}</h3>
+				<CheckField hint={l('phones.shameHint')} label={l('phones.shameOn')} onChange={shameOn => setPhones({shameOn})} value={p.shameOn} />
+				{p.shameOn && (
+					<>
+						<TextField label={l('phones.shame')} onChange={shame => setPhones({shame})} value={p.shame} />
+						<RangeField label={l('phones.shameSec')} max={180} min={5} onChange={shameSec => setPhones({shameSec})} unit={l('phones.lateUnit')} value={p.shameSec} />
+						{audio(l('phones.shameSound'), p.shameSound, p.shameVolume, shameSound => setPhones({shameSound}), shameVolume => setPhones({shameVolume}))}
+					</>
+				)}
+				{audio(l('phones.sceneMusic'), p.sceneMusic, p.sceneVolume, sceneMusic => setPhones({sceneMusic}), sceneVolume => setPhones({sceneVolume}))}
+				<div className="signaly-field-hint">{l('phones.sceneMusicHint')}</div>
 				<h3>{l('phones.dutyHead')}</h3>
 				<CheckField hint={l('phones.dutyHint')} label={l('phones.dutyOn')} onChange={dutyOn => setPhones({dutyOn})} value={p.dutyOn} />
 				{p.dutyOn && (

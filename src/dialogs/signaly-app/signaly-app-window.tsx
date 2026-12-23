@@ -48,6 +48,7 @@ import {QrTab, SstvTab} from './signaly-app-media-tabs';
 import {HeaderTab} from './signaly-app-header';
 import {DepsTab, ResTab} from './signaly-app-needs-tab';
 import {RoomsTab} from './signaly-app-rooms-tab';
+import {Probe, ScenesTab} from './signaly-app-scenes-tab';
 import {MenuIconFields} from './signaly-app-icons';
 import {addPassageEditors, useDialogsContext} from '../context';
 import {
@@ -125,6 +126,7 @@ export const SignalyAppWindow: React.FC<SignalyAppWindowProps> = props => {
 	);
 	const [work, setWork] = React.useState(fresh);
 	const [dirty, setDirty] = React.useState({game: false, table: false});
+	const [probe, setProbe] = React.useState<Probe>();
 	const [tab, setTab] = React.useState<AppTab>(has ? 'general' : 'pack');
 	const [evSub, setEvSub] = React.useState<EventsSub>('notices');
 	const [sel, setSelState] = React.useState<Record<string, number>>({});
@@ -612,6 +614,7 @@ export const SignalyAppWindow: React.FC<SignalyAppWindowProps> = props => {
 					{tab === 'rooms' && <RoomsTab {...tabProps} />}
 					{tab === 'res' && <ResTab {...tabProps} />}
 					{tab === 'deps' && <DepsTab {...tabProps} story={story} />}
+					{tab === 'scenes' && <ScenesTab {...tabProps} probe={(account, chapter) => setProbe(p => ({account, chapter, n: (p?.n ?? 0) + 1}))} story={story} />}
 					{tab === 'events' && <EventsTab {...tabProps} setSub={setEvSub} story={story} sub={evSub} />}
 					{tab === 'voice' && <VoiceTab {...tabProps} />}
 					{tab === 'blocks' && <BlocksTab onOpen={openPassage} story={story} />}
@@ -723,7 +726,7 @@ export const SignalyAppWindow: React.FC<SignalyAppWindowProps> = props => {
 				)}
 				</div>
 				{phone && (
-					<AppPreview folder={folder} game={work.game} story={story} table={work.table} version={shown} />
+					<AppPreview folder={folder} game={work.game} story={story} table={work.table} version={shown} probe={probe} />
 				)}
 			</div>
 		</div>

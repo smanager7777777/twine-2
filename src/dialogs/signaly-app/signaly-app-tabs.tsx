@@ -65,8 +65,8 @@ import {
 // Сессия 36 (Т4-6 Б): «Шапка и меню» — signaly-app-header.tsx.
 // Терминал-02 (К2): «Сюжетные файлы» — signaly-app-story-tab.tsx.
 // Терминал-05 (Т60-4 б): своя вкладка «Меню» — иконки 9×9 (позже — вид меню и разделов).
-export type AppTab = 'pack' | 'general' | 'menu' | 'header' | 'chapters' | 'blocks' | 'story' | 'apps' | 'rooms' | 'res' | 'deps' | 'events' | 'voice' | 'qr' | 'sstv';
-export const appTabs: AppTab[] = ['pack', 'general', 'menu', 'header', 'chapters', 'blocks', 'story', 'apps', 'rooms', 'res', 'deps', 'events', 'voice', 'qr', 'sstv'];
+export type AppTab = 'pack' | 'general' | 'menu' | 'header' | 'chapters' | 'blocks' | 'story' | 'apps' | 'rooms' | 'res' | 'deps' | 'scenes' | 'events' | 'voice' | 'qr' | 'sstv';
+export const appTabs: AppTab[] = ['pack', 'general', 'menu', 'header', 'chapters', 'blocks', 'story', 'apps', 'rooms', 'res', 'deps', 'scenes', 'events', 'voice', 'qr', 'sstv'];
 // Терминал-03 (остаток К0-б): «Шпионаж» и «Взлом» — общие настройки, без списка (как в редакторе приложения).
 export type EventsSub = 'notices' | 'alarms' | 'glitches' | 'rules' | 'votes' | 'spy' | 'hack';
 export const eventsSubs: EventsSub[] = ['notices', 'alarms', 'glitches', 'rules', 'votes', 'spy', 'hack'];
@@ -95,6 +95,9 @@ export function usedCodes(game: AppGame, table: CodeTable) {
 		...list(game, 'rooms').map(r => normCode(r.code)),
 		...list(game, 'boxes').map(b => normCode(b.code)),
 		normCode(game.cabinet?.code),
+		normCode(game.rest?.code),
+		normCode(game.line?.code),
+		...[...list(game, 'bags'), ...list(game, 'trips'), ...list(game, 'trips').flatMap(t => list(t, 'points')), ...list(game.rest ?? {}, 'music')].map(x => normCode(x.code)),
 		// Терминал-03: коды шпионажа и взлома — тоже заняты.
 		normCode(game.spy?.checkCode),
 		normCode(game.spy?.breakCode),

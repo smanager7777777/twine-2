@@ -72,7 +72,9 @@ export const AppPreview: React.FC<{
 	table: CodeTable;
 	/** Растёт после «Сохранить» — пакет отправляется заново. */
 	version: number;
-}> = ({folder, game, story, table, version}) => {
+	/** Экспресс Т22 (06, 888): «Проба сцены» — этот персонаж в этой главе, с тем, что сейчас в окне. */
+	probe?: {account: string; chapter: number; n: number};
+}> = ({folder, game, probe, story, table, version}) => {
 	const l = usePhoneL();
 	const frame = React.useRef<HTMLIFrameElement>(null);
 	const [ready, setReady] = React.useState(false);
@@ -122,7 +124,14 @@ export const AppPreview: React.FC<{
 		if (ready) {
 			send();
 		}
-	}, [account, chapter, all, version]); // eslint-disable-line
+	}, [account, chapter, all, version, probe?.n]); // eslint-disable-line
+
+	React.useEffect(() => {
+		if (probe) {
+			setAccount(probe.account);
+			setChapter(probe.chapter);
+		}
+	}, [probe]);
 
 	return (
 		<div className="signaly-phone-preview">

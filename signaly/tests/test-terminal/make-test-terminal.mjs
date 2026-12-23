@@ -17,7 +17,7 @@ const {readSgpack, gameToStory} = require(path.join(tools, 'signaly-app.js'));
 const {readCodes, writeCodes} = require(path.join(tools, 'signaly-codes.js'));
 const {signalyEngineVersion} = require(path.join(tools, 'signaly-engine.js'));
 
-const BUILD = 'Экспресс Т21 (движок ' + signalyEngineVersion + ')';
+const BUILD = 'Экспресс Т22 (движок ' + signalyEngineVersion + ')';
 const packPath = process.argv[2] || path.join(root, 'src/util/signaly/__tests__/fixtures/app-test-net-pack-p20.sgpack');
 const out = path.join(here, 'test-terminal.twee');
 const pack = readSgpack(new Uint8Array(fs.readFileSync(packPath)));
@@ -87,6 +87,12 @@ const withRooms = text =>
 	].join('\n');
 const CHECKS = [
 	['new'],
+	['Т20 Сцены', 'Сцены: порицание, музыка, синтез (движок 51)',
+		'Экспресс Т22 (06, 418, 527, 591, 863). Кнопки ставят то же, что телефоны.\n\n' +
+		'<<sg-synth title "Проба: синтез" ask "Запустить?" yes "Да" box "TT-SYNTH" boxvar "$t22add" stock "$t22stock" hand "hacks" seconds 20 step 5 least 5>>\n\n' +
+		`<<link "Порицание">>${netSet('shame', `{acc: 'aA', name: 'Проба', role: 'Роль для пробы', photo: "${demoPic}", at: SgTermNet.now()}`)}<</link>> · <<link "Сцена началась">>${netSet('scene', "{st: 'fall', victim: 'aA', at: SgTermNet.now()}")}<</link>> · <<link "Тишина">>${netSet('scene', "{st: 'gone', victim: 'aA', at: SgTermNet.now()}")}<</link>>\n` +
+		`<<link "Сведения прочитаны">><<run $sgNet = $sgNet || {}, $sgNet.got = $sgNet.got || {}, $sgNet.got['event|scene-info|'] = 1>><</link>> · <<link "Отдали одну дозу">><<set $t22add to ($t22add || 0) + 1>><</link>> · <<link "Сначала">>${netSet('scene', 'null')}${netSet('shame', 'null')}<<run delete $sgSynth, $t22add = 0, $t22stock = 4, $sgNet && $sgNet.got && delete $sgNet.got['event|scene-info|']>><</link>>\n\n` +
+		'Должно быть: «Порицание» — на весь экран снимок, роль, слово и отсчёт, через минуту пропало. «Сведения прочитаны» — появилась строка синтеза; число «сейчас» растёт от «Отдали одну дозу»; «ПРОДОЛЖИТЬ» — полоса до 90 % и назад, каждый раз быстрее. «Тишина» — строка пропала. Музыка сцены — если выбрана в «Строке событий».'],
 	['Т19 Отсеки', 'Отсеки и их QR, запрос персонажу (движок 48)',
 		'Экспресс Т18 (06, 176, 411, 529, 874, 886). Кнопки ставят то же, что телефоны.\n\n<<sg-rooms columns 3>><</sg-rooms>>\n\n' +
 		`<<link "Открыть второй">><<sg-net room "tt-r2" open>><</link>> · <<link "Найден третий">><<sg-net room "tt-r3" locked>><</link>> · <<link "Сначала">>${['tt-r2', 'tt-r3'].map(id => netSet('room:' + id, 'null')).join('')}<</link>>\n` +

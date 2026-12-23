@@ -122,6 +122,14 @@ export interface TickerPhones {
 	roomsOn: boolean;
 	/** Экспресс Т19 (06, 862): выдача из шкафчика — строкой; начало строки. */
 	issueOn: boolean;
+	/** Экспресс Т22 (06, 591): порицание — снимок, роль, слово, отсчёт; (418) — музыка сцены. */
+	shameOn: boolean;
+	shame: string;
+	shameSec: number;
+	shameSound: string;
+	shameVolume: number;
+	sceneMusic: string;
+	sceneVolume: number;
 	issue: string;
 	/** Заголовок сводки. */
 	duty: string;
@@ -164,6 +172,13 @@ export const defaultPhones: TickerPhones = {
 	dutyOn: true,
 	roomsOn: true,
 	issueOn: true,
+	shameOn: true,
+	shame: 'НАРУШИТЕЛЬ',
+	shameSec: 60,
+	shameSound: '',
+	shameVolume: 100,
+	sceneMusic: '',
+	sceneVolume: 100,
 	issue: 'ВЫДАНО:',
 	duty: 'СВОДКА ГЛАВЫ',
 	dutyNames: 'prof',
@@ -409,7 +424,7 @@ export function readTicker(text: string, startScreen: string): TickerData {
 	const phonesHead = findAll(text, 'sg-phones', false)[0];
 
 	if (phonesHead) {
-		const {values, flags} = readWords(phonesHead.tokens, ['wait', 'thanks', 'title', 'close', 'music', 'musicvolume', 'voice', 'voicevolume', 'font', 'signal', 'signalvolume', 'phrase', 'photo', 'late', 'duty', 'dutynames', 'interimg', 'daymusic', 'dayvolume', 'chapsound', 'chapvolume', 'chapsec', 'after1', 'after2', 'issue']);
+		const {values, flags} = readWords(phonesHead.tokens, ['wait', 'thanks', 'title', 'close', 'music', 'musicvolume', 'voice', 'voicevolume', 'font', 'signal', 'signalvolume', 'phrase', 'photo', 'late', 'duty', 'dutynames', 'interimg', 'daymusic', 'dayvolume', 'chapsound', 'chapvolume', 'chapsec', 'after1', 'after2', 'issue', 'shame', 'shamesec', 'shamesound', 'shamevolume', 'scenemusic', 'scenevolume']);
 
 		phones.waitOn = !flags.has('nowait');
 		phones.thanksOn = !flags.has('nothanks');
@@ -430,6 +445,13 @@ export function readTicker(text: string, startScreen: string): TickerData {
 		phones.dutyOn = !flags.has('noduty');
 		phones.roomsOn = !flags.has('norooms');
 		phones.issueOn = !flags.has('noissue');
+		phones.shameOn = !flags.has('noshame');
+		phones.shame = values.shame ?? phones.shame;
+		phones.shameSec = Math.max(5, num(values.shamesec, 60));
+		phones.shameSound = values.shamesound ?? '';
+		phones.shameVolume = num(values.shamevolume, 100);
+		phones.sceneMusic = values.scenemusic ?? '';
+		phones.sceneVolume = num(values.scenevolume, 100);
 		phones.issue = values.issue ?? phones.issue;
 		phones.duty = values.duty ?? phones.duty;
 		phones.dutyNames = values.dutynames === 'name' ? 'name' : 'prof';
@@ -467,6 +489,11 @@ export function writePhones(p: TickerPhones): string {
 		...(p.dutyOn ? [] : ['noduty']),
 		...(p.roomsOn ? [] : ['norooms']),
 		...(p.issueOn ? [] : ['noissue']),
+		...(p.shameOn ? [] : ['noshame']),
+		...(p.shame !== d.shame ? [`shame ${arg(p.shame)}`] : []),
+		...(p.shameSec !== d.shameSec ? [`shamesec ${p.shameSec}`] : []),
+		...(p.shameSound ? [`shamesound ${arg(p.shameSound)}`, `shamevolume ${p.shameVolume}`] : []),
+		...(p.sceneMusic ? [`scenemusic ${arg(p.sceneMusic)}`, `scenevolume ${p.sceneVolume}`] : []),
 		...(p.issue !== d.issue ? [`issue ${arg(p.issue)}`] : []),
 		...(p.duty !== d.duty ? [`duty ${arg(p.duty)}`] : []),
 		...(p.dutyNames !== d.dutyNames ? [`dutynames ${p.dutyNames}`] : []),

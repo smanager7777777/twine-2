@@ -67,7 +67,8 @@ export type BlockType =
 	| 'finale'
 	| 'decision'
 	| 'rooms'
-	| 'roomcode';
+	| 'roomcode'
+	| 'synth';
 export type CaseKind = 'case' | 'wrong';
 type PartKind = CaseKind | 'step' | 'state' | 'row' | 'win' | 'fail' | 'miss' | 'opt' | 'system' | 'heap' | 'cascade-row' | 'finale-row' | 'decision-row' | 'room';
 export type Value = string | number | boolean;
@@ -102,7 +103,8 @@ export const blockMacros: Record<BlockType, string> = {
 	finale: 'sg-finale',
 	decision: 'sg-decision',
 	rooms: 'sg-rooms',
-	roomcode: 'sg-roomcode'
+	roomcode: 'sg-roomcode',
+	synth: 'sg-synth'
 };
 
 const partMacros: Record<PartKind, string> = {
@@ -374,6 +376,32 @@ const specs: Record<BlockType | PartKind, ArgSpec> = {
 		container: true
 	},
 	'cascade-row': {pos: ['label'], keys: {event: 'string', code: 'string'}, flags: [], container: false},
+	// Экспресс Т22 (06, 418, 527, 863): синтез в сцене — нужного количества не набрать.
+	synth: {
+		pos: [],
+		keys: {
+			title: 'string',
+			ask: 'string',
+			yes: 'string',
+			box: 'string',
+			boxvar: 'string',
+			stock: 'string',
+			hand: 'string',
+			extra: 'number',
+			text: 'string',
+			go: 'string',
+			back: 'string',
+			seconds: 'number',
+			step: 'number',
+			least: 'number',
+			glitch: 'string',
+			event: 'string',
+			show: 'string',
+			exit: 'string'
+		},
+		flags: ['always'],
+		container: false
+	},
 	// Экспресс Т18 (К5; 06, 411, 874, 886): отсеки из пакета приложения; строка — что своё у отсека на терминале.
 	rooms: {pos: [], keys: {title: 'string', columns: 'number', button: 'string', seconds: 'number', locksound: 'string', volume: 'number'}, flags: [], container: true},
 	room: {pos: ['room'], keys: {name: 'string', goto: 'string', img: 'string', text: 'string'}, flags: ['noqr', 'qr', 'hide'], container: false},
@@ -747,7 +775,7 @@ function writeArgs(values: Values, extra: string[], spec: ArgSpec) {
 
 /* ----- Поиск блоков в тексте ----- */
 
-const openRe = /<<(sg-(?:image|video|alarm|dialog|code|place|timer|chain|articles|list|hack|camera|pick|volume|radio|ambient|published|bridge|systems|heaps|cascade|finale|decision|rooms|roomcode)|include)(?=[\s>])/g;
+const openRe = /<<(sg-(?:image|video|alarm|dialog|code|place|timer|chain|articles|list|hack|camera|pick|volume|radio|ambient|published|bridge|systems|heaps|cascade|finale|decision|rooms|roomcode|synth)|include)(?=[\s>])/g;
 
 function macroType(name: string): BlockType | undefined {
 	return blockTypes.find(type => blockMacros[type] === name);
@@ -1026,6 +1054,8 @@ export function newBlock(type: BlockType): Omit<ScreenBlock, 'from' | 'to'> {
 			return {type, values: {columns: 1, headings: true}, extra: []};
 		case 'systems':
 			return {type, values: {title: 'СИСТЕМЫ', columns: 2}, extra: [], options: [{values: {label: 'Система 1'}, extra: []}]};
+		case 'synth':
+			return {type, values: {}, extra: []};
 		case 'rooms':
 			return {type, values: {}, extra: [], options: []};
 		case 'roomcode':

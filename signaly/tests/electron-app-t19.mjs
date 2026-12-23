@@ -1,4 +1,4 @@
-// Проверка программы (Electron), экспресс Т18, Т19, Т21 (К5, К8…К11 — app/05, П-150…П-157; движки 48…50): вкладки «Отсеки» (отсек, точка,
+// Проверка программы (Electron), экспресс Т18, Т19, Т21, Т22 (К5, К8…К12 — app/05, П-150…П-160; движки 48…51): вкладки «Отсеки» (отсек, точка,
 // ответ персонажу), «Вещества», «Зависимости», «Голос» → «Фильтр»; всё сохранилось; тот же пакет — без отличий.
 // Запуск: TWEE=<шаблон> SHOT=<снимок.png> [PACKS=<папка с test-net-pack.sgpack>]
 //   xvfb-run -a -s "-screen 0 1600x1000x24" node signaly/tests/electron-app-t19.mjs <playwright>
@@ -170,6 +170,22 @@ await tab('Шпионаж');
 await field('В игре есть').check();
 await field('Название предмета').fill('Проба инструмента');
 await win.screenshot({path: shot('temp')});
+// Т22: сцены — багаж, экспедиция, тест; «Проба сцены» — персонаж в предпросмотре.
+await tab('Сцены');
+await field('В игре есть потасовка').check();
+await win.screenshot({path: shot('duel')});
+await tab('Багаж');
+await press('+ Багаж');
+await press('+ Находка');
+await field('Что нашёл').fill('Проба находки');
+await press('Проба сцены');
+await win.waitForTimeout(500);
+check('«Проба сцены» — в предпросмотре выбран персонаж', (await field('Персонаж', win.locator('.signaly-phone-preview').first()).inputValue()) !== '');
+await tab('Психотест');
+await press('+ Тест');
+await press('+ Вопрос');
+await field('Вопрос (произносит ведущий)').fill('Проба вопроса');
+await win.screenshot({path: shot('psy')});
 await save();
 
 const room = lines('room')[0] || {};
@@ -180,6 +196,7 @@ check('отсек сохранён: закрыт, с главы 2 открыт',
 check('точка: ответ всем и свой — первому персонажу', point.answer === 'Видят все' && point.variants?.length === 1 && point.variants[0].answer === 'Видит один' && point.variants[0].who.length === 1, JSON.stringify(point));
 check('вещество и зависимость с ним', lines('res')[0]?.name === 'Проба вещества' && lines('dep')[0]?.res?.[0] === lines('res')[0]?.id && lines('dep')[0]?.lines1 === 'Проба фразы', JSON.stringify([lines('res'), lines('dep')]));
 check('горячая линия и временный инструмент', general().line?.on === true && general().line?.code === 'T21-LINE' && general().temp?.name === 'Проба инструмента', JSON.stringify([general().line, general().temp]));
+check('сцены сохранились', general().duel?.on === true && lines('bag')[0]?.items?.[0]?.text === 'Проба находки' && lines('psy')[0]?.steps?.[0]?.q === 'Проба вопроса', JSON.stringify([general().duel, lines('bag'), lines('psy')]));
 check('фильтр — в общих настройках', general().censor?.pairs === 'раз два | нет', JSON.stringify(general().censor));
 
 await app.close();

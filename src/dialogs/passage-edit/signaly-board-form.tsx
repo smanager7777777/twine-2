@@ -401,3 +401,43 @@ export const RoomsForm: React.FC<CascadeFormProps & {images: string[]; rooms: Ap
 		</>
 	);
 };
+
+/** Синтез в сцене (экспресс Т22; 06, 418, 527, 863). */
+export const SynthForm: React.FC<{block: ScreenBlock; glitches: string[]; passages: string[]; write: CascadeFormProps['write']}> = ({block, glitches, passages, write}) => {
+	const {t} = useTranslation();
+	const l = (key: string) => t(`signaly.blocks.synth.${key}`);
+	const v = block.values;
+	const set = (key: string, value: Value | undefined) => write({...block, values: {...v, [key]: value}});
+	const text = (key: string, hint = false) => (
+		<TextField hint={hint ? l(`${key}Hint`) : undefined} label={l(key)} onChange={x => set(key, x.trim() === '' ? undefined : x)} value={String(v[key] ?? '')} />
+	);
+	const num = (key: string, max: number, def: number) => <RangeField label={l(key)} max={max} min={0} onChange={x => set(key, x === def ? undefined : x)} unit="" value={Number(v[key] ?? def)} />;
+	const pick = (key: string, list: string[], none: string) => (
+		<ChoiceField label={l(key)} onChange={x => set(key, x || undefined)} options={[{label: none, value: ''}, ...[...new Set([...(v[key] ? [String(v[key])] : []), ...list])].map(p => ({label: p, value: p}))]} value={String(v[key] ?? '')} />
+	);
+
+	return (
+		<>
+			<p className="signaly-field-hint">{l('hint')}</p>
+			{text('title')}
+			{text('show', true)}
+			<CheckField label={l('always')} onChange={on => set('always', on || undefined)} value={v.always === true} />
+			{text('ask')}
+			{text('yes')}
+			{text('box', true)}
+			{text('boxvar', true)}
+			{text('stock', true)}
+			{text('hand', true)}
+			{num('extra', 20, 5)}
+			{text('text', true)}
+			{text('go')}
+			{text('back')}
+			{num('seconds', 180, 60)}
+			{num('step', 60, 10)}
+			{num('least', 60, 10)}
+			{pick('glitch', glitches, l('none'))}
+			{text('event')}
+			{pick('exit', passages, l('stay'))}
+		</>
+	);
+};

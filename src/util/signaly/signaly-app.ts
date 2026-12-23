@@ -37,6 +37,7 @@ import {scanArgs} from './signaly-screen-blocks';
 import {normBtn, normGame} from './signaly-app-games';
 import {awayOf, normFlow} from './signaly-app-flow';
 import {normBox, normCabinet, normCensor, normDep, normRes, voiceStrict} from './signaly-app-needs';
+import {normBag, normDuel, normPsy, normRest, normTheft, normTrip} from './signaly-app-scenes';
 import {codeRoomDefaults, normItem, normRoom, toolsOf} from './signaly-app-rooms';
 import {fileMinsOf, infCfg, normIdeo, normTask, normTaskMins, taskMinsOf, withoutTaskMins, withTaskMins} from './signaly-app-tasks';
 import {badgeCode, defaultTexts, defaultVoice} from './signaly-app-model';
@@ -81,7 +82,11 @@ export const appLists: Array<[string, string]> = [
 	// Экспресс Т19 (К9, П-153, П-154): вещества, ящики, зависимости — вкладки «Вещества» и «Зависимости».
 	['res', 'app-res'],
 	['boxes', 'app-box'],
-	['deps', 'app-dep']
+	['deps', 'app-dep'],
+	// Экспресс Т22 (К12, П-159, П-160): багаж, экспедиции, тесты — вкладка «Сцены».
+	['bags', 'app-bag'],
+	['trips', 'app-trip'],
+	['psy', 'app-psy']
 ];
 const ownKeys = [
 	'accounts',
@@ -1079,6 +1084,9 @@ export const appSections: Array<[string, string, (x: AppGame) => string]> = [
 	['res', 'Вещества', x => x.name || x.id],
 	['boxes', 'Ящики', x => x.name || x.id],
 	['deps', 'Зависимости', x => x.name || x.id],
+	['bags', 'Багаж', x => x.name || x.id],
+	['trips', 'Экспедиции', x => x.name || x.id],
+	['psy', 'Психотесты', x => x.title || x.id],
 	['shared', 'Общие переменные', x => `$${x.name}`],
 	// Сессия 42 (Т32-1 А): окна «за N мин» из условий терминала — центр считает их точно.
 	['termWins', 'Окна терминала «за N мин»', x => `$${x.var}${x.acc ? ` у ${x.acc}` : ''} — ${x.min} мин`]
@@ -1125,6 +1133,9 @@ export function withDefaults(game: AppGame): AppGame {
 		res: Array.isArray(game.res) ? game.res : [],
 		boxes: Array.isArray(game.boxes) ? game.boxes : [],
 		deps: Array.isArray(game.deps) ? game.deps : [],
+		bags: Array.isArray(game.bags) ? game.bags : [],
+		trips: Array.isArray(game.trips) ? game.trips : [],
+		psy: Array.isArray(game.psy) ? game.psy : [],
 		...(Array.isArray(game.shared) && game.shared.length
 			? {shared: game.shared.map((v: AppGame) => ({label: '', value: 0, ...v}))}
 			: {})
@@ -1226,6 +1237,13 @@ function diffDefaults(game: AppGame): AppGame {
 		boxes: g.boxes.map((b: AppGame) => normBox(b)),
 		deps: g.deps.map((d: AppGame) => normDep(d)),
 		cabinet: normCabinet(g.cabinet),
+		// Экспресс Т22 (П-158…П-160): сцены.
+		bags: g.bags.map((b: AppGame) => normBag(b)),
+		trips: g.trips.map((t: AppGame) => normTrip(t)),
+		psy: g.psy.map((t: AppGame) => normPsy(t)),
+		duel: normDuel(g.duel),
+		theft: normTheft(g.theft),
+		rest: normRest(g.rest),
 		censor: normCensor(g.censor),
 		depFade: String(g.depFade || ''),
 		voice: {...defaultVoice, ...(isObject(g.voice) ? g.voice : {}), strict: voiceStrict(g)},
