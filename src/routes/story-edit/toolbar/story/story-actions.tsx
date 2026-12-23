@@ -11,6 +11,7 @@ import {SignalyCodesButton} from '../../../../dialogs/signaly-codes';
 import {SignalyKeysButton} from '../../../../dialogs/signaly-keys';
 import {SignalyKindsButton} from '../../../../dialogs/signaly-kinds';
 import {SignalySoundsButton} from '../../../../dialogs/signaly-sounds';
+import {SignalyAnnounceButton} from '../../../../dialogs/signaly-announce';
 import {SignalyTickerButton} from '../../../../dialogs/signaly-ticker';
 import {SignalyMusicButton} from '../../../../dialogs/signaly-music';
 import {SignalyRadioButton} from '../../../../dialogs/signaly-radio';
@@ -49,6 +50,7 @@ export const StoryActions: React.FC<StoryActionsProps> = props => {
 			<SignalyKeysButton story={story} />
 			<SignalyCodesButton story={story} />
 			<SignalyTickerButton story={story} />
+			<SignalyAnnounceButton story={story} />
 			<SignalyMusicButton story={story} />
 			<SignalyRadioButton story={story} />
 			<SignalyEventsButton story={story} />

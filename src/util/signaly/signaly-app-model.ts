@@ -365,7 +365,10 @@ export const actionTypes = [
 	// Экспресс Т21 (П-156): временный перехват
 	'temp',
 	// Экспресс Т22 (П-158): потасовка
-	'duel'
+	'duel',
+	// Экспресс Т23 (П-161): речь с телефонов, строка вверху
+	'speech',
+	'topline'
 ];
 /** Эффекты сбоя «искажение экрана». */
 export const glitchEffects = [
@@ -564,6 +567,8 @@ export interface AppRefs {
 	/** Экспресс Т19 (К9): вещества и зависимости. */
 	res: Array<{id: string; name: string}>;
 	deps: Array<{id: string; name: string}>;
+	/** Экспресс Т23 (К13): речь с телефонов. */
+	speeches?: Array<{id: string; name: string}>;
 	spy: AppGame;
 	/** Сессия 35 (Т4-3): общие с телефонами переменные (StoryInit). */
 	shared: Array<{name: string; label: string; value: unknown; personal?: boolean; byAcc?: Record<string, unknown>; maxBy?: Record<string, number>}>;
@@ -611,13 +616,13 @@ export function appRefs(passages: StoryPassage[], table: CodeTable, settings?: A
 			.filter((x: AppGame) => x && typeof x === 'object')
 			.map((x: AppGame) => ({id: String(x.id ?? ''), title: String(x.title || 'Задание'), chapter: Math.max(1, parseInt(x.chapter, 10) || 1)})),
 		...Object.fromEntries(
-			(['res', 'deps'] as const).map(key => [
+			(['res', 'deps', 'speeches'] as const).map(key => [
 				key,
 				list(key)
 					.filter((x: AppGame) => x && typeof x === 'object')
 					.map((x: AppGame) => ({id: String(x.id ?? ''), name: String(x.name || x.id || '')}))
 			])
-		) as Pick<AppRefs, 'res' | 'deps'>,
+		) as Pick<AppRefs, 'res' | 'deps' | 'speeches'>,
 		rooms: list('rooms')
 			.filter((x: AppGame) => x && typeof x === 'object')
 			.map((x: AppGame) => ({id: String(x.id ?? ''), name: String(x.name || 'Отсек')})),

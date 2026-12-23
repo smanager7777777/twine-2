@@ -5,7 +5,7 @@ import * as React from 'react';
 import type {Story} from '../../store/stories';
 import type {AppGame} from '../../util/signaly/signaly-app';
 import {randomDigits, uid} from '../../util/signaly/signaly-app-model';
-import {normBag, normDuel, normPsy, normRest, normTheft, normTrip, theftMins} from '../../util/signaly/signaly-app-scenes';
+import {normBag, normDuel, normPsy, normRest, normSpeech, normTheft, normTrip, theftMins} from '../../util/signaly/signaly-app-scenes';
 import {CheckField, TextField} from '../signaly-appearance/signaly-appearance-fields';
 import {accountLabel, AccountsField, AppActions, AppRefsContext, AreaInput, ChapterField, NumField, usePhoneL} from './signaly-app-fields';
 import {AppMediaPick} from './signaly-app-media-pick';
@@ -22,7 +22,7 @@ export interface Probe {
 }
 
 const listOf = (x: unknown): any[] => (Array.isArray(x) ? x : []);
-const subs = ['duel', 'theft', 'bags', 'trips', 'rest', 'psy'] as const;
+const subs = ['duel', 'theft', 'bags', 'trips', 'rest', 'psy', 'speech'] as const;
 type Sub = (typeof subs)[number];
 
 interface Props extends TabProps {
@@ -253,6 +253,40 @@ export const ScenesTab: React.FC<Props> = props => {
 						{button(k('restMusic.add'), () => set({music: [...r.music, {id: uid('rm'), code: free(), title: '', file: ''}]}))}
 					</>
 				)}
+			</>
+		);
+	} else if (sub === 'speech') {
+		// Экспресс Т23 (П-161; 06, 367, 884): речь по кускам с телефонов.
+		const speeches = items('speeches');
+
+		body = (
+			<>
+				<div className="signaly-field-hint">{k('speech.intro')}</div>
+				{speeches.list.map((raw, i) => {
+					const x = normSpeech(raw);
+					const set = (patch: AppGame) => speeches.set(i, patch);
+					const f = fields(x, set, 'speech');
+
+					return (
+						<fieldset className="signaly-block-row" key={x.id}>
+							<legend>
+								{x.name} {button(k('remove'), () => speeches.remove(i, x.name))}
+							</legend>
+							{[f.text('name'), f.num('sec', 0.5, true), f.num('spread', 0, true)]}
+							{[...x.files, ''].map((file: string, j: number) => (
+								<AppMediaPick
+									key={j}
+									label={k('speech.file', {n: j + 1})}
+									onChange={v => set({files: [...x.files.slice(0, j), v, ...x.files.slice(j + 1)].filter(Boolean)})}
+									story={story}
+									type="audio"
+									value={file}
+								/>
+							))}
+						</fieldset>
+					);
+				})}
+				{button(k('speech.add'), () => speeches.add({id: uid('sp'), name: k('speech.newName', {n: speeches.list.length + 1}), files: []}))}
 			</>
 		);
 	} else {

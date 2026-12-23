@@ -35,6 +35,7 @@ import {CodeTable, newEntry, TableCode} from '../../util/signaly/signaly-codes';
 import {CensorFields, VoiceStrictField} from './signaly-app-needs-tab';
 import {awayOf} from '../../util/signaly/signaly-app-flow';
 import {toolsOf} from '../../util/signaly/signaly-app-rooms';
+import {sirenSecOf} from '../../util/signaly/signaly-app-scenes';
 import {CheckField, ChoiceField, TextField} from '../signaly-appearance/signaly-appearance-fields';
 import {ChapterFlowFields} from './signaly-app-flow-form';
 import {withVoiceMode, voiceModeOf} from '../signaly-codes/signaly-phone-person-form';
@@ -829,6 +830,8 @@ export const EventsTab: React.FC<TabProps & {sub: EventsSub; setSub: (s: EventsS
 						{(['red', 'full', 'siren', 'vibrate', 'torch', 'jam'] as const).map(k => (
 							<CheckField key={k} label={l(`alarms.flag.${k}`)} onChange={v => set({[k]: v})} value={x[k] !== false} />
 						))}
+						{/* Экспресс Т23 (П-161; 06, 192). */}
+						{x.siren !== false && <NumField hint={l('alarms.sirenSecHint')} label={l('alarms.sirenSec')} onChange={sirenSec => set({sirenSec: Math.max(0, sirenSec)})} value={sirenSecOf(x)} />}
 						<div className="signaly-sound-actions">
 							<button className="signaly-button" onClick={() => addCode(l('alarms.codeOnNote', {name: x.name}), {actions: [{type: 'alarm', alarm: x.id, on: true}]})} type="button">
 								{l('alarms.addOn')}
@@ -916,6 +919,9 @@ export const EventsTab: React.FC<TabProps & {sub: EventsSub; setSub: (s: EventsS
 						<NumField hint={l('votes.everyHint')} label={l('votes.every')} onChange={every => set({every: Math.round(every)})} value={Number(x.every) || 0} />
 						{Number(x.every) > 0 && <ChaptersChecks label={l('votes.chapters')} onChange={chapters => set({chapters})} value={x.chapters} />}
 						<TextField hint={l('votes.termHint')} label={l('votes.term')} onChange={term => set({term})} value={str('term')} />
+						{/* Экспресс Т23 (П-161; 06, 885): окно выбора сразу; итог — только на терминале. */}
+						<CheckField label={l('votes.win')} onChange={win => set({win})} value={!!x.win} />
+						<CheckField label={l('votes.quiet')} onChange={quiet => set({quiet})} value={!!x.quiet} />
 						<AccountsField label={l('votes.to')} onChange={to => set({to})} value={x.to} />
 					</>
 				);

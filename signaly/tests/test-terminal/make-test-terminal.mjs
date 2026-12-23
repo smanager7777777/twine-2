@@ -17,7 +17,7 @@ const {readSgpack, gameToStory} = require(path.join(tools, 'signaly-app.js'));
 const {readCodes, writeCodes} = require(path.join(tools, 'signaly-codes.js'));
 const {signalyEngineVersion} = require(path.join(tools, 'signaly-engine.js'));
 
-const BUILD = 'Экспресс Т22 (движок ' + signalyEngineVersion + ')';
+const BUILD = 'Экспресс Т23 (движок ' + signalyEngineVersion + ')';
 const packPath = process.argv[2] || path.join(root, 'src/util/signaly/__tests__/fixtures/app-test-net-pack-p20.sgpack');
 const out = path.join(here, 'test-terminal.twee');
 const pack = readSgpack(new Uint8Array(fs.readFileSync(packPath)));
@@ -87,6 +87,10 @@ const withRooms = text =>
 	].join('\n');
 const CHECKS = [
 	['new'],
+	['Т21 Объявления', 'Объявления терминала и таймер (движок 52)',
+		'Экспресс Т23 (06, 192, 249, 367, 372, 884).\n\n<<link "Короткое">><<sg-say "Проба короткого">><</link>> · <<link "Длинное с тишиной">><<sg-say "Проба длинного">><</link>> · <<link "С таймером">><<sg-say "Проба таймера">><</link>>\n\n' +
+		'Должно быть: короткое — внизу экрана, музыка играет дальше; длинное — на весь экран, музыка затихает, после него 10 секунд тишины; с таймером — через 3 секунды красный отсчёт сверху (20 секунд) и строкой вверху телефонов, работать на экране можно, в конце — надпись на весь экран.\n' +
+		'Начинаются по одному: пока звучит одно, остальные ждут.'],
 	['Т20 Сцены', 'Сцены: порицание, музыка, синтез (движок 51)',
 		'Экспресс Т22 (06, 418, 527, 591, 863). Кнопки ставят то же, что телефоны.\n\n' +
 		'<<sg-synth title "Проба: синтез" ask "Запустить?" yes "Да" box "TT-SYNTH" boxvar "$t22add" stock "$t22stock" hand "hacks" seconds 20 step 5 least 5>>\n\n' +
@@ -243,6 +247,15 @@ const twee = [
 	passage('StoryInit', [], r.initText ?? '', '0,0'),
 	passage('Начало', [], list, '0,200'),
 	passage('Приложение', ['app-settings'], withRooms(r.settingsText), '0,400'),
+	passage(
+		'Объявления',
+		['sg-announce'],
+		`<<sg-announce "Проба короткого" manual text "Проба: короткое объявление." view line audio "${voiceSound}">>\n` +
+			`<<sg-announce "Проба длинного" manual text "Проба: длинное объявление." audio "${voiceSound}" music pause>>\n` +
+			'<<sg-announce "Проба таймера" manual text "Проба: сейчас начнётся отсчёт." seconds 3 timer 20 timerat 3 timertext "ПРОБНЫЙ ОТСЧЁТ" timerend "ВРЕМЯ ВЫШЛО">>\n' +
+			'<<sg-announce "Проба события" event "tt-say" text "Проба: по событию телефона." seconds 2 view line>>',
+		'0,600'
+	),
 	passage('Коды', ['sg-codes'], codesText, '0,550'),
 	passage('Строка событий', ['sg-ticker'], '<<sg-ticker screen "Т14 С телефонов" height 48 size 22 speed 60 pause 2 hold 2 change 0.5 mode fade order "new,general,seen">>\n<<sg-news "Обычное">><<sg-text>>Обычное сообщение строки<</sg-news>>\n' +
 		`<<sg-phones music "${musicSound}" musicvolume 40 late 5 voice "${voiceSound}" voicevolume 100 signal "${signalSound}" signalvolume 100 phrase "Проверка фразы под снимком">>`, '0,700'),

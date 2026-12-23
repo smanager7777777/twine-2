@@ -468,6 +468,14 @@ export function newAction(type: string, self: boolean, refs: AppRefs, loud?: boo
 		a.op = 'hold';
 		a.sec = 60;
 	}
+	// Экспресс Т23 (П-161)
+	if (type === 'speech') {
+		a.speech = refs.speeches?.[0]?.id ?? '';
+	}
+	if (type === 'topline') {
+		a.text = '';
+		a.seconds = 60;
+	}
 	// Экспресс Т18 (П-152): отсек — открыть.
 	if (type === 'room') {
 		a.st = 'open';
@@ -797,6 +805,29 @@ const ActionBody: React.FC<{a: AppGame; hit?: boolean; self: boolean; set: (patc
 					<ToField a={a} hit={hit} self={self} set={set} />
 				</>
 			);
+		// Экспресс Т23 (П-161): речь по кускам с телефонов; строка вверху экрана.
+		case 'speech':
+			return (
+				<>
+					<ChoiceField
+						label={l('act.speech')}
+						onChange={speech => set({speech})}
+						options={[
+							...((refs.speeches ?? []).some(x => x.id === a.speech) ? [] : [{label: a.speech ? l('res.gone', {id: a.speech}) : l('res.choose'), value: String(a.speech ?? '')}]),
+							...(refs.speeches ?? []).map(x => ({label: x.name, value: x.id}))
+						]}
+						value={String(a.speech ?? '')}
+					/>
+					<CheckField label={l('act.speechStop')} onChange={stop => set({on: stop ? false : undefined})} value={a.on === false} />
+				</>
+			);
+		case 'topline':
+			return (
+				<>
+					{text('text', l('act.toplineText'))}
+					<NumField hint={l('act.toplineHint')} label={l('act.seconds')} onChange={seconds => set({seconds: Math.max(0, seconds)})} value={Number(a.seconds) || 0} />
+				</>
+			);
 		// Экспресс Т22 (П-158): потасовка — участники (никто не отмечен — все).
 		case 'duel':
 			return <AccountsField hint={l('act.duelHint')} label={l('act.duelWho')} onChange={to => set({to})} value={a.to} />;
@@ -843,6 +874,7 @@ const ActionBody: React.FC<{a: AppGame; hit?: boolean; self: boolean; set: (patc
 					/>
 					<NumField label={l('act.seconds')} onChange={seconds => set({seconds})} value={Number(a.seconds) || 0} />
 					{text('title', l('act.countTitle'))}
+					<CheckField label={l('act.countLine')} onChange={line => set({line: line || undefined})} value={!!a.line} />
 				</>
 			);
 		// Сессия 38 (П16, основа 2): вспышка и короткий сигнал

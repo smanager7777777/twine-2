@@ -85,7 +85,7 @@ try {
 	await page.waitForSelector('.passage');
 	await page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
 	await page.waitForFunction(() => window.SgTermNet && window.SgTermNet.on, null, {timeout: 6000});
-	check('«Тест терминала»: движок 51, связь с центром', await page.evaluate(() => SugarCube.setup.signaly.engine === 51 && SgTermNet.on));
+	check('«Тест терминала»: движок 52, связь с центром', await page.evaluate(() => SugarCube.setup.signaly.engine === 52 && SgTermNet.on));
 	const list = await page.evaluate(() => document.querySelector('.passage').innerText);
 	// Терминал-07: наверху — «1. Раскрытие» (Т12), потом Т11; старое сдвинулось на один номер. Терминал-08: Т12 заменён Т13
 	// («Раскрытие по разделам», 860 — меняет 838), номера те же.
@@ -99,7 +99,7 @@ try {
 		await page.waitForTimeout(250);
 		if (await page.evaluate(() => !!document.querySelector('.passage .error, .passage .error-view'))) bad.push(s);
 	}
-	check(`все ${screens.length} экранов проверок — без ошибок SugarCube`, screens.length === 20 && bad.length === 0, bad.join(', '));
+	check(`все ${screens.length} экранов проверок — без ошибок SugarCube`, screens.length === 21 && bad.length === 0, bad.join(', '));
 
 	// Терминал-11 (движок 40; 06, 748, 927): «кого ждём» и «Благодарность» — ключи центра с телефонов.
 	const strip = () => page.evaluate(() => (document.querySelector('#sg-ticker .sg-tk-line')?.innerText || '').trim());
@@ -225,6 +225,16 @@ try {
 	check('каскад: событие телефона чинит систему', await stripIs(n => SugarCube.State.variables.sgCascade.tiles[n - 1] === 1, red));
 	check('каскад: телефонам — ключ cascade', !!(await p7.wait(o => o.t === 'state' && o.key === 'cascade' && o.value && o.value.on && o.value.total === 9 && o.value.fixed === 1)));
 	await page.evaluate(() => { SugarCube.State.variables.sgCascade.done = true; SugarCube.State.variables.sgCascade.end = 'win'; });
+
+	// Экспресс Т23 (движок 52): объявление — событием телефона; таймер — телефонам строкой вверху.
+	await page.evaluate(() => { SugarCube.Engine.play('Т21 Объявления'); });
+	await page.waitForTimeout(300);
+	p7.send('event', {name: 'tt-say', acc: 'aT'});
+	check('объявление по событию телефона', await stripIs(() => document.querySelector('.sg-say')?.getAttribute('data-name') === 'Проба события', null));
+	await stripIs(() => !SugarCube.setup.signaly.sayNow(), null);
+	await page.click('.passage a >> text="С таймером"');
+	check('таймер объявления — телефону отсчётом строкой', !!(await p7.wait(o => o.t === 'state' && o.key === 'countdown' && o.value?.on && o.value.line === true && o.value.title === 'ПРОБНЫЙ ОТСЧЁТ', 9000)));
+	await page.evaluate(() => { delete SugarCube.State.variables.sgSay.timer; });
 
 	// Экспресс Т22 (движок 51): порицание от телефона Капитана; синтез — после события «сведения прочитаны» с телефона.
 	await page.evaluate(() => { SugarCube.Engine.play('Т20 Сцены'); });

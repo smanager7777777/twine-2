@@ -199,6 +199,43 @@ check('горячая линия и временный инструмент', ge
 check('сцены сохранились', general().duel?.on === true && lines('bag')[0]?.items?.[0]?.text === 'Проба находки' && lines('psy')[0]?.steps?.[0]?.q === 'Проба вопроса', JSON.stringify([general().duel, lines('bag'), lines('psy')]));
 check('фильтр — в общих настройках', general().censor?.pairs === 'раз два | нет', JSON.stringify(general().censor));
 
+/* Экспресс Т23: речь с телефонов — на «Сценах»; окно «Объявления» — сохранить, открыть снова, увидеть то же */
+await tab('Сцены');
+await tab('Речь с телефонов');
+await press('+ Речь');
+await win.screenshot({path: shot('speech')});
+await save();
+check('речь с телефонов сохранилась', lines('speech')[0]?.name === 'Речь 1', JSON.stringify(lines('speech')));
+await appWin().getByRole('button', {name: 'Закрыть', exact: true}).click();
+await win.waitForTimeout(400);
+
+const say = win.locator('.signaly-announce-window');
+const sayField = label => say.getByLabel(label, {exact: true});
+const openSay = async () => {
+	await win.getByRole('tab', {name: 'История'}).click();
+	await win.locator('button.icon-button', {hasText: /^Объявления$/}).first().click();
+	await win.waitForTimeout(500);
+};
+
+await openSay();
+await say.getByRole('button', {name: '+ Объявление'}).click();
+await sayField('Название').fill('Проба');
+await sayField('Событие').fill('proba-end');
+await sayField('Текст').fill('Раз\\nдва');
+await sayField('Речь с телефонов').selectOption({label: 'Речь 1'});
+await sayField('Музыка терминала').selectOption('pause').catch(() => check('поле музыки', false));
+await say.locator('label', {hasText: 'аймер'}).first().click();
+await win.waitForTimeout(200);
+await win.screenshot({path: shot('say')});
+await say.getByRole('button', {name: 'Сохранить', exact: true}).click();
+await win.waitForTimeout(2000);
+await say.getByRole('button', {name: 'Закрыть', exact: true}).click();
+await win.waitForTimeout(1500);
+const said = passageText('Объявления');
+check('объявление сохранено экраном «Объявления»', said.includes(`<<sg-announce "Проба" event "proba-end" timer 180 music pause text "Раз\\nдва" speech "${lines('speech')[0]?.id}">>`), said);
+await openSay();
+check('окно открыто снова — то же', (await sayField('Текст').inputValue()) === 'Раз\\nдва' && (await sayField('Событие').inputValue()) === 'proba-end');
+
 await app.close();
 console.log(results.every(Boolean) ? `ВСЁ ХОРОШО (${results.length})` : `ОШИБКИ: ${results.filter(r => !r).length} из ${results.length}`);
 process.exit(results.every(Boolean) ? 0 : 1);

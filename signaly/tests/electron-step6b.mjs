@@ -151,7 +151,7 @@ let value = await editorText();
 
 check('блок записан обычной командой', /<span class="sg-value">Глава: <<= \$\w*>><\/span>/.test(value), value);
 await win.waitForTimeout(1500);
-check('движок 51 поставлен сам', storyFile().includes('Версия движка: 51'));
+check('движок 52 поставлен сам', storyFile().includes('Версия движка: 52'));
 
 /* Запомнить открытое */
 await openPassage('Пульт');

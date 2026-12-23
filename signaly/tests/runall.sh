@@ -58,6 +58,8 @@ game finale-play $T $M $PW /tmp/run/shots
 game rooms-play $T $M $PW /tmp/run/shots
 # Экспресс Т22 (движок 51): порицание, музыка сцены, синтез
 game scenes-play $T $M $PW /tmp/run/shots
+# Экспресс Т23 (движок 52): объявления, речь с телефонов, таймер
+game announce-play $T $M $PW /tmp/run/shots
 # Экспресс Т16 (движок 46): конец дня, интерлюдия, экран главы
 game day-play $T $M $PW /tmp/run/shots
 game first-play $T $M $PW ""

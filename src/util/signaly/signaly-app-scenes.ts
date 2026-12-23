@@ -196,6 +196,24 @@ export function sceneFiles(game: AppGame): Array<{file: string; what: string}> {
 		[d.goneImg, d.fallAudio, d.deadAudio].forEach(f => add(f, 'Потасовка, сцена'));
 	}
 	normRest(game.rest).music.forEach((m: AppGame) => add(m.file, `Рекреация, музыка «${m.title || m.code}»`));
+	arr(game.speeches).map(normSpeech).forEach(x => x.files.forEach((f: unknown) => add(f, `Речь «${x.name}»`)));
 	arr(game.psy).map(normPsy).forEach(t => t.steps.forEach((q: AppGame, i: number) => [q.pic, q.flash].forEach(f => add(f, `Тест «${t.title}», вопрос ${i + 1}`))));
 	return out;
 }
+
+/** Экспресс Т23 (П-161; 06, 367, 884): речь по кускам — каждый с другого телефона. */
+export function normSpeech(raw: unknown): AppGame {
+	const x = obj(raw);
+
+	return {
+		...x,
+		id: x.id || uid('sp'),
+		name: String(x.name || 'Речь'),
+		files: arr(x.files).filter(Boolean),
+		sec: Number(x.sec) > 0 ? Number(x.sec) : 5,
+		spread: empty(x.spread) ? 2 : Math.max(0, Number(x.spread) || 0)
+	};
+}
+
+/** Сколько секунд сирена аварии звучит на телефоне (0 — всю аварию). */
+export const sirenSecOf = (alarm: AppGame) => (empty(alarm.sirenSec) ? 10 : Math.max(0, Number(alarm.sirenSec) || 0));

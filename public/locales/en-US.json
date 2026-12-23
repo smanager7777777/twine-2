@@ -3161,7 +3161,9 @@
 					"dep": "Addiction",
 					"censor": "Censorship filter",
 					"temp": "Temporary interception",
-					"duel": "Scuffle"
+					"duel": "Scuffle",
+					"speech": "Speech from phones",
+					"topline": "Line at the top"
 				},
 				"to": "To whom",
 				"toSelf": "whoever entered the code",
@@ -3309,7 +3311,12 @@
 				},
 				"tempHint": "Set up in the Spying section.",
 				"duelWho": "Participants",
-				"duelHint": "Nobody ticked — everyone."
+				"duelHint": "Nobody ticked — everyone.",
+				"speech": "Speech",
+				"speechStop": "Stop the speech",
+				"toplineText": "Text (empty — remove)",
+				"toplineHint": "0 — until removed.",
+				"countLine": "As a line at the top"
 			},
 			"block": {
 				"button": "App block",
@@ -3999,7 +4006,9 @@
 				"addOn": "+ Turn-on code",
 				"addOff": "+ Turn-off code",
 				"codeOnNote": "alarm: {{name}}",
-				"codeOffNote": "alarm end"
+				"codeOffNote": "alarm end",
+				"sirenSec": "Siren on the phone, seconds",
+				"sirenSecHint": "0 — for the whole alarm."
 			},
 			"glitches": {
 				"name": "Name (shown to the player; the terminal chooses it too)",
@@ -4154,7 +4163,9 @@
 				"chapters": "Repeat only in chapters (nothing ticked — all)",
 				"term": "Terminal variable for the result",
 				"termHint": "The terminal gets the vote result.",
-				"to": "Who votes"
+				"to": "Who votes",
+				"win": "The choice window at once",
+				"quiet": "The result only on the terminal"
 			},
 			"voice": {
 				"intro": "Offline speech recognition on the phone (Vosk, small Russian model). The phone knows only code phrases and digits. A phrase is a code: who, chapter, answer and actions — in the «Коды» window.",
@@ -5319,7 +5330,8 @@
 					"bags": "Luggage",
 					"trips": "Expeditions",
 					"rest": "Recreation",
-					"psy": "Psychological test"
+					"psy": "Psychological test",
+					"speech": "Speech from phones"
 				},
 				"remove": "Remove",
 				"try": "Try the scene",
@@ -5471,6 +5483,17 @@
 					"parHint": "«name: points», separated by commas.",
 					"stop": "A warning after 10 seconds",
 					"stopHint": "Scares the questioned with this answer."
+				},
+				"speech": {
+					"intro": "A recording cut into pieces: each sounds from another phone.",
+					"add": "+ Speech",
+					"newName": "Speech {{n}}",
+					"name": "Name",
+					"sec": "A piece lasts, seconds",
+					"secHint": "The longest one.",
+					"spread": "Gap between pieces, up to seconds",
+					"spreadHint": "Random.",
+					"file": "Piece {{n}}"
 				}
 			}
 		},
@@ -5598,6 +5621,77 @@
 			"minsChapter": "Chapter {{n}}, minutes from the start (0 — no)",
 			"fileMinsHint": "The same for story files with characters ticked in “To”. A file for everyone gets no default: it would arrive on all phones at once — set it at the file or mark the file optional.",
 			"fileMinsChapter": "Files of chapter {{n}}, minutes from the start (0 — no)"
+		},
+		"announce": {
+			"button": "Announcements",
+			"title": "Terminal announcements",
+			"intro": "Announcements sound from the terminal one by one, each once a game. An open window or QR makes them wait.",
+			"add": "+ Announcement",
+			"delete": "Delete",
+			"confirmDelete": "Delete «{{name}}»?",
+			"none": "No announcements yet.",
+			"noName": "(no name)",
+			"newName": "Announcement {{n}}",
+			"name": "Name",
+			"nameHint": "Seen only here; the command uses it.",
+			"whenHead": "When",
+			"start": "Starts",
+			"starts": {
+				"event": "on an event",
+				"chapter": "from the chapter start",
+				"when": "on a condition",
+				"manual": "by a command only"
+			},
+			"event": "Event",
+			"eventHint": "From phones or the terminal.",
+			"when": "Condition",
+			"whenHint": "For example $progress gte 20.",
+			"chapter": "Chapter",
+			"minutes": "Minutes from its start",
+			"delay": "Wait more, minutes",
+			"delayHint": "0 — at once.",
+			"manualHint": "Put into a link, a code or an event: <<sg-say \"{{name}}\">>. The command also repeats an announcement.",
+			"whatHead": "What is heard and seen",
+			"text": "Text",
+			"textHint": "A line break is \\n.",
+			"view": "Where the text is",
+			"views": {
+				"big": "full screen",
+				"line": "at the bottom",
+				"none": "not shown"
+			},
+			"audio": "Recording",
+			"noAudio": "— none —",
+			"volume": "Volume",
+			"seconds": "Stays, seconds",
+			"speech": "Speech from phones",
+			"speechHint": "Pieces sound from phones; the terminal quietly says the missing ones.",
+			"noSpeech": "— none —",
+			"goneSpeech": "Deleted ({{id}})",
+			"music": "Terminal music",
+			"musicHint": "Short ones go over the music, long ones pause it.",
+			"musics": {
+				"over": "goes on",
+				"pause": "fades and waits"
+			},
+			"silence": "Silence afterwards, seconds",
+			"done": "Event for phones when finished",
+			"timerHead": "Timer",
+			"timerOn": "A big timer on the screen",
+			"timerOnHint": "On phones — a line at the top. Survives a terminal restart.",
+			"timer": "Lasts, seconds",
+			"timerat": "Starts after, seconds",
+			"timertext": "Label above",
+			"timerend": "Time is up — label",
+			"timerevent": "Time is up — event for phones",
+			"timergoto": "Time is up — screen",
+			"stay": "— stay —",
+			"problems": {
+				"emptyName": "An announcement has no name.",
+				"duplicates": "Equal names: {{names}}.",
+				"noStart": "No start: {{names}}.",
+				"silent": "Empty: {{names}}."
+			}
 		}
 	}
 }

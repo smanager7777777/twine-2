@@ -94,7 +94,7 @@ import {tipBase} from './signaly-tip';
 const glitchBase = [...glitchRules(defaultGlitch, ':where(.glitchy)'), glitchKeyframes].join('\n');
 
 /** Версия движка. Увеличивать при каждом изменении кода ниже. */
-export const signalyEngineVersion = 51;
+export const signalyEngineVersion = 52;
 
 export const signalyEngineStart =
 	'/* ===== СИГНАЛЫ: движок терминала — не редактировать вручную ===== */';
@@ -4433,6 +4433,378 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		'.sg-synth-bar div { background: currentColor; height: 100%; transition: width 0.25s linear; }\n' +
 		'.sg-synth-qr svg { height: auto; max-height: 40vh; max-width: 40vh; }\n' +
 		'button.sg-synth-go, button.sg-synth-back { align-self: flex-start; }\n';
+
+	/* ----- Объявления (Экспресс Т23, движок 52; 06, 192, 249, 367, 372, 550, 629, 884; app/05, П-161) ----- */
+
+	// Экран с тегом sg-announce: <<sg-announce "Имя" event "событие" chapter 2 minutes 10 when "условие" delay 10 text "…" audio "…" volume 100
+	// view big|line|none seconds 8 music over|pause silence 10 done "событие" speech "id речи приложения" timer 180 timerat 60 timertext "…"
+	// timerend "…" timerevent "…" timergoto "Экран" manual>>. По одному, один раз за игру; <<sg-say "Имя">> — запустить самому. Терминал
+	// выключился посреди — договорённое не повторяет, таймер идёт дальше. Начать можно, только когда экран свободен.
+	var sayTable = null;
+	var sayNow = null;
+	var sayLayer = null;
+	var sayTimerLayer = null;
+	var sayPieces = {};
+
+	function sayList() {
+		if (!sayTable) {
+			sayTable = [];
+			Story.filter(function (p) {
+				return p.tags.indexOf('sg-announce') !== -1;
+			}).forEach(function (p) {
+				sayCollect = sayTable;
+				try {
+					$(document.createDocumentFragment()).wiki(p.processText());
+				} finally {
+					sayCollect = null;
+				}
+			});
+		}
+		return sayTable;
+	}
+
+	var sayCollect = null;
+
+	Macro.add('sg-announce', {
+		handler: function () {
+			if (sayCollect) {
+				sayCollect.push(
+					blockArgs(
+						this,
+						['name'],
+						['event', 'chapter', 'minutes', 'when', 'delay', 'text', 'audio', 'volume', 'view', 'seconds', 'music', 'silence', 'done', 'speech', 'timer', 'timerat', 'timertext', 'timerend', 'timerevent', 'timergoto'],
+						['manual']
+					)
+				);
+			}
+		}
+	});
+
+	// Пора ли: событие пришло; глава началась minutes минут назад; условие верно.
+	function sayReady(a, store) {
+		var st = netState();
+
+		if (a.manual) {
+			return false;
+		}
+		if (a.event) {
+			var got = ((State.variables.sgNet || {}).got || {})['event|' + netNorm(a.event) + '|'] || 0;
+
+			return got > 0;
+		}
+		if (a.chapter) {
+			var ch = Math.round(Number(a.chapter)) || 1;
+			var now = revealChapter();
+			var at = st.chapter && Number(st.chapter.n) === ch ? Date.now() - (window.SgTermNet ? window.SgTermNet.now() : Date.now()) + Number(st.chapter.at) : 0;
+
+			if (now !== ch) {
+				return false;
+			}
+			if (!at) {
+				// первая глава, пока её не отметил центр, — с первого взгляда терминала
+				store.seen = store.seen || {};
+				at = store.seen[ch] || (store.seen[ch] = Date.now());
+			}
+			return Date.now() - at >= (Number(a.minutes) || 0) * 60000;
+		}
+		if (a.when) {
+			try {
+				return !!Scripting.evalTwineScript(String(a.when));
+			} catch (e) {
+				if (!a.failed) {
+					a.failed = true;
+					console.error('СИГНАЛЫ: условие объявления «' + a.name + '»', e);
+				}
+			}
+		}
+		return false;
+	}
+
+	function sayBusy() {
+		return !!sayNow || Dialog.isOpen() || !!thanksLayer || !!dayLayer || !!shameLayer || !!document.querySelector('.sg-qr-show, .sg-rec-overlay');
+	}
+
+	function sayShow(a) {
+		var view = String(a.view || 'big');
+
+		if (sayLayer) {
+			sayLayer.remove();
+			sayLayer = null;
+		}
+		if (view === 'none' || !a.text) {
+			return;
+		}
+		sayLayer = $('<div class="sg-say" role="status"><div class="sg-say-text"></div></div>').addClass('sg-say-' + (view === 'line' ? 'line' : 'big')).appendTo(document.body)[0];
+		$(sayLayer).attr('data-name', String(a.name)).find('.sg-say-text').html(revMarkup(String(a.text).replace(/\\n/g, '\n')));
+	}
+
+	function sayEvent(name) {
+		if (name && window.SgTermNet) {
+			window.SgTermNet.event(String(name));
+		}
+	}
+
+	function sayStart(a) {
+		var store = varObject('sgSay');
+		var N = window.SgTermNet;
+		var run = {a: a, at: Date.now()};
+		var over = function () {
+			if (run.over) {
+				return;
+			}
+			run.over = Date.now();
+			if (sayLayer) {
+				sayLayer.remove();
+				sayLayer = null;
+			}
+			sayEvent(a.done);
+			// 884: после длинного — 10 секунд тишины, потом музыка с того же места
+			setTimeout(function () {
+				if (run.music) {
+					musPlay(run.music, 3);
+				}
+				if (sayNow === run) {
+					sayNow = null;
+				}
+			}, a.music === 'pause' ? (a.silence === undefined ? 10 : Math.max(0, Number(a.silence) || 0)) * 1000 : 0);
+		};
+
+		sayNow = run;
+		store.done = store.done || {};
+		store.done[a.name] = Date.now();
+		if (a.timer) {
+			store.timer = {name: a.name, from: Date.now() + (Number(a.timerat) || 0) * 1000, sec: Math.max(5, Number(a.timer) || 180)};
+		}
+		if (N && a.speech) {
+			sayPieces = {};
+			run.speech = a.speech;
+			N.set('speech', {id: String(a.speech), at: N.now()});
+		}
+		saveVars();
+		sayShow(a);
+		if (a.music === 'pause' && musState().playing && musState().cur) {
+			// терминал перезапустили — музыку, как всегда после сбоя, включает мастер
+			run.music = musState().cur;
+			musFadeOut(5);
+		}
+		if (a.audio) {
+			var audio = speakHold(new Audio(String(a.audio)));
+
+			run.audio = audio;
+			audio.volume = a.volume === undefined ? 1 : Math.max(0, Math.min(1, Number(a.volume) / 100));
+			audio.addEventListener('ended', over);
+			audio.addEventListener('error', over);
+			// длинное — когда музыка стихла
+			setTimeout(function () {
+				audio.play().catch(over);
+			}, run.music ? 5000 : 0);
+		} else if (a.speech) {
+			saySpeech(a, over);
+		} else {
+			setTimeout(over, Math.max(1, Number(a.seconds) || 8) * 1000);
+		}
+		return run;
+	}
+
+	// 367 (5): речь идёт с телефонов кусками; какой кусок не прозвучал — терминал в конце тихо договаривает сам.
+	function saySpeech(a, over) {
+		var speech = null;
+
+		Story.filter(function (p) {
+			return p.tags.indexOf('app-settings') !== -1;
+		}).forEach(function (p) {
+			var re = /<<app-speech>>(.*?)<<\/app-speech>>/g;
+			var m;
+
+			while ((m = re.exec(p.text))) {
+				try {
+					var x = JSON.parse(m[1]);
+
+					if (String(x.id) === String(a.speech)) {
+						speech = x;
+					}
+				} catch (e) {
+					/* нет */
+				}
+			}
+		});
+
+		var files = (speech && speech.files) || [];
+		var sec = (speech && Number(speech.sec)) || 5;
+		var spread = speech && speech.spread !== undefined ? Number(speech.spread) || 0 : 2;
+		var next = function (i) {
+			while (i < files.length && sayPieces[i]) {
+				i++;
+			}
+			if (i >= files.length) {
+				over();
+				return;
+			}
+
+			var piece = speakHold(new Audio('media/app/' + files[i]));
+			var go = function () {
+				if (!piece.sgDone) {
+					piece.sgDone = true;
+					next(i + 1);
+				}
+			};
+
+			piece.volume = 0.4;
+			piece.addEventListener('ended', go);
+			piece.addEventListener('error', go);
+			piece.play().catch(go);
+		};
+
+		setTimeout(function () {
+			next(0);
+		}, 2000 + files.length * (sec + spread) * 1000 + 1500);
+	}
+
+	function sayTimer() {
+		var store = varObject('sgSay');
+		var v = store.timer;
+		var a = v && sayList().filter(function (x) {
+			return x.name === v.name;
+		})[0];
+
+		if (!v || !a) {
+			if (sayTimerLayer) {
+				sayTimerLayer.remove();
+				sayTimerLayer = null;
+			}
+			return;
+		}
+
+		var left = v.from + v.sec * 1000 - Date.now();
+		var N = window.SgTermNet;
+
+		if (Date.now() < v.from) {
+			return;
+		}
+		if (left > 0) {
+			if (!sayTimerLayer) {
+				sayTimerLayer = $('<div class="sg-say-timer" role="timer"><div class="sg-say-timer-text"></div><div class="sg-say-timer-num"></div></div>').appendTo(document.body)[0];
+				$(sayTimerLayer).find('.sg-say-timer-text').text(String(a.timertext || ''));
+			}
+			if (!v.told && N) {
+				// 885: на телефонах — строкой вверху
+				v.told = 1;
+				N.set('countdown', {on: true, title: String(a.timertext || ''), until: N.now() + left, at: N.now(), line: true});
+				saveVars();
+			}
+
+			var s = Math.ceil(left / 1000);
+
+			$(sayTimerLayer).find('.sg-say-timer-num').text(Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2));
+			return;
+		}
+		if (!v.end) {
+			v.end = Date.now();
+			saveVars();
+			if (N) {
+				N.set('countdown', {on: false});
+			}
+			sayEvent(a.timerevent);
+			if (sayTimerLayer) {
+				$(sayTimerLayer).addClass('sg-say-timer-end').find('.sg-say-timer-num').text('0:00');
+				$(sayTimerLayer).find('.sg-say-timer-text').text(String(a.timerend || a.timertext || ''));
+			}
+		}
+		// итог таймера висит 6 секунд, потом — экран
+		if (Date.now() - v.end >= 6000 || !sayTimerLayer) {
+			delete store.timer;
+			saveVars();
+			if (sayTimerLayer) {
+				sayTimerLayer.remove();
+				sayTimerLayer = null;
+			}
+			if (a.timergoto && Story.has(String(a.timergoto))) {
+				Engine.play(String(a.timergoto));
+			}
+		}
+	}
+
+	function sayTick() {
+		if (preview || !started || restoring || !State.passage || (Engine.isIdle && !Engine.isIdle()) || !sayList().length) {
+			return;
+		}
+
+		var store = varObject('sgSay');
+		var due = store.due || (store.due = {});
+		var changed = false;
+
+		store.done = store.done || {};
+		sayList().forEach(function (a) {
+			if (!store.done[a.name] && !due[a.name] && sayReady(a, store)) {
+				due[a.name] = Date.now() + (Number(a.delay) || 0) * 60000;
+				changed = true;
+			}
+		});
+		sayTimer();
+		if (!sayBusy()) {
+			var next = sayList().filter(function (a) {
+				return !store.done[a.name] && due[a.name] && due[a.name] <= Date.now();
+			}).sort(function (x, y) {
+				return due[x.name] - due[y.name];
+			})[0];
+
+			if (next) {
+				sayStart(next);
+				changed = false;
+			}
+		}
+		if (changed) {
+			saveVars();
+		}
+	}
+
+	Macro.add('sg-say', {
+		handler: function () {
+			var name = String(this.args[0] || '');
+			var a = sayList().filter(function (x) {
+				return x.name === name;
+			})[0];
+
+			if (!a) {
+				return this.error('<<sg-say>> — нет объявления «' + name + '»');
+			}
+			if (preview) {
+				return;
+			}
+
+			// по команде — сразу в очередь, и второй раз тоже
+			var store = varObject('sgSay');
+
+			store.done = store.done || {};
+			store.due = store.due || {};
+			delete store.done[name];
+			store.due[name] = Date.now();
+			saveVars();
+		}
+	});
+	if (window.SgTermNet) {
+		window.SgTermNet.listen(function (type, o) {
+			if (type === 'msg' && o && o.kind === 'event' && o.body && o.body.name === 'speech-piece') {
+				sayPieces[Number(o.body.i)] = true;
+			}
+		});
+	}
+	setInterval(sayTick, 500);
+	setup.signaly.sayTick = sayTick;
+	setup.signaly.sayNow = function () {
+		return sayNow ? {name: sayNow.a.name, over: !!sayNow.over, music: sayNow.music || '', playing: !!sayNow.audio && !sayNow.audio.paused} : null;
+	};
+	engineStyle.textContent +=
+		'.sg-say { pointer-events: none; position: fixed; text-align: center; z-index: 2147481000; }\n' +
+		'.sg-say-big { align-items: center; background: rgba(0, 0, 0, 0.88); display: flex; inset: 0; justify-content: center; padding: 8vh 10vw; }\n' +
+		'.sg-say-big .sg-say-text { font-size: 6vh; font-weight: bold; line-height: 1.35; text-shadow: 0 0 2vh currentColor; }\n' +
+		'.sg-say-line { background: rgba(0, 0, 0, 0.9); border: 2px solid currentColor; bottom: 4vh; left: 10vw; padding: 1.2em 1.5em; right: 10vw; }\n' +
+		'.sg-say-line .sg-say-text { font-size: 1.4em; }\n' +
+		'.sg-say-timer { background: rgba(20, 0, 0, 0.92); border-bottom: 3px solid #ff2211; color: #ff2211; left: 0; padding: 1.5vh 0; pointer-events: none; position: fixed; right: 0; text-align: center; top: 0; z-index: 2147481500; }\n' +
+		'.sg-say-timer-text { font-size: 3.5vh; letter-spacing: 0.12em; }\n' +
+		'.sg-say-timer-num { font-size: 17vh; font-variant-numeric: tabular-nums; font-weight: bold; line-height: 1; text-shadow: 0 0 3vh currentColor; }\n' +
+		'.sg-say-timer-end { align-items: center; bottom: 0; display: flex; flex-direction: column; justify-content: center; }\n' +
+		'.sg-say-timer-end .sg-say-timer-text { font-size: 9vh; font-weight: bold; }\n';
 
 	/* ----- Отсеки (Экспресс Т18, движок 48; 06, 411, 874, 886, 529) ----- */
 
