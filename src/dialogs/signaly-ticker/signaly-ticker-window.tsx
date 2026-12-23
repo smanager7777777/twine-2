@@ -599,6 +599,10 @@ export const SignalyTickerWindow: React.FC<SignalyTickerWindowProps> = props => 
 				<CheckField hint={l('phones.issueHint')} label={l('phones.issueOn')} onChange={issueOn => setPhones({issueOn})} value={p.issueOn} />
 				{p.issueOn && <TextField label={l('phones.issue')} onChange={issue => setPhones({issue})} value={p.issue} />}
 				{/* Экспресс Т22 (06, 418, 591): порицание на весь экран, музыка сцены. */}
+				<h3>{l('phones.busyHead')}</h3>
+				<div className="signaly-field-hint">{l('phones.busyHint')}</div>
+				<RangeField label={l('phones.busyMin')} max={60} min={1} onChange={busyMin => setPhones({busyMin})} unit={l('phones.busyUnit')} value={p.busyMin} />
+				<CheckField hint={l('phones.busyAskHint')} label={l('phones.busyAsk')} onChange={busyAsk => setPhones({busyAsk})} value={p.busyAsk} />
 				<h3>{l('phones.sceneHead')}</h3>
 				<CheckField hint={l('phones.shameHint')} label={l('phones.shameOn')} onChange={shameOn => setPhones({shameOn})} value={p.shameOn} />
 				{p.shameOn && (

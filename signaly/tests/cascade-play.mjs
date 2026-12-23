@@ -34,6 +34,9 @@ ${rows}
 <<sg-cascade-row "А" event "a" code "QR-A">>
 <<sg-cascade-row "Б" event "b">>
 <</sg-cascade>>
+
+:: Приложение [app-settings] {"position":"600,0","size":"100,100"}
+<<app-general>>{"cascade":{"rows":[{"name":"На телефоне 1","event":"FIX-1","code":"QR-1"},{"name":"На телефоне 2","event":"fix-2","code":"QR-2"}]}}<</app-general>>
 `;
 
 fs.mkdirSync(path.join(gameDir, 'media/audio'), {recursive: true});
@@ -125,6 +128,10 @@ await send(`fix-${broken + 1}`);
 s = await state();
 check('событие ремонта — плитка зелёная, сирена тише', s.ok === 5 && s.tiles[broken] === 1 && (await siren()).volume === 22, [s, await siren()]);
 check('телефонам — сколько целых и сколько починено', await page.evaluate(() => { const v = window.sent.filter(x => x[0] === 'cascade').at(-1)?.[1]; return v && v.on === true && v.ok === 5 && v.total === 9 && v.fixed === 1; }), await page.evaluate(() => window.sent));
+// Экспресс Т25: bad — названия сломанных, как в строках каскада телефонов (нет там такой системы — как на терминале)
+const bad = await page.evaluate(() => window.sent.filter(x => x[0] === 'cascade').at(-1)[1].bad);
+const names = s.tiles.map((x, i) => (x ? '' : i < 2 ? `На телефоне ${i + 1}` : `Система ${i + 1}`)).filter(Boolean);
+check('телефонам — названия сломанных систем', JSON.stringify(bad) === JSON.stringify(names), [bad, names]);
 await send(`fix-${whole + 1}`);
 check('ремонт целой — ничего', (await state()).ok === 5);
 await change('c.next = Date.now() - 1');

@@ -94,7 +94,7 @@ import {tipBase} from './signaly-tip';
 const glitchBase = [...glitchRules(defaultGlitch, ':where(.glitchy)'), glitchKeyframes].join('\n');
 
 /** Версия движка. Увеличивать при каждом изменении кода ниже. */
-export const signalyEngineVersion = 53;
+export const signalyEngineVersion = 54;
 
 export const signalyEngineStart =
 	'/* ===== СИГНАЛЫ: движок терминала — не редактировать вручную ===== */';
@@ -2860,6 +2860,34 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			.filter(Boolean);
 	}
 
+	// Блокировка приложений — ключ центра lock = {on, at}: телефон запоминает её и без сети; телефоны мастера не закрываются.
+	function netLock(on, ask) {
+		var set = function () {
+			window.SgTermNet.set('lock', {on: on, at: window.SgTermNet.now()});
+		};
+
+		if (!ask) {
+			set();
+			return;
+		}
+		// окно — после щелчка: иначе сам щелчок его и закроет
+		setTimeout(function () {
+			Dialog.create(on ? 'ЗАБЛОКИРОВАТЬ ПРИЛОЖЕНИЯ?' : 'СНЯТЬ БЛОКИРОВКУ?', 'sg-lock-dialog');
+
+			var body = $(Dialog.body());
+
+			$('<p></p>').text(on ? 'Приложения закроются на всех телефонах игроков — и после перезапуска, и без сети. Телефоны мастера останутся.' : 'Приложения снова откроются на всех телефонах.').appendTo(body);
+			$('<button type="button" class="sg-lock-yes"></button>').text(on ? 'ЗАБЛОКИРОВАТЬ' : 'СНЯТЬ').appendTo(body).on('click', function () {
+				set();
+				Dialog.close();
+			});
+			$('<button type="button" class="sg-lock-no"></button>').text('ОТМЕНА').appendTo(body).on('click', function () {
+				Dialog.close();
+			});
+			Dialog.open();
+		}, 0);
+	}
+
 	// Действие «Телефонам: …» — <<sg-net notify "Заголовок" "Текст" [to self | to "3, 5"]>> и др.
 	function netRun(args) {
 		var N = window.SgTermNet;
@@ -2916,6 +2944,10 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 				break;
 			case 'event':
 				N.event(a[1]);
+				break;
+			// Экспресс Т25 (06, 867): после игры — блокировка приложений; ask — сначала спросить на терминале.
+			case 'lock':
+				netLock(a[1] !== 'off', a.indexOf('ask') === 2);
 				break;
 			// Экспресс Т19: фильтр цензуры — снять, вернуть, не слушать N секунд.
 			case 'censor':
@@ -5213,11 +5245,28 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		return c.tiles.filter(Boolean).length;
 	}
 
+	// Экспресс Т25 (docs/06 приложения; app/05, П-164): bad — названия сломанных систем. Телефон сверяет их со своими строками
+	// («Сцены» → «Каскад поломок»): у системы с тем же событием ремонта — её название оттуда.
+	function cascadeBad(c) {
+		var rows = ((packGeneral().cascade || {}).rows || []).filter(Boolean);
+
+		return c.rows.filter(function (_, i) {
+			return !c.tiles[i];
+		}).map(function (row) {
+			var key = netNorm(row.event || row.label);
+			var twin = rows.filter(function (r) {
+				return netNorm(r.event || r.name) === key;
+			})[0];
+
+			return String(twin ? twin.name === undefined ? '' : twin.name : row.label || '');
+		});
+	}
+
 	function cascadeTell(c) {
 		var N = window.SgTermNet;
 
 		if (N && !preview) {
-			N.set('cascade', {on: !c.end, ok: cascadeOk(c), total: c.tiles.length, last: c.last || '', fixed: c.fixed || 0, at: N.now(), end: c.end || ''});
+			N.set('cascade', {on: !c.end, ok: cascadeOk(c), total: c.tiles.length, bad: cascadeBad(c), last: c.last || '', fixed: c.fixed || 0, at: N.now(), end: c.end || ''});
 		}
 	}
 
@@ -6219,7 +6268,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 	Macro.add('sg-music', {
 		handler: function () {
 			if (musCollect) {
-				musCollect.settings = blockArgs(this, [], ['volume', 'spin'], ['auto']);
+				musCollect.settings = blockArgs(this, [], ['volume', 'spin', 'vote', 'votesec', 'votetitle', 'votech'], ['auto']);
 			}
 		}
 	});
@@ -6311,6 +6360,11 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			volume: musClamp(musNum(c.settings.volume, 30)),
 			spin: Math.max(0, musNum(c.settings.spin, 0.8)),
 			auto: !!c.settings.auto,
+			// Экспресс Т25 (06, 525, 885): голосование по окончании плейлиста — сколько вариантов (0 — нет), секунд, в каких главах
+			vote: Math.max(0, Math.min(6, Math.round(musNum(c.settings.vote, 0)))),
+			voteSec: Math.max(5, musNum(c.settings.votesec, 30)),
+			voteTitle: c.settings.votetitle === undefined ? 'МУЗЫКА' : String(c.settings.votetitle),
+			voteCh: String(c.settings.votech === undefined ? '' : c.settings.votech).split(',').map(Number).filter(Boolean),
 			folders: c.folders,
 			byId: {},
 			byName: {},
@@ -6764,6 +6818,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		if (!t || preview) {
 			return;
 		}
+		musRun(t);
 		musHalt(true);
 		// Шаг 7.3, ответ 7А: включили трек — поиск в эфире выключается.
 		if (st.scan) {
@@ -6853,6 +6908,9 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		// Шаг 7.2, ответ 7А: прослушан — доигран до конца хотя бы раз.
 		st.done[id] = 1;
 		mus.audio = null;
+		if (musListEnd(t)) {
+			return;
+		}
 		if (st.auto && t) {
 			// «АВТО»: следующий трек той же папки, после последнего — первый.
 			var next = musAfter(t);
@@ -6878,11 +6936,285 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			var others = list.filter(function (x) {
 				return x !== t;
 			});
+			// Экспресс Т25: с голосованием плейлист кончается, когда звучали все, — ещё не звучавшие первыми
+			var run = musState().run;
+			var fresh = musVoteOn(t) && run && run.folder === t.folder.name ? others.filter(function (x) {
+				return !run.played[x.id];
+			}) : [];
+
+			others = fresh.length ? fresh : others;
 
 			return others[Math.floor(Math.random() * others.length)];
 		}
 		return list[(list.indexOf(t) + 1) % list.length] || list[0];
 	}
+
+	/* Голосование за музыку (Экспресс Т25, движок 54; 06, 525, 885). Плейлист — папка «Атмосферы». Доиграл последний трек (при
+	   «СЛУЧАЙНО» — прозвучали все) и включено «АВТО» — телефонам окно с несколькими ещё не прослушанными плейлистами (ключ vote, win,
+	   quiet: итог — на терминале); проголосовали все или вышло время — играет выбранный, поровну или никто — случайный из них.
+	   Включили музыку на терминале — голосования нет, оно будет после этого плейлиста; выбранный голосованием и заменённый вручную
+	   считается прослушанным. Прослушаны все — с начала, кроме только что доигравшего. $sgMusic: run = {folder, played, voted}, heard
+	   = {плейлист: 1}, vote = {id, list, until, from, result}. */
+	var musVoteOwn = '';
+	var musVoteLayer = null;
+	var musVoting = false;
+
+	function musVoteOn(t) {
+		var m = music();
+
+		return m.vote > 0 && !!t && t.folder.section === 'ambient' && (!m.voteCh.length || m.voteCh.indexOf(revealChapter()) !== -1);
+	}
+
+	// Включили трек: новый плейлист — счёт с начала; начатое голосование отменяется.
+	function musRun(t) {
+		var st = musState();
+
+		if (st.vote && !musVoting) {
+			musVoteStop();
+		}
+		if (t.folder.section !== 'ambient') {
+			return;
+		}
+		if (!st.run || st.run.folder !== t.folder.name) {
+			if (st.run && st.run.voted) {
+				st.heard = st.heard || {};
+				st.heard[st.run.folder] = 1;
+			}
+			st.run = {folder: t.folder.name, played: {}, voted: musVoting ? 1 : 0};
+		}
+	}
+
+	function musVoteTell(on) {
+		var st = musState();
+		var N = window.SgTermNet;
+
+		if (N && st.vote && st.vote.id) {
+			N.set('vote', {on: on, id: st.vote.id, title: music().voteTitle, options: st.vote.names, until: st.vote.until, to: [], term: '', win: true, quiet: true});
+		}
+	}
+
+	function musVoteStop() {
+		var st = musState();
+
+		if (st.vote && st.vote.result === undefined) {
+			musVoteTell(false);
+		}
+		st.vote = null;
+		musVoteDraw();
+	}
+
+	// Трек доиграл: был последним в плейлисте — начать голосование (true — дальше решает оно).
+	function musListEnd(t) {
+		var st = musState();
+		var m = music();
+
+		if (!t || !st.auto || !musVoteOn(t) || t.folder.virtual) {
+			return false;
+		}
+
+		var tracks = t.folder.tracks.filter(musVisible);
+
+		st.run = st.run && st.run.folder === t.folder.name ? st.run : {folder: t.folder.name, played: {}, voted: 0};
+		st.run.played[t.id] = 1;
+		if (st.shuffle ? tracks.some(function (x) {
+			return !st.run.played[x.id];
+		}) : tracks.indexOf(t) < tracks.length - 1) {
+			return false;
+		}
+		st.heard = st.heard || {};
+		st.heard[t.folder.name] = 1;
+
+		var free = function () {
+			return m.folders.filter(function (f) {
+				return f.section === 'ambient' && !f.virtual && f !== t.folder && !st.heard[f.name] && f.tracks.some(musVisible);
+			});
+		};
+		var list = free();
+
+		if (!list.length) {
+			st.heard = {};
+			st.heard[t.folder.name] = 1;
+			list = free();
+		}
+		if (!list.length) {
+			// других плейлистов нет — тот же с начала
+			st.run = null;
+			return false;
+		}
+		for (var i = list.length - 1; i > 0; i--) {
+			var j = Math.floor(Math.random() * (i + 1));
+			var x = list[i];
+
+			list[i] = list[j];
+			list[j] = x;
+		}
+		list = list.slice(0, Math.max(2, m.vote));
+
+		var leaf = function (f) {
+			return f.name.split('/').pop();
+		};
+
+		st.vote = {
+			list: list.map(function (f) {
+				return f.name;
+			}),
+			names: list.map(function (f) {
+				return list.some(function (g) {
+					return g !== f && leaf(g) === leaf(f);
+				}) ? f.name : leaf(f);
+			}),
+			id: '',
+			until: 0
+		};
+		musVoteOwn = 'now';
+		st.playing = false;
+		musChanged();
+		musVoteTick();
+		return true;
+	}
+
+	// Звучит что-то важнее музыки: пауза главы, порицание, сцена, объявление.
+	function musVoteHold() {
+		return !!(sayNow || dayLayer || shameLayer || sceneAudio || thanksLayer);
+	}
+
+	function musVoteTick() {
+		if (preview || !started || restoring || !State.passage) {
+			return;
+		}
+
+		var st = musState();
+		var v = st.vote;
+		var N = window.SgTermNet;
+
+		if (!v) {
+			musVoteDraw();
+			return;
+		}
+
+		var now = N ? N.now() : Date.now();
+		var net = netState();
+
+		if (v.result === undefined && !v.id) {
+			var other = net.vote;
+
+			// один вариант или телефонов нет — без голосования; идёт другое голосование — подождать
+			if (v.list.length < 2 || !N || !N.on || !decisionVoters().length) {
+				v.result = 0;
+				v.at = now;
+				v.alone = 1;
+			} else if (!(other && other.on && Number(other.until) > now)) {
+				v.id = 'music-' + now;
+				v.until = now + music().voteSec * 1000;
+				musVoteTell(true);
+			}
+			saveVars();
+		} else if (v.result === undefined) {
+			var pre = 'v:' + v.id + ':';
+			var count = v.list.map(function () {
+				return 0;
+			});
+			var got = Object.keys(net).filter(function (k) {
+				return k.indexOf(pre) === 0 && net[k] !== null && count[Number(net[k])] !== undefined;
+			});
+			var all = decisionVoters();
+
+			if (now >= v.until || (all.length && all.every(function (a) {
+				return got.indexOf(pre + a.id) !== -1;
+			}))) {
+				got.forEach(function (k) {
+					count[Number(net[k])]++;
+				});
+
+				var top = Math.max.apply(null, count);
+				var best = count.map(function (n, i) {
+					return n === top ? i : -1;
+				}).filter(function (i) {
+					return i !== -1;
+				});
+
+				v.count = count;
+				musVoteTell(false);
+				v.result = best[Math.floor(Math.random() * best.length)];
+				v.at = now;
+				saveVars();
+			}
+		}
+		if (v.result !== undefined && !v.played && !musVoteHold()) {
+			var id = musFirstOf(v.list[v.result]);
+
+			v.played = 1;
+			if (id && musVoteOwn) {
+				musVoting = true;
+				st.pos[id] = 0;
+				musPlay(id);
+				musVoting = false;
+			} else if (id) {
+				// терминал перезапустили посреди голосования — музыку, как всегда после сбоя, включает мастер
+				st.cur = id;
+				st.last.ambient = id;
+			}
+			v.at = now;
+			saveVars();
+		}
+		if (v.played && now - v.at > 6000) {
+			st.vote = null;
+			saveVars();
+		}
+		musVoteDraw();
+	}
+
+	// Первый трек плейлиста; при «СЛУЧАЙНО» — случайный.
+	function musFirstOf(name) {
+		var f = musFolder(name);
+		var list = f ? f.tracks.filter(musVisible) : [];
+
+		return list.length ? list[musState().shuffle ? Math.floor(Math.random() * list.length) : 0].id : '';
+	}
+
+	// Окошко на терминале: варианты и отсчёт, потом — что выбрали (6 секунд). Щелчкам не мешает.
+	function musVoteDraw() {
+		var v = musState().vote;
+		var shown = v && !v.alone && (v.id || v.result !== undefined);
+
+		if (!shown) {
+			if (musVoteLayer) {
+				musVoteLayer.remove();
+				musVoteLayer = null;
+			}
+			return;
+		}
+		if (!musVoteLayer || !document.body.contains(musVoteLayer) || musVoteLayer.getAttribute('data-id') !== v.id) {
+			if (musVoteLayer) {
+				musVoteLayer.remove();
+			}
+			musVoteLayer = $('<div class="sg-mus-vote" role="status"><div class="sg-mus-vote-title"></div></div>').attr('data-id', v.id).appendTo(document.body)[0];
+			$(musVoteLayer).find('.sg-mus-vote-title').text(music().voteTitle);
+			v.names.forEach(function (n) {
+				$('<div class="sg-mus-vote-row"></div>').text(n).appendTo(musVoteLayer);
+			});
+			$('<div class="sg-mus-vote-left"></div>').appendTo(musVoteLayer);
+		}
+
+		var N = window.SgTermNet;
+		var left = Math.max(0, Math.ceil((v.until - (N ? N.now() : Date.now())) / 1000));
+
+		$(musVoteLayer).toggleClass('sg-mus-vote-done', v.result !== undefined).find('.sg-mus-vote-row').each(function (i) {
+			$(this).toggleClass('sg-mus-vote-win', v.result === i);
+		});
+		$(musVoteLayer).find('.sg-mus-vote-left').text(v.result === undefined ? Math.floor(left / 60) + ':' + ('0' + (left % 60)).slice(-2) : '');
+	}
+
+	setup.signaly.musicVoteTick = musVoteTick;
+	if (!preview) {
+		setInterval(musVoteTick, 500);
+	}
+	engineStyle.textContent +=
+		'.sg-mus-vote { background: rgba(0, 0, 0, 0.88); border: 2px solid currentColor; min-width: 14em; padding: 0.7em 1em; pointer-events: none; position: fixed; right: 2vw; top: 2vh; z-index: 9000; }\n' +
+		'.sg-mus-vote-title { font-weight: bold; letter-spacing: 0.08em; margin-bottom: 0.4em; }\n' +
+		'.sg-mus-vote-left { font-variant-numeric: tabular-nums; margin-top: 0.4em; text-align: right; }\n' +
+		'.sg-mus-vote-done .sg-mus-vote-row { opacity: 0.4; }\n' +
+		'.sg-mus-vote-done .sg-mus-vote-win { font-weight: bold; opacity: 1; text-shadow: 0 0 0.6em currentColor; }\n';
 
 	// Раздел: последний трек раздела, иначе первый, который есть в каталоге.
 	function musSection(section) {
@@ -10738,7 +11070,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 	Macro.add('sg-phones', {
 		handler: function () {
 			if (tickerCollect) {
-				tickerCollect.phones = blockArgs(this, [], ['wait', 'thanks', 'title', 'music', 'musicvolume', 'voice', 'voicevolume', 'font', 'close', 'signal', 'signalvolume', 'phrase', 'photo', 'late', 'duty', 'dutynames', 'interimg', 'daymusic', 'dayvolume', 'chapsound', 'chapvolume', 'chapsec', 'after1', 'after2', 'issue', 'shame', 'shamesec', 'shamesound', 'shamevolume', 'scenemusic', 'scenevolume'], ['nowait', 'noduty', 'noday', 'nothanks', 'norooms', 'noissue', 'noshame']);
+				tickerCollect.phones = blockArgs(this, [], ['wait', 'thanks', 'title', 'music', 'musicvolume', 'voice', 'voicevolume', 'font', 'close', 'signal', 'signalvolume', 'phrase', 'photo', 'late', 'duty', 'dutynames', 'interimg', 'daymusic', 'dayvolume', 'chapsound', 'chapvolume', 'chapsec', 'after1', 'after2', 'issue', 'shame', 'shamesec', 'shamesound', 'shamevolume', 'scenemusic', 'scenevolume', 'busymin'], ['nowait', 'noduty', 'noday', 'nothanks', 'norooms', 'noissue', 'noshame', 'nobusyask']);
 			}
 		}
 	});
@@ -10975,6 +11307,184 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 	// Состояние центра (docs/06_NETWORK.md приложения): dayend:<персонаж> = {ch, at} — удержал кнопку конца дня,
 	// daydone:<глава> = true — завершили все, auto:<персонаж> — авторежим (считается завершившим; на терминале не
 	// показывается — Т72-44 б); thanks = {acc, name, num, closed, shot, shown}, thanksimg — снимок (data:image…).
+	/* ----- Очередь у терминала (Экспресс Т25, движок 54; 06, 352, 886; app/05, П-165) ----- */
+
+	// Задание с отметкой «нужен терминал» (needTerm, окно «Задания») открыто и назначено — терминал занимает его исполнитель:
+	// ключ центра termbusy = {acc, num, at, until}, у остальных телефонов — строка «ТЕРМИНАЛ ЗАНЯТ: N». Кто первым открыл, тот и у
+	// терминала; следующий ждёт, а назначающему («Капитан решает») приходит запрос — пустить ли его вперёд. Освобождается, когда
+	// задание закрыто или вышло время. <<sg-phones busymin 10 [nobusyask]>>. Всё — в $sgBusy: переживает перезагрузку.
+	function busyEntries() {
+		var st = netState();
+		var people = codes().people.filter(function (p) {
+			return p.app;
+		});
+		var out = [];
+		var shut = function (v) {
+			return v === true || !!(v && (v.st === 'done' || v.st === 'drop'));
+		};
+
+		dutyTasks().forEach(function (t) {
+			if (!t.needTerm || systemTask(t) !== 'open') {
+				return;
+			}
+
+			var can = people.filter(function (p) {
+				return (!(t.who || []).length || t.who.map(String).indexOf(String(p.app)) !== -1) && !st['auto:' + p.app];
+			}).map(function (p) {
+				return String(p.app);
+			});
+			var asg = st['taskasg:' + t.id];
+			var mine = asg ? [].concat(asg.accs && asg.accs.length ? asg.accs : asg.acc || []).map(String) : [];
+			var add = function (key, accs) {
+				if (accs.length) {
+					out.push({key: key, task: String(t.title || ''), accs: accs, each: t.mode === 'each', num: people.filter(function (p) {
+						return accs.indexOf(String(p.app)) !== -1;
+					}).map(function (p) {
+						return p.id;
+					}).join(', ')});
+				}
+			};
+
+			if (t.mode === 'each') {
+				can.forEach(function (id) {
+					if (!shut(st['task:' + t.id + '@' + id])) {
+						add(t.id + '@' + id, [id]);
+					}
+				});
+			} else if (t.mode === 'team') {
+				add(String(t.id), can);
+			} else {
+				// общее и ещё никому не назначенное — пока ничьё
+				add(String(t.id), mine.length ? mine : can.length <= Math.max(1, Number(t.picks) || 1) ? can : []);
+			}
+		});
+		return out;
+	}
+
+	var busySent = 0;
+
+	function busyTell(store) {
+		var N = window.SgTermNet;
+		var now = store.now;
+
+		busySent = Date.now();
+		N.set('termbusy', now ? {acc: now.accs[0], num: now.num, at: now.at, until: now.until} : null);
+	}
+
+	function busyTick() {
+		var N = window.SgTermNet;
+
+		if (preview || !started || restoring || !N || !State.passage || !netState().chapter || !dutyTasks().some(function (t) {
+			return t.needTerm;
+		})) {
+			return;
+		}
+
+		var t = ticker();
+		var minutes = t && t.phones ? t.phones.busyMin : 10;
+		var askOn = !t || !t.phones || t.phones.busyAsk;
+		var boss = String(packGeneral().taskBoss || '');
+		var store = varObject('sgBusy');
+		var list = busyEntries();
+		var time = N.now();
+		var was = JSON.stringify(store);
+		var find = function (key) {
+			return list.filter(function (x) {
+				return x.key === key;
+			})[0];
+		};
+		var take = function (x) {
+			// вытесненный ждёт дальше
+			store.now = {key: x.key, accs: x.accs, num: x.num, task: x.task, at: time, until: time + minutes * 60000};
+			busyTell(store);
+		};
+
+		store.seen = store.seen || {};
+		store.used = store.used || {};
+		store.asked = store.asked || {};
+		// закрытое и назначенное заново — с начала
+		['seen', 'used', 'asked'].forEach(function (k) {
+			Object.keys(store[k]).forEach(function (key) {
+				if (!find(key)) {
+					delete store[k][key];
+				}
+			});
+		});
+		list.forEach(function (x) {
+			store.seen[x.key] = store.seen[x.key] || time;
+		});
+		if (store.now) {
+			var same = find(store.now.key);
+
+			if (!same || time >= store.now.until) {
+				if (same) {
+					store.used[store.now.key] = 1;
+				}
+				store.now = null;
+				busyTell(store);
+			} else if (same.num !== store.now.num) {
+				store.now.accs = same.accs;
+				store.now.num = same.num;
+				busyTell(store);
+			}
+		}
+
+		var wait = list.filter(function (x) {
+			return !store.used[x.key] && (!store.now || store.now.key !== x.key);
+		}).sort(function (x, y) {
+			return store.seen[x.key] - store.seen[y.key];
+		});
+		var first = wait.filter(function (x) {
+			return store.asked[x.key] !== undefined && cascadeCount('term-first:' + x.key) > store.asked[x.key];
+		})[0];
+
+		if (first) {
+			// назначающий пустил вперёд
+			store.asked[first.key] = cascadeCount('term-first:' + first.key);
+			take(first);
+		} else if (!store.now && wait.length) {
+			take(wait[0]);
+		} else if (store.now && askOn && boss && !netState()['auto:' + boss]) {
+			var x = wait.filter(function (y) {
+				return !y.each && store.asked[y.key] === undefined;
+			})[0];
+
+			if (x) {
+				store.asked[x.key] = cascadeCount('term-first:' + x.key);
+				N.msg(['acc:' + boss], 'ask', {
+					id: 'term-first-' + x.key + '-' + time,
+					title: 'ТЕРМИНАЛ ЗАНЯТ: ' + store.now.num,
+					text: '№' + x.num + ' ждёт: «' + x.task + '». Пустить вперёд?',
+					yes: '',
+					no: '',
+					evYes: 'term-first:' + x.key,
+					evNo: ''
+				});
+			}
+		}
+		// центр начали заново — сказать ещё раз
+		var said = netState().termbusy;
+
+		if (store.now && N.on && Date.now() - busySent > 5000 && (!said || said.at !== store.now.at)) {
+			busyTell(store);
+		}
+		if (JSON.stringify(store) !== was) {
+			saveVars();
+		}
+	}
+
+	setup.signaly.busyTick = busyTick;
+	// Мастеру: терминал свободен — кнопкой или клавишей.
+	setup.signaly.busyFree = function () {
+		var store = varObject('sgBusy');
+
+		if (store.now) {
+			store.now.until = 0;
+			busyTick();
+		}
+	};
+	setInterval(busyTick, 1000);
+
 	function tickerPhones(t) {
 		var a = t.phones || {};
 		var word = function (v, d) {
@@ -11018,6 +11528,8 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			shameVolume: a.shamevolume === undefined ? 100 : Number(a.shamevolume),
 			sceneMusic: word(a.scenemusic, ''),
 			sceneVolume: level(a.scenevolume),
+			busyMin: Math.max(1, Number(a.busymin) || 10),
+			busyAsk: !a.nobusyask,
 			dutyTitle: word(a.duty, 'СВОДКА ГЛАВЫ'),
 			dutyNames: a.dutynames === 'name' ? 'name' : 'prof',
 			on: !a.nothanks
@@ -11739,6 +12251,28 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 	// По персонажам — сколько процентов личных заданий и сюжетных файлов главы сделано и прочитано; в каждой главе — с 0 %.
 	// Осталось — от телефона (dayleft:<персонаж> = {ch, t, f}), закрытые задания — ключи task:…, всего файлов — из блоков истории.
 	var dutyTaskTable = null;
+	var packGeneralTable = null;
+
+	// Общие настройки пакета телефонов из экрана «Приложение» (<<app-general>>).
+	function packGeneral() {
+		if (!packGeneralTable) {
+			packGeneralTable = {};
+			Story.filter(function (p) {
+				return p.tags.indexOf('app-settings') !== -1;
+			}).forEach(function (p) {
+				var m = /<<app-general>>([\s\S]*?)<<\/app-general>>/.exec(p.text);
+
+				if (m) {
+					try {
+						packGeneralTable = JSON.parse(m[1]) || {};
+					} catch (e) {
+						/* нет */
+					}
+				}
+			});
+		}
+		return packGeneralTable;
+	}
 
 	function dutyTasks() {
 		if (!dutyTaskTable) {

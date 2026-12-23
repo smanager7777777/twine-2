@@ -17,7 +17,7 @@ const {readSgpack, gameToStory} = require(path.join(tools, 'signaly-app.js'));
 const {readCodes, writeCodes} = require(path.join(tools, 'signaly-codes.js'));
 const {signalyEngineVersion} = require(path.join(tools, 'signaly-engine.js'));
 
-const BUILD = 'Сверка-1 (движок ' + signalyEngineVersion + ')';
+const BUILD = 'Экспресс Т25 (движок ' + signalyEngineVersion + ')';
 const packPath = process.argv[2] || path.join(root, 'src/util/signaly/__tests__/fixtures/app-test-net-pack-p20.sgpack');
 const out = path.join(here, 'test-terminal.twee');
 const pack = readSgpack(new Uint8Array(fs.readFileSync(packPath)));
@@ -83,10 +83,28 @@ const withRooms = text =>
 			{id: 'tt-r2', name: 'Отсек 2', code: 'TT-ROOM-2', status: 'locked', byCh: {}, text: 'Проба: открылся.'},
 			{id: 'tt-r3', name: 'Отсек 3', code: 'TT-ROOM-3', status: 'unknown', byCh: {}},
 			{id: 'tt-r4', name: 'Каюта', code: 'TT-ROOM-4', status: 'open', byCh: {}, owner: 'aA', text: 'Проба: каюта.'}
-		].map(x => `<<app-room>>${JSON.stringify(x)}<</app-room>>`)
+		].map(x => `<<app-room>>${JSON.stringify(x)}<</app-room>>`),
+		// Экспресс Т25: задания, которым нужен терминал, — нейтральные
+		...[
+			{id: 'tt-q1', title: 'Проба: очередь, №1', chapter: 1, who: ['aA'], mode: 'one', picks: 1, open: 'manual', needTerm: true, opt: true},
+			{id: 'tt-q2', title: 'Проба: очередь, №7', chapter: 1, who: ['aT'], mode: 'one', picks: 1, open: 'manual', needTerm: true, opt: true}
+		].map(x => `<<app-task>>${JSON.stringify(x)}<</app-task>>`)
 	].join('\n');
 const CHECKS = [
 	['new'],
+	['Т22 Очередь', 'Терминал занят, голосование за музыку, блокировка приложений, «сбой не устранён» (движок 54)',
+		'Экспресс Т25 (06, 352, 525, 865, 867, 885, 886). Кнопки ставят то же, что телефоны.\n\n' +
+		'ОЧЕРЕДЬ. <<link "№1 — задание у терминала">>' + netSet('taskopen:tt-q1', '{at: SgTermNet.now()}') + '<</link>> · <<link "№7 — тоже">>' + netSet('taskopen:tt-q2', '{at: SgTermNet.now()}') +
+		'<</link>> · <<link "№1 закончил">>' + netSet('task:tt-q1', "{st: 'done', acc: 'aA', at: SgTermNet.now()}") + '<</link>> · <<link "Сначала">>' +
+		['taskopen:tt-q1', 'taskopen:tt-q2', 'task:tt-q1', 'termbusy'].map(k => netSet(k, 'null')).join('') + '<<run delete State.variables.sgBusy>><</link>>\n' +
+		'Должно быть (связь есть, глава начата): на всех телефонах, кроме №1, — «ТЕРМИНАЛ ЗАНЯТ: 1»; «№1 закончил» — занят №7.\n\n' +
+		'МУЗЫКА. <<link "Включить плейлист 1">><<sg-mus play folder "Плейлист 1">><</link>> · <<link "Стоп">><<sg-mus stop>><</link>>\n' +
+		'Должно быть: через 6 секунд плейлист кончился — на телефонах окно с тремя другими, на терминале справа вверху варианты и отсчёт; итог — здесь, играет выбранный; потом снова голосование, уже без прослушанных.\n\n' +
+		'ПОСЛЕ ИГРЫ. <<link "Заблокировать приложения">><<sg-net lock on ask>><</link>> · <<link "Снять">><<sg-net lock off>><</link>>\n' +
+		'Должно быть: терминал спросит; «ЗАБЛОКИРОВАТЬ» — приложения закрылись у всех, кроме телефона мастера; «Снять» — открылись.\n\n' +
+		'СБОЙ НЕ УСТРАНЁН (здесь минута — 5 секунд). <<link "Сломать">><<set $tt_fault to 1>><</link>> · <<link "Починить">><<set $tt_fault to 2>><</link>>\n' +
+		'Должно быть: через 5 с — сбой на телефонах, через 10 — ещё раз, через 15 — тревога, через 25 — сбой и красный экран; починили раньше — остальное не приходит, тревога снята.'],
+	['Т22а Красный', 'Экран «устраните поломку»', 'Проба: УСТРАНИТЕ ПОЛОМКУ.\n\n<<link "Починить">><<set $tt_fault to 2>><</link>>'],
 	['Т21 Объявления', 'Объявления терминала и таймер (движок 52)',
 		'Экспресс Т23 (06, 192, 249, 367, 372, 884).\n\n<<link "Короткое">><<sg-say "Проба короткого">><</link>> · <<link "Длинное с тишиной">><<sg-say "Проба длинного">><</link>> · <<link "С таймером">><<sg-say "Проба таймера">><</link>>\n\n' +
 		'Должно быть: короткое — внизу экрана, музыка играет дальше; длинное — на весь экран, музыка затихает, после него 10 секунд тишины; с таймером — через 3 секунды красный отсчёт сверху (20 секунд) и строкой вверху телефонов, работать на экране можно, в конце — надпись на весь экран.\n' +
@@ -233,6 +251,12 @@ CHECKS.forEach(c => {
 });
 
 const events = [
+	// Экспресс Т25 (06, 865; дословно — 17д): шаги «сбой не устранён» — события терминала: починили раньше срока — шаг не придёт
+	[':: Сбой 1 [sg-event] {"position":"575,400","size":"100,100"}', '<<sg-event repeat stay delay 5 $tt_fault is 1>>\n<<sg-event-do>><<sg-net glitch "Сбой экрана">><</sg-event-do>>', ''],
+	[':: Сбой 2 [sg-event] {"position":"700,400","size":"100,100"}', '<<sg-event repeat stay delay 10 $tt_fault is 1>>\n<<sg-event-do>><<sg-net glitch "Сбой экрана">><</sg-event-do>>', ''],
+	[':: Сбой 3 [sg-event] {"position":"825,400","size":"100,100"}', '<<sg-event repeat stay delay 15 $tt_fault is 1>>\n<<sg-event-do>><<sg-net alarm "ТРЕВОГА" "Проба: поломка не устранена">><</sg-event-do>>', ''],
+	[':: Сбой 5 [sg-event] {"position":"950,400","size":"100,100"}', '<<sg-event repeat stay delay 25 $tt_fault is 1>>\n<<sg-event-do>><<sg-net glitch "Сбой экрана">><<sg-net event "tt-dark">><<goto "Т22а Красный">><</sg-event-do>>', ''],
+	[':: Сбой устранён [sg-event] {"position":"1075,400","size":"100,100"}', '<<sg-event repeat stay $tt_fault is 2>>\n<<sg-event-do>><<sg-net alarm off>><<sg-net fix "">><<if passage() is "Т22а Красный">><<goto "Т22 Очередь">><</if>><</sg-event-do>>', ''],
 	[':: Событие 3 взлома [sg-event] {"position":"200,400","size":"100,100"}', '<<sg-event popup title "ТЕРМИНАЛ" sgPersonal("hacks", "7") gte 3>>', 'ПСИХОЛОГ: 3 ВЗЛОМА (условие sgPersonal).'],
 	[':: Событие 2 за минуту [sg-event] {"position":"325,400","size":"100,100"}', '<<sg-event popup repeat title "ТЕРМИНАЛ" sgPersonalWin("hacks", "7", 1) gte 2>>', '2 ВЗЛОМА ЗА МИНУТУ (условие sgPersonalWin, «за 1 мин»).'],
 	[':: Событие с телефона [sg-event] {"position":"450,400","size":"100,100"}', '<<sg-event popup title "ТЕРМИНАЛ" setup.phone("code", "сигнал терминалу") gt 0>>', 'УСЛЫШАНО С ТЕЛЕФОНА: «сигнал терминалу».']
@@ -257,6 +281,7 @@ const twee = [
 		'0,600'
 	),
 	passage('Коды', ['sg-codes'], codesText, '0,550'),
+	passage('Музыка', ['sg-music'], '<<sg-music volume 40 spin 0.8 auto vote 3 votesec 20 votetitle "ПРОБА: МУЗЫКА">>\n' + [1, 2, 3, 4].map(n => `<<sg-folder "Плейлист ${n}" section ambient>>\n<<sg-track "Трек ${n}" "${tones([200 + 60 * n, 3], [240 + 60 * n, 3])}">><</sg-track>>`).join('\n'), '0,650'),
 	passage('Строка событий', ['sg-ticker'], '<<sg-ticker screen "Т14 С телефонов" height 48 size 22 speed 60 pause 2 hold 2 change 0.5 mode fade order "new,general,seen">>\n<<sg-news "Обычное">><<sg-text>>Обычное сообщение строки<</sg-news>>\n' +
 		`<<sg-phones music "${musicSound}" musicvolume 40 late 5 voice "${voiceSound}" voicevolume 100 signal "${signalSound}" signalvolume 100 phrase "Проверка фразы под снимком">>`, '0,700'),
 	...r.blocks.map((b, i) => passage(b.name, ['app-block'], b.text, `${700 + (i % 6) * 125},550`)),

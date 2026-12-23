@@ -60,6 +60,8 @@ game rooms-play $T $M $PW /tmp/run/shots
 game scenes-play $T $M $PW /tmp/run/shots
 # Экспресс Т23 (движок 52): объявления, речь с телефонов, таймер
 game announce-play $T $M $PW /tmp/run/shots
+# Экспресс Т25 (движок 54): очередь у терминала, голосование за музыку, блокировка приложений, «сбой не устранён»
+game queue-play $T $M $PW /tmp/run/shots
 # Экспресс Т16 (движок 46): конец дня, интерлюдия, экран главы
 game day-play $T $M $PW /tmp/run/shots
 game first-play $T $M $PW ""

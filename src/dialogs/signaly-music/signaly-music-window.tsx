@@ -450,6 +450,32 @@ export const SignalyMusicWindow: React.FC<{onClose: () => void; story: Story}> =
 						onChange={auto => change({...catalog, settings: {...catalog.settings, auto}})}
 						value={catalog.settings.auto}
 					/>
+					{/* Экспресс Т25 (06, 525, 885): голосование телефонами по окончании плейлиста. */}
+					<RangeField
+						hint={l('voteHint')}
+						label={l('vote')}
+						max={6}
+						min={0}
+						onChange={v => change({...catalog, settings: {...catalog.settings, vote: v === 1 ? 2 : v}})}
+						unit=""
+						value={catalog.settings.vote ?? 0}
+					/>
+					{(catalog.settings.vote ?? 0) > 0 && (
+						<>
+							{!catalog.settings.auto && <div className="signaly-notice">{l('voteAuto')}</div>}
+							{catalog.folders.filter(f => f.section === 'ambient' && f.tracks.length).length < 3 && <div className="signaly-notice">{l('voteFew')}</div>}
+							<RangeField
+								label={l('voteSec')}
+								max={120}
+								min={5}
+								onChange={voteSec => change({...catalog, settings: {...catalog.settings, voteSec}})}
+								unit={s}
+								value={catalog.settings.voteSec ?? 30}
+							/>
+							<TextField label={l('voteTitle')} onChange={voteTitle => change({...catalog, settings: {...catalog.settings, voteTitle}})} value={catalog.settings.voteTitle ?? 'МУЗЫКА'} />
+							<TextField hint={l('voteChHint')} label={l('voteCh')} onChange={voteCh => change({...catalog, settings: {...catalog.settings, voteCh}})} value={catalog.settings.voteCh ?? ''} />
+						</>
+					)}
 					{musicSections.map(section => (
 						<React.Fragment key={section}>
 							<h3>{l(`sections.${section}`)}</h3>

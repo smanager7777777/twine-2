@@ -117,6 +117,8 @@ export const TaskForm: React.FC<TaskFormProps> = ({chapterMin, problems, set, ta
 				)}
 				<NumField hint={chapterMin ? `${l('tasks.openMinChapter', {n: chapterMin})} ${l('tasks.openMinHint')}` : l('tasks.openMinHint')} label={l('tasks.openMin')} min={0} onChange={openMin => set({openMin: Math.max(0, openMin || 0)})} value={Number(x.openMin) || 0} />
 				<CheckField hint={l('tasks.optHint')} label={l('tasks.opt')} onChange={opt => set({opt})} value={!!x.opt} />
+				{/* Экспресс Т25 (06, 352, 886): пока открыто — у остальных «ТЕРМИНАЛ ЗАНЯТ: N». */}
+				<CheckField hint={l('tasks.needTermHint')} label={l('tasks.needTerm')} onChange={needTerm => set({needTerm: needTerm || undefined})} value={!!x.needTerm} />
 				<Checks
 					empty={l('tasks.afterNone')}
 					items={afterChoices(tasks, x).map(t => ({id: String(t.id), label: taskLabel(t)}))}

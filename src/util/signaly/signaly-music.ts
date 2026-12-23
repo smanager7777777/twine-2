@@ -1,7 +1,8 @@
 // «Twine СИГНАЛЫ»: музыка — каталог, общий плеер, «Музыка экрана» (этап 7, шаг 7.1).
 //
 // Каталог — пассаж «Музыка» с тегом sg-music (обычный текст, работает в обычном Twine):
-//   <<sg-music volume 30 spin 0.8 [auto]>>                 — общие настройки
+//   <<sg-music volume 30 spin 0.8 [auto] [vote 4 votesec 30 votetitle "МУЗЫКА" votech "1, 2"]>> — общие настройки; vote —
+//                                                          голосование телефонами по окончании плейлиста (Экспресс Т25; 06, 525)
 //   <<sg-folder "Классика" section ambient|radio|air [tip "Подсказка"]>> — папка (раздел «Атмосфера», «Радио»
 //                                                          или «Эфир»); tip — подсказка альбома в «Каталоге Атмосферы» (шаг 7.2).
 //                                                          Шаг 7.3, ответ 1Б: вложенная папка — путь через «/»:
@@ -76,6 +77,12 @@ export interface MusicSettings {
 	spin: number;
 	/** «АВТО» включено в начале игры. */
 	auto: boolean;
+	/** Экспресс Т25 (06, 525, 885): голосование по окончании плейлиста — сколько вариантов (0 — нет). */
+	vote?: number;
+	voteSec?: number;
+	voteTitle?: string;
+	/** Главы через запятую; '' — все. */
+	voteCh?: string;
 }
 
 export interface MusicCatalog {
@@ -83,7 +90,7 @@ export interface MusicCatalog {
 	folders: MusicFolder[];
 }
 
-export const musicDefaults: MusicSettings = {volume: 30, spin: 0.8, auto: true};
+export const musicDefaults: Required<MusicSettings> = {volume: 30, spin: 0.8, auto: true, vote: 0, voteSec: 30, voteTitle: 'МУЗЫКА', voteCh: ''};
 
 export const trackDefaults: Omit<MusicTrack, 'name' | 'src'> = {
 	pre: '',
@@ -244,6 +251,10 @@ export function readMusic(text: string): MusicCatalog {
 		settings.volume = clampVolume(num(w.values.volume, settings.volume));
 		settings.spin = Math.max(0, num(w.values.spin, settings.spin));
 		settings.auto = w.flags.has('auto') || head.tokens.includes('auto');
+		settings.vote = Math.max(0, Math.min(6, Math.round(num(w.values.vote, 0))));
+		settings.voteSec = Math.max(5, num(w.values.votesec, 30));
+		settings.voteTitle = w.values.votetitle ?? settings.voteTitle;
+		settings.voteCh = w.values.votech ?? '';
 	}
 
 	const items = [
@@ -331,7 +342,12 @@ export function writeTrack(t: MusicTrack, section: MusicSection | boolean = 'rad
 export function writeMusic(text: string, catalog: MusicCatalog) {
 	const s = catalog.settings;
 	const lines = [
-		`<<sg-music volume ${clampVolume(s.volume)} spin ${s.spin}${s.auto ? ' auto' : ''}>>`,
+		`<<sg-music volume ${clampVolume(s.volume)} spin ${s.spin}${s.auto ? ' auto' : ''}` +
+			(s.vote ? ` vote ${s.vote}` : '') +
+			(s.voteSec !== undefined && s.voteSec !== musicDefaults.voteSec ? ` votesec ${s.voteSec}` : '') +
+			(s.voteTitle !== undefined && s.voteTitle !== musicDefaults.voteTitle ? ` votetitle ${arg(s.voteTitle)}` : '') +
+			(s.voteCh?.trim() ? ` votech ${arg(s.voteCh.trim())}` : '') +
+			'>>',
 		...treeOrder(catalog.folders).flatMap(f => [
 			`<<sg-folder ${arg(f.name)} section ${f.section}${f.tip.trim() ? ` tip ${arg(f.tip.trim())}` : ''}>>`,
 			...f.tracks.map(tr => writeTrack(tr, f.section))

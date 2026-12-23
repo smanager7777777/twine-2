@@ -2446,7 +2446,13 @@
 				"shameSec": "Lasts",
 				"shameSound": "Blame sound",
 				"sceneMusic": "Scene music after the shot",
-				"sceneMusicHint": "Plays from the terminal speakers while waiting; continues after a restart."
+				"sceneMusicHint": "Plays from the terminal speakers while waiting; continues after a restart.",
+				"busyHead": "Очередь у терминала",
+				"busyHint": "Задание с отметкой «Нужен терминал» (окно «Задания») занимает терминал: кто первым открыл, тот и у терминала; освобождается, когда задание закрыто или вышло время.",
+				"busyMin": "Одно задание — не дольше",
+				"busyUnit": " мин",
+				"busyAsk": "Кого пустить вперёд — решает назначающий",
+				"busyAskHint": "Когда терминал нужен второму, назначающему (окно «Задания») приходит запрос. Снято или назначающего нет — просто по очереди."
 			}
 		},
 		"screens": {
@@ -2840,7 +2846,15 @@
 				"fromSound": "from the sound",
 				"own": "in the decoder",
 				"noFolder": "No game folder: the picture list and preview appear once the folder is chosen (story “Details”)."
-			}
+			},
+			"vote": "Голосование по окончании плейлиста: вариантов",
+			"voteHint": "0 — нет: плейлист играет по кругу. Доиграл последний трек «Атмосферы» — телефонам окно с ещё не прослушанными плейлистами; итог — на терминале. Включили музыку вручную — голосование будет после неё.",
+			"voteAuto": "«АВТО» выключено: голосование начинается, только когда оно включено.",
+			"voteFew": "Плейлистов «Атмосферы» с треками меньше трёх — выбирать будет не из чего.",
+			"voteSec": "На голосование",
+			"voteTitle": "Заголовок голосования",
+			"voteCh": "В каких главах",
+			"voteChHint": "Номера через запятую; пусто — во всех."
 		},
 		"screenMusic": {
 			"button": "Screen music",
@@ -5178,7 +5192,9 @@
 				"perfStrict": "Words enough, % (0 — common)",
 				"perfStrictHint": "The common one is in «Voice».",
 				"takes": "Takes, minutes (0: same as others)",
-				"takesHint": "Only for the workload map; phones do not see it."
+				"takesHint": "Only for the workload map; phones do not see it.",
+				"needTerm": "Нужен терминал",
+				"needTermHint": "Пока задание открыто и назначено, у остальных телефонов — строка «ТЕРМИНАЛ ЗАНЯТ: №». Сколько минут и кого пускать вперёд — «Строка событий» → «С телефонов»."
 			},
 			"rooms": {
 				"intro": "Ship compartments: the QR on the door (the terminal shows the same one), the status and the QRs inside.",
