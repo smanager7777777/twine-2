@@ -182,6 +182,9 @@ export const PhonePersonForm: React.FC<{
 			    настроек и «Раздать 1111…8888» сняты (06, 791): код настроек у всех 0000. */}
 			<AreaInput hint={l('person.rulesHint')} label={l('person.rulesText')} onChange={rulesText => set({rulesText: rulesText || undefined})} rows={6} value={data.rulesText ?? ''} />
 			{/* Экспресс Т16 (П54; 06, 206, 244): имя с главы N — с этой главы и дальше. */}
+			{/* Экспресс Т18 (П-150, П-152): имя в голосовых командах; как проникает в чужую каюту. */}
+			<TextField hint={l('person.callHint')} label={l('person.call')} onChange={call => set({call: call || undefined})} value={String(data.call ?? '')} />
+			<TextField hint={l('person.breakTextHint')} label={l('person.breakText')} onChange={breakText => set({breakText: breakText || undefined})} value={String(data.breakText ?? '')} />
 			{refs.chapters.length > 1 && <h5 className="signaly-block-subtitle">{l('person.names')}</h5>}
 			{refs.chapters.length > 1 && <div className="signaly-field-hint">{l('person.namesHint')}</div>}
 			{refs.chapters.slice(1).map(c => (

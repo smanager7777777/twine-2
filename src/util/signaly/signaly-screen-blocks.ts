@@ -65,9 +65,11 @@ export type BlockType =
 	| 'heaps'
 	| 'cascade'
 	| 'finale'
-	| 'decision';
+	| 'decision'
+	| 'rooms'
+	| 'roomcode';
 export type CaseKind = 'case' | 'wrong';
-type PartKind = CaseKind | 'step' | 'state' | 'row' | 'win' | 'fail' | 'miss' | 'opt' | 'system' | 'heap' | 'cascade-row' | 'finale-row' | 'decision-row';
+type PartKind = CaseKind | 'step' | 'state' | 'row' | 'win' | 'fail' | 'miss' | 'opt' | 'system' | 'heap' | 'cascade-row' | 'finale-row' | 'decision-row' | 'room';
 export type Value = string | number | boolean;
 export type Values = Record<string, Value | undefined>;
 
@@ -98,7 +100,9 @@ export const blockMacros: Record<BlockType, string> = {
 	heaps: 'sg-heaps',
 	cascade: 'sg-cascade',
 	finale: 'sg-finale',
-	decision: 'sg-decision'
+	decision: 'sg-decision',
+	rooms: 'sg-rooms',
+	roomcode: 'sg-roomcode'
 };
 
 const partMacros: Record<PartKind, string> = {
@@ -115,11 +119,12 @@ const partMacros: Record<PartKind, string> = {
 	heap: 'sg-heap',
 	'cascade-row': 'sg-cascade-row',
 	'finale-row': 'sg-finale-row',
-	'decision-row': 'sg-decision-row'
+	'decision-row': 'sg-decision-row',
+	room: 'sg-room'
 };
 
 /** Блоки со строками options: чем пишется строка. */
-const optionParts = {pick: 'opt', systems: 'system', heaps: 'heap', cascade: 'cascade-row', finale: 'finale-row', decision: 'decision-row'} as const;
+const optionParts = {pick: 'opt', systems: 'system', heaps: 'heap', cascade: 'cascade-row', finale: 'finale-row', decision: 'decision-row', rooms: 'room'} as const;
 const hasOptions = (type: string): type is keyof typeof optionParts => type in optionParts;
 
 export const blockTypes = Object.keys(blockMacros) as BlockType[];
@@ -332,6 +337,7 @@ const specs: Record<BlockType | PartKind, ArgSpec> = {
 			seen: 'string',
 			code: 'string',
 			block: 'string',
+			sheet: 'string',
 			var: 'string',
 			from: 'number',
 			tile: 'string',
@@ -368,6 +374,10 @@ const specs: Record<BlockType | PartKind, ArgSpec> = {
 		container: true
 	},
 	'cascade-row': {pos: ['label'], keys: {event: 'string', code: 'string'}, flags: [], container: false},
+	// Экспресс Т18 (К5; 06, 411, 874, 886): отсеки из пакета приложения; строка — что своё у отсека на терминале.
+	rooms: {pos: [], keys: {title: 'string', columns: 'number', button: 'string', seconds: 'number', locksound: 'string', volume: 'number'}, flags: [], container: true},
+	room: {pos: ['room'], keys: {name: 'string', goto: 'string', img: 'string', text: 'string'}, flags: ['noqr', 'qr', 'hide'], container: false},
+	roomcode: {pos: ['room'], keys: {button: 'string', seconds: 'number'}, flags: [], container: false},
 	// Экспресс Т20 (06, 433, 597, 598, 603): финальное меню и решение.
 	finale: {pos: [], keys: {code: 'string', last: 'string', goto: 'string', back: 'string', event: 'string'}, flags: ['early'], container: true},
 	'finale-row': {pos: ['label'], keys: {who: 'string', text: 'string', audio: 'string', volume: 'number', passage: 'string'}, flags: [], container: false},
@@ -737,7 +747,7 @@ function writeArgs(values: Values, extra: string[], spec: ArgSpec) {
 
 /* ----- Поиск блоков в тексте ----- */
 
-const openRe = /<<(sg-(?:image|video|alarm|dialog|code|place|timer|chain|articles|list|hack|camera|pick|volume|radio|ambient|published|bridge|systems|heaps|cascade|finale|decision)|include)(?=[\s>])/g;
+const openRe = /<<(sg-(?:image|video|alarm|dialog|code|place|timer|chain|articles|list|hack|camera|pick|volume|radio|ambient|published|bridge|systems|heaps|cascade|finale|decision|rooms|roomcode)|include)(?=[\s>])/g;
 
 function macroType(name: string): BlockType | undefined {
 	return blockTypes.find(type => blockMacros[type] === name);
@@ -849,7 +859,7 @@ export function findBlocks(text: string): ScreenBlock[] {
 					.map(({values, extra, content}) => ({values, extra, content}));
 				block.rows = parts.filter(part => part.kind === 'row').map(({values, extra}) => ({values, extra}));
 			} else if (hasOptions(type)) {
-				block.options = parseCases(content, /<<sg-(opt|system|heap|cascade-row|finale-row|decision-row)(?=[\s>])/g).map(({values, extra}) => ({values, extra}));
+				block.options = parseCases(content, /<<sg-(opt|system|heap|cascade-row|finale-row|decision-row|room)(?=[\s>])/g).map(({values, extra}) => ({values, extra}));
 			} else if (type === 'hack') {
 				const parts = (parseCases(content, /<<sg-hack-(win|fail|miss)(?=[\s>])/g) as unknown) as Array<{
 					kind: keyof HackActions;
@@ -1016,6 +1026,10 @@ export function newBlock(type: BlockType): Omit<ScreenBlock, 'from' | 'to'> {
 			return {type, values: {columns: 1, headings: true}, extra: []};
 		case 'systems':
 			return {type, values: {title: 'СИСТЕМЫ', columns: 2}, extra: [], options: [{values: {label: 'Система 1'}, extra: []}]};
+		case 'rooms':
+			return {type, values: {}, extra: [], options: []};
+		case 'roomcode':
+			return {type, values: {room: ''}, extra: []};
 		case 'finale':
 			return {type, values: {}, extra: [], options: [{values: {label: 'Вопрос 1'}, extra: []}]};
 		case 'decision':

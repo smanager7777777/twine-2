@@ -18,7 +18,7 @@
 
 :: StoryScript [script]
 /* ===== СИГНАЛЫ: движок терминала — не редактировать вручную ===== */
-/* Версия движка: 47. Обновляется программой «Twine СИГНАЛЫ».
+/* Версия движка: 48. Обновляется программой «Twine СИГНАЛЫ».
    Настройки — в окне «Оформление терминала» (они лежат в таблице стилей).
    Свой код пишите ниже конца этого блока. */
 (function () {
@@ -63,7 +63,7 @@
 	// Предпросмотр в программе: без стартового экрана, автокопии и защиты.
 	var preview = window.SIGNALY_PREVIEW;
 
-	setup.signaly = {engine: 47, preview: !!preview};
+	setup.signaly = {engine: 48, preview: !!preview};
 
 	// Русские служебные надписи SugarCube (этап 6, ответ 4А). Код автора стоит
 	// ниже движка, поэтому его надписи главнее.
@@ -2766,6 +2766,21 @@
 			case 'event':
 				N.event(a[1]);
 				break;
+			// Экспресс Т18: статус отсека; запрос «подтвердить / отклонить» — ответ приходит событием yes или no.
+			case 'room':
+				roomSet(a[1], a[2]);
+				break;
+			case 'ask':
+				N.msg(list, 'ask', {
+					id: 'term-' + N.now(),
+					title: String(a[1] || ''),
+					text: String(a[2] || ''),
+					yes: '',
+					no: '',
+					evYes: a.indexOf('yes', 3) > 2 ? String(a[a.indexOf('yes', 3) + 1] || '') : '',
+					evNo: a.indexOf('no', 3) > 2 ? String(a[a.indexOf('no', 3) + 1] || '') : ''
+				});
+				break;
 			default:
 				console.warn('СИГНАЛЫ: <<sg-net>> — неизвестная команда', a[0]);
 		}
@@ -3641,7 +3656,7 @@
 		}
 		revealHeard = true;
 		window.SgTermNet.listen(function (type, o) {
-			if ((type === 'state' && o && /^reveal:/.test(String(o.key || ''))) || type === 'reset' || (type === 'status' && o && o.t === 'welcome')) {
+			if ((type === 'state' && o && /^(reveal|room|sheet|chapter$)/.test(String(o.key || ''))) || type === 'reset' || (type === 'status' && o && o.t === 'welcome')) {
 				setTimeout(revealRefresh, 0);
 			}
 		});
@@ -3772,7 +3787,10 @@
 	function bridgeRender(box) {
 		var files = box.sgBridge ? bridgeFiles(box) : null;
 		var systems = box.sgSystems ? box.sgSystems.rows.map(systemState) : null;
-		var stamp = JSON.stringify([files && files.stamp, systems]);
+		var rooms = box.sgRooms ? roomItems(box) : null;
+		var stamp = JSON.stringify([files && files.stamp, systems, rooms && rooms.map(function (x) {
+			return [x.name, x.st];
+		})]);
 
 		if (box.sgStamp === stamp) {
 			return;
@@ -3784,6 +3802,9 @@
 		}
 		if (systems) {
 			systemsDraw(box, systems);
+		}
+		if (rooms) {
+			roomsDraw(box, rooms);
 		}
 	}
 
@@ -4022,6 +4043,198 @@
 		}
 	});
 
+	/* ----- Отсеки (Экспресс Т18, движок 48; 06, 411, 874, 886, 529) ----- */
+
+	// Список — из пакета приложения (строки <<app-room>> экрана с тегом app-settings). Статус — как у телефонов: ключ центра room:<id> =
+	// {st, at, ch} или из пакета; статус «с начала главы» важнее заданного в прошлой главе.
+	var roomTable = null;
+	var roomRanks = ['unknown', 'locked', 'open', 'better', 'truth'];
+
+	function roomList() {
+		if (!roomTable) {
+			roomTable = [];
+			Story.filter(function (p) {
+				return p.tags.indexOf('app-settings') !== -1;
+			}).forEach(function (p) {
+				var re = /<<app-room>>(.*?)<<\/app-room>>/g;
+				var m;
+
+				while ((m = re.exec(p.text))) {
+					try {
+						roomTable.push(JSON.parse(m[1]));
+					} catch (e) {
+						/* нет */
+					}
+				}
+			});
+		}
+		return roomTable;
+	}
+
+	function roomFind(id) {
+		var name = netNorm(id);
+
+		return roomList().filter(function (r) {
+			return String(r.id) === String(id) || netNorm(r.name) === name;
+		})[0] || null;
+	}
+
+	function roomRankOf(st) {
+		var i = roomRanks.indexOf(String(st));
+
+		return i < 0 ? 2 : i;
+	}
+
+	function roomStatus(r) {
+		var st = netState();
+		var ch = revealChapter();
+		var v = st['room:' + r.id];
+		var at = v ? Number(v.ch) || (st.chapter && Number(v.at) >= Number(st.chapter.at) ? Number(st.chapter.n) : 1) : 0;
+		var by = r.byCh || {};
+		var best = 0;
+
+		Object.keys(by).forEach(function (k) {
+			if (by[k] && Number(k) > at && Number(k) > best && Number(k) <= ch) {
+				best = Number(k);
+			}
+		});
+		return String(best ? by[best] : (v && v.st) || r.status || 'open');
+	}
+
+	// <<sg-net room "id" open>>: телефонам — новый статус; открылся впервые — уведомление всем, как из приложения.
+	function roomSet(id, st) {
+		var N = window.SgTermNet;
+		var r = roomFind(id);
+
+		if (!r) {
+			console.warn('СИГНАЛЫ: <<sg-net room>> — нет отсека', id);
+			return;
+		}
+
+		var was = roomRankOf(roomStatus(r));
+		var next = roomRanks.indexOf(String(st)) === -1 ? 'open' : String(st);
+
+		if (N && !preview) {
+			N.set('room:' + r.id, {st: next, at: N.now(), ch: revealChapter()});
+			if (was < 2 && roomRankOf(next) >= 2) {
+				N.notify(dayText('roomOpen', 'ОТКРЫТ ОТСЕК'), String(r.name || ''));
+			}
+		}
+	}
+
+	function roomCode(r, row, seconds) {
+		return r.code && !row.noqr && (!r.owner || row.qr) ? function () {
+			qrShow(String(r.code), String(r.name || ''), seconds);
+		} : null;
+	}
+
+	function roomOpen(box, x) {
+		var a = box.sgRooms.args;
+		var row = x.row;
+
+		if (x.rank < 2) {
+			signalPlay(a.locksound ? String(a.locksound) : '', a.volume === undefined ? 100 : Number(a.volume));
+		} else if (row['goto'] && Story.has(String(row['goto']))) {
+			Engine.play(String(row['goto']));
+			return;
+		}
+		Dialog.create(x.name, 'sg-published-dialog sg-room-dialog');
+
+		var body = $(Dialog.body());
+		var text = x.rank < 2 ? x.room.lockedText || dayText('roomLocked', 'ЗАБЛОКИРОВАНО') : row.text || x.room.text || '';
+		var show = x.rank < 2 ? null : roomCode(x.room, row, Number(a.seconds) || 30);
+
+		if (row.img && x.rank >= 2) {
+			$('<img class="sg-room-img" alt="">').attr('src', String(row.img)).appendTo(body);
+		}
+		$('<div class="sg-published-text"></div>').html(revMarkup(String(text).replace(/\\n/g, '\n'))).appendTo(body);
+		if (show) {
+			$('<button type="button" class="sg-heap-code"></button>').text(String(a.button === undefined ? 'ПОКАЗАТЬ КОД' : a.button)).appendTo(body).on('click', show);
+		}
+		Dialog.open();
+	}
+
+	// Что на плитках: неизвестного отсека на терминале нет (886); предпросмотр — все, закрытые через один.
+	function roomItems(box) {
+		var rows = box.sgRooms.rows;
+		var list = roomList();
+
+		return list.map(function (r, i) {
+			var row = rows.filter(function (x) {
+				return String(x.room) === String(r.id);
+			})[0] || {};
+			var st = preview ? (i % 3 === 2 ? 'locked' : 'open') : roomStatus(r);
+
+			return {room: r, row: row, st: st, rank: roomRankOf(st), name: String(row.name || r.name || ''), order: rows.indexOf(row)};
+		}).filter(function (x) {
+			return x.rank > 0 && !x.row.hide;
+		}).sort(function (x, y) {
+			return (x.order < 0 ? 1e6 : x.order) - (y.order < 0 ? 1e6 : y.order);
+		});
+	}
+
+	function roomsDraw(box, items) {
+		var a = box.sgRooms.args;
+		var part = bridgePart(box, 'sg-bridge-rooms', String(a.title === undefined ? 'ОТСЕКИ' : a.title));
+		var grid = bridgeGrid(part, a.columns, items.length);
+
+		items.forEach(function (x) {
+			var tile = bridgeTile(x.name, function () {
+				roomOpen(box, x);
+			});
+
+			tile.classList.add('sg-room');
+			tile.setAttribute('data-st', x.st);
+			if (x.rank < 2) {
+				tile.classList.add('sg-room-locked');
+				$('<svg class="sg-room-lock" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 7V5a3.5 3.5 0 0 1 7 0v2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="3" y="7" width="10" height="7" fill="currentColor"/></svg>').appendTo(tile);
+			}
+			grid.append(tile);
+		});
+	}
+
+	Macro.add('sg-rooms', {
+		tags: ['sg-room'],
+		handler: function () {
+			var box = document.createElement('div');
+
+			revealListen();
+			box.className = 'sg-bridge sg-bridge-own';
+			box.sgRooms = {
+				args: blockArgs(this, [], ['title', 'columns', 'button', 'seconds', 'locksound', 'volume'], []),
+				rows: this.payload.slice(1).map(function (part) {
+					return blockArgs({args: part.args}, ['room'], ['name', 'goto', 'img', 'text'], ['noqr', 'qr', 'hide']);
+				})
+			};
+			bridgeLive.push(box);
+			this.output.appendChild(box);
+			bridgeRender(box);
+		}
+	});
+
+	// <<sg-roomcode "id" button "ПОКАЗАТЬ КОД" seconds 30>> — кнопка QR отсека на его экране.
+	Macro.add('sg-roomcode', {
+		handler: function () {
+			var a = blockArgs(this, ['room'], ['button', 'seconds'], []);
+			var r = roomFind(a.room);
+			var show = r && r.code ? roomCode(r, {qr: true}, Number(a.seconds) || 30) : null;
+
+			if (show) {
+				$('<button type="button" class="sg-heap-code"></button>').text(String(a.button === undefined ? 'ПОКАЗАТЬ КОД' : a.button)).appendTo(this.output).on('click', show);
+			}
+		}
+	});
+	setup.signaly.roomStatus = function (id) {
+		var r = roomFind(id);
+
+		return r ? roomStatus(r) : '';
+	};
+	engineStyle.textContent +=
+		'button.sg-room { position: relative; }\n' +
+		'button.sg-room-locked { opacity: 0.55; }\n' +
+		'.sg-room-lock { height: 1.1em; position: absolute; right: 0.5em; top: 0.5em; width: 1.1em; }\n' +
+		'.sg-room-img { display: block; margin: 0 auto 0.8em; max-height: 50vh; max-width: 100%; }\n';
+
 	/* ----- Кучи и находки с кодом (Экспресс Т15, движок 44; 06, 423, 886, 890 (3)) ----- */
 
 	// <<sg-heaps sec 9 button "ПОКАЗАТЬ КОД" seconds 30>><<sg-heap "Куча 1" after "Новое название" text "Описание" code "QR" block "id" var "$имя"
@@ -4051,6 +4264,10 @@
 			return false;
 		}
 		if (name && State.getVar(/^[$_]/.test(name) ? name : '$' + name)) {
+			return true;
+		}
+		// красный лист (Экспресс Т18; 423): телефон прочитал его целиком — в главе, где данные уже не повреждены
+		if (h.sheet && st['sheet:' + h.sheet] && st['sheet:' + h.sheet].st === 'true') {
 			return true;
 		}
 		return !!h.block && Object.keys(st).some(function (k) {
@@ -4117,7 +4334,7 @@
 			box.sgHeaps = {
 				args: blockArgs(this, [], ['sec', 'button', 'seconds'], []),
 				rows: this.payload.slice(1).map(function (part) {
-					return blockArgs({args: part.args}, ['label'], ['after', 'text', 'seen', 'code', 'block', 'var', 'from', 'tile', 'once'], []);
+					return blockArgs({args: part.args}, ['label'], ['after', 'text', 'seen', 'code', 'block', 'sheet', 'var', 'from', 'tile', 'once'], []);
 				})
 			};
 			bridgeRender(box);
@@ -9729,7 +9946,7 @@
 	Macro.add('sg-phones', {
 		handler: function () {
 			if (tickerCollect) {
-				tickerCollect.phones = blockArgs(this, [], ['wait', 'thanks', 'title', 'music', 'musicvolume', 'voice', 'voicevolume', 'font', 'close', 'signal', 'signalvolume', 'phrase', 'photo', 'late', 'duty', 'dutynames', 'interimg', 'daymusic', 'dayvolume', 'chapsound', 'chapvolume', 'chapsec', 'after1', 'after2'], ['nowait', 'noduty', 'noday', 'nothanks']);
+				tickerCollect.phones = blockArgs(this, [], ['wait', 'thanks', 'title', 'music', 'musicvolume', 'voice', 'voicevolume', 'font', 'close', 'signal', 'signalvolume', 'phrase', 'photo', 'late', 'duty', 'dutynames', 'interimg', 'daymusic', 'dayvolume', 'chapsound', 'chapvolume', 'chapsec', 'after1', 'after2'], ['nowait', 'noduty', 'noday', 'nothanks', 'norooms']);
 			}
 		}
 	});
@@ -10013,6 +10230,12 @@
 		if (!a.noday) {
 			t.news.push({name: 'sg:day', net: 'day', pin: true, text: '', expr: '', priority: 0, minutes: 0, times: 0, index: t.news.length});
 		}
+		// Экспресс Т18 (874): отсек открылся — строкой, трижды за 10 минут.
+		if (!a.norooms) {
+			roomList().forEach(function (r) {
+				t.news.push({name: 'sg:room:' + r.id, net: 'room', room: r, text: dayText('roomOpen', 'ОТКРЫТ ОТСЕК') + ': ' + String(r.name || ''), expr: '', priority: 0, minutes: 10, times: 3, index: t.news.length});
+			});
+		}
 		if (!a.nowait) {
 			t.news.push({name: 'sg:wait', net: 'wait', text: '', expr: '', priority: 0, minutes: 0, times: 0, index: t.news.length});
 		}
@@ -10065,6 +10288,10 @@
 	function netNews(n) {
 		if (n.net === 'thanks') {
 			return thanksWaits();
+		}
+		if (n.net === 'room') {
+			// открыт с начала игры — не новость
+			return !preview && roomRankOf(n.room.status || 'open') < 2 && roomRankOf(roomStatus(n.room)) >= 2;
 		}
 		if (n.net === 'day') {
 			var line = preview ? '' : dayLine();
@@ -13781,32 +14008,33 @@ body { background: #000; display: block; }
 
 
 :: Начало {"position":"0,200","size":"100,100"}
-ТЕСТ ТЕРМИНАЛА — сборка: Экспресс Т20 (движок 47)
+ТЕСТ ТЕРМИНАЛА — сборка: Экспресс Т18 (движок 48)
 Пакет телефонов: test-net-pack из релиза signaly-app (П20). Центр — мастерский телефон; терминал: Ctrl+Shift+N → адрес центра или «QR камерой».
 
 НОВОЕ В СБОРКЕ:
-[[1. Финальное меню и решение (движок 47)|Т18 Финал]]
-[[2. Решение: вопросы персонажам, три исхода, голосование на телефонах (движок 47)|Т18а Решение]]
-[[3. Конец дня, интерлюдия, экран главы (движок 46)|Т17 Ход главы]]
-[[4. Каскад поломок (движок 45)|Т16 Каскад]]
-[[5. Мостик: разделы файлов плитками, плакаты; сводка главы по щелчку на цикл; системы, находки с кодом (движок 44)|Т15 Мостик]]
-[[6. Строка событий: кого ждём и «Благодарность» (движок 42)|Т14 С телефонов]]
-[[7. Раскрытие по разделам файлов, имя на экранах, плеер записи (движок 39)|Т13 Разделы]]
-[[8. Команды «кому: №7» и «Глава 1» (исправлено)|Т11 Номер]]
+[[1. Отсеки и их QR, запрос персонажу (движок 48)|Т19 Отсеки]]
+[[2. Финальное меню и решение (движок 47)|Т18 Финал]]
+[[3. Решение: вопросы персонажам, три исхода, голосование на телефонах (движок 47)|Т18а Решение]]
+[[4. Конец дня, интерлюдия, экран главы (движок 46)|Т17 Ход главы]]
+[[5. Каскад поломок (движок 45)|Т16 Каскад]]
+[[6. Мостик: разделы файлов плитками, плакаты; сводка главы по щелчку на цикл; системы, находки с кодом (движок 44)|Т15 Мостик]]
+[[7. Строка событий: кого ждём и «Благодарность» (движок 42)|Т14 С телефонов]]
+[[8. Раскрытие по разделам файлов, имя на экранах, плеер записи (движок 39)|Т13 Разделы]]
+[[9. Команды «кому: №7» и «Глава 1» (исправлено)|Т11 Номер]]
 
 СБОРКА 40 (подтвердить):
-[[9. Личные переменные «у каждого своя» с терминала|Т1 Личные]]
-[[10. Код терминала «+1 у того, кто ввёл» (личный код)|Т2 Код]]
-[[11. Условия sgPersonal и «за N минут» (окно «События»)|Т3 Условия]]
-[[12. Прибавка без связи|Т4 Без связи]]
-[[13. Бегущая строка с терминала (галочка «в бегущую строку»)|Т5 Строка]]
-[[14. Формы Twine (проверить в программе)|Т6 Формы]]
+[[10. Личные переменные «у каждого своя» с терминала|Т1 Личные]]
+[[11. Код терминала «+1 у того, кто ввёл» (личный код)|Т2 Код]]
+[[12. Условия sgPersonal и «за N минут» (окно «События»)|Т3 Условия]]
+[[13. Прибавка без связи|Т4 Без связи]]
+[[14. Бегущая строка с терминала (галочка «в бегущую строку»)|Т5 Строка]]
+[[15. Формы Twine (проверить в программе)|Т6 Формы]]
 
 РАНЬШЕ (подтвердить):
-[[15. Связь с центром и уведомления|Т7 Уведомления]]
-[[16. Общие переменные (терминал и телефоны)|Т8 Общие]]
-[[17. Сбой, глава, авария, событие правил|Т9 Команды]]
-[[18. С телефона на терминал|Т10 С телефона]]
+[[16. Связь с центром и уведомления|Т7 Уведомления]]
+[[17. Общие переменные (терминал и телефоны)|Т8 Общие]]
+[[18. Сбой, глава, авария, событие правил|Т9 Команды]]
+[[19. С телефона на терминал|Т10 С телефона]]
 
 
 :: Приложение [app-settings] {"position":"0,400","size":"100,100"}
@@ -13840,6 +14068,10 @@ body { background: #000; display: block; }
 <<app-rule>>{"id":"r10","name":"Перегрев","on":"var","var":"hacks","op":"\u003e=","value":"3","win":1,"actions":[{"type":"alarm","alarm":"al2","one":true,"on":true},{"type":"notify","title":"ПЕРЕГРЕВ","text":"Взломов за минуту: {{hacks}}.","to":"hit"}]}<</app-rule>>
 <<app-rule>>{"id":"r3","name":"Реактор полон","on":"limit","var":"power","side":"max","actions":[{"type":"notify","title":"РЕАКТОР ЗАРЯЖЕН ПОЛНОСТЬЮ","text":"Энергия {{power}} из 10.","to":[]}]}<</app-rule>>
 <<app-vote>>{"id":"v1","name":"Музыка","title":"КАКУЮ МУЗЫКУ?","options":["Альбом 1","Альбом 2"],"seconds":6,"term":"music"}<</app-vote>>
+<<app-room>>{"id":"tt-r1","name":"Отсек 1","code":"TT-ROOM-1","status":"open","byCh":{},"text":"Проба: описание отсека."}<</app-room>>
+<<app-room>>{"id":"tt-r2","name":"Отсек 2","code":"TT-ROOM-2","status":"locked","byCh":{},"text":"Проба: открылся."}<</app-room>>
+<<app-room>>{"id":"tt-r3","name":"Отсек 3","code":"TT-ROOM-3","status":"unknown","byCh":{}}<</app-room>>
+<<app-room>>{"id":"tt-r4","name":"Каюта","code":"TT-ROOM-4","status":"open","byCh":{},"owner":"aA","text":"Проба: каюта."}<</app-room>>
 
 
 :: Коды [sg-codes] {"position":"0,550","size":"100,100"}
@@ -14077,7 +14309,22 @@ body { background: #000; display: block; }
 **Памятка.** Не открывайте её 10 минут — придёт «У вас непрочитанный файл», через 20 — второе (голосом), потом окно — каждые 15 минут, пока не откроете.
 
 
-:: Т18 Финал {"position":"200,200","size":"100,100"}
+:: Т19 Отсеки {"position":"200,200","size":"100,100"}
+ОТСЕКИ И ИХ QR, ЗАПРОС ПЕРСОНАЖУ (ДВИЖОК 48)
+
+Экспресс Т18 (06, 176, 411, 529, 874, 886). Кнопки ставят то же, что телефоны.
+
+<<sg-rooms columns 3>><</sg-rooms>>
+
+<<link "Открыть второй">><<sg-net room "tt-r2" open>><</link>> · <<link "Найден третий">><<sg-net room "tt-r3" locked>><</link>> · <<link "Сначала">><<run SgTermNet.set('room:tt-r2', null)>><<run SgTermNet.set('room:tt-r3', null)>><</link>>
+<<link "Спросить №1">><<sg-net ask "ПРОБА" "Подтвердить?" yes "proba-yes" no "proba-no" to "1">><</link>>
+
+Должно быть: неизвестного третьего нет, пока его не нашли; у закрытых — замок; «Открыть второй» — замок пропал, телефонам — уведомление, на экране строки событий — «ОТКРЫТ ОТСЕК». Открытый — окно с описанием и QR на весь экран (30 с); у каюты QR нет. «Спросить» — на телефоне №1 окно с двумя кнопками.
+
+[[← К списку проверок|Начало]]
+
+
+:: Т18 Финал {"position":"325,200","size":"100,100"}
 ФИНАЛЬНОЕ МЕНЮ И РЕШЕНИЕ (ДВИЖОК 47)
 
 Экспресс Т20 (06, 433, 597, 598, 603). Код 0000000020 в любом поле кода открывает этот экран.
@@ -14094,7 +14341,7 @@ body { background: #000; display: block; }
 [[← К списку проверок|Начало]]
 
 
-:: Т18а Решение {"position":"325,200","size":"100,100"}
+:: Т18а Решение {"position":"450,200","size":"100,100"}
 РЕШЕНИЕ: ВОПРОСЫ ПЕРСОНАЖАМ, ТРИ ИСХОДА, ГОЛОСОВАНИЕ НА ТЕЛЕФОНАХ (ДВИЖОК 47)
 
 <<sg-decision title "ПРОБНОЕ ГОЛОСОВАНИЕ" minutes 1 o1 "Исход 1" t1 "Описание первого." o2 "Исход 2" t2 "Описание второго." o3 "Исход 3" t3 "Описание третьего.">>
@@ -14110,7 +14357,7 @@ body { background: #000; display: block; }
 [[← К списку проверок|Начало]]
 
 
-:: Т17 Ход главы {"position":"450,200","size":"100,100"}
+:: Т17 Ход главы {"position":"575,200","size":"100,100"}
 КОНЕЦ ДНЯ, ИНТЕРЛЮДИЯ, ЭКРАН ГЛАВЫ (ДВИЖОК 46)
 
 Экспресс Т16 (06, 632, 687, 859, 887). Кнопки ставят то же, что телефоны и пульт.
@@ -14122,7 +14369,7 @@ body { background: #000; display: block; }
 [[← К списку проверок|Начало]]
 
 
-:: Т16 Каскад {"position":"575,200","size":"100,100"}
+:: Т16 Каскад {"position":"700,200","size":"100,100"}
 КАСКАД ПОЛОМОК (ДВИЖОК 45)
 
 Экспресс Т17 (06, 241, 286, 886, 893).
@@ -14146,7 +14393,7 @@ body { background: #000; display: block; }
 [[← К списку проверок|Начало]]
 
 
-:: Т15 Мостик {"position":"700,200","size":"100,100"}
+:: Т15 Мостик {"position":"825,200","size":"100,100"}
 МОСТИК: РАЗДЕЛЫ ФАЙЛОВ ПЛИТКАМИ, ПЛАКАТЫ; СВОДКА ГЛАВЫ ПО ЩЕЛЧКУ НА ЦИКЛ; СИСТЕМЫ, НАХОДКИ С КОДОМ (ДВИЖОК 44)
 
 Экспресс Т14, Т15 (06, 860, 423, 886, 890…892, 901, 916…918).
@@ -14170,7 +14417,7 @@ body { background: #000; display: block; }
 [[← К списку проверок|Начало]]
 
 
-:: Т14 С телефонов {"position":"825,200","size":"100,100"}
+:: Т14 С телефонов {"position":"950,200","size":"100,100"}
 СТРОКА СОБЫТИЙ: КОГО ЖДЁМ И «БЛАГОДАРНОСТЬ» (ДВИЖОК 42)
 
 Терминал-11…13 (06, 748, 927; Т83-14 б, Т85-18…22, Т87-4…6): строка вверху — только на этом экране. Кнопки ниже ставят то же, что телефоны, — можно проверить и без них.
@@ -14183,7 +14430,7 @@ body { background: #000; display: block; }
 [[← К списку проверок|Начало]]
 
 
-:: Т13 Разделы {"position":"950,200","size":"100,100"}
+:: Т13 Разделы {"position":"1075,200","size":"100,100"}
 РАСКРЫТИЕ ПО РАЗДЕЛАМ ФАЙЛОВ, ИМЯ НА ЭКРАНАХ, ПЛЕЕР ЗАПИСИ (ДВИЖОК 39)
 
 Терминал-08 (06, 860 — меняет 838; 836; Т70-6): опубликованные файлы — по разделам файлов (как в телефоне), без имён и номеров персонажей; имя — «Имя на экранах» сюжетного файла (пусто — название блока), в разделе — по дате в мире игры. Ниже — все разделы, потом только «Записи экипажа».
@@ -14201,7 +14448,7 @@ body { background: #000; display: block; }
 [[← К списку проверок|Начало]]
 
 
-:: Т11 Номер {"position":"1075,200","size":"100,100"}
+:: Т11 Номер {"position":"1200,200","size":"100,100"}
 КОМАНДЫ «КОМУ: №7» И «ГЛАВА 1» (ИСПРАВЛЕНО)
 
 Замечания к build-44: всё, что адресовано номеру сотрудника («to "7"»), до телефона не доходило — телефон узнаёт только свой id персонажа, а не номер. Теперь терминал добавляет к номеру id (персонажей знает центр). «Глава 1» после «Глава 2» телефоны пропускали — теперь глава с терминала, как с пульта, меняется и назад.
@@ -14215,7 +14462,7 @@ body { background: #000; display: block; }
 [[← К списку проверок|Начало]]
 
 
-:: Т1 Личные {"position":"1200,200","size":"100,100"}
+:: Т1 Личные {"position":"1325,200","size":"100,100"}
 ЛИЧНЫЕ ПЕРЕМЕННЫЕ «У КАЖДОГО СВОЯ» С ТЕРМИНАЛА
 
 Личная $hacks («Взломы»): у каждого персонажа своё значение (центр — «var:hacks@id»). Начальное у №7 — 1, максимум у №7 — 5 (окно «Переменные»).
@@ -14233,7 +14480,7 @@ body { background: #000; display: block; }
 [[← К списку проверок|Начало]]
 
 
-:: Т2 Код {"position":"1325,200","size":"100,100"}
+:: Т2 Код {"position":"1450,200","size":"100,100"}
 КОД ТЕРМИНАЛА «+1 У ТОГО, КТО ВВЁЛ» (ЛИЧНЫЙ КОД)
 
 Введите код T1 — терминал спросит личный код (№7 — 777, №1 — 111). +1 взлом у того, чей личный код. T0 — записать 0 у вводящего, T5 — +5 у №7 без личного кода.
@@ -14248,7 +14495,7 @@ body { background: #000; display: block; }
 [[← К списку проверок|Начало]]
 
 
-:: Т3 Условия {"position":"1450,200","size":"100,100"}
+:: Т3 Условия {"position":"1575,200","size":"100,100"}
 УСЛОВИЯ SGPERSONAL И «ЗА N МИНУТ» (ОКНО «СОБЫТИЯ»)
 
 Два события терминала (окно «События», условие «Личная переменная сотрудника»):
@@ -14264,7 +14511,7 @@ body { background: #000; display: block; }
 [[← К списку проверок|Начало]]
 
 
-:: Т4 Без связи {"position":"1575,200","size":"100,100"}
+:: Т4 Без связи {"position":"1700,200","size":"100,100"}
 ПРИБАВКА БЕЗ СВЯЗИ
 
 Ctrl+Shift+N → «ОТКЛЮЧИТЬ» (огонёк в углу станет серым/красным). Нажмите «+1 у №7» два раза — число здесь растёт сразу, в окне «Сеть» — «ждут отправки: 2». Подключите снова (адрес центра) — на телефоне 555555 «ВЗЛОМЫ» +2.
@@ -14276,7 +14523,7 @@ Ctrl+Shift+N → «ОТКЛЮЧИТЬ» (огонёк в углу станет �
 [[← К списку проверок|Начало]]
 
 
-:: Т5 Строка {"position":"1700,200","size":"100,100"}
+:: Т5 Строка {"position":"1825,200","size":"100,100"}
 БЕГУЩАЯ СТРОКА С ТЕРМИНАЛА (ГАЛОЧКА «В БЕГУЩУЮ СТРОКУ»)
 
 <<link "Всем — в строку">><<sg-net notify "ТЕРМИНАЛ" "Тест бегущей строки — всем" ticker>><</link>>
@@ -14288,7 +14535,7 @@ Ctrl+Shift+N → «ОТКЛЮЧИТЬ» (огонёк в углу станет �
 [[← К списку проверок|Начало]]
 
 
-:: Т6 Формы {"position":"1825,200","size":"100,100"}
+:: Т6 Формы {"position":"1950,200","size":"100,100"}
 ФОРМЫ TWINE (ПРОВЕРИТЬ В ПРОГРАММЕ)
 
 В программе «Twine СИГНАЛЫ» с этой историей (импорт test-terminal.twee):
@@ -14302,7 +14549,7 @@ Ctrl+Shift+N → «ОТКЛЮЧИТЬ» (огонёк в углу станет �
 [[← К списку проверок|Начало]]
 
 
-:: Т7 Уведомления {"position":"1950,200","size":"100,100"}
+:: Т7 Уведомления {"position":"2075,200","size":"100,100"}
 СВЯЗЬ С ЦЕНТРОМ И УВЕДОМЛЕНИЯ
 
 Связь: <span class="sg-value"><<= window.SgTermNet && SgTermNet.on ? "есть — " + SgTermNet.url : "нет (Ctrl+Shift+N)">></span>
@@ -14314,7 +14561,7 @@ Ctrl+Shift+N → «ОТКЛЮЧИТЬ» (огонёк в углу станет �
 [[← К списку проверок|Начало]]
 
 
-:: Т8 Общие {"position":"2075,200","size":"100,100"}
+:: Т8 Общие {"position":"2200,200","size":"100,100"}
 ОБЩИЕ ПЕРЕМЕННЫЕ (ТЕРМИНАЛ И ТЕЛЕФОНЫ)
 
 Энергия $power: <span class="sg-value"><<= $power>></span> · Шлюз $open: <span class="sg-value"><<= $open>></span> · Нагрев $heat: <span class="sg-value"><<= $heat>></span>
@@ -14326,7 +14573,7 @@ Ctrl+Shift+N → «ОТКЛЮЧИТЬ» (огонёк в углу станет �
 [[← К списку проверок|Начало]]
 
 
-:: Т9 Команды {"position":"2200,200","size":"100,100"}
+:: Т9 Команды {"position":"2325,200","size":"100,100"}
 СБОЙ, ГЛАВА, АВАРИЯ, СОБЫТИЕ ПРАВИЛ
 
 <<link "Сбой экрана у №7">><<sg-net glitch "Сбой экрана" to "7">><</link>> · <<link "Снять сбои">><<sg-net fix "">><</link>>
@@ -14339,7 +14586,7 @@ Ctrl+Shift+N → «ОТКЛЮЧИТЬ» (огонёк в углу станет �
 [[← К списку проверок|Начало]]
 
 
-:: Т10 С телефона {"position":"2325,200","size":"100,100"}
+:: Т10 С телефона {"position":"2450,200","size":"100,100"}
 С ТЕЛЕФОНА НА ТЕРМИНАЛ
 
 Код HACK с телефонов: <span class="sg-value"><<= setup.phone("code", "HACK")>></span> раз · с №7: <span class="sg-value"><<= setup.phone("code", "HACK", "7")>></span> · фраза «сигнал терминалу»: <span class="sg-value"><<= setup.phone("code", "сигнал терминалу")>></span>

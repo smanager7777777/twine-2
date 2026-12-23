@@ -91,7 +91,7 @@ async function qrJpg(text: string, look: QrLook, caption: string) {
 	return new Uint8Array(await (blob ?? new Blob()).arrayBuffer());
 }
 
-const groups: QrGroup[] = ['codes', 'devices', 'logins', 'chapters', 'master'];
+const groups: QrGroup[] = ['codes', 'rooms', 'devices', 'logins', 'chapters', 'master'];
 
 export const QrTab: React.FC<{game: AppGame; table: CodeTable; folder?: string}> = ({folder, game, table}) => {
 	const l = usePhoneL();

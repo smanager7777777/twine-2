@@ -83,6 +83,21 @@ export const defaultTexts: Record<string, string> = {
 	rebootTitle: 'ВЫБЕРИТЕ ЦВЕТ',
 	extraTitle: 'МАСТЕР ИГРЫ',
 	extraHelp: 'НУЖНА ПОМОЩЬ',
+	// Экспресс Т18 (П55–П57; app/05, П-150…П-152): предметы, запрос персонажу, отсеки
+	notFit: 'НЕ ПОДХОДИТ. ТОЛЬКО ДЛЯ:',
+	lookNone: 'НИЧЕГО ОСОБЕННОГО',
+	askYes: 'ПОДТВЕРДИТЬ',
+	askNo: 'ОТКЛОНИТЬ',
+	giveAsk: 'ОТДАТЬ?',
+	itemGot: 'ПОЛУЧЕН ПРЕДМЕТ',
+	itemOffer: 'ПРЕДЛАГАЮТ ОБМЕН',
+	itemNo: 'ОБМЕН ОТКЛОНЁН',
+	roomUnknown: 'НИЧЕГО НЕ ИЗВЕСТНО',
+	roomLocked: 'ЗАБЛОКИРОВАНО',
+	roomOpen: 'ОТКРЫТ ОТСЕК',
+	cabinShut: 'ЗАПЕРТО',
+	cabinAsk: 'ПРОНИКНУТЬ?',
+	sheetBad: 'ДАННЫЕ ПОВРЕЖДЕНЫ',
 	ideoReward: 'ОСОБАЯ НАГРАДА',
 	thanksTitle: 'БЛАГОДАРНОСТЬ',
 	thanksBtn: 'ЗАКРЫТЬ'
@@ -242,7 +257,10 @@ export const actionTypes = [
 	'game',
 	'spykind',
 	// Терминал-09 (К6-а, П-138): задание — выполнено / открыть
-	'task'
+	'task',
+	// Экспресс Т18 (П-151, П-152): запрос «подтвердить / отклонить» и статус отсека
+	'ask',
+	'room'
 ];
 /** Эффекты сбоя «искажение экрана». */
 export const glitchEffects = [
@@ -436,6 +454,8 @@ export interface AppRefs {
 	games: Array<{id: string; name: string}>;
 	/** Терминал-09 (К6-а): задания ЗДН (окно «Задания») — для действия «Задание». */
 	tasks: Array<{id: string; title: string; chapter: number}>;
+	/** Экспресс Т18 (К5): отсеки (вкладка «Отсеки»). */
+	rooms: Array<{id: string; name: string}>;
 	spy: AppGame;
 	/** Сессия 35 (Т4-3): общие с телефонами переменные (StoryInit). */
 	shared: Array<{name: string; label: string; value: unknown; personal?: boolean; byAcc?: Record<string, unknown>; maxBy?: Record<string, number>}>;
@@ -482,6 +502,9 @@ export function appRefs(passages: StoryPassage[], table: CodeTable, settings?: A
 		tasks: list('tasks')
 			.filter((x: AppGame) => x && typeof x === 'object')
 			.map((x: AppGame) => ({id: String(x.id ?? ''), title: String(x.title || 'Задание'), chapter: Math.max(1, parseInt(x.chapter, 10) || 1)})),
+		rooms: list('rooms')
+			.filter((x: AppGame) => x && typeof x === 'object')
+			.map((x: AppGame) => ({id: String(x.id ?? ''), name: String(x.name || 'Отсек')})),
 		spy: game.spy && typeof game.spy === 'object' ? game.spy : {},
 		shared: withStoryVars(passages, sharedVariables(passages.find(p => p.name === 'StoryInit')?.text ?? ''))
 	};

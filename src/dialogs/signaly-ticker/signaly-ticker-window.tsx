@@ -595,6 +595,7 @@ export const SignalyTickerWindow: React.FC<SignalyTickerWindowProps> = props => 
 						))}
 					</>
 				)}
+				<CheckField hint={l('phones.roomsHint')} label={l('phones.roomsOn')} onChange={roomsOn => setPhones({roomsOn})} value={p.roomsOn} />
 				<h3>{l('phones.dutyHead')}</h3>
 				<CheckField hint={l('phones.dutyHint')} label={l('phones.dutyOn')} onChange={dutyOn => setPhones({dutyOn})} value={p.dutyOn} />
 				{p.dutyOn && (

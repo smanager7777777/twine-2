@@ -10,6 +10,7 @@ import {
 	defaultPalette,
 	defaultPhoto,
 	badgeCode,
+	baseTools,
 	defaultTexts,
 	defaultTheme,
 	defaultVoice,
@@ -32,6 +33,7 @@ import {
 } from '../../util/signaly/signaly-app-model';
 import {CodeTable, newEntry, TableCode} from '../../util/signaly/signaly-codes';
 import {awayOf} from '../../util/signaly/signaly-app-flow';
+import {toolsOf} from '../../util/signaly/signaly-app-rooms';
 import {CheckField, ChoiceField, TextField} from '../signaly-appearance/signaly-appearance-fields';
 import {ChapterFlowFields} from './signaly-app-flow-form';
 import {withVoiceMode, voiceModeOf} from '../signaly-codes/signaly-phone-person-form';
@@ -62,8 +64,8 @@ import {
 // Сессия 36 (Т4-6 Б): «Шапка и меню» — signaly-app-header.tsx.
 // Терминал-02 (К2): «Сюжетные файлы» — signaly-app-story-tab.tsx.
 // Терминал-05 (Т60-4 б): своя вкладка «Меню» — иконки 9×9 (позже — вид меню и разделов).
-export type AppTab = 'pack' | 'general' | 'menu' | 'header' | 'chapters' | 'blocks' | 'story' | 'apps' | 'events' | 'voice' | 'qr' | 'sstv';
-export const appTabs: AppTab[] = ['pack', 'general', 'menu', 'header', 'chapters', 'blocks', 'story', 'apps', 'events', 'voice', 'qr', 'sstv'];
+export type AppTab = 'pack' | 'general' | 'menu' | 'header' | 'chapters' | 'blocks' | 'story' | 'apps' | 'rooms' | 'events' | 'voice' | 'qr' | 'sstv';
+export const appTabs: AppTab[] = ['pack', 'general', 'menu', 'header', 'chapters', 'blocks', 'story', 'apps', 'rooms', 'events', 'voice', 'qr', 'sstv'];
 // Терминал-03 (остаток К0-б): «Шпионаж» и «Взлом» — общие настройки, без списка (как в редакторе приложения).
 export type EventsSub = 'notices' | 'alarms' | 'glitches' | 'rules' | 'votes' | 'spy' | 'hack';
 export const eventsSubs: EventsSub[] = ['notices', 'alarms', 'glitches', 'rules', 'votes', 'spy', 'hack'];
@@ -84,11 +86,12 @@ export function phoneEntry(code: string, label: string, data: AppGame): TableCod
 	return {...newEntry(), code, label, where: 'phone', phone: jsonText({id: uid('k'), ...data})};
 }
 
-function usedCodes(game: AppGame, table: CodeTable) {
+export function usedCodes(game: AppGame, table: CodeTable) {
 	return new Set<string>([
 		normCode(game.masterCode),
 		normCode(game.settingsCode),
 		...list(game, 'chapters').map(c => normCode(c.code)),
+		...list(game, 'rooms').map(r => normCode(r.code)),
 		// Терминал-03: коды шпионажа и взлома — тоже заняты.
 		normCode(game.spy?.checkCode),
 		normCode(game.spy?.breakCode),
@@ -376,6 +379,17 @@ export const DevicesTab: React.FC<TabProps> = ({game, sel, setGame, setSel, setT
 		<div className="signaly-phone-split">
 			<div className="signaly-phone-list">
 				<div className="signaly-field-hint">{l('apps.intro')}</div>
+				{/* Экспресс Т18 (П-150): три основных предмета — описание и голосовая команда. */}
+				<details>
+					<summary>{l('apps.baseTitle')}</summary>
+					{baseTools.map(t => (
+						<React.Fragment key={t.id}>
+							<h5 className="signaly-block-subtitle">{l(`code.appTool.${t.id}`)}</h5>
+							<AreaInput label={l('apps.desc')} onChange={desc => setGame({...game, tools: {...toolsOf(game), [t.id]: {...toolsOf(game)[t.id], desc}}})} value={toolsOf(game)[t.id].desc} />
+							<TextField label={l('apps.voice')} onChange={voice => setGame({...game, tools: {...toolsOf(game), [t.id]: {...toolsOf(game)[t.id], voice}}})} value={toolsOf(game)[t.id].voice} />
+						</React.Fragment>
+					))}
+				</details>
 				<ItemList
 					addLabel={l('apps.add')}
 					confirmDelete={x => l('confirmDelete', {name: x.name})}
@@ -407,6 +421,9 @@ export const DevicesTab: React.FC<TabProps> = ({game, sel, setGame, setSel, setT
 					<TextField label={l('apps.name')} onChange={name => set({name})} value={String(a.name ?? '')} />
 					<TextField label={l('apps.title')} onChange={title => set({title})} value={String(a.title ?? '')} />
 					<TextField label={l('apps.hint')} onChange={hint => set({hint})} value={String(a.hint ?? '')} />
+					{/* Экспресс Т18 (П-150; 06, 177, 415, 864): описание по «?», голосовая команда. */}
+					<AreaInput hint={l('apps.descHint')} label={l('apps.desc')} onChange={desc => set({desc})} value={a.desc} />
+					<TextField hint={l('apps.voiceHint')} label={l('apps.voice')} onChange={voice => set({voice})} value={String(a.voice ?? '')} />
 					<TextField hint={l('apps.unknownHint')} label={l('apps.unknown')} onChange={unknown => set({unknown})} value={String(a.unknown ?? '')} />
 					<ColorInput
 						extra={
@@ -456,6 +473,26 @@ export const DevicesTab: React.FC<TabProps> = ({game, sel, setGame, setSel, setT
 					{/* Сессия 39 (П17, Т8-5 А): скрытый прибор — только кодом, сразу на экране. */}
 					<CheckField label={l('apps.hidden')} onChange={hidden => set({hidden})} value={!!a.hidden} />
 					<TextField label={l('apps.emptyText')} onChange={emptyText => set({emptyText})} value={String(a.emptyText ?? '')} />
+					<CheckField label={l('apps.gone')} onChange={gone => set({gone})} value={!!a.gone} />
+					<h3>{l('apps.giveTitle')}</h3>
+					<CheckField hint={l('apps.keyHint')} label={l('apps.key')} onChange={key => set(key ? {key, give: false} : {key})} value={!!a.key} />
+					{!a.key && <CheckField hint={l('apps.giveHint')} label={l('apps.give')} onChange={give => set({give})} value={!!a.give} />}
+					{!a.key && !!a.give && (
+						<>
+							<ChoiceField
+								hint={l('apps.priceHint')}
+								label={l('apps.price')}
+								onChange={v => set({price: {n: 1, ...(a.price ?? {}), var: v}})}
+								options={[
+									{label: l('apps.priceNone'), value: ''},
+									...(a.price?.var && !refs.shared.some(x => x.personal && x.name === a.price.var) ? [{label: l('apps.priceGone', {name: a.price.var}), value: String(a.price.var)}] : []),
+									...refs.shared.filter(x => x.personal).map(x => ({label: x.label || `$${x.name}`, value: x.name}))
+								]}
+								value={String(a.price?.var ?? '')}
+							/>
+							{!!a.price?.var && <NumField label={l('apps.priceN')} min={1} onChange={n => set({price: {...a.price, n: Math.max(1, Math.round(n))}})} value={Number(a.price?.n) || 1} />}
+						</>
+					)}
 					<h3>{l('apps.codesTitle', {n: codes.length})}</h3>
 					<div className="signaly-field-hint">{l('apps.codesHint')}</div>
 					<table className="signaly-phone-table">

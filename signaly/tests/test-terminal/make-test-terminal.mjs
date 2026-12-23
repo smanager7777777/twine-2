@@ -17,7 +17,7 @@ const {readSgpack, gameToStory} = require(path.join(tools, 'signaly-app.js'));
 const {readCodes, writeCodes} = require(path.join(tools, 'signaly-codes.js'));
 const {signalyEngineVersion} = require(path.join(tools, 'signaly-engine.js'));
 
-const BUILD = 'Экспресс Т20 (движок ' + signalyEngineVersion + ')';
+const BUILD = 'Экспресс Т18 (движок ' + signalyEngineVersion + ')';
 const packPath = process.argv[2] || path.join(root, 'src/util/signaly/__tests__/fixtures/app-test-net-pack-p20.sgpack');
 const out = path.join(here, 'test-terminal.twee');
 const pack = readSgpack(new Uint8Array(fs.readFileSync(packPath)));
@@ -74,8 +74,24 @@ const voiceSound = tones([196, 1.2], [165, 1.3]);
 const musicSound = tones([98, 3], [110, 3], [98, 3], [82, 5]);
 const sirenSound = tones([520, 0.6], [390, 0.6]);
 const netSet = (key, value) => `<<run SgTermNet.set('${key}', ${value})>>`;
+// Экспресс Т18: отсеков в пробном пакете нет — свои, нейтральные.
+const withRooms = text =>
+	[
+		text.replace(/\s*$/, ''),
+		...[
+			{id: 'tt-r1', name: 'Отсек 1', code: 'TT-ROOM-1', status: 'open', byCh: {}, text: 'Проба: описание отсека.'},
+			{id: 'tt-r2', name: 'Отсек 2', code: 'TT-ROOM-2', status: 'locked', byCh: {}, text: 'Проба: открылся.'},
+			{id: 'tt-r3', name: 'Отсек 3', code: 'TT-ROOM-3', status: 'unknown', byCh: {}},
+			{id: 'tt-r4', name: 'Каюта', code: 'TT-ROOM-4', status: 'open', byCh: {}, owner: 'aA', text: 'Проба: каюта.'}
+		].map(x => `<<app-room>>${JSON.stringify(x)}<</app-room>>`)
+	].join('\n');
 const CHECKS = [
 	['new'],
+	['Т19 Отсеки', 'Отсеки и их QR, запрос персонажу (движок 48)',
+		'Экспресс Т18 (06, 176, 411, 529, 874, 886). Кнопки ставят то же, что телефоны.\n\n<<sg-rooms columns 3>><</sg-rooms>>\n\n' +
+		`<<link "Открыть второй">><<sg-net room "tt-r2" open>><</link>> · <<link "Найден третий">><<sg-net room "tt-r3" locked>><</link>> · <<link "Сначала">>${['tt-r2', 'tt-r3'].map(id => netSet('room:' + id, 'null')).join('')}<</link>>\n` +
+		'<<link "Спросить №1">><<sg-net ask "ПРОБА" "Подтвердить?" yes "proba-yes" no "proba-no" to "1">><</link>>\n\n' +
+		'Должно быть: неизвестного третьего нет, пока его не нашли; у закрытых — замок; «Открыть второй» — замок пропал, телефонам — уведомление, на экране строки событий — «ОТКРЫТ ОТСЕК». Открытый — окно с описанием и QR на весь экран (30 с); у каюты QR нет. «Спросить» — на телефоне №1 окно с двумя кнопками.'],
 	['Т18 Финал', 'Финальное меню и решение (движок 47)',
 		'Экспресс Т20 (06, 433, 597, 598, 603). Код 0000000020 в любом поле кода открывает этот экран.\n\n' +
 		`<<sg-finale code "0000000020" last "Последняя строка" goto "Т18а Решение">>\n<<sg-finale-row "Вопрос 1" who "Кто отвечает" text "Проба: ответ текстом и голосом." audio "${voiceSound}">>\n<<sg-finale-row "Вопрос 2" text "Проба: ответ только текстом.">>\n<</sg-finale>>\n\n` +
@@ -220,7 +236,7 @@ const twee = [
 	':: StoryStylesheet [stylesheet]\nbody { background: #000; display: block; }\n/* Терминал-11: окно от верха экрана — строка событий (экран Т14) видна целиком */\n#story { margin: 0 0 0 18em; }\n#ui-bar.stowed ~ #story { margin-left: 4em; }\n#passages { box-sizing: border-box; height: 100vh; margin: 0; max-width: none; overflow: auto; padding: 20px; width: auto; }\n',
 	passage('StoryInit', [], r.initText ?? '', '0,0'),
 	passage('Начало', [], list, '0,200'),
-	passage('Приложение', ['app-settings'], r.settingsText, '0,400'),
+	passage('Приложение', ['app-settings'], withRooms(r.settingsText), '0,400'),
 	passage('Коды', ['sg-codes'], codesText, '0,550'),
 	passage('Строка событий', ['sg-ticker'], '<<sg-ticker screen "Т14 С телефонов" height 48 size 22 speed 60 pause 2 hold 2 change 0.5 mode fade order "new,general,seen">>\n<<sg-news "Обычное">><<sg-text>>Обычное сообщение строки<</sg-news>>\n' +
 		`<<sg-phones music "${musicSound}" musicvolume 40 late 5 voice "${voiceSound}" voicevolume 100 signal "${signalSound}" signalvolume 100 phrase "Проверка фразы под снимком">>`, '0,700'),

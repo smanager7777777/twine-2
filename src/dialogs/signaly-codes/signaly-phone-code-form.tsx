@@ -7,6 +7,7 @@
 import * as React from 'react';
 import {AppGame} from '../../util/signaly/signaly-app';
 import {baseTools, voiceHints} from '../../util/signaly/signaly-app-model';
+import {roomStatuses} from '../../util/signaly/signaly-app-rooms';
 import {PhoneButtons} from './signaly-phone-buttons';
 import {CheckField, ChoiceField, TextField} from '../signaly-appearance/signaly-appearance-fields';
 import {
@@ -68,7 +69,42 @@ export const PhoneCodeForm: React.FC<{
 				onChange={funcTitle => set({funcTitle: funcTitle || undefined})}
 				value={str('funcTitle')}
 			/>
+			{/* Экспресс Т18 (П-150, П-151): название QR для игрока, ответ раньше своей главы. */}
+			<TextField hint={l('code.qrNameHint')} label={l('code.qrName')} onChange={qrName => set({qrName: qrName || undefined})} value={str('qrName')} />
 			<ChapterField hint={l('code.chapterHint')} label={l('code.chapter')} onChange={chapter => set({chapter})} value={data.chapter} />
+			{(Number(data.chapter) > 1 || str('earlyText') !== '') && <TextField label={l('code.earlyText')} onChange={earlyText => set({earlyText: earlyText || undefined})} value={str('earlyText')} />}
+			{/* Экспресс Т18 (П-152; 06, 173, 411, 423, 864): QR внутри отсека, красный лист, ловушка. */}
+			{(refs.rooms.length > 0 || str('room') !== '') && (
+				<ChoiceField
+					hint={l('code.roomHint')}
+					label={l('code.room')}
+					onChange={room => set({room: room || undefined, ...(room ? {} : {roomSt: undefined})})}
+					options={[
+						{label: l('code.roomNone'), value: ''},
+						...(str('room') && !refs.rooms.some(r => r.id === data.room) ? [{label: l('act.roomGone', {id: data.room}), value: str('room')}] : []),
+						...refs.rooms.map(r => ({label: r.name, value: r.id}))
+					]}
+					value={str('room')}
+				/>
+			)}
+			{str('room') !== '' && (
+				<ChoiceField
+					label={l('code.roomSt')}
+					onChange={roomSt => set({roomSt: roomSt || undefined})}
+					options={[{label: l('code.roomStAny'), value: ''}, ...roomStatuses.map(value => ({label: l(`code.roomStN.${value}`), value}))]}
+					value={str('roomSt')}
+				/>
+			)}
+			<NumField hint={l('code.sheetHint')} label={l('code.sheet')} onChange={v => set({sheet: Math.round(v) || undefined})} value={Number(data.sheet) || 0} />
+			<CheckField hint={l('code.trapHint')} label={l('code.trap')} onChange={trap => set({trap: trap || undefined})} value={!!data.trap} />
+			{!!data.trap && (
+				<>
+					<AreaInput label={l('code.trapText')} onChange={trapText => set({trapText})} value={data.trapText} />
+					<CheckField label={l('code.trapAny')} onChange={trapAny => set({trapAny: trapAny || undefined})} value={!!data.trapAny} />
+					<AccountsField label={l('code.trapWho')} onChange={trapWho => set({trapWho})} value={list('trapWho')} />
+					<AppActions actions={data.trapActions} onChange={trapActions => set({trapActions})} self />
+				</>
+			)}
 			{both && <TextField label={l('code.comment')} onChange={comment => set({comment})} value={str('comment')} />}
 			{!data.app && (
 				<>

@@ -46,6 +46,7 @@ import {BlocksTab} from './signaly-app-blocks';
 import {StoryTab} from './signaly-app-story-tab';
 import {QrTab, SstvTab} from './signaly-app-media-tabs';
 import {HeaderTab} from './signaly-app-header';
+import {RoomsTab} from './signaly-app-rooms-tab';
 import {MenuIconFields} from './signaly-app-icons';
 import {addPassageEditors, useDialogsContext} from '../context';
 import {
@@ -607,6 +608,7 @@ export const SignalyAppWindow: React.FC<SignalyAppWindowProps> = props => {
 					{tab === 'header' && <HeaderTab {...tabProps} />}
 					{tab === 'chapters' && <ChaptersTab {...tabProps} />}
 					{tab === 'apps' && <DevicesTab {...tabProps} />}
+					{tab === 'rooms' && <RoomsTab {...tabProps} />}
 					{tab === 'events' && <EventsTab {...tabProps} setSub={setEvSub} story={story} sub={evSub} />}
 					{tab === 'voice' && <VoiceTab {...tabProps} />}
 					{tab === 'blocks' && <BlocksTab onOpen={openPassage} story={story} />}

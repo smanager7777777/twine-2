@@ -231,3 +231,21 @@
 .signaly-tasks-problems .error {
 	color: #ff5050;
 }
+
+/* Экспресс Т18: таблица «точка × персонаж» — шире окна, прокрутка внутри. */
+.signaly-rooms-table {
+	max-width: 100%;
+	overflow-x: auto;
+}
+
+.signaly-rooms-table th {
+	min-width: 9em;
+	text-align: left;
+}
+
+.signaly-rooms-table textarea {
+	font: inherit;
+	min-width: 12em;
+	resize: vertical;
+	width: 100%;
+}

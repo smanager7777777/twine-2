@@ -755,7 +755,9 @@
 				"heaps": "Finds with codes (in a bridge section)",
 				"cascade": "Cascade of failures",
 				"finale": "Final menu",
-				"decision": "Decision (questions and voting)"
+				"decision": "Decision (questions and voting)",
+				"rooms": "Compartments",
+				"roomcode": "Compartment QR button"
 			},
 			"image": {
 				"title": "Image",
@@ -1250,7 +1252,9 @@
 				"once": "…but back to the section after reading, in chapters",
 				"onceHint": "For example 2: in this chapter the tile stays until opened.",
 				"newRow": "Find {{n}}",
-				"add": "+ Find"
+				"add": "+ Find",
+				"sheet": "Or a red sheet",
+				"sheetHint": "A phone has read the whole sheet — the find gets its new name."
 			},
 			"finale": {
 				"title": "Final menu",
@@ -1381,6 +1385,36 @@
 				"empty": "Text when there are no files",
 				"emptyHint": "Empty — \"НЕТ РАСКРЫТЫХ ФАЙЛОВ\".",
 				"headings": "Show section names"
+			},
+			"rooms": {
+				"title": "Compartments",
+				"hint": "Tiles of the compartments from the app package: unknown ones are absent, closed ones have a lock.",
+				"codeHint": "A button on the compartment screen: its QR in full screen.",
+				"head": "Title",
+				"columns": "Tiles in a row",
+				"button": "QR button (empty — default)",
+				"seconds": "QR stays for",
+				"s": " s",
+				"locksound": "Sound of a closed compartment",
+				"volume": "Volume",
+				"noSound": "No sound",
+				"empty": "No compartments in the package.",
+				"room": "Compartment",
+				"roomNone": "— choose —",
+				"hide": "Not on the terminal",
+				"goto": "Opens the screen",
+				"gotoHint": "Without it — a window with a picture, a description and the QR button.",
+				"gotoNone": "— window —",
+				"img": "Picture",
+				"noImg": "— none —",
+				"text": "Description on the terminal",
+				"textHint": "Empty — from the package.",
+				"qr": "Show the cabin QR",
+				"qrHint": "Cabins usually have only a picture and a description.",
+				"noqr": "No QR button"
+			},
+			"roomcode": {
+				"title": "Compartment QR button"
 			}
 		},
 		"drag": {
@@ -1913,7 +1947,9 @@
 					"countdown": "Start countdown",
 					"countdownoff": "Stop countdown",
 					"module": "App feature",
-					"event": "Event (for center rules)"
+					"event": "Event (for center rules)",
+					"room": "Compartment: status",
+					"ask": "Confirm / decline request"
 				},
 				"title": "Title",
 				"text": "Text",
@@ -1971,7 +2007,20 @@
 				"ticker": "To the news ticker",
 				"tickerHint": "The notification goes as a line under the phone header (tap — open), not as a window.",
 				"repeat": "Ticker passes",
-				"repeatHint": "Empty — as set in the app; 0 — until removed."
+				"repeatHint": "Empty — as set in the app; 0 — until removed.",
+				"askYes": "Event if yes",
+				"askHint": "The answer comes as an event with this name.",
+				"askNo": "Event if no",
+				"room": "Compartment",
+				"roomNone": "— no compartments in the package —",
+				"roomSt": "New status",
+				"roomStates": {
+					"unknown": "unknown",
+					"locked": "locked",
+					"open": "open",
+					"better": "improved",
+					"truth": "truth"
+				}
 			},
 			"personal": {
 				"name": "Variable",
@@ -2336,7 +2385,9 @@
 				"duty": "Summary title",
 				"dutyNames": "Row labels",
 				"dutyProf": "profession (or name)",
-				"dutyName": "name"
+				"dutyName": "name",
+				"roomsOn": "A compartment opened — in the strip",
+				"roomsHint": "Shown three times within 10 minutes."
 			}
 		},
 		"screens": {
@@ -2969,7 +3020,8 @@
 				"story": "Story files",
 				"qr": "QR",
 				"sstv": "SSTV",
-				"header": "Header and menu"
+				"header": "Header and menu",
+				"rooms": "Compartments"
 			},
 			"saveFirst": "Save the form changes first",
 			"noAccounts": "No app characters yet: in «Коды» → Employees, tick «App character on the phone».",
@@ -3049,7 +3101,9 @@
 					"unticker": "Remove from the ticker",
 					"game": "Mini-game",
 					"spykind": "Interception kind (spying)",
-					"task": "Task"
+					"task": "Task",
+					"ask": "Confirm / decline request",
+					"room": "Compartment"
 				},
 				"to": "To whom",
 				"toSelf": "whoever entered the code",
@@ -3164,7 +3218,19 @@
 				"taskOpen": "open (if it opens by an action)",
 				"taskHintSelf": "“Completed” from a phone counts only if the task is now in this character's “Current”; their phone hands out the reward.",
 				"taskHintRule": "From a rule: for an “each has their own” task — for all candidates; the performer's phone hands out the reward.",
-				"rnd": "Random: one of the reward actions marked so is performed"
+				"rnd": "Random: one of the reward actions marked so is performed",
+				"room": "Compartment",
+				"roomNone": "— choose —",
+				"roomGone": "No such compartment ({{id}})",
+				"roomSt": "New status",
+				"roomQuiet": "No notification on opening",
+				"askTitle": "Title",
+				"askText": "Question",
+				"askYes": "«Yes» button (empty — default)",
+				"askNo": "«No» button (empty — default)",
+				"askEvYes": "Event if yes",
+				"askEvNo": "Event if no",
+				"askHint": "The answer is sent as an event. Closed without an answer — asks again in 2 minutes; in auto mode — yes."
 			},
 			"block": {
 				"button": "App block",
@@ -3303,7 +3369,29 @@
 				"afterHint": "Answer window — as usual; «at once» — open what the code opened without a window. A refusal is always a window.",
 				"afterAuto": "as usual (window; hidden device or program — at once)",
 				"afterWindow": "show the answer window",
-				"afterNow": "open at once, no window"
+				"afterNow": "open at once, no window",
+				"qrName": "QR name for the player",
+				"qrNameHint": "A wrong QR for a device lists these names.",
+				"earlyText": "Answer before its chapter",
+				"room": "Compartment",
+				"roomHint": "The code works only when the compartment is open. A code with the door QR is the answer of the door.",
+				"roomNone": "— none —",
+				"roomSt": "Works when",
+				"roomStAny": "open (or better)",
+				"roomStN": {
+					"unknown": "still unknown",
+					"locked": "still locked (e.g. repairing the door)",
+					"open": "open",
+					"better": "improved and further",
+					"truth": "truth"
+				},
+				"sheet": "Red sheet: intact from chapter (0 — not a sheet)",
+				"sheetHint": "Before that the answer is marked as damaged; the scan is reported to the terminal.",
+				"trap": "Trap",
+				"trapHint": "Used without looking at this QR in this chapter — the text and actions below, once a chapter.",
+				"trapText": "Trap text",
+				"trapAny": "With any device, not only «use»",
+				"trapWho": "Trap for"
 			},
 			"person": {
 				"names": "Name by chapter",
@@ -3367,7 +3455,11 @@
 				"tester": "Tester",
 				"testerHint": "Notes from the pack get a «Send to master» button (arrives in the master phone «ПЕРЕПИСКА»).",
 				"badge": "Код бейджа (QR на груди)",
-				"badgeHint": "Сканируют другие игроки: имя и должность, приборы — свой ответ. Это не код входа. Пусто — {{code}}."
+				"badgeHint": "Сканируют другие игроки: имя и должность, приборы — свой ответ. Это не код входа. Пусто — {{code}}.",
+				"call": "Name in voice commands",
+				"callHint": "Empty — the character name.",
+				"breakText": "How they break into a cabin",
+				"breakTextHint": "Shown in the question."
 			},
 			"general": {
 				"awayAsk": "Auto mode: the console offers in, minutes",
@@ -3537,7 +3629,21 @@
 					"interWait": "Интерлюдия: кого ждём",
 					"rebootTitle": "Выбор цвета в начале главы",
 					"extraTitle": "Чат с мастером — заголовок",
-					"extraHelp": "Чат с мастером — «нужна помощь»"
+					"extraHelp": "Чат с мастером — «нужна помощь»",
+					"notFit": "notFit",
+					"lookNone": "lookNone",
+					"askYes": "askYes",
+					"askNo": "askNo",
+					"giveAsk": "giveAsk",
+					"itemGot": "itemGot",
+					"itemOffer": "itemOffer",
+					"itemNo": "itemNo",
+					"roomUnknown": "roomUnknown",
+					"roomLocked": "roomLocked",
+					"roomOpen": "roomOpen",
+					"cabinShut": "cabinShut",
+					"cabinAsk": "cabinAsk",
+					"sheetBad": "sheetBad"
 				},
 				"autoNet": "The phone finds the center itself after login (no NETWORK QR)",
 				"autoNetHint": "First the Wi-Fi gateway (the hotspot on the game master's phone), then the whole Wi-Fi network. The phone remembers the address it found. The NETWORK QR stays as a fallback."
@@ -3629,7 +3735,23 @@
 				"badgesMade": "Codes added: {{n}}. Fill in the readings («Коды» window).",
 				"badgesNone": "All login codes already exist for the device.",
 				"codesWhere": "New codes go to the «Коды» table (phone only) after Save; readings and limits are edited there.",
-				"hidden": "Hidden: opened only by a code (straight on screen), hidden again after exit"
+				"hidden": "Hidden: opened only by a code (straight on screen), hidden again after exit",
+				"desc": "Description («?»)",
+				"descHint": "Shown in the item window.",
+				"voice": "Voice command",
+				"voiceHint": "Without the name: the player says the character name and the command.",
+				"gone": "Disappears when used up",
+				"giveTitle": "Handing over",
+				"key": "Key item: cannot be handed over",
+				"keyHint": "For items the plot needs.",
+				"give": "Can be handed over",
+				"giveHint": "Scan the badge of the receiver.",
+				"price": "Asks in return",
+				"priceHint": "A personal variable of the receiver.",
+				"priceNone": "— nothing —",
+				"priceGone": "${{name}} is not personal",
+				"priceN": "How many",
+				"baseTitle": "Three main items: descriptions and commands"
 			},
 			"events": {
 				"subs": {
@@ -3961,7 +4083,8 @@
 					"devices": "Device codes (scanned by a device)",
 					"logins": "Character login codes",
 					"chapters": "Chapter codes",
-					"master": "Master (unchecked by default)"
+					"master": "Master (unchecked by default)",
+					"rooms": "Compartments"
 				},
 				"saved": "Images saved: {{n}} — folder {{path}}.",
 				"downloaded": "Downloaded {{name}}."
@@ -4722,6 +4845,48 @@
 				"openMinChapter": "No value of its own — the chapter’s is used (later in a chain): {{n}} min.",
 				"till": "Active until chapter (0 — only in its own)",
 				"tillHint": "Not completed by the end of its chapter — continues from the same place until the end of the given one; “at the end of the chapter” works after it."
+			},
+			"rooms": {
+				"intro": "Ship compartments: the QR on the door (the terminal shows the same one), the status and the QRs inside.",
+				"add": "+ Compartment",
+				"newName": "Compartment {{n}}",
+				"name": "Name",
+				"code": "Compartment QR",
+				"codeHint": "What the door QR holds. Empty — only on the terminal.",
+				"status": "From the start",
+				"statusHint": "Unknown — not on the terminal; locked — visible but closed; open; improved and truth — new answers of the same QRs. Changed by the «Compartment» action, the master and the terminal.",
+				"st": {
+					"unknown": "unknown",
+					"locked": "locked",
+					"open": "open",
+					"better": "improved",
+					"truth": "truth"
+				},
+				"byCh": "From chapter {{n}}",
+				"same": "— as before —",
+				"unknownText": "Text while unknown",
+				"unknownTextHint": "Empty — the default label.",
+				"lockedText": "Text while locked",
+				"lockedTextHint": "Empty — the default label. The terminal shows it too.",
+				"text": "Description when open",
+				"textHint": "Shown if the door QR has no code of its own; on the terminal — in the compartment window.",
+				"owner": "Whose cabin",
+				"ownerHint": "Others can look, using it says it is locked, «special» — break in; the owner always enters.",
+				"ownerNone": "— nobody's —",
+				"ownerGone": "No such character ({{id}})",
+				"break": "Breaking in",
+				"breakHint": "What happens when another player says yes. The event cabin:{{id}} goes to the terminal and the rules.",
+				"note": "Note",
+				"points": "Points of interest ({{n}})",
+				"pointsHint": "QRs inside: a row is a point, columns — what each character sees. Empty — the answer for everyone. The rest is in «Codes».",
+				"pointsChapter": "Personal answers — from chapter",
+				"point": "Point",
+				"everyone": "Everyone",
+				"cellAll": "{{code}}: everyone",
+				"cell": "{{code}}: {{name}}",
+				"cellSame": "as everyone",
+				"addPoint": "+ Point",
+				"pointNew": "Point {{n}}"
 			}
 		},
 		"eventsWindow": {

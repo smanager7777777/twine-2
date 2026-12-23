@@ -118,6 +118,8 @@ export interface TickerPhones {
 	late: number;
 	/** Экспресс Т14 (06, 891, 918): щелчок по циклу — сводка главы: проценты по персонажам. */
 	dutyOn: boolean;
+	/** Экспресс Т18 (06, 874): «открылся отсек» — строкой. */
+	roomsOn: boolean;
 	/** Заголовок сводки. */
 	duty: string;
 	/** Подписи строк: профессия (нет — имя) или имя. */
@@ -157,6 +159,7 @@ export const defaultPhones: TickerPhones = {
 	photo: 'mono',
 	late: 60,
 	dutyOn: true,
+	roomsOn: true,
 	duty: 'СВОДКА ГЛАВЫ',
 	dutyNames: 'prof',
 	dayOn: true,
@@ -420,6 +423,7 @@ export function readTicker(text: string, startScreen: string): TickerData {
 		phones.photo = values.photo === 'color' ? 'color' : 'mono';
 		phones.late = Math.max(0, num(values.late, defaultPhones.late));
 		phones.dutyOn = !flags.has('noduty');
+		phones.roomsOn = !flags.has('norooms');
 		phones.duty = values.duty ?? phones.duty;
 		phones.dutyNames = values.dutynames === 'name' ? 'name' : 'prof';
 		phones.dayOn = !flags.has('noday');
@@ -454,6 +458,7 @@ export function writePhones(p: TickerPhones): string {
 		...(p.photo !== d.photo ? [`photo ${p.photo}`] : []),
 		...(p.late !== d.late ? [`late ${p.late}`] : []),
 		...(p.dutyOn ? [] : ['noduty']),
+		...(p.roomsOn ? [] : ['norooms']),
 		...(p.duty !== d.duty ? [`duty ${arg(p.duty)}`] : []),
 		...(p.dutyNames !== d.dutyNames ? [`dutynames ${p.dutyNames}`] : []),
 		...(p.dayOn ? [] : ['noday']),

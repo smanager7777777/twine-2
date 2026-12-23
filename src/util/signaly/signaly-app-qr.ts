@@ -7,7 +7,7 @@ import {AppGame} from './signaly-app';
 import {baseTools, parseObject} from './signaly-app-model';
 import {CodeTable} from './signaly-codes';
 
-export type QrGroup = 'codes' | 'devices' | 'logins' | 'chapters' | 'master';
+export type QrGroup = 'codes' | 'rooms' | 'devices' | 'logins' | 'chapters' | 'master';
 
 export interface QrCodeRow {
 	key: string;
@@ -53,6 +53,8 @@ export function qrList(game: AppGame, table: CodeTable): QrCodeRow[] {
 			add('logins', d.login, `№${p.id} ${String(d.name ?? '')}`.trim());
 		}
 	});
+	// Экспресс Т18 (К5): QR отсеков.
+	list(game, 'rooms').forEach(r => add('rooms', r.code, String(r.name || 'Отсек')));
 	list(game, 'chapters').forEach((c, i) => add('chapters', c.code, String(c.name ?? `Глава ${i + 1}`)));
 	add('master', game.masterCode, 'мастерский код');
 	// Терминал-05 (06, 791): код настроек один у всех; свои коды персонажей (Терминал-04) не действуют — в QR их нет.

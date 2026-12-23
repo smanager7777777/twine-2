@@ -668,7 +668,7 @@ setup.signalySounds = {
 
 
 /* ===== СИГНАЛЫ: движок терминала — не редактировать вручную ===== */
-/* Версия движка: 47. Обновляется программой «Twine СИГНАЛЫ».
+/* Версия движка: 48. Обновляется программой «Twine СИГНАЛЫ».
    Настройки — в окне «Оформление терминала» (они лежат в таблице стилей).
    Свой код пишите ниже конца этого блока. */
 (function () {
@@ -713,7 +713,7 @@ setup.signalySounds = {
 	// Предпросмотр в программе: без стартового экрана, автокопии и защиты.
 	var preview = window.SIGNALY_PREVIEW;
 
-	setup.signaly = {engine: 47, preview: !!preview};
+	setup.signaly = {engine: 48, preview: !!preview};
 
 	// Русские служебные надписи SugarCube (этап 6, ответ 4А). Код автора стоит
 	// ниже движка, поэтому его надписи главнее.
@@ -3416,6 +3416,21 @@ setup.signalySounds = {
 			case 'event':
 				N.event(a[1]);
 				break;
+			// Экспресс Т18: статус отсека; запрос «подтвердить / отклонить» — ответ приходит событием yes или no.
+			case 'room':
+				roomSet(a[1], a[2]);
+				break;
+			case 'ask':
+				N.msg(list, 'ask', {
+					id: 'term-' + N.now(),
+					title: String(a[1] || ''),
+					text: String(a[2] || ''),
+					yes: '',
+					no: '',
+					evYes: a.indexOf('yes', 3) > 2 ? String(a[a.indexOf('yes', 3) + 1] || '') : '',
+					evNo: a.indexOf('no', 3) > 2 ? String(a[a.indexOf('no', 3) + 1] || '') : ''
+				});
+				break;
 			default:
 				console.warn('СИГНАЛЫ: <<sg-net>> — неизвестная команда', a[0]);
 		}
@@ -4291,7 +4306,7 @@ setup.signalySounds = {
 		}
 		revealHeard = true;
 		window.SgTermNet.listen(function (type, o) {
-			if ((type === 'state' && o && /^reveal:/.test(String(o.key || ''))) || type === 'reset' || (type === 'status' && o && o.t === 'welcome')) {
+			if ((type === 'state' && o && /^(reveal|room|sheet|chapter$)/.test(String(o.key || ''))) || type === 'reset' || (type === 'status' && o && o.t === 'welcome')) {
 				setTimeout(revealRefresh, 0);
 			}
 		});
@@ -4422,7 +4437,10 @@ setup.signalySounds = {
 	function bridgeRender(box) {
 		var files = box.sgBridge ? bridgeFiles(box) : null;
 		var systems = box.sgSystems ? box.sgSystems.rows.map(systemState) : null;
-		var stamp = JSON.stringify([files && files.stamp, systems]);
+		var rooms = box.sgRooms ? roomItems(box) : null;
+		var stamp = JSON.stringify([files && files.stamp, systems, rooms && rooms.map(function (x) {
+			return [x.name, x.st];
+		})]);
 
 		if (box.sgStamp === stamp) {
 			return;
@@ -4434,6 +4452,9 @@ setup.signalySounds = {
 		}
 		if (systems) {
 			systemsDraw(box, systems);
+		}
+		if (rooms) {
+			roomsDraw(box, rooms);
 		}
 	}
 
@@ -4672,6 +4693,198 @@ setup.signalySounds = {
 		}
 	});
 
+	/* ----- Отсеки (Экспресс Т18, движок 48; 06, 411, 874, 886, 529) ----- */
+
+	// Список — из пакета приложения (строки <<app-room>> экрана с тегом app-settings). Статус — как у телефонов: ключ центра room:<id> =
+	// {st, at, ch} или из пакета; статус «с начала главы» важнее заданного в прошлой главе.
+	var roomTable = null;
+	var roomRanks = ['unknown', 'locked', 'open', 'better', 'truth'];
+
+	function roomList() {
+		if (!roomTable) {
+			roomTable = [];
+			Story.filter(function (p) {
+				return p.tags.indexOf('app-settings') !== -1;
+			}).forEach(function (p) {
+				var re = /<<app-room>>(.*?)<<\/app-room>>/g;
+				var m;
+
+				while ((m = re.exec(p.text))) {
+					try {
+						roomTable.push(JSON.parse(m[1]));
+					} catch (e) {
+						/* нет */
+					}
+				}
+			});
+		}
+		return roomTable;
+	}
+
+	function roomFind(id) {
+		var name = netNorm(id);
+
+		return roomList().filter(function (r) {
+			return String(r.id) === String(id) || netNorm(r.name) === name;
+		})[0] || null;
+	}
+
+	function roomRankOf(st) {
+		var i = roomRanks.indexOf(String(st));
+
+		return i < 0 ? 2 : i;
+	}
+
+	function roomStatus(r) {
+		var st = netState();
+		var ch = revealChapter();
+		var v = st['room:' + r.id];
+		var at = v ? Number(v.ch) || (st.chapter && Number(v.at) >= Number(st.chapter.at) ? Number(st.chapter.n) : 1) : 0;
+		var by = r.byCh || {};
+		var best = 0;
+
+		Object.keys(by).forEach(function (k) {
+			if (by[k] && Number(k) > at && Number(k) > best && Number(k) <= ch) {
+				best = Number(k);
+			}
+		});
+		return String(best ? by[best] : (v && v.st) || r.status || 'open');
+	}
+
+	// <<sg-net room "id" open>>: телефонам — новый статус; открылся впервые — уведомление всем, как из приложения.
+	function roomSet(id, st) {
+		var N = window.SgTermNet;
+		var r = roomFind(id);
+
+		if (!r) {
+			console.warn('СИГНАЛЫ: <<sg-net room>> — нет отсека', id);
+			return;
+		}
+
+		var was = roomRankOf(roomStatus(r));
+		var next = roomRanks.indexOf(String(st)) === -1 ? 'open' : String(st);
+
+		if (N && !preview) {
+			N.set('room:' + r.id, {st: next, at: N.now(), ch: revealChapter()});
+			if (was < 2 && roomRankOf(next) >= 2) {
+				N.notify(dayText('roomOpen', 'ОТКРЫТ ОТСЕК'), String(r.name || ''));
+			}
+		}
+	}
+
+	function roomCode(r, row, seconds) {
+		return r.code && !row.noqr && (!r.owner || row.qr) ? function () {
+			qrShow(String(r.code), String(r.name || ''), seconds);
+		} : null;
+	}
+
+	function roomOpen(box, x) {
+		var a = box.sgRooms.args;
+		var row = x.row;
+
+		if (x.rank < 2) {
+			signalPlay(a.locksound ? String(a.locksound) : '', a.volume === undefined ? 100 : Number(a.volume));
+		} else if (row['goto'] && Story.has(String(row['goto']))) {
+			Engine.play(String(row['goto']));
+			return;
+		}
+		Dialog.create(x.name, 'sg-published-dialog sg-room-dialog');
+
+		var body = $(Dialog.body());
+		var text = x.rank < 2 ? x.room.lockedText || dayText('roomLocked', 'ЗАБЛОКИРОВАНО') : row.text || x.room.text || '';
+		var show = x.rank < 2 ? null : roomCode(x.room, row, Number(a.seconds) || 30);
+
+		if (row.img && x.rank >= 2) {
+			$('<img class="sg-room-img" alt="">').attr('src', String(row.img)).appendTo(body);
+		}
+		$('<div class="sg-published-text"></div>').html(revMarkup(String(text).replace(/\\n/g, '\n'))).appendTo(body);
+		if (show) {
+			$('<button type="button" class="sg-heap-code"></button>').text(String(a.button === undefined ? 'ПОКАЗАТЬ КОД' : a.button)).appendTo(body).on('click', show);
+		}
+		Dialog.open();
+	}
+
+	// Что на плитках: неизвестного отсека на терминале нет (886); предпросмотр — все, закрытые через один.
+	function roomItems(box) {
+		var rows = box.sgRooms.rows;
+		var list = roomList();
+
+		return list.map(function (r, i) {
+			var row = rows.filter(function (x) {
+				return String(x.room) === String(r.id);
+			})[0] || {};
+			var st = preview ? (i % 3 === 2 ? 'locked' : 'open') : roomStatus(r);
+
+			return {room: r, row: row, st: st, rank: roomRankOf(st), name: String(row.name || r.name || ''), order: rows.indexOf(row)};
+		}).filter(function (x) {
+			return x.rank > 0 && !x.row.hide;
+		}).sort(function (x, y) {
+			return (x.order < 0 ? 1e6 : x.order) - (y.order < 0 ? 1e6 : y.order);
+		});
+	}
+
+	function roomsDraw(box, items) {
+		var a = box.sgRooms.args;
+		var part = bridgePart(box, 'sg-bridge-rooms', String(a.title === undefined ? 'ОТСЕКИ' : a.title));
+		var grid = bridgeGrid(part, a.columns, items.length);
+
+		items.forEach(function (x) {
+			var tile = bridgeTile(x.name, function () {
+				roomOpen(box, x);
+			});
+
+			tile.classList.add('sg-room');
+			tile.setAttribute('data-st', x.st);
+			if (x.rank < 2) {
+				tile.classList.add('sg-room-locked');
+				$('<svg class="sg-room-lock" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 7V5a3.5 3.5 0 0 1 7 0v2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="3" y="7" width="10" height="7" fill="currentColor"/></svg>').appendTo(tile);
+			}
+			grid.append(tile);
+		});
+	}
+
+	Macro.add('sg-rooms', {
+		tags: ['sg-room'],
+		handler: function () {
+			var box = document.createElement('div');
+
+			revealListen();
+			box.className = 'sg-bridge sg-bridge-own';
+			box.sgRooms = {
+				args: blockArgs(this, [], ['title', 'columns', 'button', 'seconds', 'locksound', 'volume'], []),
+				rows: this.payload.slice(1).map(function (part) {
+					return blockArgs({args: part.args}, ['room'], ['name', 'goto', 'img', 'text'], ['noqr', 'qr', 'hide']);
+				})
+			};
+			bridgeLive.push(box);
+			this.output.appendChild(box);
+			bridgeRender(box);
+		}
+	});
+
+	// <<sg-roomcode "id" button "ПОКАЗАТЬ КОД" seconds 30>> — кнопка QR отсека на его экране.
+	Macro.add('sg-roomcode', {
+		handler: function () {
+			var a = blockArgs(this, ['room'], ['button', 'seconds'], []);
+			var r = roomFind(a.room);
+			var show = r && r.code ? roomCode(r, {qr: true}, Number(a.seconds) || 30) : null;
+
+			if (show) {
+				$('<button type="button" class="sg-heap-code"></button>').text(String(a.button === undefined ? 'ПОКАЗАТЬ КОД' : a.button)).appendTo(this.output).on('click', show);
+			}
+		}
+	});
+	setup.signaly.roomStatus = function (id) {
+		var r = roomFind(id);
+
+		return r ? roomStatus(r) : '';
+	};
+	engineStyle.textContent +=
+		'button.sg-room { position: relative; }\n' +
+		'button.sg-room-locked { opacity: 0.55; }\n' +
+		'.sg-room-lock { height: 1.1em; position: absolute; right: 0.5em; top: 0.5em; width: 1.1em; }\n' +
+		'.sg-room-img { display: block; margin: 0 auto 0.8em; max-height: 50vh; max-width: 100%; }\n';
+
 	/* ----- Кучи и находки с кодом (Экспресс Т15, движок 44; 06, 423, 886, 890 (3)) ----- */
 
 	// <<sg-heaps sec 9 button "ПОКАЗАТЬ КОД" seconds 30>><<sg-heap "Куча 1" after "Новое название" text "Описание" code "QR" block "id" var "$имя"
@@ -4701,6 +4914,10 @@ setup.signalySounds = {
 			return false;
 		}
 		if (name && State.getVar(/^[$_]/.test(name) ? name : '$' + name)) {
+			return true;
+		}
+		// красный лист (Экспресс Т18; 423): телефон прочитал его целиком — в главе, где данные уже не повреждены
+		if (h.sheet && st['sheet:' + h.sheet] && st['sheet:' + h.sheet].st === 'true') {
 			return true;
 		}
 		return !!h.block && Object.keys(st).some(function (k) {
@@ -4767,7 +4984,7 @@ setup.signalySounds = {
 			box.sgHeaps = {
 				args: blockArgs(this, [], ['sec', 'button', 'seconds'], []),
 				rows: this.payload.slice(1).map(function (part) {
-					return blockArgs({args: part.args}, ['label'], ['after', 'text', 'seen', 'code', 'block', 'var', 'from', 'tile', 'once'], []);
+					return blockArgs({args: part.args}, ['label'], ['after', 'text', 'seen', 'code', 'block', 'sheet', 'var', 'from', 'tile', 'once'], []);
 				})
 			};
 			bridgeRender(box);
@@ -10379,7 +10596,7 @@ setup.signalySounds = {
 	Macro.add('sg-phones', {
 		handler: function () {
 			if (tickerCollect) {
-				tickerCollect.phones = blockArgs(this, [], ['wait', 'thanks', 'title', 'music', 'musicvolume', 'voice', 'voicevolume', 'font', 'close', 'signal', 'signalvolume', 'phrase', 'photo', 'late', 'duty', 'dutynames', 'interimg', 'daymusic', 'dayvolume', 'chapsound', 'chapvolume', 'chapsec', 'after1', 'after2'], ['nowait', 'noduty', 'noday', 'nothanks']);
+				tickerCollect.phones = blockArgs(this, [], ['wait', 'thanks', 'title', 'music', 'musicvolume', 'voice', 'voicevolume', 'font', 'close', 'signal', 'signalvolume', 'phrase', 'photo', 'late', 'duty', 'dutynames', 'interimg', 'daymusic', 'dayvolume', 'chapsound', 'chapvolume', 'chapsec', 'after1', 'after2'], ['nowait', 'noduty', 'noday', 'nothanks', 'norooms']);
 			}
 		}
 	});
@@ -10663,6 +10880,12 @@ setup.signalySounds = {
 		if (!a.noday) {
 			t.news.push({name: 'sg:day', net: 'day', pin: true, text: '', expr: '', priority: 0, minutes: 0, times: 0, index: t.news.length});
 		}
+		// Экспресс Т18 (874): отсек открылся — строкой, трижды за 10 минут.
+		if (!a.norooms) {
+			roomList().forEach(function (r) {
+				t.news.push({name: 'sg:room:' + r.id, net: 'room', room: r, text: dayText('roomOpen', 'ОТКРЫТ ОТСЕК') + ': ' + String(r.name || ''), expr: '', priority: 0, minutes: 10, times: 3, index: t.news.length});
+			});
+		}
 		if (!a.nowait) {
 			t.news.push({name: 'sg:wait', net: 'wait', text: '', expr: '', priority: 0, minutes: 0, times: 0, index: t.news.length});
 		}
@@ -10715,6 +10938,10 @@ setup.signalySounds = {
 	function netNews(n) {
 		if (n.net === 'thanks') {
 			return thanksWaits();
+		}
+		if (n.net === 'room') {
+			// открыт с начала игры — не новость
+			return !preview && roomRankOf(n.room.status || 'open') < 2 && roomRankOf(roomStatus(n.room)) >= 2;
 		}
 		if (n.net === 'day') {
 			var line = preview ? '' : dayLine();

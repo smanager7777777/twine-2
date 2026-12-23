@@ -57,7 +57,7 @@ page.on('console', m => m.type() === 'error' && !/Failed to load resource|ERR_FI
 const hook = () =>
 	page.evaluate(() => {
 		window.sent = [];
-		window.SgTermNet.set = (key, value) => window.sent.push([key, value]);
+		window.SgTermNet.set = (key, value) => key === 'radio' || window.sent.push([key, value]);
 		window.SgTermNet.event = name => window.sent.push(['event', name]);
 		window.sirens = window.sirens || [];
 	});

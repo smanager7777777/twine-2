@@ -70,8 +70,9 @@ import {findTips} from '../../util/signaly/signaly-tip';
 import {TipForm} from './signaly-tip-form';
 import {AppBlockForm} from './signaly-app-block-form';
 import {appBlockTag, appSettingsName, readSettings} from '../../util/signaly/signaly-app';
+import {storySheets} from '../../util/signaly/signaly-app-rooms';
 import {blockEntries} from '../../util/signaly/signaly-app-model';
-import {BoardForm, CascadeForm, EndingForm} from './signaly-board-form';
+import {BoardForm, CascadeForm, EndingForm, RoomsForm} from './signaly-board-form';
 import {docSecNames, docSecOrder} from '../../util/signaly/signaly-app-story';
 import {hasBlockHead, removeBlockHead} from '../../util/signaly/signaly-app-model';
 import {addPassageEditors, useDialogsContext} from '../context';
@@ -927,6 +928,23 @@ export const SignalyBlockPanel: React.FC<SignalyBlockPanelProps> = props => {
 				break;
 			}
 
+			case 'rooms':
+			case 'roomcode':
+				// Экспресс Т18: отсеки пакета приложения.
+				title = l(`${block.type}.title`);
+				body = (
+					<RoomsForm
+						audio={media.audio}
+						block={block}
+						fileChoice={fileChoice}
+						images={media.img}
+						passages={passages}
+						rooms={readSettings(story.passages.find(p => p.name === appSettingsName)?.text ?? '').game.rooms ?? []}
+						write={write}
+					/>
+				);
+				break;
+
 			case 'finale':
 			case 'decision':
 				title = l(`${block.type}.title`);
@@ -950,6 +968,7 @@ export const SignalyBlockPanel: React.FC<SignalyBlockPanelProps> = props => {
 						blocks={blockEntries(story.passages).map(b => ({id: b.id, name: b.passage.name}))}
 						names={docSecNames(game.story)}
 						passages={passages}
+						sheets={storySheets(story.passages)}
 						tasks={game.tasks ?? []}
 						write={write}
 					/>

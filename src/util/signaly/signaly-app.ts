@@ -36,6 +36,7 @@ import {arg, plain} from './signaly-link-form';
 import {scanArgs} from './signaly-screen-blocks';
 import {normBtn, normGame} from './signaly-app-games';
 import {awayOf, normFlow} from './signaly-app-flow';
+import {codeRoomDefaults, normItem, normRoom, toolsOf} from './signaly-app-rooms';
 import {fileMinsOf, infCfg, normIdeo, normTask, normTaskMins, taskMinsOf, withoutTaskMins, withTaskMins} from './signaly-app-tasks';
 import {badgeCode, defaultTexts} from './signaly-app-model';
 import {missingStoryVars, normStorySettings, preFiles, storyBlockAppDefaults} from './signaly-app-story';
@@ -73,7 +74,9 @@ export const appLists: Array<[string, string]> = [
 	// Терминал-01 (К0, П25): мини-игры — по строке на игру (окно «Мини-игры»); в старой истории — в <<app-general>>.
 	['games', 'app-game'],
 	// Терминал-09 (К6-а, Т74-22 а): задания ЗДН — по строке на задание (окно «Задания»); в старой истории — в <<app-general>>.
-	['tasks', 'app-task']
+	['tasks', 'app-task'],
+	// Экспресс Т18 (К5, П-152): отсеки — по строке на отсек (вкладка «Отсеки»).
+	['rooms', 'app-room']
 ];
 const ownKeys = [
 	'accounts',
@@ -1066,6 +1069,8 @@ export const appSections: Array<[string, string, (x: AppGame) => string]> = [
 	['games', 'Мини-игры', x => x.name || x.id],
 	// Терминал-09 (К6-а): задания ЗДН (окно «Задания»).
 	['tasks', 'Задания', x => `гл.${x.chapter ?? 1} · ${x.title || x.id}`],
+	// Экспресс Т18 (К5): отсеки.
+	['rooms', 'Отсеки', x => x.name || x.id],
 	['shared', 'Общие переменные', x => `$${x.name}`],
 	// Сессия 42 (Т32-1 А): окна «за N мин» из условий терминала — центр считает их точно.
 	['termWins', 'Окна терминала «за N мин»', x => `$${x.var}${x.acc ? ` у ${x.acc}` : ''} — ${x.min} мин`]
@@ -1108,6 +1113,7 @@ export function withDefaults(game: AppGame): AppGame {
 		games: Array.isArray(game.games) ? game.games : [],
 		// Терминал-09 (К6-а): задания — тоже всегда список (SG.normalize пишет g.tasks всегда).
 		tasks: Array.isArray(game.tasks) ? game.tasks : [],
+		rooms: Array.isArray(game.rooms) ? game.rooms : [],
 		...(Array.isArray(game.shared) && game.shared.length
 			? {shared: game.shared.map((v: AppGame) => ({label: '', value: 0, ...v}))}
 			: {})
@@ -1153,6 +1159,8 @@ function diffDefaults(game: AppGame): AppGame {
 			after: '',
 			// Терминал-01 (К0, П-107): кнопки у кода — пустые по умолчанию, у кнопок — поля шага.
 			buttons: [],
+			// Экспресс Т18 (П-150…П-152): название QR, «рано», отсек, красный лист, ловушка.
+			...codeRoomDefaults,
 			...c,
 			...(Array.isArray(c.buttons) ? {buttons: c.buttons.map((b: AppGame) => normBtn(b))} : {}),
 			...(Array.isArray(c.when) ? {when: c.when.map((w: AppGame) => ({win: 0, acc: '', ...w}))} : {})
@@ -1199,7 +1207,9 @@ function diffDefaults(game: AppGame): AppGame {
 		// Терминал-07 (06, 833; контракт twine2/26): pub '' — «ОпубМож» по умолчанию (приложение дописывает так же).
 		blocks: g.blocks.map((b: AppGame) => ({hidden: false, ...storyBlockAppDefaults, pub: '', ...b})),
 		story: normStorySettings(g.story),
-		apps: (Array.isArray(g.apps) ? g.apps : []).map((a: AppGame) => ({hidden: false, till: 0, ...a})),
+		apps: (Array.isArray(g.apps) ? g.apps : []).map((a: AppGame) => normItem({hidden: false, till: 0, ...a})),
+		rooms: g.rooms.map((r: AppGame) => normRoom(r)),
+		tools: toolsOf(g),
 		// Терминал-01 (К0, П-104): поля шпионажа персонажа по умолчанию — не отличие.
 		accounts: (Array.isArray(g.accounts) ? g.accounts : []).map((a: AppGame) => ({
 			notes: [],
@@ -1211,6 +1221,8 @@ function diffDefaults(game: AppGame): AppGame {
 			spyCam: 'both',
 			spyCodes: [],
 			names: {},
+			call: '',
+			breakText: '',
 			...a,
 			// Терминал-11 (П-142): код бейджа по умолчанию — из id.
 			badge: badgeCode(a)

@@ -16,6 +16,8 @@ export interface BoardFormProps {
 	blocks: Array<{id: string; name: string}>;
 	names: string[];
 	passages: string[];
+	/** Экспресс Т18: коды — красные листы (id и подпись). */
+	sheets?: Array<{id: string; name: string}>;
 	tasks: AppGame[];
 	write: (next: Omit<ScreenBlock, 'from' | 'to'>) => void;
 }
@@ -35,7 +37,7 @@ const words = (v: Value | undefined) =>
 		.filter(Boolean);
 
 /** Строка систем: задания отмечаются, экран — из списка. */
-export const BoardForm: React.FC<BoardFormProps> = ({block, blocks, names, passages, tasks, write}) => {
+export const BoardForm: React.FC<BoardFormProps> = ({block, blocks, names, passages, sheets = [], tasks, write}) => {
 	const {t} = useTranslation();
 	const systems = block.type === 'systems';
 	const l = (key: string, options?: Record<string, unknown>) => t(`signaly.blocks.${systems ? 'systems' : 'heaps'}.${key}`, options);
@@ -121,6 +123,19 @@ export const BoardForm: React.FC<BoardFormProps> = ({block, blocks, names, passa
 								]}
 								value={String(o.values.block ?? '')}
 							/>
+							{(sheets.length > 0 || !!o.values.sheet) && (
+								<ChoiceField
+									hint={l('sheetHint')}
+									label={l('sheet')}
+									onChange={v => setRow(i, 'sheet', v || undefined)}
+									options={[
+										{label: l('blockNone'), value: ''},
+										...(o.values.sheet && !sheets.some(s => s.id === String(o.values.sheet)) ? [{label: l('blockGone', {id: o.values.sheet}), value: String(o.values.sheet)}] : []),
+										...sheets.map(s => ({label: s.name, value: s.id}))
+									]}
+									value={String(o.values.sheet ?? '')}
+								/>
+							)}
 							{text(o, i, 'seen', true)}
 							<ChoiceField
 								label={l('from')}
@@ -301,6 +316,88 @@ export const EndingForm: React.FC<CascadeFormProps> = ({audio, block, fileChoice
 					{l('add')}
 				</button>
 			</div>
+		</>
+	);
+};
+
+/** Отсеки на терминале (экспресс Т18; 06, 411, 529, 874, 886): список — из пакета, строка — что своё у отсека. */
+export const RoomsForm: React.FC<CascadeFormProps & {images: string[]; rooms: AppGame[]}> = ({audio, block, fileChoice, images, passages, rooms, write}) => {
+	const {t} = useTranslation();
+	const l = (key: string, options?: Record<string, unknown>) => t(`signaly.blocks.rooms.${key}`, options);
+	const v = block.values;
+	const rows = block.options ?? [];
+	const set = (key: string, value: Value | undefined) => write({...block, values: {...v, [key]: value}});
+	const seconds = <RangeField label={l('seconds')} max={120} min={5} onChange={x => set('seconds', x === 30 ? undefined : x)} unit={l('s')} value={Number(v.seconds ?? 30)} />;
+	const button = <TextField label={l('button')} onChange={x => set('button', x.trim() === '' ? undefined : x)} value={String(v.button ?? '')} />;
+	const setRow = (id: string, key: string, value: Value | undefined) => {
+		const at = rows.findIndex(o => String(o.values.room) === id);
+		const next = at < 0 ? [...rows, {values: {room: id, [key]: value}, extra: []}] : rows.map((o, i) => (i === at ? {...o, values: {...o.values, [key]: value}} : o));
+
+		// строка без своего — не нужна
+		write({...block, options: next.filter(o => Object.keys(o.values).some(k => k !== 'room' && o.values[k] !== undefined))});
+	};
+
+	if (block.type === 'roomcode') {
+		return (
+			<>
+				<p className="signaly-field-hint">{l('codeHint')}</p>
+				<ChoiceField
+					label={l('room')}
+					onChange={x => set('room', x)}
+					options={[
+						...(rooms.some(r => String(r.id) === String(v.room)) ? [] : [{label: v.room ? String(v.room) : l('roomNone'), value: String(v.room ?? '')}]),
+						...rooms.map(r => ({label: String(r.name), value: String(r.id)}))
+					]}
+					value={String(v.room ?? '')}
+				/>
+				{button}
+				{seconds}
+			</>
+		);
+	}
+	return (
+		<>
+			<p className="signaly-field-hint">{l('hint')}</p>
+			<TextField label={l('head')} onChange={x => set('title', x)} value={v.title === undefined ? 'ОТСЕКИ' : String(v.title)} />
+			<RangeField label={l('columns')} max={5} min={1} onChange={x => set('columns', x)} unit="" value={Number(v.columns ?? 2)} />
+			{button}
+			{seconds}
+			{fileChoice(l('locksound'), String(v.locksound ?? ''), audio, x => set('locksound', x || undefined), l('noSound'))}
+			{!!v.locksound && <RangeField label={l('volume')} max={100} min={0} onChange={x => set('volume', x === 100 ? undefined : x)} unit="%" value={Number(v.volume ?? 100)} />}
+			{rooms.length === 0 && <p className="signaly-notice">{l('empty')}</p>}
+			{rooms.map(r => {
+				const id = String(r.id);
+				const o = rows.find(x => String(x.values.room) === id)?.values ?? {};
+
+				return (
+					<fieldset className="signaly-block-row" key={id}>
+						<legend>{String(r.name)}</legend>
+						<CheckField label={l('hide')} onChange={on => setRow(id, 'hide', on || undefined)} value={o.hide === true} />
+						{o.hide !== true && (
+							<>
+								<ChoiceField
+									hint={l('gotoHint')}
+									label={l('goto')}
+									onChange={x => setRow(id, 'goto', x || undefined)}
+									options={[{label: l('gotoNone'), value: ''}, ...[...new Set([...(o.goto ? [String(o.goto)] : []), ...passages])].map(p => ({label: p, value: p}))]}
+									value={String(o.goto ?? '')}
+								/>
+								{!o.goto && (
+									<>
+										{fileChoice(l('img'), String(o.img ?? ''), images, x => setRow(id, 'img', x || undefined), l('noImg'))}
+										<TextField hint={l('textHint')} label={l('text')} onChange={x => setRow(id, 'text', x.trim() === '' ? undefined : x)} value={String(o.text ?? '')} />
+										{r.owner ? (
+											<CheckField hint={l('qrHint')} label={l('qr')} onChange={on => setRow(id, 'qr', on || undefined)} value={o.qr === true} />
+										) : (
+											<CheckField label={l('noqr')} onChange={on => setRow(id, 'noqr', on || undefined)} value={o.noqr === true} />
+										)}
+									</>
+								)}
+							</>
+						)}
+					</fieldset>
+				);
+			})}
 		</>
 	);
 };

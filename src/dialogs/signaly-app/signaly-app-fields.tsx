@@ -9,6 +9,7 @@ import {IconButton} from '../../components/control/icon-button';
 import {AppGame} from '../../util/signaly/signaly-app';
 import {spyKindKeys} from '../../util/signaly/signaly-app-games';
 import {actionTypes, appModules, AppRefs, defaultPalette, defaultVoice} from '../../util/signaly/signaly-app-model';
+import {roomRank, roomStatuses} from '../../util/signaly/signaly-app-rooms';
 import {CheckField, ChoiceField, TextField} from '../signaly-appearance/signaly-appearance-fields';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -26,6 +27,7 @@ export const AppRefsContext = React.createContext<AppRefs>({
 	voice: defaultVoice,
 	games: [],
 	tasks: [],
+	rooms: [],
 	spy: {},
 	shared: []
 });
@@ -438,7 +440,7 @@ export function newAction(type: string, self: boolean, refs: AppRefs, loud?: boo
 		a.loud = true;
 	}
 
-	if (['open', 'notify', 'glitch', 'fix', 'module', 'app', 'color', 'torch', 'beep', 'unticker', 'game'].includes(type)) {
+	if (['open', 'notify', 'glitch', 'fix', 'module', 'app', 'color', 'torch', 'beep', 'unticker', 'game', 'ask'].includes(type)) {
 		a.to = self ? 'self' : [];
 	}
 	// Терминал-01 (К0): мини-игра — первая из окна «Мини-игры»; вид перехвата — открыть звук (как редактор приложения).
@@ -450,6 +452,13 @@ export function newAction(type: string, self: boolean, refs: AppRefs, loud?: boo
 		a.op = 'done';
 		if (refs.tasks[0]) {
 			a.task = refs.tasks[0].id;
+		}
+	}
+	// Экспресс Т18 (П-152): отсек — открыть.
+	if (type === 'room') {
+		a.st = 'open';
+		if (refs.rooms[0]) {
+			a.room = refs.rooms[0].id;
 		}
 	}
 	if (type === 'spykind') {
@@ -737,6 +746,36 @@ const ActionBody: React.FC<{a: AppGame; hit?: boolean; self: boolean; set: (patc
 				<>
 					{text('name', l('act.eventName'))}
 					<div className="signaly-field-hint">{l('act.eventHint')}</div>
+				</>
+			);
+		// Экспресс Т18 (П-152): статус отсека; П-151: запрос персонажу.
+		case 'room':
+			return (
+				<>
+					<ChoiceField
+						label={l('act.room')}
+						onChange={room => set({room})}
+						options={[
+							...(refs.rooms.some(r => r.id === a.room) ? [] : [{label: a.room ? l('act.roomGone', {id: a.room}) : l('act.roomNone'), value: String(a.room ?? '')}]),
+							...refs.rooms.map(r => ({label: r.name, value: r.id}))
+						]}
+						value={String(a.room ?? '')}
+					/>
+					<ChoiceField label={l('act.roomSt')} onChange={st => set({st})} options={roomStatuses.map(value => ({label: l(`rooms.st.${value}`), value}))} value={String(a.st || 'open')} />
+					{roomRank(a.st || 'open') >= 2 && <CheckField label={l('act.roomQuiet')} onChange={quiet => set({quiet: quiet || undefined})} value={!!a.quiet} />}
+				</>
+			);
+		case 'ask':
+			return (
+				<>
+					{text('title', l('act.askTitle'))}
+					<AreaInput label={l('act.askText')} onChange={v => set({text: v})} value={a.text} />
+					{text('yes', l('act.askYes'))}
+					{text('no', l('act.askNo'))}
+					{text('evYes', l('act.askEvYes'))}
+					{text('evNo', l('act.askEvNo'))}
+					<div className="signaly-field-hint">{l('act.askHint')}</div>
+					<ToField a={a} hit={hit} self={self} set={set} />
 				</>
 			);
 		case 'countdown':

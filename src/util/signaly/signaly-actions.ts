@@ -165,13 +165,16 @@ export interface MusicAction {
  *   <<sg-net chapter 2>>                          глава для всех
  *   <<sg-net countdown 300 "Заголовок">> / <<sg-net countdown off>> общий обратный отсчёт
  *   <<sg-net module "chat" broken>>               функция приложения: on | broken | denied | hidden
+ *   <<sg-net room "id отсека" open>>               статус отсека: unknown | locked | open | better | truth (Экспресс Т18; 06, 411)
+ *   <<sg-net ask "Заголовок" "Текст" yes "событие" no "событие" to "1">>  запрос «подтвердить / отклонить» (06, 176)
  *   <<sg-net event "имя">>                        событие для правил центра (вкладка «Сеть и события» → «Правила»)
  * Кому (уведомление, блоки, сбой, функция): всем (по умолчанию), to self — тому, кто ввёл код, to "3, 5" — номерам сотрудников.
  */
-export type NetOp = 'notify' | 'open' | 'glitch' | 'fix' | 'alarm' | 'alarmoff' | 'chapter' | 'countdown' | 'countdownoff' | 'module' | 'event';
-export const netOps: NetOp[] = ['notify', 'open', 'glitch', 'fix', 'alarm', 'alarmoff', 'chapter', 'countdown', 'countdownoff', 'module', 'event'];
+export type NetOp = 'notify' | 'open' | 'glitch' | 'fix' | 'alarm' | 'alarmoff' | 'chapter' | 'countdown' | 'countdownoff' | 'module' | 'event' | 'room' | 'ask';
+export const netOps: NetOp[] = ['notify', 'open', 'glitch', 'fix', 'alarm', 'alarmoff', 'chapter', 'countdown', 'countdownoff', 'module', 'event', 'room', 'ask'];
 /** Команды, у которых есть «кому». */
-export const netPersonal: NetOp[] = ['notify', 'open', 'glitch', 'fix', 'module'];
+export const netPersonal: NetOp[] = ['notify', 'open', 'glitch', 'fix', 'module', 'ask'];
+export const netRoomStates = ['unknown', 'locked', 'open', 'better', 'truth'];
 // Терминал-05 (П40): «Голосовой ввод» — тоже открывается событием терминала.
 export const netModules = ['chat', 'anon', 'delay', 'photo', 'notes', 'dictate', 'voice'];
 export const netModuleStates = ['on', 'broken', 'denied', 'hidden'];
@@ -188,6 +191,9 @@ export interface NetAction {
 	/** Сессия 40 (Т31-5 А): уведомление — в бегущую строку (слово ticker) и проходов (repeat N; 0 — пока не уберут). */
 	ticker?: boolean;
 	repeat?: number;
+	/** Запрос (ask): события ответа. */
+	yes?: string;
+	no?: string;
 	raw?: string;
 }
 
@@ -700,6 +706,19 @@ function parseNet(piece: string): NetAction | undefined {
 			return undefined;
 		}
 	}
+	if (op === 'ask') {
+		const ends = {yes: '', no: ''};
+
+		for (let i = 2; i < rest.length; i += 2) {
+			const value = text(rest[i + 1]);
+
+			if ((rest[i] !== 'yes' && rest[i] !== 'no') || rest[i + 1] === undefined || value === undefined) {
+				return undefined;
+			}
+			ends[rest[i] as 'yes' | 'no'] = value;
+		}
+		return rest.length < 2 || a === undefined || b === undefined ? undefined : {...base, op, a, b, ...ends};
+	}
 	if (rest.length > 2) {
 		return undefined;
 	}
@@ -725,6 +744,8 @@ function parseNet(piece: string): NetAction | undefined {
 				return {...base, op: 'countdownoff', a: '', b: ''};
 			}
 			return /^\d+$/.test(rest[0] ?? '') && b !== undefined ? {...base, op, a: rest[0], b} : undefined;
+		case 'room':
+			return rest.length === 2 && a !== undefined && netRoomStates.includes(rest[1]) ? {...base, op, a, b: rest[1]} : undefined;
 		case 'module':
 			return rest.length === 2 && a !== undefined && netModuleStates.includes(rest[1]) ? {...base, op, a, b: rest[1]} : undefined;
 		default:
@@ -756,6 +777,10 @@ export function writeNetAction(action: NetAction) {
 			return `<<sg-net countdown ${n(action.a, 60)} ${q(action.b)}>>`;
 		case 'countdownoff':
 			return '<<sg-net countdown off>>';
+		case 'room':
+			return `<<sg-net room ${q(action.a)} ${netRoomStates.includes(action.b) ? action.b : 'open'}>>`;
+		case 'ask':
+			return `<<sg-net ask ${q(action.a)} ${q(action.b)}${action.yes?.trim() ? ` yes ${q(action.yes)}` : ''}${action.no?.trim() ? ` no ${q(action.no)}` : ''}${to}>>`;
 		case 'module':
 			return `<<sg-net module ${q(action.a)} ${netModuleStates.includes(action.b) ? action.b : 'on'}${to}>>`;
 		default:

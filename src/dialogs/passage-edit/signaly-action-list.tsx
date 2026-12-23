@@ -28,6 +28,7 @@ import {
 	netModules,
 	netModuleStates,
 	netOps,
+	netRoomStates,
 	netPersonal,
 	PersonalAction
 } from '../../util/signaly/signaly-actions';
@@ -107,7 +108,7 @@ const MusicActionFields: React.FC<{action: MusicAction; l: L; onChange: (patch: 
 	);
 };
 
-const netBGroups: NetOp[][] = [['notify', 'alarm'], ['open', 'countdown']];
+const netBGroups: NetOp[][] = [['notify', 'alarm', 'ask'], ['open', 'countdown']];
 const sameB = (a: NetOp, b: NetOp) => netBGroups.some(g => g.includes(a) && g.includes(b));
 
 /** «Телефонам: …» (сессия 31): команда телефонам игроков через центр сети приложения. */
@@ -136,20 +137,37 @@ const NetActionFields: React.FC<{action: NetAction; l: L; codes?: boolean; onCha
 								? '300'
 								: next === 'module'
 								? 'chat'
-								: next === 'notify' || next === 'alarm'
+								: next === 'room'
+								? lists.app?.rooms?.[0]?.id ?? ''
+								: next === 'notify' || next === 'alarm' || next === 'ask'
 								? action.a || 'ТЕРМИНАЛ'
 								: next === 'glitch'
 								? lists.app?.glitches[0] ?? ''
 								: '',
 						// текст уведомления и аварии — одно, заголовок окна блоков и отсчёта — другое
-						b: next === 'module' ? 'on' : sameB(op, next as NetOp) ? action.b : ''
+						b: next === 'module' ? 'on' : next === 'room' ? 'open' : sameB(op, next as NetOp) ? action.b : ''
 					})
 				}
 				options={netOps.map(o => ({label: l(`net.ops.${o}`), value: o}))}
 				value={op}
 			/>
-			{(op === 'notify' || op === 'alarm') && textA(l('net.title'))}
-			{(op === 'notify' || op === 'alarm') && textB(l('net.text'))}
+			{(op === 'notify' || op === 'alarm' || op === 'ask') && textA(l('net.title'))}
+			{(op === 'notify' || op === 'alarm' || op === 'ask') && textB(l('net.text'))}
+			{/* Экспресс Т18 (06, 176; 874): запрос персонажу, статус отсека. */}
+			{op === 'ask' && <TextField hint={l('net.askHint')} label={l('net.askYes')} onChange={yes => onChange({yes})} value={action.yes ?? ''} />}
+			{op === 'ask' && <TextField label={l('net.askNo')} onChange={no => onChange({no})} value={action.no ?? ''} />}
+			{op === 'room' && (
+				<ChoiceField
+					label={l('net.room')}
+					onChange={a => onChange({a})}
+					options={[
+						...(lists.app?.rooms?.some(r => r.id === action.a) ? [] : [{label: action.a || l('net.roomNone'), value: action.a}]),
+						...(lists.app?.rooms ?? []).map(r => ({label: r.name, value: r.id}))
+					]}
+					value={action.a}
+				/>
+			)}
+			{op === 'room' && <ChoiceField label={l('net.roomSt')} onChange={b => onChange({b})} options={netRoomStates.map(value => ({label: l(`net.roomStates.${value}`), value}))} value={action.b} />}
 			{/* Сессия 40 (Т31-5 А): уведомление — в бегущую строку телефонов и проходов. */}
 			{op === 'notify' && (
 				<CheckField

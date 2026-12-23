@@ -129,7 +129,7 @@ export interface CondLists {
 	tracks?: string[];
 	folders?: string[];
 	/** Сессия 32: названия из данных приложения в истории — для «Телефонам: …». */
-	app?: {glitches: string[]; blocks: string[]; events: string[]};
+	app?: {glitches: string[]; blocks: string[]; events: string[]; rooms?: Array<{id: string; name: string}>};
 	/** Сессия 40 (Т31-1…3): личные переменные («у каждого своя») из окна «Переменные». */
 	personal?: string[];
 }
@@ -156,6 +156,8 @@ function appLists(story: Story) {
 
 	return {
 		glitches: names(game.glitches, 'name'),
+		// Экспресс Т18: отсеки — для «Телефонам: отсек».
+		rooms: (Array.isArray(game.rooms) ? game.rooms : []).map((r: any) => ({id: String(r?.id ?? ''), name: String(r?.name || 'Отсек')})), // eslint-disable-line @typescript-eslint/no-explicit-any
 		blocks: names(game.blocks, 'title'),
 		events: [...new Set(names((game.rules ?? []).filter((r: Record<string, unknown>) => r.on === 'event'), 'event'))]
 	};

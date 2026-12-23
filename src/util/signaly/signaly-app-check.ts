@@ -6,6 +6,7 @@
 import {AppGame, StoryPassage, storyToGame} from './signaly-app';
 import {gameQr, normBtn, normGame, spyKindKeys, spyKindsOf} from './signaly-app-games';
 import {normFlow} from './signaly-app-flow';
+import {roomProblems} from './signaly-app-rooms';
 import {badgeCode, blockEntries, toolOf, voiceNorm} from './signaly-app-model';
 import {hasModule, normHack, normSpy, normWave} from './signaly-app-spyhack';
 import {dayProblems, normIdeo, taskProblems} from './signaly-app-tasks';
@@ -113,7 +114,7 @@ export function appProblems(game: AppGame, files?: Set<string>, blockPassage: (i
 		if (c.voice && c.app) {
 			warn(`Код «${label}»: фраза голосом у прибора не срабатывает`);
 		}
-		claim(c.code, `код «${label}»${app ? ` (прибор «${app.name}»)` : ''}`, 'codes', c.app ? String(c.app) : undefined);
+		claim(c.code, `код «${label}»${app ? ` (прибор «${app.name}»)` : ''}`, 'codes', c.app || (c.room && c.roomSt) ? `${c.app || ''}${c.room && c.roomSt ? `|${c.roomSt}` : ''}` : undefined);
 		// Терминал-01 (К0, П-107): кнопки у кода — как SG.problems приложения.
 		arr(c.buttons).forEach((raw, bi) => {
 			const b = normBtn(raw);
@@ -511,6 +512,8 @@ export function appProblems(game: AppGame, files?: Set<string>, blockPassage: (i
 			}
 		})
 	);
+	// Экспресс Т18 (П55–П57): отсеки, ловушки, предметы.
+	roomProblems(game, err, warn);
 	dayProblems(game, (text, ref) => err(text, refWhere(ref)), (text, ref) => warn(text, refWhere(ref)));
 	// П49 (как SG.problems): перекос влияния считают телефоны, только когда есть назначающий.
 	rules.forEach(r => {
