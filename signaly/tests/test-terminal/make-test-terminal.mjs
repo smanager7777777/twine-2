@@ -17,7 +17,7 @@ const {readSgpack, gameToStory} = require(path.join(tools, 'signaly-app.js'));
 const {readCodes, writeCodes} = require(path.join(tools, 'signaly-codes.js'));
 const {signalyEngineVersion} = require(path.join(tools, 'signaly-engine.js'));
 
-const BUILD = 'Экспресс Т17 (движок ' + signalyEngineVersion + ')';
+const BUILD = 'Экспресс Т16 (движок ' + signalyEngineVersion + ')';
 const packPath = process.argv[2] || path.join(root, 'src/util/signaly/__tests__/fixtures/app-test-net-pack-p20.sgpack');
 const out = path.join(here, 'test-terminal.twee');
 const pack = readSgpack(new Uint8Array(fs.readFileSync(packPath)));
@@ -76,6 +76,13 @@ const sirenSound = tones([520, 0.6], [390, 0.6]);
 const netSet = (key, value) => `<<run SgTermNet.set('${key}', ${value})>>`;
 const CHECKS = [
 	['new'],
+	['Т17 Ход главы', 'Конец дня, интерлюдия, экран главы (движок 46)',
+		'Экспресс Т16 (06, 632, 687, 859, 887). Кнопки ставят то же, что телефоны и пульт.\n\n' +
+		`<<link "Завершили все">>${netSet('daydone:1', 'true')}<</link>> · <<link "Интерлюдия">>${netSet('inter', '{n: 1, at: SgTermNet.now()}')}<</link>> · <<link "Интерлюдия окончена">>${netSet('interdone:1', 'true')}<</link>> · ` +
+		'<<link "Глава 2">><<sg-net chapter 2>><</link>> · <<link "Глава 1">><<sg-net chapter 1>><</link>> · ' +
+		`<<link "Сначала">>${['daydone:1', 'inter', 'interdone:1'].map(k => netSet(k, 'null')).join('')}<<run delete State.variables.sgTicker.dayDone, delete State.variables.sgTicker.dayMsg, delete State.variables.sgTicker.dayAfter>><</link>>\n\n` +
+		'Должно быть: «Завершили все» — всё сереет, на экране строки событий — «ДЕНЬ ОКОНЧЕН» (сообщения нет: у главы пробного пакета его текст пуст). «Интерлюдия» — чёрный экран с заголовком; Esc — убрать; «окончена» — цвет вернулся. ' +
+		'Экран главы появится, если у неё задан цвет («Приложение» → «Главы» → «Ход главы»); на телефонах — то же.'],
 	['Т16 Каскад', 'Каскад поломок (движок 45)',
 		'Экспресс Т17 (06, 241, 286, 886, 893).\n\n' +
 		`<<sg-cascade every 20 limit 5 miss "cascade-miss" siren "${sirenSound}" volume 40 breaksound "${voiceSound}" fixsound "${signalSound}" soundvolume 60 failtime 5>>\n` +

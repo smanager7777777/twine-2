@@ -94,7 +94,7 @@ import {tipBase} from './signaly-tip';
 const glitchBase = [...glitchRules(defaultGlitch, ':where(.glitchy)'), glitchKeyframes].join('\n');
 
 /** Версия движка. Увеличивать при каждом изменении кода ниже. */
-export const signalyEngineVersion = 45;
+export const signalyEngineVersion = 46;
 
 export const signalyEngineStart =
 	'/* ===== СИГНАЛЫ: движок терминала — не редактировать вручную ===== */';
@@ -9452,7 +9452,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 	Macro.add('sg-phones', {
 		handler: function () {
 			if (tickerCollect) {
-				tickerCollect.phones = blockArgs(this, [], ['wait', 'thanks', 'title', 'music', 'musicvolume', 'voice', 'voicevolume', 'font', 'close', 'signal', 'signalvolume', 'phrase', 'photo', 'late', 'duty', 'dutynames'], ['nowait', 'noduty', 'nothanks']);
+				tickerCollect.phones = blockArgs(this, [], ['wait', 'thanks', 'title', 'music', 'musicvolume', 'voice', 'voicevolume', 'font', 'close', 'signal', 'signalvolume', 'phrase', 'photo', 'late', 'duty', 'dutynames', 'interimg', 'daymusic', 'dayvolume', 'chapsound', 'chapvolume', 'chapsec', 'after1', 'after2'], ['nowait', 'noduty', 'noday', 'nothanks']);
 			}
 		}
 	});
@@ -9592,7 +9592,10 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 				value = row.value;
 			}
 		});
-		return padCycle(value, 5);
+		// 859: конец дня — +1 (пока прогресс тот же)
+		var plus = preview ? null : varObject('sgTicker').plus;
+
+		return padCycle(plus && plus.p === progress ? String((Number(value) || 0) + plus.n) : value, 5);
 	}
 
 	function showCycle(value) {
@@ -9712,6 +9715,14 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			phrase: word(a.phrase, ''),
 			color: a.photo === 'color',
 			late: a.late === undefined || !(Number(a.late) >= 0) ? 60 : Number(a.late),
+			day: !a.noday,
+			interImg: word(a.interimg, ''),
+			dayMusic: word(a.daymusic, ''),
+			dayVolume: level(a.dayvolume),
+			chapSound: word(a.chapsound, ''),
+			chapVolume: a.chapvolume === undefined ? 100 : Number(a.chapvolume),
+			chapSec: Math.max(1, Number(a.chapsec) || 7),
+			after: {1: word(a.after1, ''), 2: word(a.after2, '')},
 			duty: !a.noduty,
 			dutyTitle: word(a.duty, 'СВОДКА ГЛАВЫ'),
 			dutyNames: a.dutynames === 'name' ? 'name' : 'prof',
@@ -9720,6 +9731,10 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		// «Благодарность» висит, пока не откроют; «кого ждём» — по очереди с остальными сообщениями.
 		if (!a.nothanks) {
 			t.news.push({name: 'sg:thanks', net: 'thanks', pin: true, text: t.phones.thanks, expr: '', priority: 0, minutes: 0, times: 0, bold: true, index: t.news.length});
+		}
+		// Экспресс Т16: пауза после конца дня и интерлюдия — надпись вместо остальных сообщений.
+		if (!a.noday) {
+			t.news.push({name: 'sg:day', net: 'day', pin: true, text: '', expr: '', priority: 0, minutes: 0, times: 0, index: t.news.length});
 		}
 		if (!a.nowait) {
 			t.news.push({name: 'sg:wait', net: 'wait', text: '', expr: '', priority: 0, minutes: 0, times: 0, index: t.news.length});
@@ -9773,6 +9788,12 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 	function netNews(n) {
 		if (n.net === 'thanks') {
 			return thanksWaits();
+		}
+		if (n.net === 'day') {
+			var line = preview ? '' : dayLine();
+
+			n.text = line || n.text;
+			return !!line;
 		}
 
 		var nums = dayWait();
@@ -10074,6 +10095,298 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		tidy();
 	}
 
+	/* ----- Ход главы: конец дня, интерлюдия, экран главы (Экспресс Т16, движок 46; 06, 627, 632, 687, 859, 887) ----- */
+
+	// Настройки главы — из пассажа «Приложение» (те же, что у телефонов): pause, endTitle, endText, screen, sub, inter; надписи — texts.
+	// Ключи центра: chapter {n, at}, daydone:<глава>, inter {n, at}, interready:<персонаж> {n}, interdone:<глава>.
+	// Пауза — надпись на строке событий, серый вид, цикл +1, сообщение (после «Благодарности» и открытых окон), тихая музыка; интерлюдия —
+	// экран с заголовком, потом картинка; кончилась — экран after<глава>; новая глава — её экран на весь терминал.
+	var dayTable = null;
+	var dayColors = {white: '#f4f4f0', black: '#000000', red: '#b3121d', blue: '#0d2a6b'};
+	var dayLayer = null;
+	var dayAudio = null;
+
+	function dayData() {
+		if (!dayTable) {
+			dayTable = {chapters: [], texts: {}};
+			Story.filter(function (p) {
+				return p.tags.indexOf('app-settings') !== -1;
+			}).forEach(function (p) {
+				var re = /<<app-(chapter|general)>>(.*?)<<\/app-\1>>/g;
+				var m;
+
+				while ((m = re.exec(p.text))) {
+					try {
+						var x = JSON.parse(m[2]);
+
+						if (m[1] === 'chapter') {
+							dayTable.chapters.push(x || {});
+						} else {
+							dayTable.texts = (x && x.texts) || {};
+						}
+					} catch (e) {
+						/* нет */
+					}
+				}
+			});
+		}
+		return dayTable;
+	}
+
+	function dayText(key, def) {
+		return String(dayData().texts[key] || def);
+	}
+
+	// Что сейчас: pause, inter, after (интерлюдия окончена, новой главы ещё нет) или null.
+	function dayMode() {
+		var st = netState();
+		var ch = revealChapter();
+		var list = dayData().chapters;
+		var c = list[ch - 1];
+
+		if (!c) {
+			return null;
+		}
+
+		var x = c.inter && typeof c.inter === 'object' ? c.inter : {};
+		var run = st.inter && Number(st.inter.n) === ch;
+		var over = !!st['interdone:' + ch];
+
+		if (run && !over) {
+			return {kind: 'inter', ch: ch, c: c, inter: x, at: Number(st.inter.at) || 0};
+		}
+		if (over) {
+			return {kind: 'after', ch: ch, c: c, inter: x, at: 0};
+		}
+		return st['daydone:' + ch] && (c.pause === undefined || c.pause === null ? ch < list.length : c.pause) ? {kind: 'pause', ch: ch, c: c, inter: x, at: 0} : null;
+	}
+
+	function dayLine() {
+		var m = dayMode();
+
+		return !m || m.kind === 'after' ? '' : (m.kind === 'inter' && String(m.inter.title || '')) || dayText('pauseLine', 'ДЕНЬ ОКОНЧЕН');
+	}
+
+	function dayClose() {
+		if (dayLayer) {
+			clearTimeout(dayLayer.sgTimer);
+			$(dayLayer).remove();
+			dayLayer = null;
+		}
+	}
+
+	function dayColor(name) {
+		var bg = dayColors[name] || (/^#[0-9a-f]{6}$/i.test(String(name)) ? String(name) : '');
+
+		if (!bg) {
+			return null;
+		}
+
+		var n = parseInt(bg.slice(1), 16);
+		var light = (n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11 > 110;
+
+		return {bg: bg, text: light || name === 'red' ? '#000000' : '#ffffff'};
+	}
+
+	// Экран на весь терминал: цвет, заголовок, вторая строка; через sec секунд или по щелчку — дальше.
+	function dayScreen(kind, color, title, text, sec, next) {
+		dayClose();
+
+		var c = dayColor(color) || {bg: '#000000', text: '#ffffff'};
+		var layer = $('<div class="sg-day"><div class="sg-day-title"></div><div class="sg-day-sub"></div><div class="sg-day-wait"></div></div>').attr('data-kind', kind).css({background: c.bg, color: c.text}).appendTo(document.body)[0];
+		var done = false;
+		var go = function () {
+			if (!done && dayLayer === layer) {
+				done = true;
+				next(layer);
+			}
+		};
+
+		layer.querySelector('.sg-day-title').textContent = title;
+		layer.querySelector('.sg-day-sub').textContent = text;
+		dayLayer = layer;
+		layer.sgTimer = setTimeout(go, sec * 1000);
+		$(layer).on('click', go);
+		return layer;
+	}
+
+	function dayMessage(m, p) {
+		var title = String(m.c.endTitle || '');
+		var text = String(m.c.endText || '');
+
+		if (!title && !text.trim()) {
+			return;
+		}
+		dayClose();
+		dayLayer = $('<div class="sg-day sg-day-msg" data-kind="msg"><div class="sg-day-title"></div><div class="sg-day-text"></div></div>').appendTo(document.body)[0];
+		dayLayer.querySelector('.sg-day-title').textContent = title || dayText('pauseLine', 'ДЕНЬ ОКОНЧЕН');
+		$(dayLayer).find('.sg-day-text').html(revMarkup(text));
+		$('<button type="button" class="sg-thanks-close"></button>').text(p.close).appendTo(dayLayer).on('click', dayClose);
+	}
+
+	function dayInter(m, p) {
+		dayScreen('inter', m.inter.screen === undefined ? 'black' : m.inter.screen || 'black', String(m.inter.title || '') || dayText('pauseLine', 'ДЕНЬ ОКОНЧЕН'), String(m.inter.sub || ''), p.chapSec, function (layer) {
+			if (p.interImg) {
+				$(layer).addClass('sg-day-img').css('backgroundImage', 'url(' + JSON.stringify(p.interImg) + ')');
+			}
+		});
+	}
+
+	// Кого ждём в интерлюдии — номера; кнопка на телефонах появляется через btnMin минут.
+	function dayInterWait(m) {
+		var st = netState();
+		var N = window.SgTermNet;
+		var min = m.inter.btnMin === undefined || m.inter.btnMin === '' || m.inter.btnMin === null ? 10 : Number(m.inter.btnMin) || 0;
+
+		if (!N || N.now() - m.at < min * 60000) {
+			return '';
+		}
+
+		var nums = [].concat(st.accs || []).filter(function (a) {
+			var v = st['interready:' + a.id];
+
+			return !st['auto:' + a.id] && !(v && Number(v.n) === m.ch);
+		}).map(function (a) {
+			return String(a.num || '?');
+		}).sort(function (x, y) {
+			return (Number(x) || 1e9) - (Number(y) || 1e9);
+		});
+
+		return nums.length ? dayText('interWait', 'ЖДЁМ:') + ' ' + nums.join(' ') : '';
+	}
+
+	function dayMusic(p, on) {
+		var src = on ? p.dayMusic : '';
+
+		if (dayAudio && dayAudio.sgSrc !== src && !dayAudio.sgOff) {
+			var old = dayAudio;
+			var from = old.volume;
+			var start = Date.now();
+
+			// затихает за 3 с, как музыка «Благодарности»
+			old.sgOff = setInterval(function () {
+				var left = 1 - (Date.now() - start) / 3000;
+
+				if (left <= 0) {
+					clearInterval(old.sgOff);
+					old.pause();
+				} else {
+					old.volume = from * left;
+				}
+			}, 100);
+			dayAudio = null;
+		}
+		if (src && !dayAudio) {
+			dayAudio = new Audio(src);
+			dayAudio.sgSrc = src;
+			dayAudio.loop = true;
+			dayAudio.volume = p.dayVolume;
+			dayAudio.play().catch(function () {});
+		}
+	}
+
+	// Проверка вместе со строкой событий. Возвращает true, если изменилось сохраняемое.
+	function dayCheck(t, store) {
+		var p = t.phones;
+		var st = netState();
+		var N = window.SgTermNet;
+		var changed = false;
+
+		if (preview || !p.day || !N || !dayData().chapters.length) {
+			return false;
+		}
+
+		var m = dayMode();
+		var ch = revealChapter();
+		var quiet = !!m && m.kind !== 'after';
+		var free = !dayLayer && !thanksLayer && !Dialog.isOpen() && !document.querySelector('.sg-posters, .sg-qr-show, .sg-rec-overlay');
+
+		document.documentElement.classList.toggle('sg-day-grey', quiet);
+		dayMusic(p, quiet);
+		// 859: цикл +1; прогресс сменился — счёт снова по его строкам
+		if (st['daydone:' + ch] && !(store.dayDone || {})[ch]) {
+			var progress = t.cycle && t.cycle.name ? Number(State.variables[t.cycle.name]) || 0 : 0;
+
+			store.dayDone = store.dayDone || {};
+			store.dayDone[ch] = 1;
+			store.plus = {p: progress, n: (store.plus && store.plus.p === progress ? store.plus.n : 0) + 1};
+			changed = true;
+		}
+		// новая глава — её экран; терминал подключился посреди главы — молча
+		if (st.chapter && Number(st.chapter.n) && store.dayCh !== ch) {
+			store.dayCh = ch;
+			changed = true;
+			dayClose();
+			if (dayColor(String(dayData().chapters[ch - 1] && dayData().chapters[ch - 1].screen)) && N.now() - (Number(st.chapter.at) || 0) < 60000) {
+				var c = dayData().chapters[ch - 1];
+
+				if (p.chapSound) {
+					signalPlay(p.chapSound, p.chapVolume);
+				}
+				dayScreen('chapter', c.screen, String(c.name || ''), String(c.sub || ''), p.chapSec, dayClose);
+			}
+			return changed;
+		}
+		if (m && m.kind === 'inter') {
+			if (store.dayInter !== m.at) {
+				store.dayInter = m.at;
+				changed = true;
+				dayInter(m, p);
+			} else if (!dayLayer && !dayHidden) {
+				// терминал перезагрузили посреди интерлюдии — сразу картинка
+				dayInter(m, p);
+				$(dayLayer).trigger('click');
+			}
+			if (dayLayer && dayLayer.getAttribute('data-kind') === 'inter') {
+				dayLayer.querySelector('.sg-day-wait').textContent = dayInterWait(m);
+			}
+		} else {
+			dayHidden = false;
+			if (dayLayer && dayLayer.getAttribute('data-kind') === 'inter') {
+				dayClose();
+			}
+			if (m && m.kind === 'after' && !(store.dayAfter || {})[m.ch]) {
+				store.dayAfter = store.dayAfter || {};
+				store.dayAfter[m.ch] = 1;
+				changed = true;
+				if (p.after[m.ch] && Story.has(p.after[m.ch])) {
+					setTimeout(function () {
+						Engine.play(p.after[m.ch]);
+					}, 0);
+				}
+			} else if (m && m.kind === 'pause' && free && !(store.dayMsg || {})[m.ch]) {
+				store.dayMsg = store.dayMsg || {};
+				store.dayMsg[m.ch] = 1;
+				changed = true;
+				dayMessage(m, p);
+			}
+		}
+		return changed;
+	}
+
+	// Мастеру: Esc на картинке интерлюдии — убрать её с терминала до конца интерлюдии.
+	var dayHidden = false;
+
+	$(document).on('keydown.sgDay', function (e) {
+		if (e.key === 'Escape' && dayLayer) {
+			dayHidden = dayLayer.getAttribute('data-kind') === 'inter';
+			dayClose();
+		}
+	});
+	setup.signaly.dayMode = dayMode;
+	engineStyle.textContent +=
+		'html.sg-day-grey body::after { backdrop-filter: grayscale(1) brightness(0.85); content: ""; inset: 0; pointer-events: none; position: fixed; z-index: 2147470000; }\n' +
+		'.sg-day { align-items: center; background-position: center; background-size: cover; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; font-family: "Times New Roman", "Georgia", serif; gap: 4vh; inset: 0; justify-content: center; padding: 6vh 8vw; position: fixed; text-align: center; z-index: 2147482500; animation: sg-thanks-in 1.5s ease-out; }\n' +
+		'.sg-day-title { font-size: 14vh; font-weight: bold; letter-spacing: 0.08em; line-height: 1.1; }\n' +
+		'.sg-day-sub { font-size: 5vh; }\n' +
+		'.sg-day-wait { bottom: 4vh; font-size: 3vh; position: absolute; }\n' +
+		'.sg-day-img .sg-day-title, .sg-day-img .sg-day-sub { display: none; }\n' +
+		'.sg-day-img .sg-day-wait { background: rgba(0, 0, 0, 0.5); color: #ffffff; padding: 0.2em 0.8em; }\n' +
+		'.sg-day-wait:empty { display: none; }\n' +
+		'.sg-day-msg { background: #000000; color: #d8d8d8; cursor: default; }\n' +
+		'.sg-day-msg .sg-day-title { font-size: 8vh; }\n' +
+		'.sg-day-text { font-size: 3.4vh; line-height: 1.5; max-height: 60vh; overflow: auto; }\n';
+
 	/* ----- Сводка главы: щелчок по циклу (Экспресс Т14, движок 43; 06, 891, 918) ----- */
 
 	// По персонажам — сколько процентов личных заданий и сюжетных файлов главы сделано и прочитано; в каждой главе — с 0 %.
@@ -10306,6 +10619,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		});
 		tickerRefresh(t, marks, now);
 		thanksWatch(t, store);
+		changed = dayCheck(t, store) || changed;
 
 		var target = cycleTarget(t);
 

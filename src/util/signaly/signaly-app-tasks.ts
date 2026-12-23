@@ -30,7 +30,7 @@ export const taskViews = ['open', 'hideReward', 'hideTask', 'closed'];
 /** «Когда открывается» (TASK_OPEN): '' — с начала главы, event — по событию, manual — действием. */
 export const taskOpens = ['', 'event', 'manual'];
 /** Что делает действие «Задание». */
-export const taskOps = ['done', 'open'];
+export const taskOps = ['done', 'open', 'drop'];
 /** «Назначает» (П-140): '' — запрос назначающему, master — только пульт и правила (скрытые поручения). */
 export const taskAsgBy = ['', 'master'];
 /** «Влияние за назначение» (TASK_INF приложения; 348, 352). */
@@ -38,9 +38,9 @@ export const taskInfKinds = ['task', 'res', 'dispute'];
 /** «В конце главы (не выполнено)» (TASK_END, П-143): self — «само», с наградой; drop — «снимается», без награды. */
 export const taskEnds = ['self', 'drop'];
 /** Числа влияния по умолчанию (INF_DEF приложения; Т72-33 а, Т72-34 а). */
-export const influenceDefaults: Record<string, number> = {task: 1, res: 1, dispute: 2, thanks: 2, share: 60, top: 3, min: 4, wait: 3, read: 5, idle: 3, hold: 5};
+export const influenceDefaults: Record<string, number> = {task: 1, res: 1, dispute: 2, thanks: 2, share: 60, top: 3, min: 4, wait: 3, read: 5, idle: 3, hold: 5, rest: 10};
 /** Порядок полей карточки «Назначение и влияние» (как bossCard редактора приложения). */
-export const influenceKeys = ['wait', 'task', 'res', 'dispute', 'thanks', 'share', 'top', 'min', 'read', 'idle', 'hold'];
+export const influenceKeys = ['wait', 'task', 'res', 'dispute', 'thanks', 'share', 'top', 'min', 'read', 'idle', 'hold', 'rest'];
 
 /** Числа влияния пакета со всеми полями — как SG.infCfg: число ≥ 0, иначе умолчание; top ≥ 1 (целое), share ≤ 100, read ≥ 0,5, hold 1–30. */
 export function infCfg(game: AppGame | undefined): Record<string, number> {

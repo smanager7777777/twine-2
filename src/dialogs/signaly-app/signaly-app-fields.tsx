@@ -793,10 +793,15 @@ const ActionBody: React.FC<{a: AppGame; hit?: boolean; self: boolean; set: (patc
 						onChange={op => set({op})}
 						options={[
 							{label: l('act.taskDone'), value: 'done'},
-							{label: l('act.taskOpen'), value: 'open'}
+							{label: l('act.taskOpen'), value: 'open'},
+							{label: l('act.taskDrop'), value: 'drop'}
 						]}
-						value={a.op === 'open' ? 'open' : 'done'}
+						value={a.op === 'open' || a.op === 'drop' ? a.op : 'done'}
 					/>
+					{/* Экспресс Т16 (П53): снять у всех, кто не выполнил; у «каждому своё» — можно только у выбранных. */}
+					{a.op === 'drop' && (
+						<AccountsField hint={l('act.taskDropHint')} label={l('act.taskDropWho')} onChange={accs => set({accs: accs.length ? accs : undefined})} value={a.accs} />
+					)}
 					<div className="signaly-field-hint">{l(self ? 'act.taskHintSelf' : 'act.taskHintRule')}</div>
 				</>
 			);
@@ -958,6 +963,28 @@ export const AppActions: React.FC<{
 					<ActionBody a={a} hit={hit} self={self} set={patch => setAt(i, patch)} />
 					{co && <CheckField label={coLabel ?? l('act.co')} onChange={on => setAt(i, {co: on || undefined})} value={!!a.co} />}
 					{rnd && <CheckField label={l('act.rnd')} onChange={on => setAt(i, {rnd: on || undefined})} value={!!a.rnd} />}
+					{/* Экспресс Т16 (П53; 06, 944): награда на двоих — у кого меньше / остальным, по личной переменной. */}
+					{rnd && (
+						<ChoiceField
+							hint={a.cmp ? l('act.cmpHint') : undefined}
+							label={l('act.cmp')}
+							onChange={cmp => setAt(i, cmp ? {cmp, cmpVar: a.cmpVar || refs.shared.find(v => v.personal)?.name || ''} : {cmp: undefined, cmpVar: undefined})}
+							options={['', 'min', 'max'].map(v => ({label: l(`act.cmpN.${v || 'none'}`), value: v}))}
+							value={String(a.cmp ?? '')}
+						/>
+					)}
+					{rnd && a.cmp && (
+						<ChoiceField
+							label={l('act.cmpVar')}
+							onChange={cmpVar => setAt(i, {cmpVar})}
+							options={[
+								{label: '—', value: ''},
+								...refs.shared.filter(v => v.personal).map(v => ({label: `${v.label || v.name} ($${v.name})`, value: v.name})),
+								...(a.cmpVar && !refs.shared.some(v => v.personal && v.name === a.cmpVar) ? [{label: `$${a.cmpVar} ?`, value: String(a.cmpVar)}] : [])
+							]}
+							value={String(a.cmpVar ?? '')}
+						/>
+					)}
 				</fieldset>
 			))}
 			<ChoiceField

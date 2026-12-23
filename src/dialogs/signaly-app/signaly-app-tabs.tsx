@@ -31,7 +31,9 @@ import {
 	voiceModes
 } from '../../util/signaly/signaly-app-model';
 import {CodeTable, newEntry, TableCode} from '../../util/signaly/signaly-codes';
+import {awayOf} from '../../util/signaly/signaly-app-flow';
 import {CheckField, ChoiceField, TextField} from '../signaly-appearance/signaly-appearance-fields';
+import {ChapterFlowFields} from './signaly-app-flow-form';
 import {withVoiceMode, voiceModeOf} from '../signaly-codes/signaly-phone-person-form';
 import {Story} from '../../store/stories';
 import {revOfOptions} from '../../util/signaly/signaly-app-story';
@@ -173,6 +175,8 @@ export const GeneralTab: React.FC<TabProps & {story?: Story}> = ({game, setGame,
 			<TextField label={l('general.masterProf')} onChange={masterProf => setSub('chat', {masterProf})} value={String(chat.masterProf)} />
 			<CheckField label={l('general.masterContact')} onChange={masterContact => setSub('chat', {masterContact})} value={!!chat.masterContact} />
 			<TextField hint={l('general.anonHint')} label={l('general.anon')} onChange={anon => setSub('chat', {anon})} value={String(chat.anon)} />
+			<NumField hint={l('general.awayHint')} label={l('general.awayAsk')} max={240} onChange={ask => setGame({...game, away: {...awayOf(game), ask: Math.max(0, ask)}})} value={awayOf(game).ask} />
+			<NumField label={l('general.awaySelf')} max={240} onChange={self => setGame({...game, away: {...awayOf(game), self: Math.max(0, self)}})} value={awayOf(game).self} />
 			<NumField label={l('general.delayMax')} max={240} min={1} onChange={delayMax => setSub('chat', {delayMax: Math.round(delayMax)})} value={Number(chat.delayMax) || 60} />
 			<CheckField label={l('general.noPaste')} onChange={noPaste => setSub('chat', {noPaste})} value={chat.noPaste !== false} />
 			<CheckField hint={l('general.autoNetHint')} label={l('general.autoNet')} onChange={auto => setSub('chat', {auto})} value={chat.auto !== false} />
@@ -301,6 +305,7 @@ export const ChaptersTab: React.FC<TabProps> = ({game, sel, setGame, setSel, tab
 						options={['0', '1', '2', '3'].map(v => ({label: l(`chapters.jamN.${v}`), value: v}))}
 						value={String(Number(c.jam) || 0)}
 					/>
+					<ChapterFlowFields chapter={c} count={chapters.length} i={i} set={set} />
 					<h3>{l('chapters.colorsTitle')}</h3>
 					<div className="signaly-field-hint">{l('chapters.colorsHint')}</div>
 					<div className="signaly-codes-people" role="group" aria-label={l('chapters.colorsTitle')}>
@@ -416,6 +421,12 @@ export const DevicesTab: React.FC<TabProps> = ({game, sel, setGame, setSel, setT
 					<h3>{l('apps.whoTitle')}</h3>
 					<AccountsField label={l('apps.who')} onChange={who => set({who})} value={a.who} />
 					<ChapterField label={l('apps.chapter')} onChange={chapter => set({chapter})} value={a.chapter} />
+					<ChoiceField
+						label={l('apps.till')}
+						onChange={v => set({till: Number(v)})}
+						options={[{label: l('apps.tillNone'), value: '0'}, ...refs.chapters.map(c => ({label: `${c.n}. ${c.name}`, value: String(c.n)}))]}
+						value={String(Number(a.till) || 0)}
+					/>
 					<CheckField label={l('apps.start')} onChange={start => set({start})} value={a.start !== false} />
 					{a.start === false && (
 						<div className="signaly-field">
@@ -512,6 +523,8 @@ const eventLabel = (sub: EventsSub, x: AppGame, l: (k: string, o?: Record<string
 				? l(`rules.shortSkew.${x.side || 'any'}`)
 				: x.on === 'dayend'
 				? l('rules.shortDayend')
+				: x.on === 'interend'
+				? l('rules.shortInterend')
 				: x.on === 'phone'
 				? l('rules.shortPhone', {what: l(`rules.sensors.${x.sensor || 'shake'}`).replace(/ \(.*$/, '')})
 				: l('rules.shortEvent')
@@ -554,7 +567,7 @@ export const PhoneRuleForm: React.FC<{rule: AppGame; set: (patch: AppGame) => vo
 			<ChoiceField
 				label={l('rules.on')}
 				onChange={v => set({on: v, ...(v === 'skew' ? {side: '', acc: ''} : v === 'limit' ? {side: 'max'} : {})})}
-				options={['event', 'chapter', 'every', 'var', 'limit', 'skew', 'dayend', 'phone'].map(v => ({label: l(`rules.onN.${v}`), value: v}))}
+				options={['event', 'chapter', 'every', 'var', 'limit', 'skew', 'dayend', 'interend', 'phone'].map(v => ({label: l(`rules.onN.${v}`), value: v}))}
 				value={on}
 			/>
 			{on === 'limit' && (
@@ -602,6 +615,7 @@ export const PhoneRuleForm: React.FC<{rule: AppGame; set: (patch: AppGame) => vo
 				</>
 			)}
 			{on === 'dayend' && <div className="signaly-field-hint">{l('rules.dayendHint')}</div>}
+			{on === 'interend' && <div className="signaly-field-hint">{l('rules.interendHint')}</div>}
 			{on === 'phone' && (
 				<>
 					{/* Сессия 38 (П16, основа 2): событие самого телефона — выполняет телефон. */}
@@ -629,7 +643,7 @@ export const PhoneRuleForm: React.FC<{rule: AppGame; set: (patch: AppGame) => vo
 				<TextField hint={l('rules.eventHint')} label={l('rules.event')} onChange={event => set({event})} value={str('event')} />
 			)}
 			{on === 'chapter' && <ChapterField label={l('rules.chapter')} onChange={chapter => set({chapter})} value={x.chapter} />}
-			{(on === 'chapter' || on === 'every') && (
+			{(on === 'chapter' || on === 'every' || on === 'interend') && (
 				<NumField label={l('rules.minutes')} onChange={minutes => set({minutes})} value={Number(x.minutes) || 0} />
 			)}
 			{on === 'var' && (

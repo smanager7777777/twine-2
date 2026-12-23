@@ -2263,6 +2263,17 @@
 				"late": "The chapter changed and the window was not opened — open it in",
 				"lateHint": "So as not to interrupt the new chapter screen. When the day is over it opens at once.",
 				"lateUnit": " s",
+				"dayHead": "Chapter flow",
+				"dayOn": "End of day, interlude and chapter screen on the terminal",
+				"dayHint": "Texts and colors — “App” → “Chapters” → “Chapter flow”. End of day: a line, grey look, cycle +1, a message; interlude: the title, then the picture (Esc removes it); a new chapter — its screen.",
+				"chapSec": "Keep the chapter screen and interlude title for",
+				"chapSound": "New chapter sound",
+				"interImg": "Interlude picture",
+				"interImgHint": "Full screen. None — the title screen stays.",
+				"interNone": "— none —",
+				"dayMusic": "Quiet music of the pause and interlude",
+				"after": "After the interlude of chapter {{n}} — screen",
+				"afterNone": "— stay —",
 				"dutyHead": "Chapter summary",
 				"dutyOn": "A click on the cycle opens the summary",
 				"dutyHint": "For each app character: the percentage of personal tasks and story files of the chapter that are done and read (all of them, secret ones too); every chapter starts at 0%. Until the phone goes online in the chapter it is 0%.",
@@ -2855,6 +2866,41 @@
 			"publishForced": "Built although the check found errors ({{n}})."
 		},
 		"phone": {
+			"flow": {
+				"title": "Chapter flow",
+				"limit": "Chapter limit, minutes (0 — none)",
+				"limitHint": "At the limit the day ends by itself: unfinished tasks are closed as at the chapter end, unread files stay new. 4 hours — 240.",
+				"pause": "Pause after the day ends",
+				"pauseHint": "Until the next chapter: a line instead of the ticker, grey look, the chapter clock stops. The same on the terminal.",
+				"endTitle": "End of day — window title",
+				"endTitleHint": "Title and text empty — no window, only the line.",
+				"endText": "End of day — message",
+				"screen": "Chapter start screen",
+				"screenHint": "On the whole phone and the whole terminal: the chapter name and the second line.",
+				"screens": {
+					"none": "a window, as usual",
+					"white": "white",
+					"black": "black",
+					"red": "red",
+					"blue": "blue"
+				},
+				"sub": "Second line",
+				"wipe": "Erase the chats at the chapter start",
+				"wipeHint": "And system events. Files and notes stay.",
+				"reboot": "Offer to choose a color",
+				"rebootHint": "60 seconds at the chapter start; not chosen — the chapter color.",
+				"inter": "Interlude after the chapter",
+				"interHint": "Started by the master; ends when everyone pressed the button or the time is up.",
+				"interTitle": "Interlude — title",
+				"interScreen": "Interlude — screen",
+				"topics": "Topics to talk about",
+				"topicsHint": "One per line; seen by everyone.",
+				"topicsOf": "Own topics: {{name}}",
+				"btnMin": "“Continue” button in, minutes",
+				"autoMin": "Ends by itself in, minutes",
+				"autoMinHint": "0 — only when everyone pressed (or by the master).",
+				"dark": "Then a black screen until the new chapter"
+			},
 			"tabs": {
 				"pack": "Package",
 				"general": "General",
@@ -2913,6 +2959,17 @@
 				"abbr": "«{{word}}»: looks like an abbreviation — write it as spoken or use a word."
 			},
 			"act": {
+				"taskDrop": "withdraw from everyone who has not done it (no reward)",
+				"taskDropWho": "Only from",
+				"taskDropHint": "Nobody — from everyone. Works for “each their own” tasks.",
+				"cmp": "Which participant",
+				"cmpN": {
+					"none": "as usual",
+					"min": "who has less",
+					"max": "the others"
+				},
+				"cmpVar": "Personal variable",
+				"cmpHint": "Equal — the performer.",
 				"add": "Add a phone action",
 				"addPick": "— choose —",
 				"none": "No actions.",
@@ -3193,6 +3250,9 @@
 				"afterNow": "open at once, no window"
 			},
 			"person": {
+				"names": "Name by chapter",
+				"namesHint": "From this chapter on; empty — as before.",
+				"nameFrom": "Name from chapter {{n}}",
 				"title": "On the phone",
 				"on": "App character on the phone",
 				"onHint": "The employee number is its «Number on the terminal»: the terminal sends notifications, glitches and blocks to this character.",
@@ -3254,6 +3314,9 @@
 				"badgeHint": "Сканируют другие игроки: имя и должность, приборы — свой ответ. Это не код входа. Пусто — {{code}}."
 			},
 			"general": {
+				"awayAsk": "Auto mode: the console offers in, minutes",
+				"awaySelf": "Auto mode: turns on by itself in, minutes",
+				"awayHint": "The phone does not move or is offline. 0 — no.",
 				"pack": "Package",
 				"title": "Title (shown on the login screen)",
 				"version": "Package version",
@@ -3407,7 +3470,18 @@
 					"thanksBtn": "«Благодарность»: кнопка",
 					"dayRest": "Tasks: free now, something is still to come in this chapter",
 					"taskOrder": "Task window after everyone refused (no choice)",
-					"taskAgain": "Assigner’s window: everyone refused"
+					"taskAgain": "Assigner’s window: everyone refused",
+					"taskOrderSys": "Окно задания: назначила система",
+					"dayForced": "Окно: день завершил мастер",
+					"pauseLine": "Плашка паузы после конца дня",
+					"noLink": "Плашка: нет связи дольше 2 минут",
+					"lateTitle": "Сводка пропущенного — заголовок",
+					"interTopics": "Интерлюдия: темы — заголовок",
+					"interBtn": "Интерлюдия: кнопка",
+					"interWait": "Интерлюдия: кого ждём",
+					"rebootTitle": "Выбор цвета в начале главы",
+					"extraTitle": "Чат с мастером — заголовок",
+					"extraHelp": "Чат с мастером — «нужна помощь»"
 				},
 				"autoNet": "The phone finds the center itself after login (no NETWORK QR)",
 				"autoNetHint": "First the Wi-Fi gateway (the hotspot on the game master's phone), then the whole Wi-Fi network. The phone remembers the address it found. The NETWORK QR stays as a fallback."
@@ -3465,6 +3539,8 @@
 				"sampleWarn": "NO ACCESS"
 			},
 			"apps": {
+				"till": "Disappears after chapter",
+				"tillNone": "no — stays",
 				"intro": "A device is a separate «app» inside the player app: camera only. One QR gives different things in different devices.",
 				"add": "+ Device",
 				"none": "No devices yet.",
@@ -3618,6 +3694,8 @@
 				"fixNote": "repair: {{name}}"
 			},
 			"rules": {
+				"shortInterend": "interlude over",
+				"interendHint": "Everyone pressed the interlude button, the time is up or the master ended it. “Minutes” — wait that much more.",
 				"on": "When",
 				"onN": {
 					"event": "event (terminal or code)",
@@ -3627,7 +3705,8 @@
 					"limit": "a shared variable hit its limit",
 					"phone": "on the phone itself: shaken, turned over, screen… (run by the phone)",
 					"skew": "перекос влияния (задания раздаются неровно)",
-					"dayend": "день завершён: все удержали кнопку конца дня"
+					"dayend": "день завершён: все удержали кнопку конца дня",
+					"interend": "the interlude is over"
 				},
 				"event": "Event name",
 				"eventHint": "The terminal or a code with the «Event» action sends this name.",
@@ -4650,7 +4729,8 @@
 				"min": "Count from, points",
 				"read": "Чтение: минут = одно задание",
 				"idle": "«Все дела сделаны» через, мин",
-				"hold": "Конец дня: держать кнопку, с"
+				"hold": "Конец дня: держать кнопку, с",
+				"rest": "“Waiting” turns yellow in, minutes"
 			},
 			"infHint": {
 				"wait": "И назначающего (потом выбирает система), и персонажа на «принять / отказаться» (нет ответа — отказ).",
@@ -4663,7 +4743,8 @@
 				"min": "Fewer points per chapter — no imbalance.",
 				"read": "Занятость кандидата — задания и непрочитанные сюжетные файлы (время чтения).",
 				"idle": "Все задания персонажа на главу выполнены и все его файлы прочитаны: окно и кнопка конца дня.",
-				"hold": "Сколько держать кнопку ⏻."
+				"hold": "Сколько держать кнопку ⏻.",
+				"rest": "The character has nothing to do but something is still to come. 0 — do not show."
 			},
 			"infNote": "Imbalance: in requests only the “bottom” can be chosen (if there are enough). Influence counts at the moment of assignment, only for shared tasks (more candidates than to assign), per the task's chapter.",
 			"masterShort": "мастер",

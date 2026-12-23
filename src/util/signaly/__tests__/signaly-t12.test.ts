@@ -55,7 +55,7 @@ describe('срок «не позже» по умолчанию для главы
 		{id: 'shared', open: 'event'},
 		{id: 'two', who: ['a1'], open: 'event', chapter: 2}
 	].map(t => normTask(t));
-	const game = {accounts, chapters: [{}, {}], tasks, taskMins: {1: 45}, fileMins: {}};
+	const game = {accounts, chapters: [{id: 'c1'}, {id: 'c2'}], tasks, taskMins: {1: 45}, fileMins: {}};
 
 	it('сроки: только главы и числа больше нуля', () => {
 		expect(normTaskMins({1: '45', 2: 0, x: 5, 3: 'нет', 0: 4})).toEqual({1: 45});

@@ -35,6 +35,7 @@ import {
 import {arg, plain} from './signaly-link-form';
 import {scanArgs} from './signaly-screen-blocks';
 import {normBtn, normGame} from './signaly-app-games';
+import {awayOf, normFlow} from './signaly-app-flow';
 import {fileMinsOf, infCfg, normIdeo, normTask, normTaskMins, taskMinsOf, withoutTaskMins, withTaskMins} from './signaly-app-tasks';
 import {badgeCode, defaultTexts} from './signaly-app-model';
 import {missingStoryVars, normStorySettings, preFiles, storyBlockAppDefaults} from './signaly-app-story';
@@ -1198,7 +1199,7 @@ function diffDefaults(game: AppGame): AppGame {
 		// Терминал-07 (06, 833; контракт twine2/26): pub '' — «ОпубМож» по умолчанию (приложение дописывает так же).
 		blocks: g.blocks.map((b: AppGame) => ({hidden: false, ...storyBlockAppDefaults, pub: '', ...b})),
 		story: normStorySettings(g.story),
-		apps: (Array.isArray(g.apps) ? g.apps : []).map((a: AppGame) => ({hidden: false, ...a})),
+		apps: (Array.isArray(g.apps) ? g.apps : []).map((a: AppGame) => ({hidden: false, till: 0, ...a})),
 		// Терминал-01 (К0, П-104): поля шпионажа персонажа по умолчанию — не отличие.
 		accounts: (Array.isArray(g.accounts) ? g.accounts : []).map((a: AppGame) => ({
 			notes: [],
@@ -1209,6 +1210,7 @@ function diffDefaults(game: AppGame): AppGame {
 			hackFreq: '',
 			spyCam: 'both',
 			spyCodes: [],
+			names: {},
 			...a,
 			// Терминал-11 (П-142): код бейджа по умолчанию — из id.
 			badge: badgeCode(a)
@@ -1229,7 +1231,9 @@ function diffDefaults(game: AppGame): AppGame {
 		texts: {...defaultTexts, ...(isObject(g.texts) ? g.texts : {})},
 		limits: Array.isArray(g.limits) ? g.limits : [],
 		// Терминал-03 (поля П35): записи голосового напоминания у главы — по умолчанию не отличие.
-		chapters: (Array.isArray(g.chapters) ? g.chapters : []).map((c: AppGame) => ({remind2Mp3: '', remind2More: [], remind2Pick: '', ...c})),
+		// Экспресс Т16 (П-149): ход главы, имена по главам, прибор до главы, авторежим — по умолчанию не отличие.
+		chapters: (Array.isArray(g.chapters) ? g.chapters : []).map((c: AppGame, i: number, all: AppGame[]) => normFlow({remind2Mp3: '', remind2More: [], remind2Pick: '', ...c}, i, all.length)),
+		away: awayOf(g),
 		// Терминал-03 (остаток К0-б): общие настройки шпионажа, взлома и шкалы — со всеми полями (как SG.normalize).
 		spy: normSpy(g.spy),
 		hack: normHack(g.hack),

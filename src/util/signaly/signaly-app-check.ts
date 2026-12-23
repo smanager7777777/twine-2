@@ -5,6 +5,7 @@
 
 import {AppGame, StoryPassage, storyToGame} from './signaly-app';
 import {gameQr, normBtn, normGame, spyKindKeys, spyKindsOf} from './signaly-app-games';
+import {normFlow} from './signaly-app-flow';
 import {badgeCode, blockEntries, toolOf, voiceNorm} from './signaly-app-model';
 import {hasModule, normHack, normSpy, normWave} from './signaly-app-spyhack';
 import {dayProblems, normIdeo, taskProblems} from './signaly-app-tasks';
@@ -479,6 +480,37 @@ export function appProblems(game: AppGame, files?: Set<string>, blockPassage: (i
 	// Терминал-11 (П-143, П-144): «конец дня», номера, особые задания и «Благодарность».
 	const refWhere = (ref?: {block?: string}) => (ref?.block ? blockPassage(ref.block) : 'settings');
 
+	// Экспресс Т16 (П53, П54): ход главы и награда на двоих — как problems приложения.
+	chapters.forEach((raw, i) => {
+		const f = normFlow(raw, i, chapters.length);
+		const nm = `Глава «${raw.name || i + 1}»`;
+
+		if (f.limit > 0) {
+			arr(game.tasks).forEach(t => (Number(t.chapter) || 1) === i + 1 && Number(t.openMin) > f.limit && err(`${nm}: «не позже» у задания «${t.title}» (${t.openMin} мин) — после предела главы (${f.limit} мин).`, 'tasks'));
+			blocks.forEach(b => b.story && b.chapter !== 0 && (Number(b.chapter) || 1) === i + 1 && Number(b.openMin) > f.limit && err(`${nm}: «не позже» у файла «${b.title || '?'}» — после предела главы.`, 'blocks'));
+		}
+		if (f.inter.on && !f.pause) {
+			warn(`${nm}: интерлюдия есть, а паузы после дня нет — начинать её придётся сразу после «день завершён».`, 'chapters');
+		}
+		if (f.inter.on && f.inter.autoMin > 0 && f.inter.autoMin < f.inter.btnMin) {
+			warn(`${nm}, интерлюдия: сама кончается (${f.inter.autoMin} мин) раньше, чем появится кнопка (${f.inter.btnMin} мин).`, 'chapters');
+		}
+		if (f.inter.on && !f.inter.topics.length && !accounts.some(a => (f.inter.who[a.id] ?? []).length)) {
+			warn(`${nm}, интерлюдия: нет ни одной темы для разговора.`, 'chapters');
+		}
+	});
+	arr(game.tasks).forEach(t =>
+		arr(t.actions).forEach(a => {
+			if (!a.cmp) {
+				return;
+			}
+			if (!arr(game.shared).some(v => v.name === a.cmpVar && v.personal)) {
+				err(`Задание «${t.title}», награда: «у кого меньше / остальным» — нужна личная переменная${a.cmpVar ? ` («${a.cmpVar}» — не личная)` : ''}.`, 'tasks');
+			} else if (t.mode === 'each') {
+				warn(`Задание «${t.title}», награда: «у кого меньше / остальным» у задания «каждому своё» не действует — действие получит каждый.`, 'tasks');
+			}
+		})
+	);
 	dayProblems(game, (text, ref) => err(text, refWhere(ref)), (text, ref) => warn(text, refWhere(ref)));
 	// П49 (как SG.problems): перекос влияния считают телефоны, только когда есть назначающий.
 	rules.forEach(r => {

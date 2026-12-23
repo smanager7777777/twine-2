@@ -166,7 +166,7 @@ describe('<SignalyTasksWindow>', () => {
 		fireEvent.change(screen.getByLabelText(W('inf.wait')), {target: {value: '1'}});
 		save();
 		expect(saved.game().taskBoss).toBe('a2');
-		expect(saved.game().influence).toEqual({task: 1, res: 1, dispute: 2, thanks: 2, share: 100, top: 3, min: 4, wait: 1, read: 5, idle: 3, hold: 5});
+		expect(saved.game().influence).toEqual({task: 1, res: 1, dispute: 2, thanks: 2, share: 100, top: 3, min: 4, wait: 1, read: 5, idle: 3, hold: 5, rest: 10});
 	});
 
 	it('задание «одному»: «Назначает», «Сколько назначить», «Влияние»; у награды «двоим» — галочка «всем участникам»', () => {

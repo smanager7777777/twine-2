@@ -18,7 +18,7 @@
 
 :: StoryScript [script]
 /* ===== СИГНАЛЫ: движок терминала — не редактировать вручную ===== */
-/* Версия движка: 45. Обновляется программой «Twine СИГНАЛЫ».
+/* Версия движка: 46. Обновляется программой «Twine СИГНАЛЫ».
    Настройки — в окне «Оформление терминала» (они лежат в таблице стилей).
    Свой код пишите ниже конца этого блока. */
 (function () {
@@ -63,7 +63,7 @@
 	// Предпросмотр в программе: без стартового экрана, автокопии и защиты.
 	var preview = window.SIGNALY_PREVIEW;
 
-	setup.signaly = {engine: 45, preview: !!preview};
+	setup.signaly = {engine: 46, preview: !!preview};
 
 	// Русские служебные надписи SugarCube (этап 6, ответ 4А). Код автора стоит
 	// ниже движка, поэтому его надписи главнее.
@@ -9369,7 +9369,7 @@
 	Macro.add('sg-phones', {
 		handler: function () {
 			if (tickerCollect) {
-				tickerCollect.phones = blockArgs(this, [], ['wait', 'thanks', 'title', 'music', 'musicvolume', 'voice', 'voicevolume', 'font', 'close', 'signal', 'signalvolume', 'phrase', 'photo', 'late', 'duty', 'dutynames'], ['nowait', 'noduty', 'nothanks']);
+				tickerCollect.phones = blockArgs(this, [], ['wait', 'thanks', 'title', 'music', 'musicvolume', 'voice', 'voicevolume', 'font', 'close', 'signal', 'signalvolume', 'phrase', 'photo', 'late', 'duty', 'dutynames', 'interimg', 'daymusic', 'dayvolume', 'chapsound', 'chapvolume', 'chapsec', 'after1', 'after2'], ['nowait', 'noduty', 'noday', 'nothanks']);
 			}
 		}
 	});
@@ -9509,7 +9509,10 @@
 				value = row.value;
 			}
 		});
-		return padCycle(value, 5);
+		// 859: конец дня — +1 (пока прогресс тот же)
+		var plus = preview ? null : varObject('sgTicker').plus;
+
+		return padCycle(plus && plus.p === progress ? String((Number(value) || 0) + plus.n) : value, 5);
 	}
 
 	function showCycle(value) {
@@ -9629,6 +9632,14 @@
 			phrase: word(a.phrase, ''),
 			color: a.photo === 'color',
 			late: a.late === undefined || !(Number(a.late) >= 0) ? 60 : Number(a.late),
+			day: !a.noday,
+			interImg: word(a.interimg, ''),
+			dayMusic: word(a.daymusic, ''),
+			dayVolume: level(a.dayvolume),
+			chapSound: word(a.chapsound, ''),
+			chapVolume: a.chapvolume === undefined ? 100 : Number(a.chapvolume),
+			chapSec: Math.max(1, Number(a.chapsec) || 7),
+			after: {1: word(a.after1, ''), 2: word(a.after2, '')},
 			duty: !a.noduty,
 			dutyTitle: word(a.duty, 'СВОДКА ГЛАВЫ'),
 			dutyNames: a.dutynames === 'name' ? 'name' : 'prof',
@@ -9637,6 +9648,10 @@
 		// «Благодарность» висит, пока не откроют; «кого ждём» — по очереди с остальными сообщениями.
 		if (!a.nothanks) {
 			t.news.push({name: 'sg:thanks', net: 'thanks', pin: true, text: t.phones.thanks, expr: '', priority: 0, minutes: 0, times: 0, bold: true, index: t.news.length});
+		}
+		// Экспресс Т16: пауза после конца дня и интерлюдия — надпись вместо остальных сообщений.
+		if (!a.noday) {
+			t.news.push({name: 'sg:day', net: 'day', pin: true, text: '', expr: '', priority: 0, minutes: 0, times: 0, index: t.news.length});
 		}
 		if (!a.nowait) {
 			t.news.push({name: 'sg:wait', net: 'wait', text: '', expr: '', priority: 0, minutes: 0, times: 0, index: t.news.length});
@@ -9690,6 +9705,12 @@
 	function netNews(n) {
 		if (n.net === 'thanks') {
 			return thanksWaits();
+		}
+		if (n.net === 'day') {
+			var line = preview ? '' : dayLine();
+
+			n.text = line || n.text;
+			return !!line;
 		}
 
 		var nums = dayWait();
@@ -9991,6 +10012,298 @@
 		tidy();
 	}
 
+	/* ----- Ход главы: конец дня, интерлюдия, экран главы (Экспресс Т16, движок 46; 06, 627, 632, 687, 859, 887) ----- */
+
+	// Настройки главы — из пассажа «Приложение» (те же, что у телефонов): pause, endTitle, endText, screen, sub, inter; надписи — texts.
+	// Ключи центра: chapter {n, at}, daydone:<глава>, inter {n, at}, interready:<персонаж> {n}, interdone:<глава>.
+	// Пауза — надпись на строке событий, серый вид, цикл +1, сообщение (после «Благодарности» и открытых окон), тихая музыка; интерлюдия —
+	// экран с заголовком, потом картинка; кончилась — экран after<глава>; новая глава — её экран на весь терминал.
+	var dayTable = null;
+	var dayColors = {white: '#f4f4f0', black: '#000000', red: '#b3121d', blue: '#0d2a6b'};
+	var dayLayer = null;
+	var dayAudio = null;
+
+	function dayData() {
+		if (!dayTable) {
+			dayTable = {chapters: [], texts: {}};
+			Story.filter(function (p) {
+				return p.tags.indexOf('app-settings') !== -1;
+			}).forEach(function (p) {
+				var re = /<<app-(chapter|general)>>(.*?)<<\/app-\1>>/g;
+				var m;
+
+				while ((m = re.exec(p.text))) {
+					try {
+						var x = JSON.parse(m[2]);
+
+						if (m[1] === 'chapter') {
+							dayTable.chapters.push(x || {});
+						} else {
+							dayTable.texts = (x && x.texts) || {};
+						}
+					} catch (e) {
+						/* нет */
+					}
+				}
+			});
+		}
+		return dayTable;
+	}
+
+	function dayText(key, def) {
+		return String(dayData().texts[key] || def);
+	}
+
+	// Что сейчас: pause, inter, after (интерлюдия окончена, новой главы ещё нет) или null.
+	function dayMode() {
+		var st = netState();
+		var ch = revealChapter();
+		var list = dayData().chapters;
+		var c = list[ch - 1];
+
+		if (!c) {
+			return null;
+		}
+
+		var x = c.inter && typeof c.inter === 'object' ? c.inter : {};
+		var run = st.inter && Number(st.inter.n) === ch;
+		var over = !!st['interdone:' + ch];
+
+		if (run && !over) {
+			return {kind: 'inter', ch: ch, c: c, inter: x, at: Number(st.inter.at) || 0};
+		}
+		if (over) {
+			return {kind: 'after', ch: ch, c: c, inter: x, at: 0};
+		}
+		return st['daydone:' + ch] && (c.pause === undefined || c.pause === null ? ch < list.length : c.pause) ? {kind: 'pause', ch: ch, c: c, inter: x, at: 0} : null;
+	}
+
+	function dayLine() {
+		var m = dayMode();
+
+		return !m || m.kind === 'after' ? '' : (m.kind === 'inter' && String(m.inter.title || '')) || dayText('pauseLine', 'ДЕНЬ ОКОНЧЕН');
+	}
+
+	function dayClose() {
+		if (dayLayer) {
+			clearTimeout(dayLayer.sgTimer);
+			$(dayLayer).remove();
+			dayLayer = null;
+		}
+	}
+
+	function dayColor(name) {
+		var bg = dayColors[name] || (/^#[0-9a-f]{6}$/i.test(String(name)) ? String(name) : '');
+
+		if (!bg) {
+			return null;
+		}
+
+		var n = parseInt(bg.slice(1), 16);
+		var light = (n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11 > 110;
+
+		return {bg: bg, text: light || name === 'red' ? '#000000' : '#ffffff'};
+	}
+
+	// Экран на весь терминал: цвет, заголовок, вторая строка; через sec секунд или по щелчку — дальше.
+	function dayScreen(kind, color, title, text, sec, next) {
+		dayClose();
+
+		var c = dayColor(color) || {bg: '#000000', text: '#ffffff'};
+		var layer = $('<div class="sg-day"><div class="sg-day-title"></div><div class="sg-day-sub"></div><div class="sg-day-wait"></div></div>').attr('data-kind', kind).css({background: c.bg, color: c.text}).appendTo(document.body)[0];
+		var done = false;
+		var go = function () {
+			if (!done && dayLayer === layer) {
+				done = true;
+				next(layer);
+			}
+		};
+
+		layer.querySelector('.sg-day-title').textContent = title;
+		layer.querySelector('.sg-day-sub').textContent = text;
+		dayLayer = layer;
+		layer.sgTimer = setTimeout(go, sec * 1000);
+		$(layer).on('click', go);
+		return layer;
+	}
+
+	function dayMessage(m, p) {
+		var title = String(m.c.endTitle || '');
+		var text = String(m.c.endText || '');
+
+		if (!title && !text.trim()) {
+			return;
+		}
+		dayClose();
+		dayLayer = $('<div class="sg-day sg-day-msg" data-kind="msg"><div class="sg-day-title"></div><div class="sg-day-text"></div></div>').appendTo(document.body)[0];
+		dayLayer.querySelector('.sg-day-title').textContent = title || dayText('pauseLine', 'ДЕНЬ ОКОНЧЕН');
+		$(dayLayer).find('.sg-day-text').html(revMarkup(text));
+		$('<button type="button" class="sg-thanks-close"></button>').text(p.close).appendTo(dayLayer).on('click', dayClose);
+	}
+
+	function dayInter(m, p) {
+		dayScreen('inter', m.inter.screen === undefined ? 'black' : m.inter.screen || 'black', String(m.inter.title || '') || dayText('pauseLine', 'ДЕНЬ ОКОНЧЕН'), String(m.inter.sub || ''), p.chapSec, function (layer) {
+			if (p.interImg) {
+				$(layer).addClass('sg-day-img').css('backgroundImage', 'url(' + JSON.stringify(p.interImg) + ')');
+			}
+		});
+	}
+
+	// Кого ждём в интерлюдии — номера; кнопка на телефонах появляется через btnMin минут.
+	function dayInterWait(m) {
+		var st = netState();
+		var N = window.SgTermNet;
+		var min = m.inter.btnMin === undefined || m.inter.btnMin === '' || m.inter.btnMin === null ? 10 : Number(m.inter.btnMin) || 0;
+
+		if (!N || N.now() - m.at < min * 60000) {
+			return '';
+		}
+
+		var nums = [].concat(st.accs || []).filter(function (a) {
+			var v = st['interready:' + a.id];
+
+			return !st['auto:' + a.id] && !(v && Number(v.n) === m.ch);
+		}).map(function (a) {
+			return String(a.num || '?');
+		}).sort(function (x, y) {
+			return (Number(x) || 1e9) - (Number(y) || 1e9);
+		});
+
+		return nums.length ? dayText('interWait', 'ЖДЁМ:') + ' ' + nums.join(' ') : '';
+	}
+
+	function dayMusic(p, on) {
+		var src = on ? p.dayMusic : '';
+
+		if (dayAudio && dayAudio.sgSrc !== src && !dayAudio.sgOff) {
+			var old = dayAudio;
+			var from = old.volume;
+			var start = Date.now();
+
+			// затихает за 3 с, как музыка «Благодарности»
+			old.sgOff = setInterval(function () {
+				var left = 1 - (Date.now() - start) / 3000;
+
+				if (left <= 0) {
+					clearInterval(old.sgOff);
+					old.pause();
+				} else {
+					old.volume = from * left;
+				}
+			}, 100);
+			dayAudio = null;
+		}
+		if (src && !dayAudio) {
+			dayAudio = new Audio(src);
+			dayAudio.sgSrc = src;
+			dayAudio.loop = true;
+			dayAudio.volume = p.dayVolume;
+			dayAudio.play().catch(function () {});
+		}
+	}
+
+	// Проверка вместе со строкой событий. Возвращает true, если изменилось сохраняемое.
+	function dayCheck(t, store) {
+		var p = t.phones;
+		var st = netState();
+		var N = window.SgTermNet;
+		var changed = false;
+
+		if (preview || !p.day || !N || !dayData().chapters.length) {
+			return false;
+		}
+
+		var m = dayMode();
+		var ch = revealChapter();
+		var quiet = !!m && m.kind !== 'after';
+		var free = !dayLayer && !thanksLayer && !Dialog.isOpen() && !document.querySelector('.sg-posters, .sg-qr-show, .sg-rec-overlay');
+
+		document.documentElement.classList.toggle('sg-day-grey', quiet);
+		dayMusic(p, quiet);
+		// 859: цикл +1; прогресс сменился — счёт снова по его строкам
+		if (st['daydone:' + ch] && !(store.dayDone || {})[ch]) {
+			var progress = t.cycle && t.cycle.name ? Number(State.variables[t.cycle.name]) || 0 : 0;
+
+			store.dayDone = store.dayDone || {};
+			store.dayDone[ch] = 1;
+			store.plus = {p: progress, n: (store.plus && store.plus.p === progress ? store.plus.n : 0) + 1};
+			changed = true;
+		}
+		// новая глава — её экран; терминал подключился посреди главы — молча
+		if (st.chapter && Number(st.chapter.n) && store.dayCh !== ch) {
+			store.dayCh = ch;
+			changed = true;
+			dayClose();
+			if (dayColor(String(dayData().chapters[ch - 1] && dayData().chapters[ch - 1].screen)) && N.now() - (Number(st.chapter.at) || 0) < 60000) {
+				var c = dayData().chapters[ch - 1];
+
+				if (p.chapSound) {
+					signalPlay(p.chapSound, p.chapVolume);
+				}
+				dayScreen('chapter', c.screen, String(c.name || ''), String(c.sub || ''), p.chapSec, dayClose);
+			}
+			return changed;
+		}
+		if (m && m.kind === 'inter') {
+			if (store.dayInter !== m.at) {
+				store.dayInter = m.at;
+				changed = true;
+				dayInter(m, p);
+			} else if (!dayLayer && !dayHidden) {
+				// терминал перезагрузили посреди интерлюдии — сразу картинка
+				dayInter(m, p);
+				$(dayLayer).trigger('click');
+			}
+			if (dayLayer && dayLayer.getAttribute('data-kind') === 'inter') {
+				dayLayer.querySelector('.sg-day-wait').textContent = dayInterWait(m);
+			}
+		} else {
+			dayHidden = false;
+			if (dayLayer && dayLayer.getAttribute('data-kind') === 'inter') {
+				dayClose();
+			}
+			if (m && m.kind === 'after' && !(store.dayAfter || {})[m.ch]) {
+				store.dayAfter = store.dayAfter || {};
+				store.dayAfter[m.ch] = 1;
+				changed = true;
+				if (p.after[m.ch] && Story.has(p.after[m.ch])) {
+					setTimeout(function () {
+						Engine.play(p.after[m.ch]);
+					}, 0);
+				}
+			} else if (m && m.kind === 'pause' && free && !(store.dayMsg || {})[m.ch]) {
+				store.dayMsg = store.dayMsg || {};
+				store.dayMsg[m.ch] = 1;
+				changed = true;
+				dayMessage(m, p);
+			}
+		}
+		return changed;
+	}
+
+	// Мастеру: Esc на картинке интерлюдии — убрать её с терминала до конца интерлюдии.
+	var dayHidden = false;
+
+	$(document).on('keydown.sgDay', function (e) {
+		if (e.key === 'Escape' && dayLayer) {
+			dayHidden = dayLayer.getAttribute('data-kind') === 'inter';
+			dayClose();
+		}
+	});
+	setup.signaly.dayMode = dayMode;
+	engineStyle.textContent +=
+		'html.sg-day-grey body::after { backdrop-filter: grayscale(1) brightness(0.85); content: ""; inset: 0; pointer-events: none; position: fixed; z-index: 2147470000; }\n' +
+		'.sg-day { align-items: center; background-position: center; background-size: cover; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; font-family: "Times New Roman", "Georgia", serif; gap: 4vh; inset: 0; justify-content: center; padding: 6vh 8vw; position: fixed; text-align: center; z-index: 2147482500; animation: sg-thanks-in 1.5s ease-out; }\n' +
+		'.sg-day-title { font-size: 14vh; font-weight: bold; letter-spacing: 0.08em; line-height: 1.1; }\n' +
+		'.sg-day-sub { font-size: 5vh; }\n' +
+		'.sg-day-wait { bottom: 4vh; font-size: 3vh; position: absolute; }\n' +
+		'.sg-day-img .sg-day-title, .sg-day-img .sg-day-sub { display: none; }\n' +
+		'.sg-day-img .sg-day-wait { background: rgba(0, 0, 0, 0.5); color: #ffffff; padding: 0.2em 0.8em; }\n' +
+		'.sg-day-wait:empty { display: none; }\n' +
+		'.sg-day-msg { background: #000000; color: #d8d8d8; cursor: default; }\n' +
+		'.sg-day-msg .sg-day-title { font-size: 8vh; }\n' +
+		'.sg-day-text { font-size: 3.4vh; line-height: 1.5; max-height: 60vh; overflow: auto; }\n';
+
 	/* ----- Сводка главы: щелчок по циклу (Экспресс Т14, движок 43; 06, 891, 918) ----- */
 
 	// По персонажам — сколько процентов личных заданий и сюжетных файлов главы сделано и прочитано; в каждой главе — с 0 %.
@@ -10223,6 +10536,7 @@
 		});
 		tickerRefresh(t, marks, now);
 		thanksWatch(t, store);
+		changed = dayCheck(t, store) || changed;
 
 		var target = cycleTarget(t);
 
@@ -13107,29 +13421,30 @@ body { background: #000; display: block; }
 
 
 :: Начало {"position":"0,200","size":"100,100"}
-ТЕСТ ТЕРМИНАЛА — сборка: Экспресс Т17 (движок 45)
+ТЕСТ ТЕРМИНАЛА — сборка: Экспресс Т16 (движок 46)
 Пакет телефонов: test-net-pack из релиза signaly-app (П20). Центр — мастерский телефон; терминал: Ctrl+Shift+N → адрес центра или «QR камерой».
 
 НОВОЕ В СБОРКЕ:
-[[1. Каскад поломок (движок 45)|Т16 Каскад]]
-[[2. Мостик: разделы файлов плитками, плакаты; сводка главы по щелчку на цикл; системы, находки с кодом (движок 44)|Т15 Мостик]]
-[[3. Строка событий: кого ждём и «Благодарность» (движок 42)|Т14 С телефонов]]
-[[4. Раскрытие по разделам файлов, имя на экранах, плеер записи (движок 39)|Т13 Разделы]]
-[[5. Команды «кому: №7» и «Глава 1» (исправлено)|Т11 Номер]]
+[[1. Конец дня, интерлюдия, экран главы (движок 46)|Т17 Ход главы]]
+[[2. Каскад поломок (движок 45)|Т16 Каскад]]
+[[3. Мостик: разделы файлов плитками, плакаты; сводка главы по щелчку на цикл; системы, находки с кодом (движок 44)|Т15 Мостик]]
+[[4. Строка событий: кого ждём и «Благодарность» (движок 42)|Т14 С телефонов]]
+[[5. Раскрытие по разделам файлов, имя на экранах, плеер записи (движок 39)|Т13 Разделы]]
+[[6. Команды «кому: №7» и «Глава 1» (исправлено)|Т11 Номер]]
 
 СБОРКА 40 (подтвердить):
-[[6. Личные переменные «у каждого своя» с терминала|Т1 Личные]]
-[[7. Код терминала «+1 у того, кто ввёл» (личный код)|Т2 Код]]
-[[8. Условия sgPersonal и «за N минут» (окно «События»)|Т3 Условия]]
-[[9. Прибавка без связи|Т4 Без связи]]
-[[10. Бегущая строка с терминала (галочка «в бегущую строку»)|Т5 Строка]]
-[[11. Формы Twine (проверить в программе)|Т6 Формы]]
+[[7. Личные переменные «у каждого своя» с терминала|Т1 Личные]]
+[[8. Код терминала «+1 у того, кто ввёл» (личный код)|Т2 Код]]
+[[9. Условия sgPersonal и «за N минут» (окно «События»)|Т3 Условия]]
+[[10. Прибавка без связи|Т4 Без связи]]
+[[11. Бегущая строка с терминала (галочка «в бегущую строку»)|Т5 Строка]]
+[[12. Формы Twine (проверить в программе)|Т6 Формы]]
 
 РАНЬШЕ (подтвердить):
-[[12. Связь с центром и уведомления|Т7 Уведомления]]
-[[13. Общие переменные (терминал и телефоны)|Т8 Общие]]
-[[14. Сбой, глава, авария, событие правил|Т9 Команды]]
-[[15. С телефона на терминал|Т10 С телефона]]
+[[13. Связь с центром и уведомления|Т7 Уведомления]]
+[[14. Общие переменные (терминал и телефоны)|Т8 Общие]]
+[[15. Сбой, глава, авария, событие правил|Т9 Команды]]
+[[16. С телефона на терминал|Т10 С телефона]]
 
 
 :: Приложение [app-settings] {"position":"0,400","size":"100,100"}
@@ -13400,7 +13715,19 @@ body { background: #000; display: block; }
 **Памятка.** Не открывайте её 10 минут — придёт «У вас непрочитанный файл», через 20 — второе (голосом), потом окно — каждые 15 минут, пока не откроете.
 
 
-:: Т16 Каскад {"position":"200,200","size":"100,100"}
+:: Т17 Ход главы {"position":"200,200","size":"100,100"}
+КОНЕЦ ДНЯ, ИНТЕРЛЮДИЯ, ЭКРАН ГЛАВЫ (ДВИЖОК 46)
+
+Экспресс Т16 (06, 632, 687, 859, 887). Кнопки ставят то же, что телефоны и пульт.
+
+<<link "Завершили все">><<run SgTermNet.set('daydone:1', true)>><</link>> · <<link "Интерлюдия">><<run SgTermNet.set('inter', {n: 1, at: SgTermNet.now()})>><</link>> · <<link "Интерлюдия окончена">><<run SgTermNet.set('interdone:1', true)>><</link>> · <<link "Глава 2">><<sg-net chapter 2>><</link>> · <<link "Глава 1">><<sg-net chapter 1>><</link>> · <<link "Сначала">><<run SgTermNet.set('daydone:1', null)>><<run SgTermNet.set('inter', null)>><<run SgTermNet.set('interdone:1', null)>><<run delete State.variables.sgTicker.dayDone, delete State.variables.sgTicker.dayMsg, delete State.variables.sgTicker.dayAfter>><</link>>
+
+Должно быть: «Завершили все» — всё сереет, на экране строки событий — «ДЕНЬ ОКОНЧЕН» (сообщения нет: у главы пробного пакета его текст пуст). «Интерлюдия» — чёрный экран с заголовком; Esc — убрать; «окончена» — цвет вернулся. Экран главы появится, если у неё задан цвет («Приложение» → «Главы» → «Ход главы»); на телефонах — то же.
+
+[[← К списку проверок|Начало]]
+
+
+:: Т16 Каскад {"position":"325,200","size":"100,100"}
 КАСКАД ПОЛОМОК (ДВИЖОК 45)
 
 Экспресс Т17 (06, 241, 286, 886, 893).
@@ -13424,7 +13751,7 @@ body { background: #000; display: block; }
 [[← К списку проверок|Начало]]
 
 
-:: Т15 Мостик {"position":"325,200","size":"100,100"}
+:: Т15 Мостик {"position":"450,200","size":"100,100"}
 МОСТИК: РАЗДЕЛЫ ФАЙЛОВ ПЛИТКАМИ, ПЛАКАТЫ; СВОДКА ГЛАВЫ ПО ЩЕЛЧКУ НА ЦИКЛ; СИСТЕМЫ, НАХОДКИ С КОДОМ (ДВИЖОК 44)
 
 Экспресс Т14, Т15 (06, 860, 423, 886, 890…892, 901, 916…918).
@@ -13448,7 +13775,7 @@ body { background: #000; display: block; }
 [[← К списку проверок|Начало]]
 
 
-:: Т14 С телефонов {"position":"450,200","size":"100,100"}
+:: Т14 С телефонов {"position":"575,200","size":"100,100"}
 СТРОКА СОБЫТИЙ: КОГО ЖДЁМ И «БЛАГОДАРНОСТЬ» (ДВИЖОК 42)
 
 Терминал-11…13 (06, 748, 927; Т83-14 б, Т85-18…22, Т87-4…6): строка вверху — только на этом экране. Кнопки ниже ставят то же, что телефоны, — можно проверить и без них.
@@ -13461,7 +13788,7 @@ body { background: #000; display: block; }
 [[← К списку проверок|Начало]]
 
 
-:: Т13 Разделы {"position":"575,200","size":"100,100"}
+:: Т13 Разделы {"position":"700,200","size":"100,100"}
 РАСКРЫТИЕ ПО РАЗДЕЛАМ ФАЙЛОВ, ИМЯ НА ЭКРАНАХ, ПЛЕЕР ЗАПИСИ (ДВИЖОК 39)
 
 Терминал-08 (06, 860 — меняет 838; 836; Т70-6): опубликованные файлы — по разделам файлов (как в телефоне), без имён и номеров персонажей; имя — «Имя на экранах» сюжетного файла (пусто — название блока), в разделе — по дате в мире игры. Ниже — все разделы, потом только «Записи экипажа».
@@ -13479,7 +13806,7 @@ body { background: #000; display: block; }
 [[← К списку проверок|Начало]]
 
 
-:: Т11 Номер {"position":"700,200","size":"100,100"}
+:: Т11 Номер {"position":"825,200","size":"100,100"}
 КОМАНДЫ «КОМУ: №7» И «ГЛАВА 1» (ИСПРАВЛЕНО)
 
 Замечания к build-44: всё, что адресовано номеру сотрудника («to "7"»), до телефона не доходило — телефон узнаёт только свой id персонажа, а не номер. Теперь терминал добавляет к номеру id (персонажей знает центр). «Глава 1» после «Глава 2» телефоны пропускали — теперь глава с терминала, как с пульта, меняется и назад.
@@ -13493,7 +13820,7 @@ body { background: #000; display: block; }
 [[← К списку проверок|Начало]]
 
 
-:: Т1 Личные {"position":"825,200","size":"100,100"}
+:: Т1 Личные {"position":"950,200","size":"100,100"}
 ЛИЧНЫЕ ПЕРЕМЕННЫЕ «У КАЖДОГО СВОЯ» С ТЕРМИНАЛА
 
 Личная $hacks («Взломы»): у каждого персонажа своё значение (центр — «var:hacks@id»). Начальное у №7 — 1, максимум у №7 — 5 (окно «Переменные»).
@@ -13511,7 +13838,7 @@ body { background: #000; display: block; }
 [[← К списку проверок|Начало]]
 
 
-:: Т2 Код {"position":"950,200","size":"100,100"}
+:: Т2 Код {"position":"1075,200","size":"100,100"}
 КОД ТЕРМИНАЛА «+1 У ТОГО, КТО ВВЁЛ» (ЛИЧНЫЙ КОД)
 
 Введите код T1 — терминал спросит личный код (№7 — 777, №1 — 111). +1 взлом у того, чей личный код. T0 — записать 0 у вводящего, T5 — +5 у №7 без личного кода.
@@ -13526,7 +13853,7 @@ body { background: #000; display: block; }
 [[← К списку проверок|Начало]]
 
 
-:: Т3 Условия {"position":"1075,200","size":"100,100"}
+:: Т3 Условия {"position":"1200,200","size":"100,100"}
 УСЛОВИЯ SGPERSONAL И «ЗА N МИНУТ» (ОКНО «СОБЫТИЯ»)
 
 Два события терминала (окно «События», условие «Личная переменная сотрудника»):
@@ -13542,7 +13869,7 @@ body { background: #000; display: block; }
 [[← К списку проверок|Начало]]
 
 
-:: Т4 Без связи {"position":"1200,200","size":"100,100"}
+:: Т4 Без связи {"position":"1325,200","size":"100,100"}
 ПРИБАВКА БЕЗ СВЯЗИ
 
 Ctrl+Shift+N → «ОТКЛЮЧИТЬ» (огонёк в углу станет серым/красным). Нажмите «+1 у №7» два раза — число здесь растёт сразу, в окне «Сеть» — «ждут отправки: 2». Подключите снова (адрес центра) — на телефоне 555555 «ВЗЛОМЫ» +2.
@@ -13554,7 +13881,7 @@ Ctrl+Shift+N → «ОТКЛЮЧИТЬ» (огонёк в углу станет �
 [[← К списку проверок|Начало]]
 
 
-:: Т5 Строка {"position":"1325,200","size":"100,100"}
+:: Т5 Строка {"position":"1450,200","size":"100,100"}
 БЕГУЩАЯ СТРОКА С ТЕРМИНАЛА (ГАЛОЧКА «В БЕГУЩУЮ СТРОКУ»)
 
 <<link "Всем — в строку">><<sg-net notify "ТЕРМИНАЛ" "Тест бегущей строки — всем" ticker>><</link>>
@@ -13566,7 +13893,7 @@ Ctrl+Shift+N → «ОТКЛЮЧИТЬ» (огонёк в углу станет �
 [[← К списку проверок|Начало]]
 
 
-:: Т6 Формы {"position":"1450,200","size":"100,100"}
+:: Т6 Формы {"position":"1575,200","size":"100,100"}
 ФОРМЫ TWINE (ПРОВЕРИТЬ В ПРОГРАММЕ)
 
 В программе «Twine СИГНАЛЫ» с этой историей (импорт test-terminal.twee):
@@ -13580,7 +13907,7 @@ Ctrl+Shift+N → «ОТКЛЮЧИТЬ» (огонёк в углу станет �
 [[← К списку проверок|Начало]]
 
 
-:: Т7 Уведомления {"position":"1575,200","size":"100,100"}
+:: Т7 Уведомления {"position":"1700,200","size":"100,100"}
 СВЯЗЬ С ЦЕНТРОМ И УВЕДОМЛЕНИЯ
 
 Связь: <span class="sg-value"><<= window.SgTermNet && SgTermNet.on ? "есть — " + SgTermNet.url : "нет (Ctrl+Shift+N)">></span>
@@ -13592,7 +13919,7 @@ Ctrl+Shift+N → «ОТКЛЮЧИТЬ» (огонёк в углу станет �
 [[← К списку проверок|Начало]]
 
 
-:: Т8 Общие {"position":"1700,200","size":"100,100"}
+:: Т8 Общие {"position":"1825,200","size":"100,100"}
 ОБЩИЕ ПЕРЕМЕННЫЕ (ТЕРМИНАЛ И ТЕЛЕФОНЫ)
 
 Энергия $power: <span class="sg-value"><<= $power>></span> · Шлюз $open: <span class="sg-value"><<= $open>></span> · Нагрев $heat: <span class="sg-value"><<= $heat>></span>
@@ -13604,7 +13931,7 @@ Ctrl+Shift+N → «ОТКЛЮЧИТЬ» (огонёк в углу станет �
 [[← К списку проверок|Начало]]
 
 
-:: Т9 Команды {"position":"1825,200","size":"100,100"}
+:: Т9 Команды {"position":"1950,200","size":"100,100"}
 СБОЙ, ГЛАВА, АВАРИЯ, СОБЫТИЕ ПРАВИЛ
 
 <<link "Сбой экрана у №7">><<sg-net glitch "Сбой экрана" to "7">><</link>> · <<link "Снять сбои">><<sg-net fix "">><</link>>
@@ -13617,7 +13944,7 @@ Ctrl+Shift+N → «ОТКЛЮЧИТЬ» (огонёк в углу станет �
 [[← К списку проверок|Начало]]
 
 
-:: Т10 С телефона {"position":"1950,200","size":"100,100"}
+:: Т10 С телефона {"position":"2075,200","size":"100,100"}
 С ТЕЛЕФОНА НА ТЕРМИНАЛ
 
 Код HACK с телефонов: <span class="sg-value"><<= setup.phone("code", "HACK")>></span> раз · с №7: <span class="sg-value"><<= setup.phone("code", "HACK", "7")>></span> · фраза «сигнал терминалу»: <span class="sg-value"><<= setup.phone("code", "сигнал терминалу")>></span>

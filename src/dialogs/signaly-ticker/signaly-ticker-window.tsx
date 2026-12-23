@@ -570,6 +570,31 @@ export const SignalyTickerWindow: React.FC<SignalyTickerWindowProps> = props => 
 				<h3>{l('phones.waitTitle')}</h3>
 				<CheckField hint={l('phones.waitHint')} label={l('phones.waitOn')} onChange={waitOn => setPhones({waitOn})} value={p.waitOn} />
 				{p.waitOn && <TextField label={l('phones.wait')} onChange={wait => setPhones({wait})} value={p.wait} />}
+				<h3>{l('phones.dayHead')}</h3>
+				<CheckField hint={l('phones.dayHint')} label={l('phones.dayOn')} onChange={dayOn => setPhones({dayOn})} value={p.dayOn} />
+				{p.dayOn && (
+					<>
+						<RangeField label={l('phones.chapSec')} max={60} min={1} onChange={chapSec => setPhones({chapSec})} unit={l('phones.lateUnit')} value={p.chapSec} />
+						{audio(l('phones.chapSound'), p.chapSound, p.chapVolume, chapSound => setPhones({chapSound}), chapVolume => setPhones({chapVolume}))}
+						<ChoiceField
+							hint={l('phones.interImgHint')}
+							label={l('phones.interImg')}
+							onChange={interImg => setPhones({interImg})}
+							options={[{label: l('phones.interNone'), value: ''}, ...[...new Set([...(p.interImg ? [p.interImg] : []), ...media.img])].map(f => ({label: f, value: f}))]}
+							value={p.interImg}
+						/>
+						{audio(l('phones.dayMusic'), p.dayMusic, p.dayVolume, dayMusic => setPhones({dayMusic}), dayVolume => setPhones({dayVolume}))}
+						{(['after1', 'after2'] as const).map((key, i) => (
+							<ChoiceField
+								key={key}
+								label={l('phones.after', {n: i + 1})}
+								onChange={v => setPhones({[key]: v})}
+								options={[{label: l('phones.afterNone'), value: ''}, ...story.passages.map(x => x.name).sort((x, y) => x.localeCompare(y)).map(x => ({label: x, value: x}))]}
+								value={p[key]}
+							/>
+						))}
+					</>
+				)}
 				<h3>{l('phones.dutyHead')}</h3>
 				<CheckField hint={l('phones.dutyHint')} label={l('phones.dutyOn')} onChange={dutyOn => setPhones({dutyOn})} value={p.dutyOn} />
 				{p.dutyOn && (

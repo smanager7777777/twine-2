@@ -122,6 +122,21 @@ export interface TickerPhones {
 	duty: string;
 	/** Подписи строк: профессия (нет — имя) или имя. */
 	dutyNames: 'prof' | 'name';
+	/** Экспресс Т16 (06, 632, 859, 887): конец дня, интерлюдия и экран главы на терминале. */
+	dayOn: boolean;
+	/** Картинка интерлюдии — на весь экран. */
+	interImg: string;
+	/** Тихая музыка паузы и интерлюдии. */
+	dayMusic: string;
+	dayVolume: number;
+	/** Звук экрана новой главы. */
+	chapSound: string;
+	chapVolume: number;
+	/** Сколько секунд держать экран главы и заголовок интерлюдии. */
+	chapSec: number;
+	/** Экран терминала после интерлюдии за главой 1 и 2. */
+	after1: string;
+	after2: string;
 }
 
 export const defaultPhones: TickerPhones = {
@@ -143,7 +158,16 @@ export const defaultPhones: TickerPhones = {
 	late: 60,
 	dutyOn: true,
 	duty: 'СВОДКА ГЛАВЫ',
-	dutyNames: 'prof'
+	dutyNames: 'prof',
+	dayOn: true,
+	interImg: '',
+	dayMusic: '',
+	dayVolume: 40,
+	chapSound: '',
+	chapVolume: 100,
+	chapSec: 7,
+	after1: '',
+	after2: ''
 };
 
 export interface TickerData {
@@ -377,7 +401,7 @@ export function readTicker(text: string, startScreen: string): TickerData {
 	const phonesHead = findAll(text, 'sg-phones', false)[0];
 
 	if (phonesHead) {
-		const {values, flags} = readWords(phonesHead.tokens, ['wait', 'thanks', 'title', 'close', 'music', 'musicvolume', 'voice', 'voicevolume', 'font', 'signal', 'signalvolume', 'phrase', 'photo', 'late', 'duty', 'dutynames']);
+		const {values, flags} = readWords(phonesHead.tokens, ['wait', 'thanks', 'title', 'close', 'music', 'musicvolume', 'voice', 'voicevolume', 'font', 'signal', 'signalvolume', 'phrase', 'photo', 'late', 'duty', 'dutynames', 'interimg', 'daymusic', 'dayvolume', 'chapsound', 'chapvolume', 'chapsec', 'after1', 'after2']);
 
 		phones.waitOn = !flags.has('nowait');
 		phones.thanksOn = !flags.has('nothanks');
@@ -398,6 +422,15 @@ export function readTicker(text: string, startScreen: string): TickerData {
 		phones.dutyOn = !flags.has('noduty');
 		phones.duty = values.duty ?? phones.duty;
 		phones.dutyNames = values.dutynames === 'name' ? 'name' : 'prof';
+		phones.dayOn = !flags.has('noday');
+		phones.interImg = values.interimg ?? '';
+		phones.dayMusic = values.daymusic ?? '';
+		phones.dayVolume = num(values.dayvolume, 40);
+		phones.chapSound = values.chapsound ?? '';
+		phones.chapVolume = num(values.chapvolume, 100);
+		phones.chapSec = Math.max(1, num(values.chapsec, 7));
+		phones.after1 = values.after1 ?? '';
+		phones.after2 = values.after2 ?? '';
 	}
 
 	return {line, cycle, news, phones};
@@ -422,7 +455,14 @@ export function writePhones(p: TickerPhones): string {
 		...(p.late !== d.late ? [`late ${p.late}`] : []),
 		...(p.dutyOn ? [] : ['noduty']),
 		...(p.duty !== d.duty ? [`duty ${arg(p.duty)}`] : []),
-		...(p.dutyNames !== d.dutyNames ? [`dutynames ${p.dutyNames}`] : [])
+		...(p.dutyNames !== d.dutyNames ? [`dutynames ${p.dutyNames}`] : []),
+		...(p.dayOn ? [] : ['noday']),
+		...(p.interImg ? [`interimg ${arg(p.interImg)}`] : []),
+		...(p.dayMusic ? [`daymusic ${arg(p.dayMusic)}`, `dayvolume ${p.dayVolume}`] : []),
+		...(p.chapSound ? [`chapsound ${arg(p.chapSound)}`, `chapvolume ${p.chapVolume}`] : []),
+		...(p.chapSec !== d.chapSec ? [`chapsec ${p.chapSec}`] : []),
+		...(p.after1 ? [`after1 ${arg(p.after1)}`] : []),
+		...(p.after2 ? [`after2 ${arg(p.after2)}`] : [])
 	];
 
 	return words.length ? `<<sg-phones ${words.join(' ')}>>` : '';

@@ -181,6 +181,26 @@ export const PhonePersonForm: React.FC<{
 			{/* Терминал-05 (06, 544; П40 — a.rulesText): «Личные правила» — психопортрет персонажа, один текст на игру (Т61-6 а). Свой код
 			    настроек и «Раздать 1111…8888» сняты (06, 791): код настроек у всех 0000. */}
 			<AreaInput hint={l('person.rulesHint')} label={l('person.rulesText')} onChange={rulesText => set({rulesText: rulesText || undefined})} rows={6} value={data.rulesText ?? ''} />
+			{/* Экспресс Т16 (П54; 06, 206, 244): имя с главы N — с этой главы и дальше. */}
+			{refs.chapters.length > 1 && <h5 className="signaly-block-subtitle">{l('person.names')}</h5>}
+			{refs.chapters.length > 1 && <div className="signaly-field-hint">{l('person.namesHint')}</div>}
+			{refs.chapters.slice(1).map(c => (
+				<TextField
+					key={c.n}
+					label={l('person.nameFrom', {n: c.n})}
+					onChange={v => {
+						const names = {...(data.names ?? {})};
+
+						if (v.trim()) {
+							names[c.n] = v;
+						} else {
+							delete names[c.n];
+						}
+						set({names: Object.keys(names).length ? names : undefined});
+					}}
+					value={String(data.names?.[c.n] ?? '')}
+				/>
+			))}
 			<h5 className="signaly-block-subtitle">{l('person.modules')}</h5>
 			<div className="signaly-field-hint">{l('person.modulesHint')}</div>
 			<table className="signaly-phone-table">

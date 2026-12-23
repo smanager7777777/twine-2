@@ -1,3 +1,3 @@
 Плеер приложения СИГНАЛЫ для предпросмотра телефона в окне «Приложение» Twine СИГНАЛЫ 2.
-Источник: https://github.com/smanager7777777/signaly-app (лицензия MIT), signaly-app 0.1.0 (2026-12-22), коммит 4d31375.
+Источник: https://github.com/smanager7777777/signaly-app (лицензия MIT), signaly-app 0.1.0 (2026-12-23), коммит 9622f6c.
 Обновить: python3 signaly/tools/sync-app-player.py <клон signaly-app> (после node tools/build.mjs).

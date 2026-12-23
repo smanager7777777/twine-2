@@ -71,6 +71,18 @@ export const defaultTexts: Record<string, string> = {
 	dayRest: 'ОЖИДАЙТЕ',
 	taskOrder: 'НАЗНАЧЕНО ПРИКАЗОМ',
 	taskAgain: 'ОТКАЗАЛИСЬ ВСЕ',
+	// Экспресс Т16 (П53, П54; app/05, П-148, П-149): назначила система, день завершил мастер; ход главы, связь, чат с мастером.
+	taskOrderSys: 'НАЗНАЧЕНО АВТОМАТИЧЕСКИ',
+	dayForced: 'ВАШ ДЕНЬ ЗАВЕРШЁН',
+	pauseLine: 'ДЕНЬ ОКОНЧЕН',
+	noLink: 'НЕТ СВЯЗИ С ЦЕНТРОМ',
+	lateTitle: 'ДАННЫЕ ОБНОВЛЕНЫ',
+	interTopics: 'О ЧЁМ ПОГОВОРИТЬ',
+	interBtn: 'ПРОДОЛЖИТЬ',
+	interWait: 'ЖДЁМ:',
+	rebootTitle: 'ВЫБЕРИТЕ ЦВЕТ',
+	extraTitle: 'МАСТЕР ИГРЫ',
+	extraHelp: 'НУЖНА ПОМОЩЬ',
 	ideoReward: 'ОСОБАЯ НАГРАДА',
 	thanksTitle: 'БЛАГОДАРНОСТЬ',
 	thanksBtn: 'ЗАКРЫТЬ'
