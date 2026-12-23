@@ -17,7 +17,7 @@ const {readSgpack, gameToStory} = require(path.join(tools, 'signaly-app.js'));
 const {readCodes, writeCodes} = require(path.join(tools, 'signaly-codes.js'));
 const {signalyEngineVersion} = require(path.join(tools, 'signaly-engine.js'));
 
-const BUILD = 'Терминал-13 (движок ' + signalyEngineVersion + ')';
+const BUILD = 'Экспресс Т14 (движок ' + signalyEngineVersion + ')';
 const packPath = process.argv[2] || path.join(root, 'src/util/signaly/__tests__/fixtures/app-test-net-pack-p20.sgpack');
 const out = path.join(here, 'test-terminal.twee');
 const pack = readSgpack(new Uint8Array(fs.readFileSync(packPath)));
@@ -75,6 +75,12 @@ const musicSound = tones([98, 3], [110, 3], [98, 3], [82, 5]);
 const netSet = (key, value) => `<<run SgTermNet.set('${key}', ${value})>>`;
 const CHECKS = [
 	['new'],
+	['Т15 Мостик', 'Мостик: разделы файлов плитками, плакаты; сводка главы по щелчку на цикл (движок 43)',
+		'Экспресс Т14 (06, 860, 890…892, 901, 917, 918).\n\n<<sg-bridge title "ФАЙЛЫ" columns 2 audio "true">>\n\n' +
+		'<<link "Сводка главы">><<run setup.signaly.dutyOpen()>><</link>>\n\n' +
+		'Должно быть: десять плиток, «Реклама» — после «Видео»; без файлов — тусклые; изредка одна плитка мягко гаснет, мерцает или идёт рябью. ' +
+		'Опубликовали файл с телефона — его раздел зажигается сам; щелчок — список на том же месте, «НАЗАД» — плитки. ' +
+		'«Сводка главы» — по персонажам проценты заданий и файлов главы; выполнили или прочитали на телефоне — растут в открытом окне.'],
 	['Т14 С телефонов', 'Строка событий: кого ждём и «Благодарность» (движок 42)',
 		'Терминал-11…13 (06, 748, 927; Т83-14 б, Т85-18…22, Т87-4…6): строка вверху — только на этом экране. Кнопки ниже ставят то же, что телефоны, — можно проверить и без них.\n\n' +
 		`<<link "№7 завершил день">>${netSet('dayend:aT', '{ch: 1, at: SgTermNet.now()}')}<</link>> · <<link "№1 завершил день">>${netSet('dayend:aA', '{ch: 1, at: SgTermNet.now()}')}<</link>> · ` +

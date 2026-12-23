@@ -70,7 +70,7 @@ import {findTips} from '../../util/signaly/signaly-tip';
 import {TipForm} from './signaly-tip-form';
 import {AppBlockForm} from './signaly-app-block-form';
 import {appBlockTag, appSettingsName, readSettings} from '../../util/signaly/signaly-app';
-import {docSecNames} from '../../util/signaly/signaly-app-story';
+import {docSecNames, docSecOrder} from '../../util/signaly/signaly-app-story';
 import {hasBlockHead, removeBlockHead} from '../../util/signaly/signaly-app-model';
 import {addPassageEditors, useDialogsContext} from '../context';
 
@@ -888,7 +888,7 @@ export const SignalyBlockPanel: React.FC<SignalyBlockPanelProps> = props => {
 					const next = on ? [...picked, n] : picked.filter(w => w !== n);
 
 					// who (персонажи) больше не действует — убирается при любой правке разделов
-					write({...block, values: {...v, who: undefined, sec: next.length ? names.map((_, i) => i + 1).filter(x => next.includes(x)).join(', ') : undefined}});
+					write({...block, values: {...v, who: undefined, sec: next.length ? docSecOrder.filter(x => next.includes(x)).join(', ') : undefined}});
 				};
 				const opt = (key: string) => (value: string) => set(key, value.trim() === '' ? undefined : value);
 
@@ -899,7 +899,7 @@ export const SignalyBlockPanel: React.FC<SignalyBlockPanelProps> = props => {
 						{str('who') !== '' && <div className="signaly-notice">{l('published.whoGone')}</div>}
 						<CheckField hint={l('published.allHint')} label={l('published.all')} onChange={on => write({...block, values: {...v, who: undefined, sec: on ? undefined : '5'}})} value={picked.length === 0} />
 						{picked.length > 0 &&
-							names.map((x, i) => <CheckField key={i} label={`${i + 1}. ${x}`} onChange={on => pick(i + 1, on)} value={picked.includes(i + 1)} />)}
+							docSecOrder.map(n => <CheckField key={n} label={`${n}. ${names[n - 1]}`} onChange={on => pick(n, on)} value={picked.includes(n)} />)}
 						<TextField hint={l('published.audioHint')} label={l('published.audio')} onChange={opt('audio')} value={str('audio')} />
 						<TextField hint={l('published.lockHint')} label={l('published.lock')} onChange={opt('lock')} value={str('lock')} />
 						<TextField hint={l('published.emptyHint')} label={l('published.empty')} onChange={opt('empty')} value={str('empty')} />
@@ -920,6 +920,34 @@ export const SignalyBlockPanel: React.FC<SignalyBlockPanelProps> = props => {
 						/>
 						{range('columns', l('articles.columns'), 1, 6, 1, '')}
 						{check('headings', l('published.headings'))}
+					</>
+				);
+				break;
+			}
+
+			case 'bridge': {
+				// Экспресс Т14 (06, 860, 890, 899, 901, 917): мостик — разделы файлов плитками.
+				const names = docSecNames(readSettings(story.passages.find(p => p.name === appSettingsName)?.text ?? '').game.story);
+				const opt = (key: string) => (value: string) => set(key, value.trim() === '' ? undefined : value);
+
+				title = l('bridge.title');
+				body = (
+					<>
+						<p className="signaly-field-hint">{l('bridge.hint')}</p>
+						<TextField label={l('bridge.head')} onChange={value => set('title', value)} value={v.title === undefined ? 'ФАЙЛЫ' : str('title')} />
+						{range('columns', l('bridge.columns'), 1, 5, 2, '')}
+						<TextField hint={l('published.audioHint')} label={l('published.audio')} onChange={opt('audio')} value={str('audio')} />
+						<TextField hint={l('published.lockHint')} label={l('published.lock')} onChange={opt('lock')} value={str('lock')} />
+						<TextField hint={l('bridge.postersHint')} label={l('bridge.posters')} onChange={opt('posters')} value={str('posters')} />
+						{range('idle', l('bridge.idle'), 5, 300, 60, l('bridge.sec'))}
+						{range('each', l('bridge.each'), 5, 120, 30, l('bridge.sec'))}
+						<TextField label={l('bridge.back')} onChange={opt('back')} value={str('back')} />
+						{check('still', l('bridge.still'))}
+						<h5 className="signaly-block-subtitle">{l('bridge.when')}</h5>
+						<p className="signaly-field-hint">{l('bridge.whenHint')}</p>
+						{docSecOrder.map(n => (
+							<TextField key={n} label={names[n - 1]} onChange={opt(`when${n}`)} value={str(`when${n}`)} />
+						))}
 					</>
 				);
 				break;

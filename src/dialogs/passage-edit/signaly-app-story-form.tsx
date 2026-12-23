@@ -12,7 +12,7 @@ import * as React from 'react';
 import {Story} from '../../store/stories';
 import {appSettingsName, readSettings} from '../../util/signaly/signaly-app';
 import {BlockHead} from '../../util/signaly/signaly-app-model';
-import {defaultDocSec, docSecDefaults, docSecNames, headMore, looksLikeM, mBase, normStoryBlock, revOfOptions, storyToggle, withHeadMore, worldDays} from '../../util/signaly/signaly-app-story';
+import {defaultDocSec, docSecNames, docSecOrder, headMore, looksLikeM, mBase, normStoryBlock, revOfOptions, storyToggle, withHeadMore, worldDays} from '../../util/signaly/signaly-app-story';
 import {CheckField, ChoiceField, TextField} from '../signaly-appearance/signaly-appearance-fields';
 import {AppActions, AppRefsContext, NumField, usePhoneL} from '../signaly-app/signaly-app-fields';
 import {AppMediaPick} from '../signaly-app/signaly-app-media-pick';
@@ -128,7 +128,7 @@ export const StoryFileFields: React.FC<{
 						onChange={docSec => set({docSec: Number(docSec) || undefined})}
 						options={[
 							{label: l('storyFile.secDefault', {sec: secNames[defaultDocSec(more, title) - 1]}), value: ''},
-							...docSecDefaults.map((x, i) => ({label: `${i + 1}. ${secNames[i]}`, value: String(i + 1)}))
+							...docSecOrder.map(n => ({label: `${n}. ${secNames[n - 1]}`, value: String(n)}))
 						]}
 						value={s.docSec ? String(s.docSec) : ''}
 					/>

@@ -9,7 +9,7 @@ import {badgeCode, blockEntries, toolOf, voiceNorm} from './signaly-app-model';
 import {hasModule, normHack, normSpy, normWave} from './signaly-app-spyhack';
 import {dayProblems, normIdeo, taskProblems} from './signaly-app-tasks';
 import {readTicker} from './signaly-ticker';
-import {chapterVoices, docSecDefaults, docSecOf, looksLikeM, mPairOf, mTwin, remindVoices, storyDocSec} from './signaly-app-story';
+import {chapterVoices, docSecDefaults, docSecNameless, docSecOf, looksLikeM, mPairOf, mTwin, remindVoices, storyDocSec} from './signaly-app-story';
 
 export interface AppProblem {
 	level: 'error' | 'warn';
@@ -313,7 +313,7 @@ export function appProblems(game: AppGame, files?: Set<string>, blockPassage: (i
 	const unnamed = blocks.filter(b => b.story && (b.mOf || b.pub !== 'no') && !String(b.showName ?? '').trim());
 
 	// Терминал-08: у девятого раздела название по умолчанию нейтральное (репозиторий открытый) — настоящее задаёт автор.
-	const last = docSecDefaults.length;
+	const last = docSecNameless;
 
 	if (!String(arr(game.story?.docSecNames)[last - 1] ?? '').trim() && blocks.some(b => b.story && storyDocSec(b, String(b.title ?? '')) === last)) {
 		warn(`Разделы файлов: у раздела ${last} нет своего названия («${docSecDefaults[last - 1]}») — вкладка «Сюжетные файлы»`, 'settings');

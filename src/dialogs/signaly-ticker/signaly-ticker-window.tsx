@@ -570,6 +570,22 @@ export const SignalyTickerWindow: React.FC<SignalyTickerWindowProps> = props => 
 				<h3>{l('phones.waitTitle')}</h3>
 				<CheckField hint={l('phones.waitHint')} label={l('phones.waitOn')} onChange={waitOn => setPhones({waitOn})} value={p.waitOn} />
 				{p.waitOn && <TextField label={l('phones.wait')} onChange={wait => setPhones({wait})} value={p.wait} />}
+				<h3>{l('phones.dutyHead')}</h3>
+				<CheckField hint={l('phones.dutyHint')} label={l('phones.dutyOn')} onChange={dutyOn => setPhones({dutyOn})} value={p.dutyOn} />
+				{p.dutyOn && (
+					<>
+						<TextField label={l('phones.duty')} onChange={duty => setPhones({duty})} value={p.duty} />
+						<ChoiceField
+							label={l('phones.dutyNames')}
+							onChange={x => setPhones({dutyNames: x === 'name' ? 'name' : 'prof'})}
+							options={[
+								{label: l('phones.dutyProf'), value: 'prof'},
+								{label: l('phones.dutyName'), value: 'name'}
+							]}
+							value={p.dutyNames}
+						/>
+					</>
+				)}
 				<h3>{l('phones.thanksHead')}</h3>
 				<CheckField hint={l('phones.thanksHint')} label={l('phones.thanksOn')} onChange={thanksOn => setPhones({thanksOn})} value={p.thanksOn} />
 				{p.thanksOn && (

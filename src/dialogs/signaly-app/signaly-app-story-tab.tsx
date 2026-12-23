@@ -14,6 +14,7 @@ import {
 	chapterPick,
 	chapterVoices,
 	docSecDefaults,
+	docSecOrder,
 	normStorySettings,
 	remindVoices,
 	spreadVoices,
@@ -120,9 +121,9 @@ export const StoryTab: React.FC<TabProps & {story: Story}> = ({game, setGame, st
 			{/* Терминал-08 (06, 860): разделы файлов — одни на терминале и в телефоне; у девятого — своё название. */}
 			<h3>{l('storySet.secs')}</h3>
 			<div className="signaly-field-hint">{l('storySet.secsHint')}</div>
-			{docSecDefaults.map((d, i) => (
+			{docSecOrder.map(n => n - 1).map(i => (
 				<TextField
-					hint={l('storySet.secDefault', {name: d})}
+					hint={l('storySet.secDefault', {name: docSecDefaults[i]})}
 					key={i}
 					label={`${l('storySet.sec')} ${i + 1}`}
 					onChange={v => {

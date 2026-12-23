@@ -59,7 +59,8 @@ export type BlockType =
 	| 'volume'
 	| 'radio'
 	| 'ambient'
-	| 'published';
+	| 'published'
+	| 'bridge';
 export type CaseKind = 'case' | 'wrong';
 type PartKind = CaseKind | 'step' | 'state' | 'row' | 'win' | 'fail' | 'miss' | 'opt';
 export type Value = string | number | boolean;
@@ -86,7 +87,8 @@ export const blockMacros: Record<BlockType, string> = {
 	radio: 'sg-radio',
 	ambient: 'sg-ambient',
 	// Терминал-07 (06, 675, 795, 833; К11): раскрытые файлы персонажей — общие ключи центра reveal:… (движок 38).
-	published: 'sg-published'
+	published: 'sg-published',
+	bridge: 'sg-bridge'
 };
 
 const partMacros: Record<PartKind, string> = {
@@ -277,6 +279,25 @@ const specs: Record<BlockType | PartKind, ArgSpec> = {
 		pos: [],
 		keys: {sec: 'string', who: 'string', audio: 'string', lock: 'string', empty: 'string', form: 'string', kind: 'string', columns: 'number'},
 		flags: ['headings'],
+		container: false
+	},
+	// Экспресс Т14 (06, 860, 890, 899, 901, 917): мостик — разделы файлов плитками; when1…when10 — условие, когда раздел виден;
+	// audio — условие записей личных файлов; idle / each — плакаты: через сколько секунд слайд-шоу и смена; still — без эффектов старой панели.
+	bridge: {
+		pos: [],
+		keys: {
+			title: 'string',
+			columns: 'number',
+			audio: 'string',
+			lock: 'string',
+			empty: 'string',
+			posters: 'string',
+			back: 'string',
+			idle: 'number',
+			each: 'number',
+			...Object.fromEntries(Array.from({length: 10}, (_, i) => [`when${i + 1}`, 'string' as const]))
+		},
+		flags: ['still'],
 		container: false
 	},
 	// Шаг 5.1: список состояний. form: link / button / tile (плитка).
@@ -623,7 +644,7 @@ function writeArgs(values: Values, extra: string[], spec: ArgSpec) {
 
 /* ----- Поиск блоков в тексте ----- */
 
-const openRe = /<<(sg-(?:image|video|alarm|dialog|code|place|timer|chain|articles|list|hack|camera|pick|volume|radio|ambient|published)|include)(?=[\s>])/g;
+const openRe = /<<(sg-(?:image|video|alarm|dialog|code|place|timer|chain|articles|list|hack|camera|pick|volume|radio|ambient|published|bridge)|include)(?=[\s>])/g;
 
 function macroType(name: string): BlockType | undefined {
 	return blockTypes.find(type => blockMacros[type] === name);
@@ -899,6 +920,8 @@ export function newBlock(type: BlockType): Omit<ScreenBlock, 'from' | 'to'> {
 			};
 		case 'articles':
 			return {type, values: {columns: 1, headings: true}, extra: []};
+		case 'bridge':
+			return {type, values: {title: 'ФАЙЛЫ', columns: 2}, extra: []};
 		case 'published':
 			return {type, values: {columns: 1, headings: true}, extra: []};
 		case 'list':

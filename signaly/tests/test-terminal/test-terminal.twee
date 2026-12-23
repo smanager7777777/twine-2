@@ -18,7 +18,7 @@
 
 :: StoryScript [script]
 /* ===== СИГНАЛЫ: движок терминала — не редактировать вручную ===== */
-/* Версия движка: 42. Обновляется программой «Twine СИГНАЛЫ».
+/* Версия движка: 43. Обновляется программой «Twine СИГНАЛЫ».
    Настройки — в окне «Оформление терминала» (они лежат в таблице стилей).
    Свой код пишите ниже конца этого блока. */
 (function () {
@@ -63,7 +63,7 @@
 	// Предпросмотр в программе: без стартового экрана, автокопии и защиты.
 	var preview = window.SIGNALY_PREVIEW;
 
-	setup.signaly = {engine: 42, preview: !!preview};
+	setup.signaly = {engine: 43, preview: !!preview};
 
 	// Русские служебные надписи SugarCube (этап 6, ответ 4А). Код автора стоит
 	// ниже движка, поэтому его надписи главнее.
@@ -1970,7 +1970,9 @@
 				id: a.id === undefined ? '' : String(a.id),
 				pin: a.pin === undefined ? '' : String(a.pin).trim(),
 				variable: a['var'] === undefined ? '' : String(a['var']).replace(/^\$/, ''),
-				app: app
+				app: app,
+				name: pd ? String(pd.name || '') : '',
+				prof: pd ? String(pd.profession || '') : ''
 			});
 		}
 	});
@@ -3106,7 +3108,7 @@
 			}
 
 			var w = revArgs(head, 'app-block');
-			var rec = {id: revVal(w.shift()), title: p.title.split('/').pop(), more: {}, items: [], garble: 0, chapter: 1};
+			var rec = {id: revVal(w.shift()), title: p.title.split('/').pop(), more: {}, items: [], garble: 0, chapter: 1, ch: 1, all: [], start: false, hidden: false, folder: p.title.split('/').slice(0, -1).join('/')};
 			var buf = [];
 			var flush = function () {
 				var text = buf.join('\n').replace(/^\s*\n/, '').replace(/\s+$/, '');
@@ -3129,13 +3131,21 @@
 						rec.more = {};
 					}
 				} else if (word === 'who' && w.length) {
-					rec.who = revVal(w.shift()).split(',')[0].trim();
+					rec.all = revVal(w.shift()).split(',').map(function (x) {
+						return x.trim();
+					}).filter(Boolean);
+					rec.who = rec.all[0] || '';
 				} else if (word === 'garble' && w.length) {
 					rec.garble = Math.max(0, Math.round(Number(revVal(w.shift()))) || 0);
 				} else if (word === 'chapter' && w.length) {
-					rec.chapter = revVal(w.shift()).trim() === '0' ? 0 : 1;
-				} else if (word === 'folder') {
-					w.shift();
+					var chWord = revVal(w.shift()).trim();
+
+					rec.chapter = chWord === '0' ? 0 : 1;
+					rec.ch = chWord === '0' ? 0 : Math.max(1, Math.round(Number(chWord)) || 1);
+				} else if (word === 'folder' && w.length) {
+					rec.folder = revVal(w.shift());
+				} else if (word === 'start' || word === 'hidden') {
+					rec[word] = true;
 				}
 			}
 			lines.forEach(function (line) {
@@ -3160,10 +3170,10 @@
 		return revealTable;
 	}
 
-	// Терминал-08 (06, 860): разделы файлов — девять, по порядку 860; у файла — номер (docSec 1…9), названия — из пассажа
+	// Терминал-08 (06, 860), Т14 (901: десятый — «Реклама»): разделы файлов; у файла — номер (docSec 1…10), названия — из пассажа
 	// «Приложение» (game.story.docSecNames; пусто — по умолчанию; у девятого по умолчанию — нейтральное «Раздел 9»: открытый
 	// репозиторий). Раздел и дата — как signaly-app-story.ts (docSecNames, docSecOf, defaultDocSec, worldDays; signaly-t08).
-	var revealSecDefaults = ['Земуслуги', 'Новости', 'Плакаты', 'Видео', 'Архив', 'Записи экипажа', 'Световолновая связь', 'Найденное', 'Раздел 9'];
+	var revealSecDefaults = ['Земуслуги', 'Новости', 'Плакаты', 'Видео', 'Архив', 'Записи экипажа', 'Световолновая связь', 'Найденное', 'Раздел 9', 'Реклама'];
 	var revealNamesCache = null;
 
 	function revealNames() {
@@ -3422,7 +3432,7 @@
 	}
 
 	function revealOpen(key) {
-		var rec = revealRecords().filter(function (r) {
+		var rec = (key.indexOf('common:') === 0 ? commonRecords() : revealRecords()).filter(function (r) {
 			return r.key === key;
 		})[0];
 		var a = revealArgsOf[key] || {};
@@ -3432,9 +3442,10 @@
 		}
 
 		var b = revealBlocks()[rec.id] || {title: rec.title, more: {}, items: []};
-		var sound = false;
+		// 860: личные — после снятия цензуры (условие audio); общие — сразу
+		var sound = !!rec.common;
 
-		if (a.audio) {
+		if (a.audio && !sound) {
 			try {
 				sound = !!Scripting.evalTwineScript(String(a.audio));
 			} catch (e) {
@@ -3545,8 +3556,8 @@
 			$('<div class="sg-published-empty"></div>').text(String(a.empty || 'НЕТ РАСКРЫТЫХ ФАЙЛОВ')).appendTo(box);
 			return;
 		}
-		names.forEach(function (name, i) {
-			var sec = i + 1;
+		revealSecOrder.forEach(function (sec) {
+			var name = names[sec - 1];
 			var list = bySec[sec];
 
 			if (!list) {
@@ -3595,6 +3606,7 @@
 			return document.body.contains(box);
 		});
 		revealLive.forEach(revealRender);
+		bridgeLive.forEach(bridgeRender);
 	}
 
 	setup.signaly.revealRefresh = revealRefresh;
@@ -3625,6 +3637,365 @@
 			}
 		});
 	}
+
+	/* ----- Мостик: разделы файлов плитками (Экспресс Т14, движок 43; 06, 860, 890, 892, 899, 901, 917) ----- */
+
+	// <<sg-bridge title "ФАЙЛЫ БОРТА" columns 2 audio "условие" lock "…" empty "…" posters "Все плакаты" back "НАЗАД"
+	// idle 60 each 30 when7 "условие" [still]>> — плитки десяти разделов; щелчок — список файлов раздела на том же месте
+	// (строка событий и цикл остаются), «Назад» — снова плитки. Файлы — раскрытые игроками (reveal:…) и общие: сюжетный файл
+	// или блок в папке с названием раздела, которые с начала открыты всем («Кому» пусто, «с начала» или глава 0). Раздел без файлов — тусклый.
+	// Порядок плиток — 860 и 901: «Реклама» (номер 10 — чтобы номера прежних файлов не сдвинулись) — после «Видео».
+	var revealSecOrder = [1, 2, 3, 4, 10, 5, 6, 7, 8, 9];
+	var bridgeLive = [];
+
+	function folderSecOf(b) {
+		var names = revealNames().map(function (x) {
+			return x.toLowerCase();
+		});
+		var found = 0;
+
+		String(b.folder || '').split('/').forEach(function (part) {
+			var i = names.indexOf(part.trim().toLowerCase());
+
+			found = i === -1 ? found : i + 1;
+		});
+		return found;
+	}
+
+	// Раскрытые (один файл двух владельцев — одной строкой) и общие.
+	function bridgeRecords() {
+		var chapter = revealChapter();
+		var seen = {};
+		var table = revealBlocks();
+		var out = revealRecords().filter(function (r) {
+			var b = table[r.id];
+
+			if (seen[r.id]) {
+				return false;
+			}
+			seen[r.id] = true;
+			if (b && !b.more.story) {
+				r.sec = folderSecOf(b) || r.sec;
+			}
+			return true;
+		});
+
+		return out.concat(commonRecords().filter(function (r) {
+			return !seen[r.id] && !(r.garble && chapter < r.garble);
+		}));
+	}
+
+	function commonRecords() {
+		var chapter = revealChapter();
+		var table = revealBlocks();
+
+		return Object.keys(table).filter(function (id) {
+			var b = table[id];
+
+			return !b.all.length && !b.hidden && (b.start || b.ch === 0) && b.ch <= chapter && b.more.pub !== 'no' && !b.more.mOf &&
+				(b.more.story || folderSecOf(b) > 0);
+		}).map(function (id) {
+			var b = table[id];
+			var r = revealDress({key: 'common:' + id, id: id, title: b.title, acc: '', name: '', num: '', at: 0, auto: false, common: true});
+
+			if (!b.more.story) {
+				r.sec = folderSecOf(b);
+			}
+			return r;
+		});
+	}
+
+	function bridgeSort(list) {
+		return list.sort(function (x, y) {
+			var dx = x.days === null ? Infinity : x.days;
+			var dy = y.days === null ? Infinity : y.days;
+
+			return dx === dy ? x.at - y.at : dx < dy ? -1 : 1;
+		});
+	}
+
+	function bridgeWhen(a, sec) {
+		var expr = String(a['when' + sec] || '').trim();
+
+		if (!expr || preview) {
+			return true;
+		}
+		try {
+			return !!Scripting.evalTwineScript(expr);
+		} catch (e) {
+			console.error('СИГНАЛЫ: условие раздела ' + sec + ' мостика', e);
+			return false;
+		}
+	}
+
+	function bridgePoster(r) {
+		var b = revealBlocks()[r.id];
+		var img = b && b.items.filter(function (it) {
+			return it.type === 'img' && it.file;
+		})[0];
+
+		return img ? img.file : '';
+	}
+
+	// Плитка: имя, щелчок; потёртости и яркость — свои у каждой (892).
+	function bridgeTile(name, act) {
+		var el = document.createElement('button');
+		var label = document.createElement('span');
+
+		el.type = 'button';
+		el.className = 'sg-tile sg-bridge-tile';
+		label.className = 'sg-tile-name';
+		label.textContent = name;
+		el.appendChild(label);
+		el.style.setProperty('--sg-old', (0.78 + Math.random() * 0.22).toFixed(2));
+		el.style.setProperty('--sg-worn', Math.round(Math.random() * 100) + '% ' + Math.round(Math.random() * 100) + '%');
+		if (act) {
+			el.addEventListener('click', act);
+		} else {
+			el.disabled = true;
+			el.classList.add('sg-bridge-dim');
+		}
+		return el;
+	}
+
+	function bridgeRender(box) {
+		var a = box.sgBridge;
+		var names = revealNames();
+		var records = bridgeRecords();
+		var shown = revealSecOrder.filter(function (sec) {
+			return bridgeWhen(a, sec);
+		});
+		var sec = shown.indexOf(box.sgSec) === -1 ? 0 : box.sgSec;
+		var of = function (n) {
+			return records.filter(function (r) {
+				return r.sec === n;
+			});
+		};
+		// перерисовывать — только когда список изменился: у плиток не сбиваются эффекты, у списка — прокрутка
+		var stamp = JSON.stringify([sec, shown, records.map(function (r) {
+			return [r.key, r.sec, r.show];
+		})]);
+
+		if (box.sgStamp === stamp) {
+			return;
+		}
+		box.sgStamp = stamp;
+		box.sgSec = sec;
+		box.innerHTML = '';
+
+		var part = $('<div class="sg-bridge-part"></div>').appendTo(box);
+		var head = $('<div class="sg-bridge-head"></div>').text(sec ? names[sec - 1] : String(a.title === undefined ? 'ФАЙЛЫ' : a.title)).appendTo(part);
+
+		if (!head.text()) {
+			head.remove();
+		}
+		if (!sec) {
+			var grid = $('<div class="sg-bridge-tiles"></div>').css('gridTemplateColumns', 'repeat(' + Math.max(1, Math.round(Number(a.columns)) || 2) + ', minmax(0, 1fr))').appendTo(part);
+
+			part[0].style.flexGrow = String(Math.max(1, shown.length));
+			shown.forEach(function (n) {
+				var tile = bridgeTile(names[n - 1], of(n).length ? function () {
+					box.sgSec = n;
+					bridgeRender(box);
+				} : null);
+
+				tile.setAttribute('data-sec', String(n));
+				grid.append(tile);
+			});
+			return;
+		}
+
+		var list = $('<div class="sg-bridge-list"></div>').attr('data-sec', String(sec)).appendTo(part);
+		var row = function (text, act, id) {
+			$('<button type="button" class="sg-bridge-file"></button>').text(text).attr('data-id', id).appendTo(list).on('click', act);
+		};
+		var files = bridgeSort(of(sec));
+		var posters = sec === 3 ? files.filter(bridgePoster) : [];
+
+		if (posters.length) {
+			row(String(a.posters === undefined ? 'Все плакаты' : a.posters), function () {
+				postersOpen(posters.map(bridgePoster), a);
+			}, '');
+		}
+		files.forEach(function (r) {
+			revealArgsOf[r.key] = a;
+			row(r.show, function () {
+				revealOpen(r.key);
+			}, r.id);
+		});
+		if (!files.length) {
+			$('<div class="sg-published-empty"></div>').text(String(a.empty || 'ПУСТО')).appendTo(list);
+		}
+		$('<button type="button" class="sg-bridge-back"></button>')
+			.text('◄ ' + String(a.back === undefined ? 'НАЗАД' : a.back))
+			.appendTo(part)
+			.on('click', function () {
+				box.sgSec = 0;
+				bridgeRender(box);
+			});
+	}
+
+	// «Все плакаты» (860, 545): плакат на всё окно, стрелки по бокам; щелчок по плакату или минута без движения — слайд-шоу в
+	// случайном порядке (смена — 30 с); щелчок в слайд-шоу — снова стрелки; «✕», Esc — закрыть.
+	function postersOpen(files, a) {
+		$('.sg-posters').remove();
+
+		var idle = Math.max(1, Number(a.idle) || 60) * 1000;
+		var each = Math.max(1, Number(a.each) || 30) * 1000;
+		var over = $('<div class="sg-posters" tabindex="0"><button type="button" class="sg-posters-prev">◄</button><img alt=""><button type="button" class="sg-posters-next">►</button><button type="button" class="sg-posters-close">✕</button></div>').appendTo(document.body);
+		var img = over.find('img');
+		var at = 0;
+		var show = false;
+		var queue = [];
+		var moved = Date.now();
+		var put = function (n) {
+			at = (n + files.length) % files.length;
+			img.attr('src', files[at]);
+			moved = Date.now();
+		};
+		var next = function () {
+			if (!queue.length) {
+				queue = files.map(function (_, i) {
+					return i;
+				}).filter(function (i) {
+					return i !== at || files.length === 1;
+				}).sort(function () {
+					return Math.random() - 0.5;
+				});
+			}
+			put(queue.shift());
+		};
+		var mode = function (on) {
+			show = on;
+			over.toggleClass('sg-posters-show', on);
+			moved = Date.now();
+		};
+		var close = function () {
+			clearInterval(timer);
+			$(document).off('.sgPosters');
+			over.remove();
+		};
+		var timer = setInterval(function () {
+			if (!over[0].isConnected) {
+				close();
+			} else if (show && Date.now() - moved >= each) {
+				next();
+			} else if (!show && Date.now() - moved >= idle) {
+				mode(true);
+				next();
+			}
+		}, 250);
+
+		put(0);
+		over.find('.sg-posters-prev').on('click', function () {
+			put(at - 1);
+		});
+		over.find('.sg-posters-next').on('click', function () {
+			put(at + 1);
+		});
+		over.find('.sg-posters-close').on('click', close);
+		img.on('click', function () {
+			mode(!show);
+			if (show) {
+				next();
+			}
+		});
+		over.on('mousemove', function () {
+			if (!show) {
+				moved = Date.now();
+			}
+		});
+		$(document).on('keydown.sgPosters', function (e) {
+			if (e.key === 'Escape') {
+				close();
+			} else if (e.key === 'ArrowLeft' && !show) {
+				put(at - 1);
+			} else if (e.key === 'ArrowRight' && !show) {
+				put(at + 1);
+			}
+		});
+	}
+
+	// Старая панель (892): раз в несколько секунд у одной случайной плитки — один мягкий эффект.
+	var bridgeEffects = [['sg-fx-fade', 4200], ['sg-fx-fade', 4200], ['sg-fx-glow', 3200], ['sg-fx-noise', 700], ['sg-fx-ripple', 1200], ['sg-fx-flick', 900]];
+
+	function bridgeTick() {
+		bridgeLive = bridgeLive.filter(function (box) {
+			return document.body.contains(box);
+		});
+		bridgeLive.forEach(function (box) {
+			bridgeRender(box);
+			if (box.sgBridge.still || Math.random() > 0.3) {
+				return;
+			}
+
+			var tiles = box.querySelectorAll('.sg-bridge-tile');
+			var tile = tiles[Math.floor(Math.random() * tiles.length)];
+			var fx = bridgeEffects[Math.floor(Math.random() * bridgeEffects.length)];
+
+			if (!tile || /sg-fx-/.test(tile.className)) {
+				return;
+			}
+			tile.classList.add(fx[0]);
+			setTimeout(function () {
+				tile.classList.remove(fx[0]);
+			}, fx[1]);
+		});
+	}
+
+	setup.signaly.bridgeRecords = bridgeRecords;
+	setup.signaly.bridgeTick = bridgeTick;
+	Macro.add('sg-bridge', {
+		handler: function () {
+			var box = document.createElement('div');
+
+			box.className = 'sg-bridge';
+			revealListen();
+			box.sgBridge = blockArgs(this, [], ['title', 'columns', 'audio', 'lock', 'empty', 'posters', 'back', 'idle', 'each'].concat(revealSecOrder.map(function (n) {
+				return 'when' + n;
+			})), ['still']);
+			box.sgSec = 0;
+			bridgeRender(box);
+			bridgeLive.push(box);
+			this.output.appendChild(box);
+		}
+	});
+	setInterval(bridgeTick, 1500);
+	$(document).on(':passagestart', function () {
+		$('.sg-posters').remove();
+	});
+
+	engineStyle.textContent +=
+		'.sg-bridge { align-items: stretch; display: flex; gap: 2.5em; width: 100%; }\n' +
+		'.sg-bridge-part { flex: 1 1 0; min-width: 0; }\n' +
+		'.sg-bridge-head { font-weight: bold; letter-spacing: 0.08em; margin-bottom: 0.6em; }\n' +
+		'.sg-bridge-tiles { display: grid; gap: 0.7em; }\n' +
+		'button.sg-bridge-tile { background: none; color: inherit; cursor: pointer; filter: brightness(var(--sg-old, 1)); font: inherit; min-height: 3.2em; overflow: hidden; position: relative; text-align: left; }\n' +
+		'button.sg-bridge-tile::before { background: radial-gradient(circle at var(--sg-worn, 20% 80%), transparent 60%, rgba(0, 0, 0, 0.4)), repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.18) 0 1px, transparent 1px 3px); content: ""; inset: 0; pointer-events: none; position: absolute; }\n' +
+		'button.sg-bridge-tile::after { background: repeating-radial-gradient(#000 0 0.0001%, #fff 0 0.0002%) 50% 0 / 2500px 2500px, repeating-conic-gradient(#000 0 0.0001%, #fff 0 0.0002%) 60% 60% / 2500px 2500px; background-blend-mode: difference; content: ""; inset: 0; opacity: 0; pointer-events: none; position: absolute; }\n' +
+		'button.sg-bridge-tile .sg-tile-name { position: relative; z-index: 1; }\n' +
+		'button.sg-bridge-tile:hover:not(:disabled) { filter: brightness(1.35); }\n' +
+		'button.sg-bridge-tile.sg-bridge-dim { cursor: default; opacity: 0.45; }\n' +
+		'.sg-fx-fade { animation: sg-fx-fade 4.2s ease-in-out; }\n' +
+		'.sg-fx-glow { animation: sg-fx-glow 3.2s ease-in-out; }\n' +
+		'.sg-fx-ripple { animation: sg-fx-ripple 0.4s linear 3; }\n' +
+		'.sg-fx-flick { animation: sg-fx-flick 0.9s steps(1, end); }\n' +
+		'button.sg-bridge-tile.sg-fx-noise::after { animation: sg-fx-noise 0.1s steps(2, end) infinite; opacity: 0.28; }\n' +
+		'@keyframes sg-fx-fade { 50% { filter: brightness(0.4); } }\n' +
+		'@keyframes sg-fx-glow { 50% { filter: brightness(1.4); } }\n' +
+		'@keyframes sg-fx-ripple { 25% { transform: translateX(1px) skewX(0.6deg); } 75% { transform: translateX(-1px) skewX(-0.6deg); } }\n' +
+		'@keyframes sg-fx-flick { 20% { filter: brightness(0.6); } 35% { filter: brightness(var(--sg-old, 1)); } 60% { filter: brightness(0.75); } 75% { filter: brightness(var(--sg-old, 1)); } }\n' +
+		'@keyframes sg-fx-noise { 0% { background-position: 50% 0, 60% 60%; } 100% { background-position: 47% 9%, 66% 52%; } }\n' +
+		'.sg-bridge-list { display: flex; flex-direction: column; gap: 0.35em; max-height: 62vh; overflow: auto; }\n' +
+		'button.sg-bridge-file, button.sg-bridge-back { background: none; border: none; color: inherit; cursor: pointer; font: inherit; padding: 0.15em 0.3em; text-align: left; }\n' +
+		'button.sg-bridge-file:hover, button.sg-bridge-back:hover { background: var(--sg-text, #00cc00); color: #000000; }\n' +
+		'button.sg-bridge-back { margin-top: 1em; }\n' +
+		'.sg-posters { align-items: center; background: #000000; display: flex; inset: 0; justify-content: center; position: fixed; z-index: 2147481000; }\n' +
+		'.sg-posters img { cursor: pointer; flex: 0 1 auto; max-height: 96vh; max-width: 78vw; object-fit: contain; }\n' +
+		'.sg-posters button { background: none; border: none; color: inherit; cursor: pointer; font-size: 7vh; padding: 0 3vw; }\n' +
+		'.sg-posters button.sg-posters-close { font-size: 4vh; padding: 1vh 2vw; position: absolute; right: 0; top: 0; }\n' +
+		'.sg-posters-show button { visibility: hidden; }\n' +
+		'.sg-posters-show img { max-height: 100vh; max-width: 100vw; }\n';
 
 	/* ----- Список состояний (шаг 5.1) ----- */
 
@@ -8329,7 +8700,7 @@
 	Macro.add('sg-phones', {
 		handler: function () {
 			if (tickerCollect) {
-				tickerCollect.phones = blockArgs(this, [], ['wait', 'thanks', 'title', 'music', 'musicvolume', 'voice', 'voicevolume', 'font', 'close', 'signal', 'signalvolume', 'phrase', 'photo', 'late'], ['nowait', 'nothanks']);
+				tickerCollect.phones = blockArgs(this, [], ['wait', 'thanks', 'title', 'music', 'musicvolume', 'voice', 'voicevolume', 'font', 'close', 'signal', 'signalvolume', 'phrase', 'photo', 'late', 'duty', 'dutynames'], ['nowait', 'noduty', 'nothanks']);
 			}
 		}
 	});
@@ -8589,6 +8960,9 @@
 			phrase: word(a.phrase, ''),
 			color: a.photo === 'color',
 			late: a.late === undefined || !(Number(a.late) >= 0) ? 60 : Number(a.late),
+			duty: !a.noduty,
+			dutyTitle: word(a.duty, 'СВОДКА ГЛАВЫ'),
+			dutyNames: a.dutynames === 'name' ? 'name' : 'prof',
 			on: !a.nothanks
 		};
 		// «Благодарность» висит, пока не откроют; «кого ждём» — по очереди с остальными сообщениями.
@@ -8948,6 +9322,159 @@
 		tidy();
 	}
 
+	/* ----- Сводка главы: щелчок по циклу (Экспресс Т14, движок 43; 06, 891, 918) ----- */
+
+	// По персонажам — сколько процентов личных заданий и сюжетных файлов главы сделано и прочитано; в каждой главе — с 0 %.
+	// Осталось — от телефона (dayleft:<персонаж> = {ch, t, f}), закрытые задания — ключи task:…, всего файлов — из блоков истории.
+	var dutyTaskTable = null;
+
+	function dutyTasks() {
+		if (!dutyTaskTable) {
+			dutyTaskTable = [];
+			Story.filter(function (p) {
+				return p.tags.indexOf('app-settings') !== -1;
+			}).forEach(function (p) {
+				var re = /<<app-task>>(.*?)<<\/app-task>>/g;
+				var m;
+
+				while ((m = re.exec(p.text))) {
+					try {
+						dutyTaskTable.push(JSON.parse(m[1]));
+					} catch (e) {
+						/* нет */
+					}
+				}
+			});
+		}
+		return dutyTaskTable;
+	}
+
+	function dutyRows() {
+		var st = netState();
+		var ch = revealChapter();
+		var table = revealBlocks();
+		var people = codes().people.filter(function (p) {
+			return p.app;
+		});
+		var byApp = {};
+		var ids = people.map(function (p) {
+			byApp[p.app] = p;
+			return p.app;
+		});
+		var allowed = function (list, id) {
+			return !list || !list.length || list.indexOf(id) !== -1;
+		};
+		var chapterOf = function (x) {
+			return Math.max(1, parseInt(x, 10) || 1);
+		};
+		var isDone = function (v) {
+			return v === true || !!(v && v.st === 'done');
+		};
+		var filesOf = function (p) {
+			return Object.keys(table).filter(function (id) {
+				var b = table[id];
+				var pair = b.more.mOf ? table[b.more.mOf] : null;
+				var who = b.all.length ? b.all : pair ? pair.all : [];
+				var at = Math.max(b.ch, b.garble || 0, pair ? pair.ch : 0, pair ? pair.garble || 0 : 0);
+
+				return b.more.story && !b.more.opt && b.ch !== 0 && at === ch && allowed(who, String(p.id));
+			}).length;
+		};
+		var doneOf = function (id) {
+			return dutyTasks().filter(function (t) {
+				var first = chapterOf(t.chapter);
+				var last = Math.max(first, parseInt(t.till, 10) || 0);
+
+				if (first > ch || last < ch || !allowed((t.who || []).map(String), id)) {
+					return false;
+				}
+
+				var v = st['task:' + t.id + (t.mode === 'each' ? '@' + id : '')];
+
+				if (!isDone(v) || t.mode === 'each' || t.mode === 'team') {
+					return isDone(v);
+				}
+
+				var asg = st['taskasg:' + t.id];
+				var mine = asg ? [].concat(asg.accs && asg.accs.length ? asg.accs : asg.acc || []) : [];
+				var can = ids.filter(function (x) {
+					return allowed((t.who || []).map(String), x);
+				});
+
+				return mine.indexOf(id) !== -1 || v.acc === id || (!mine.length && can.length <= Math.max(1, Number(t.picks) || 1));
+			}).length;
+		};
+
+		return ids.map(function (id) {
+			var p = byApp[id];
+			var left = st['dayleft:' + id];
+			var files = filesOf(p);
+			var pct = 0;
+
+			// телефон ещё не сообщил об этой главе — 0 %
+			if (left && Number(left.ch) === ch) {
+				var t = Math.max(0, Number(left.t) || 0);
+				var f = Math.max(0, Number(left.f) || 0);
+				var done = doneOf(id);
+				var all = done + t + Math.max(files, f);
+
+				pct = all ? Math.floor((100 * (done + Math.max(0, files - f))) / all) : 100;
+			}
+			return {num: p.id, name: p.name, prof: p.prof, pct: pct};
+		}).sort(function (x, y) {
+			return (Number(x.num) || 1e9) - (Number(y.num) || 1e9);
+		});
+	}
+
+	function dutyOpen() {
+		var t = ticker();
+		var p = t ? t.phones : null;
+		var rows = dutyRows();
+		var last = '';
+
+		if (!p || !p.duty || !rows.length) {
+			return;
+		}
+		Dialog.create(p.dutyTitle, 'sg-duty-dialog');
+
+		var body = Dialog.body();
+		var draw = function () {
+			var now = JSON.stringify(dutyRows());
+
+			if (now === last) {
+				return;
+			}
+			last = now;
+			body.innerHTML = '';
+			dutyRows().forEach(function (r) {
+				var row = $('<div class="sg-duty-row"></div>').attr('data-num', r.num).appendTo(body);
+
+				$('<span class="sg-duty-name"></span>').text((p.dutyNames === 'name' ? r.name : r.prof || r.name) || '№' + r.num).appendTo(row);
+				$('<span class="sg-duty-dots"></span>').text(Array(200).join('.')).appendTo(row);
+				$('<span class="sg-duty-pct"></span>').text(r.pct + '%').appendTo(row);
+			});
+		};
+		var timer = setInterval(function () {
+			if (document.body.contains(body) && $(body).find('.sg-duty-row').length) {
+				draw();
+			} else {
+				clearInterval(timer);
+			}
+		}, 1000);
+
+		draw();
+		Dialog.open();
+	}
+
+	setup.signaly.dutyRows = dutyRows;
+	setup.signaly.dutyOpen = dutyOpen;
+	engineStyle.textContent +=
+		'.sg-tk-cycle.sg-duty-on { cursor: pointer; }\n' +
+		'.sg-tk-cycle.sg-duty-on:hover { filter: brightness(1.35); }\n' +
+		'.sg-duty-row { align-items: baseline; display: flex; gap: 0.3em; min-width: min(34em, 70vw); }\n' +
+		'.sg-duty-dots { flex: 1 1 0; min-width: 3em; opacity: 0.6; overflow: hidden; white-space: nowrap; }\n' +
+		'.sg-duty-pct { min-width: 3.2em; text-align: right; }\n';
+
 	function newsTrue(n) {
 		if (n.net) {
 			return netNews(n);
@@ -9080,6 +9607,12 @@
 			cycle.className = 'sg-tk-box sg-tk-cycle';
 			cycle.style.height = t.line.height + 'px';
 			cycle.textContent = 'Цикл';
+			// 06, 891: щелчок по циклу — сводка главы по персонажам приложения
+			if (t.phones.duty && dutyRows().length) {
+				cycle.classList.add('sg-duty-on');
+				cycle.setAttribute('role', 'button');
+				cycle.addEventListener('click', dutyOpen);
+			}
 			tickerNum = document.createElement('span');
 			tickerNum.className = 'sg-tk-num';
 			tickerNum.style.fontFamily = timerFont(t.cycle.font);
@@ -11905,27 +12438,28 @@ body { background: #000; display: block; }
 
 
 :: Начало {"position":"0,200","size":"100,100"}
-ТЕСТ ТЕРМИНАЛА — сборка: Терминал-13 (движок 42)
+ТЕСТ ТЕРМИНАЛА — сборка: Экспресс Т14 (движок 43)
 Пакет телефонов: test-net-pack из релиза signaly-app (П20). Центр — мастерский телефон; терминал: Ctrl+Shift+N → адрес центра или «QR камерой».
 
 НОВОЕ В СБОРКЕ:
-[[1. Строка событий: кого ждём и «Благодарность» (движок 42)|Т14 С телефонов]]
-[[2. Раскрытие по разделам файлов, имя на экранах, плеер записи (движок 39)|Т13 Разделы]]
-[[3. Команды «кому: №7» и «Глава 1» (исправлено)|Т11 Номер]]
+[[1. Мостик: разделы файлов плитками, плакаты; сводка главы по щелчку на цикл (движок 43)|Т15 Мостик]]
+[[2. Строка событий: кого ждём и «Благодарность» (движок 42)|Т14 С телефонов]]
+[[3. Раскрытие по разделам файлов, имя на экранах, плеер записи (движок 39)|Т13 Разделы]]
+[[4. Команды «кому: №7» и «Глава 1» (исправлено)|Т11 Номер]]
 
 СБОРКА 40 (подтвердить):
-[[4. Личные переменные «у каждого своя» с терминала|Т1 Личные]]
-[[5. Код терминала «+1 у того, кто ввёл» (личный код)|Т2 Код]]
-[[6. Условия sgPersonal и «за N минут» (окно «События»)|Т3 Условия]]
-[[7. Прибавка без связи|Т4 Без связи]]
-[[8. Бегущая строка с терминала (галочка «в бегущую строку»)|Т5 Строка]]
-[[9. Формы Twine (проверить в программе)|Т6 Формы]]
+[[5. Личные переменные «у каждого своя» с терминала|Т1 Личные]]
+[[6. Код терминала «+1 у того, кто ввёл» (личный код)|Т2 Код]]
+[[7. Условия sgPersonal и «за N минут» (окно «События»)|Т3 Условия]]
+[[8. Прибавка без связи|Т4 Без связи]]
+[[9. Бегущая строка с терминала (галочка «в бегущую строку»)|Т5 Строка]]
+[[10. Формы Twine (проверить в программе)|Т6 Формы]]
 
 РАНЬШЕ (подтвердить):
-[[10. Связь с центром и уведомления|Т7 Уведомления]]
-[[11. Общие переменные (терминал и телефоны)|Т8 Общие]]
-[[12. Сбой, глава, авария, событие правил|Т9 Команды]]
-[[13. С телефона на терминал|Т10 С телефона]]
+[[11. Связь с центром и уведомления|Т7 Уведомления]]
+[[12. Общие переменные (терминал и телефоны)|Т8 Общие]]
+[[13. Сбой, глава, авария, событие правил|Т9 Команды]]
+[[14. С телефона на терминал|Т10 С телефона]]
 
 
 :: Приложение [app-settings] {"position":"0,400","size":"100,100"}
@@ -12196,7 +12730,21 @@ body { background: #000; display: block; }
 **Памятка.** Не открывайте её 10 минут — придёт «У вас непрочитанный файл», через 20 — второе (голосом), потом окно — каждые 15 минут, пока не откроете.
 
 
-:: Т14 С телефонов {"position":"200,200","size":"100,100"}
+:: Т15 Мостик {"position":"200,200","size":"100,100"}
+МОСТИК: РАЗДЕЛЫ ФАЙЛОВ ПЛИТКАМИ, ПЛАКАТЫ; СВОДКА ГЛАВЫ ПО ЩЕЛЧКУ НА ЦИКЛ (ДВИЖОК 43)
+
+Экспресс Т14 (06, 860, 890…892, 901, 917, 918).
+
+<<sg-bridge title "ФАЙЛЫ" columns 2 audio "true">>
+
+<<link "Сводка главы">><<run setup.signaly.dutyOpen()>><</link>>
+
+Должно быть: десять плиток, «Реклама» — после «Видео»; без файлов — тусклые; изредка одна плитка мягко гаснет, мерцает или идёт рябью. Опубликовали файл с телефона — его раздел зажигается сам; щелчок — список на том же месте, «НАЗАД» — плитки. «Сводка главы» — по персонажам проценты заданий и файлов главы; выполнили или прочитали на телефоне — растут в открытом окне.
+
+[[← К списку проверок|Начало]]
+
+
+:: Т14 С телефонов {"position":"325,200","size":"100,100"}
 СТРОКА СОБЫТИЙ: КОГО ЖДЁМ И «БЛАГОДАРНОСТЬ» (ДВИЖОК 42)
 
 Терминал-11…13 (06, 748, 927; Т83-14 б, Т85-18…22, Т87-4…6): строка вверху — только на этом экране. Кнопки ниже ставят то же, что телефоны, — можно проверить и без них.
@@ -12209,7 +12757,7 @@ body { background: #000; display: block; }
 [[← К списку проверок|Начало]]
 
 
-:: Т13 Разделы {"position":"325,200","size":"100,100"}
+:: Т13 Разделы {"position":"450,200","size":"100,100"}
 РАСКРЫТИЕ ПО РАЗДЕЛАМ ФАЙЛОВ, ИМЯ НА ЭКРАНАХ, ПЛЕЕР ЗАПИСИ (ДВИЖОК 39)
 
 Терминал-08 (06, 860 — меняет 838; 836; Т70-6): опубликованные файлы — по разделам файлов (как в телефоне), без имён и номеров персонажей; имя — «Имя на экранах» сюжетного файла (пусто — название блока), в разделе — по дате в мире игры. Ниже — все разделы, потом только «Записи экипажа».
@@ -12227,7 +12775,7 @@ body { background: #000; display: block; }
 [[← К списку проверок|Начало]]
 
 
-:: Т11 Номер {"position":"450,200","size":"100,100"}
+:: Т11 Номер {"position":"575,200","size":"100,100"}
 КОМАНДЫ «КОМУ: №7» И «ГЛАВА 1» (ИСПРАВЛЕНО)
 
 Замечания к build-44: всё, что адресовано номеру сотрудника («to "7"»), до телефона не доходило — телефон узнаёт только свой id персонажа, а не номер. Теперь терминал добавляет к номеру id (персонажей знает центр). «Глава 1» после «Глава 2» телефоны пропускали — теперь глава с терминала, как с пульта, меняется и назад.
@@ -12241,7 +12789,7 @@ body { background: #000; display: block; }
 [[← К списку проверок|Начало]]
 
 
-:: Т1 Личные {"position":"575,200","size":"100,100"}
+:: Т1 Личные {"position":"700,200","size":"100,100"}
 ЛИЧНЫЕ ПЕРЕМЕННЫЕ «У КАЖДОГО СВОЯ» С ТЕРМИНАЛА
 
 Личная $hacks («Взломы»): у каждого персонажа своё значение (центр — «var:hacks@id»). Начальное у №7 — 1, максимум у №7 — 5 (окно «Переменные»).
@@ -12259,7 +12807,7 @@ body { background: #000; display: block; }
 [[← К списку проверок|Начало]]
 
 
-:: Т2 Код {"position":"700,200","size":"100,100"}
+:: Т2 Код {"position":"825,200","size":"100,100"}
 КОД ТЕРМИНАЛА «+1 У ТОГО, КТО ВВЁЛ» (ЛИЧНЫЙ КОД)
 
 Введите код T1 — терминал спросит личный код (№7 — 777, №1 — 111). +1 взлом у того, чей личный код. T0 — записать 0 у вводящего, T5 — +5 у №7 без личного кода.
@@ -12274,7 +12822,7 @@ body { background: #000; display: block; }
 [[← К списку проверок|Начало]]
 
 
-:: Т3 Условия {"position":"825,200","size":"100,100"}
+:: Т3 Условия {"position":"950,200","size":"100,100"}
 УСЛОВИЯ SGPERSONAL И «ЗА N МИНУТ» (ОКНО «СОБЫТИЯ»)
 
 Два события терминала (окно «События», условие «Личная переменная сотрудника»):
@@ -12290,7 +12838,7 @@ body { background: #000; display: block; }
 [[← К списку проверок|Начало]]
 
 
-:: Т4 Без связи {"position":"950,200","size":"100,100"}
+:: Т4 Без связи {"position":"1075,200","size":"100,100"}
 ПРИБАВКА БЕЗ СВЯЗИ
 
 Ctrl+Shift+N → «ОТКЛЮЧИТЬ» (огонёк в углу станет серым/красным). Нажмите «+1 у №7» два раза — число здесь растёт сразу, в окне «Сеть» — «ждут отправки: 2». Подключите снова (адрес центра) — на телефоне 555555 «ВЗЛОМЫ» +2.
@@ -12302,7 +12850,7 @@ Ctrl+Shift+N → «ОТКЛЮЧИТЬ» (огонёк в углу станет �
 [[← К списку проверок|Начало]]
 
 
-:: Т5 Строка {"position":"1075,200","size":"100,100"}
+:: Т5 Строка {"position":"1200,200","size":"100,100"}
 БЕГУЩАЯ СТРОКА С ТЕРМИНАЛА (ГАЛОЧКА «В БЕГУЩУЮ СТРОКУ»)
 
 <<link "Всем — в строку">><<sg-net notify "ТЕРМИНАЛ" "Тест бегущей строки — всем" ticker>><</link>>
@@ -12314,7 +12862,7 @@ Ctrl+Shift+N → «ОТКЛЮЧИТЬ» (огонёк в углу станет �
 [[← К списку проверок|Начало]]
 
 
-:: Т6 Формы {"position":"1200,200","size":"100,100"}
+:: Т6 Формы {"position":"1325,200","size":"100,100"}
 ФОРМЫ TWINE (ПРОВЕРИТЬ В ПРОГРАММЕ)
 
 В программе «Twine СИГНАЛЫ» с этой историей (импорт test-terminal.twee):
@@ -12328,7 +12876,7 @@ Ctrl+Shift+N → «ОТКЛЮЧИТЬ» (огонёк в углу станет �
 [[← К списку проверок|Начало]]
 
 
-:: Т7 Уведомления {"position":"1325,200","size":"100,100"}
+:: Т7 Уведомления {"position":"1450,200","size":"100,100"}
 СВЯЗЬ С ЦЕНТРОМ И УВЕДОМЛЕНИЯ
 
 Связь: <span class="sg-value"><<= window.SgTermNet && SgTermNet.on ? "есть — " + SgTermNet.url : "нет (Ctrl+Shift+N)">></span>
@@ -12340,7 +12888,7 @@ Ctrl+Shift+N → «ОТКЛЮЧИТЬ» (огонёк в углу станет �
 [[← К списку проверок|Начало]]
 
 
-:: Т8 Общие {"position":"1450,200","size":"100,100"}
+:: Т8 Общие {"position":"1575,200","size":"100,100"}
 ОБЩИЕ ПЕРЕМЕННЫЕ (ТЕРМИНАЛ И ТЕЛЕФОНЫ)
 
 Энергия $power: <span class="sg-value"><<= $power>></span> · Шлюз $open: <span class="sg-value"><<= $open>></span> · Нагрев $heat: <span class="sg-value"><<= $heat>></span>
@@ -12352,7 +12900,7 @@ Ctrl+Shift+N → «ОТКЛЮЧИТЬ» (огонёк в углу станет �
 [[← К списку проверок|Начало]]
 
 
-:: Т9 Команды {"position":"1575,200","size":"100,100"}
+:: Т9 Команды {"position":"1700,200","size":"100,100"}
 СБОЙ, ГЛАВА, АВАРИЯ, СОБЫТИЕ ПРАВИЛ
 
 <<link "Сбой экрана у №7">><<sg-net glitch "Сбой экрана" to "7">><</link>> · <<link "Снять сбои">><<sg-net fix "">><</link>>
@@ -12365,7 +12913,7 @@ Ctrl+Shift+N → «ОТКЛЮЧИТЬ» (огонёк в углу станет �
 [[← К списку проверок|Начало]]
 
 
-:: Т10 С телефона {"position":"1700,200","size":"100,100"}
+:: Т10 С телефона {"position":"1825,200","size":"100,100"}
 С ТЕЛЕФОНА НА ТЕРМИНАЛ
 
 Код HACK с телефонов: <span class="sg-value"><<= setup.phone("code", "HACK")>></span> раз · с №7: <span class="sg-value"><<= setup.phone("code", "HACK", "7")>></span> · фраза «сигнал терминалу»: <span class="sg-value"><<= setup.phone("code", "сигнал терминалу")>></span>

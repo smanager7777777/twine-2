@@ -749,7 +749,8 @@
 				"volume": "Volume",
 				"radio": "Radio",
 				"ambient": "Atmosphere catalog",
-				"published": "Reveal (published files)"
+				"published": "Reveal (published files)",
+				"bridge": "Bridge (file sections as tiles)"
 			},
 			"image": {
 				"title": "Image",
@@ -1200,6 +1201,21 @@
 				"columns": "Columns",
 				"kind": "Link kind",
 				"buttons": "Buttons instead of links"
+			},
+			"bridge": {
+				"title": "Bridge",
+				"hint": "File sections as tiles. A click on a tile shows the files of the section in the same place, “Back” returns to the tiles. Files: published by players and those open to everyone from the start; a plain block — if it lies in a folder named as a section. A section without files is dim.",
+				"head": "Title",
+				"columns": "Tiles in a row",
+				"posters": "“All posters” label",
+				"postersHint": "The first line of the third section if its files have pictures: full-window posters, arrows, a slide show. Empty — «Все плакаты».",
+				"idle": "The poster slide show starts in",
+				"each": "Poster change",
+				"sec": " s",
+				"back": "“Back” label",
+				"still": "No old panel effects",
+				"when": "When a section is visible",
+				"whenHint": "A SugarCube condition for each section, for example $comm is 1. Empty — always."
 			},
 			"published": {
 				"title": "Reveal",
@@ -2151,7 +2167,14 @@
 				"photoColor": "as from the phone",
 				"late": "The chapter changed and the window was not opened — open it in",
 				"lateHint": "So as not to interrupt the new chapter screen. When the day is over it opens at once.",
-				"lateUnit": " s"
+				"lateUnit": " s",
+				"dutyHead": "Chapter summary",
+				"dutyOn": "A click on the cycle opens the summary",
+				"dutyHint": "For each app character: the percentage of personal tasks and story files of the chapter that are done and read (all of them, secret ones too); every chapter starts at 0%. Until the phone goes online in the chapter it is 0%.",
+				"duty": "Summary title",
+				"dutyNames": "Row labels",
+				"dutyProf": "profession (or name)",
+				"dutyName": "name"
 			}
 		},
 		"screens": {
@@ -4179,7 +4202,7 @@
 				"revealHint": "Hint text",
 				"revealHintHint": "One window when revealing a file first becomes possible (\"Reveal\" and \"Close\" buttons). Empty — no hint.",
 				"secs": "File sections",
-				"secsHint": "Nine sections — the same on the terminal and on phones (860), in order; a file has a section number (\"Section\" in the story file form). Empty — the default name; the ninth defaults to \"Раздел 9\": set your own.",
+				"secsHint": "Ten sections — the same on the terminal and on phones (860), in order; a file has a section number (\"Section\" in the story file form). Empty — the default name; the ninth defaults to \"Раздел 9\": set your own.",
 				"sec": "Section",
 				"secDefault": "Empty — \"{{name}}\"."
 			},

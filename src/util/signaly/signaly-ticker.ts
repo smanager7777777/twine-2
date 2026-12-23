@@ -116,6 +116,12 @@ export interface TickerPhones {
 	photo: 'mono' | 'color';
 	/** Терминал-13 (Т87-4 б): глава сменилась, а окно не открыли, — откроется само через столько секунд. */
 	late: number;
+	/** Экспресс Т14 (06, 891, 918): щелчок по циклу — сводка главы: проценты по персонажам. */
+	dutyOn: boolean;
+	/** Заголовок сводки. */
+	duty: string;
+	/** Подписи строк: профессия (нет — имя) или имя. */
+	dutyNames: 'prof' | 'name';
 }
 
 export const defaultPhones: TickerPhones = {
@@ -134,7 +140,10 @@ export const defaultPhones: TickerPhones = {
 	signalVolume: 100,
 	phrase: '',
 	photo: 'mono',
-	late: 60
+	late: 60,
+	dutyOn: true,
+	duty: 'СВОДКА ГЛАВЫ',
+	dutyNames: 'prof'
 };
 
 export interface TickerData {
@@ -368,7 +377,7 @@ export function readTicker(text: string, startScreen: string): TickerData {
 	const phonesHead = findAll(text, 'sg-phones', false)[0];
 
 	if (phonesHead) {
-		const {values, flags} = readWords(phonesHead.tokens, ['wait', 'thanks', 'title', 'close', 'music', 'musicvolume', 'voice', 'voicevolume', 'font', 'signal', 'signalvolume', 'phrase', 'photo', 'late']);
+		const {values, flags} = readWords(phonesHead.tokens, ['wait', 'thanks', 'title', 'close', 'music', 'musicvolume', 'voice', 'voicevolume', 'font', 'signal', 'signalvolume', 'phrase', 'photo', 'late', 'duty', 'dutynames']);
 
 		phones.waitOn = !flags.has('nowait');
 		phones.thanksOn = !flags.has('nothanks');
@@ -386,6 +395,9 @@ export function readTicker(text: string, startScreen: string): TickerData {
 		phones.phrase = values.phrase ?? '';
 		phones.photo = values.photo === 'color' ? 'color' : 'mono';
 		phones.late = Math.max(0, num(values.late, defaultPhones.late));
+		phones.dutyOn = !flags.has('noduty');
+		phones.duty = values.duty ?? phones.duty;
+		phones.dutyNames = values.dutynames === 'name' ? 'name' : 'prof';
 	}
 
 	return {line, cycle, news, phones};
@@ -407,7 +419,10 @@ export function writePhones(p: TickerPhones): string {
 		...(p.signal ? [`signal ${arg(p.signal)}`, `signalvolume ${p.signalVolume}`] : []),
 		...(p.phrase ? [`phrase ${arg(p.phrase)}`] : []),
 		...(p.photo !== d.photo ? [`photo ${p.photo}`] : []),
-		...(p.late !== d.late ? [`late ${p.late}`] : [])
+		...(p.late !== d.late ? [`late ${p.late}`] : []),
+		...(p.dutyOn ? [] : ['noduty']),
+		...(p.duty !== d.duty ? [`duty ${arg(p.duty)}`] : []),
+		...(p.dutyNames !== d.dutyNames ? [`dutynames ${p.dutyNames}`] : [])
 	];
 
 	return words.length ? `<<sg-phones ${words.join(' ')}>>` : '';

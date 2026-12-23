@@ -85,12 +85,12 @@ try {
 	await page.waitForSelector('.passage');
 	await page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
 	await page.waitForFunction(() => window.SgTermNet && window.SgTermNet.on, null, {timeout: 6000});
-	check('«Тест терминала»: движок 42, связь с центром', await page.evaluate(() => SugarCube.setup.signaly.engine === 42 && SgTermNet.on));
+	check('«Тест терминала»: движок 43, связь с центром', await page.evaluate(() => SugarCube.setup.signaly.engine === 43 && SgTermNet.on));
 	const list = await page.evaluate(() => document.querySelector('.passage').innerText);
 	// Терминал-07: наверху — «1. Раскрытие» (Т12), потом Т11; старое сдвинулось на один номер. Терминал-08: Т12 заменён Т13
 	// («Раскрытие по разделам», 860 — меняет 838), номера те же.
 	// Терминал-11: наверху — «1. Строка событий» (Т14), остальное сдвинулось на один номер.
-	const order = ['НОВОЕ В СБОРКЕ', '1. Строка событий', '2. Раскрытие', '3. Команды «кому: №7»', 'СБОРКА 40', '4. Личные', 'РАНЬШЕ', '13. С телефона'].map(x => list.indexOf(x));
+	const order = ['НОВОЕ В СБОРКЕ', '1. ', '. Строка событий', '. Раскрытие', '. Команды «кому: №7»', 'СБОРКА 40', '. Личные', 'РАНЬШЕ', '. С телефона'].map(x => list.indexOf(x));
 	check('список проверок: сначала новое, потом старое', order.every((x, i) => x >= 0 && (i === 0 || x > order[i - 1])), order.join() + ' ' + list.slice(0, 600));
 	const screens = await page.evaluate(() => [...document.querySelectorAll('.passage a')].map(a => a.dataset.passage).filter(Boolean));
 	let bad = [];
@@ -99,7 +99,7 @@ try {
 		await page.waitForTimeout(250);
 		if (await page.evaluate(() => !!document.querySelector('.passage .error, .passage .error-view'))) bad.push(s);
 	}
-	check(`все ${screens.length} экранов проверок — без ошибок SugarCube`, screens.length === 13 && bad.length === 0, bad.join(', '));
+	check(`все ${screens.length} экранов проверок — без ошибок SugarCube`, screens.length === 14 && bad.length === 0, bad.join(', '));
 
 	// Терминал-11 (движок 40; 06, 748, 927): «кого ждём» и «Благодарность» — ключи центра с телефонов.
 	const strip = () => page.evaluate(() => (document.querySelector('#sg-ticker .sg-tk-line')?.innerText || '').trim());
@@ -215,6 +215,15 @@ try {
 	await page.evaluate(() => document.querySelector('.sg-thanks-close')?.click());
 	put(p7, 'chapter', {n: 1, at: Date.now()});
 	await stripIs(() => SgTermNet.state.chapter && SgTermNet.state.chapter.n === 1, null);
+
+	// Экспресс Т14 (движок 43): сводка главы — по ключам телефонов.
+	const duty = () => page.evaluate(() => SugarCube.setup.signaly.dutyRows());
+	const before = await duty();
+	put(p7, 'dayleft:aT', {ch: 1, t: 0, f: 0});
+	await stripIs(() => (SugarCube.setup.signaly.dutyRows().find(r => r.num === '7') || {}).pct === 100, null);
+	const after = await duty();
+	check('сводка главы: все персонажи; осталось 0 — 100 %, остальные — 0 %', before.length > 1 && before.every(r => r.pct === 0) && after.find(r => r.num === '7')?.pct === 100 && after.filter(r => r.num !== '7').every(r => r.pct === 0), JSON.stringify([before, after]));
+	put(p7, 'dayleft:aT', null);
 
 	// Терминал-07 (движок 38): телефон раскрыл файл — ключ центра reveal:… — экран «Раскрытие» показывает его сразу.
 	// Терминал-08 (движок 39; 860): по разделам, без номера и имени персонажа; «Журнал смены 1» (без «М» и «Б») — «Архив».

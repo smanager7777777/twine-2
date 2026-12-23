@@ -48,6 +48,8 @@ game access-play $T $M $PW
 game articles-play $T $M $PW
 # Терминал-07 (движок 38): блок «Раскрытие» <<sg-published>>; Терминал-08 (движок 39) — по разделам 860, плеер записи (Т70-6), 836.
 game published-play $T $M $PW
+# Экспресс Т14 (движок 43): мостик <<sg-bridge>> — разделы плитками, плакаты; сводка главы по щелчку на цикл
+game bridge-play $T $M $PW /tmp/run/shots
 game first-play $T $M $PW ""
 game list-play $T $M $PW ""
 game hack-play $T $M $PW ""

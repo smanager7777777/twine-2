@@ -29,13 +29,13 @@ function renderForm(name: string, text: string) {
 }
 
 describe('<AppBlockForm> — раздел и имя на экранах (06, 860)', () => {
-	it('«Раздел»: по умолчанию и девять разделов по порядку 860 (номер и название); выбор пишет docSec, «по умолчанию» — убирает', () => {
+	it('«Раздел»: по умолчанию и десять разделов по порядку 860, 901 (номер и название); выбор пишет docSec, «по умолчанию» — убирает', () => {
 		const onText = renderForm('Файлы/2-2-Б009', `<<app-block "s1" who "1" more '{"story":true,"docSec":5}'>>\nТекст.`);
 		const select = screen.getByLabelText(L('storyFile.sec')) as HTMLSelectElement;
 
 		expect(select.value).toBe('5');
-		expect([...select.options].map(o => o.value)).toEqual(['', '1', '2', '3', '4', '5', '6', '7', '8', '9']);
-		expect(select.options[5].textContent).toBe('5. Архив');
+		expect([...select.options].map(o => o.value)).toEqual(['', '1', '2', '3', '4', '10', '5', '6', '7', '8', '9']);
+		expect(select.options[6].textContent).toBe('5. Архив');
 		fireEvent.change(select, {target: {value: '8'}});
 		expect(more(onText.mock.calls[0][0])).toEqual({story: true, docSec: 8});
 		fireEvent.change(select, {target: {value: ''}});
@@ -66,7 +66,7 @@ describe('<AppBlockForm> — раздел и имя на экранах (06, 860
 });
 
 describe('<StoryTab> — названия разделов файлов (860)', () => {
-	it('девять полей; своё название пишется в docSecNames, все пустые — поля нет', () => {
+	it('десять полей; своё название пишется в docSecNames, все пустые — поля нет', () => {
 		const setGame = jest.fn();
 		const story = fakeStory(0);
 		const game: AppGame = {story: {remind1: 5}};
@@ -76,8 +76,8 @@ describe('<StoryTab> — названия разделов файлов (860)', 
 				<StoryTab game={game} sel={{}} setGame={setGame} setSel={jest.fn()} setTable={jest.fn()} story={story} table={{codes: [], people: []} as never} />
 			</FakeStateProvider>
 		);
-		expect(screen.getAllByLabelText(new RegExp(`^${L('storySet.sec')} \\d$`))).toHaveLength(9);
+		expect(screen.getAllByLabelText(new RegExp(`^${L('storySet.sec')} \\d+$`))).toHaveLength(10);
 		fireEvent.change(screen.getByLabelText(`${L('storySet.sec')} 9`), {target: {value: 'Свой'}});
-		expect(setGame.mock.calls[0][0].story).toEqual({remind1: 5, docSecNames: ['', '', '', '', '', '', '', '', 'Свой']});
+		expect(setGame.mock.calls[0][0].story).toEqual({remind1: 5, docSecNames: ['', '', '', '', '', '', '', '', 'Свой', '']});
 	});
 });

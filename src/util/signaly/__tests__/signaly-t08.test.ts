@@ -9,7 +9,7 @@ import {join} from 'path';
 import {TextDecoder, TextEncoder} from 'util';
 import {AppGame, appBlockTag, appSettingsName, appSettingsTag, gameToStory, readSgpack, storyToGame, StoryPassage} from '../signaly-app';
 import {appProblems} from '../signaly-app-check';
-import {defaultDocSec, docSecDefaults, docSecNames, docSecOf, normStoryBlock, storyDocSec, worldDays} from '../signaly-app-story';
+import {defaultDocSec, docSecDefaults, docSecNames, docSecOf, docSecOrder, normStoryBlock, storyDocSec, worldDays} from '../signaly-app-story';
 import {codesPassageName, codesTag} from '../signaly-codes';
 import {signalyEngineBlock, signalyEngineVersion} from '../signaly-engine';
 import {findBlocks, writeBlock} from '../signaly-screen-blocks';
@@ -47,21 +47,23 @@ function engineFn(name: string) {
 }
 
 describe('раздел сюжетного файла (06, 860)', () => {
-	it('девять разделов по порядку 860; у девятого по умолчанию — нейтральное название (репозиторий открытый)', () => {
-		expect(docSecDefaults).toHaveLength(9);
+	it('десять разделов (901), порядок на экране — «Реклама» после «Видео»; у девятого по умолчанию — нейтральное название (репозиторий открытый)', () => {
+		expect(docSecDefaults).toHaveLength(10);
+		expect(docSecOrder).toEqual([1, 2, 3, 4, 10, 5, 6, 7, 8, 9]);
+		expect(docSecDefaults[9]).toBe('Реклама');
 		expect(docSecDefaults.slice(0, 8)).toEqual(['Земуслуги', 'Новости', 'Плакаты', 'Видео', 'Архив', 'Записи экипажа', 'Световолновая связь', 'Найденное']);
 		expect(docSecDefaults[8]).toBe('Раздел 9');
 	});
 
 	it('названия — свои из game.story.docSecNames, пустые — по умолчанию', () => {
 		expect(docSecNames(undefined)).toEqual(docSecDefaults);
-		expect(docSecNames({docSecNames: ['', ' Свои новости ', '', '', '', '', '', '', 'Девятый']})).toEqual([...docSecDefaults.slice(0, 1), 'Свои новости', ...docSecDefaults.slice(2, 8), 'Девятый']);
+		expect(docSecNames({docSecNames: ['', ' Свои новости ', '', '', '', '', '', '', 'Девятый']})).toEqual([...docSecDefaults.slice(0, 1), 'Свои новости', ...docSecDefaults.slice(2, 8), 'Девятый', docSecDefaults[9]]);
 	});
 
-	it('своё поле — номер 1…9; иное — 0', () => {
+	it('своё поле — номер 1…10; иное — 0', () => {
 		expect(docSecOf({docSec: 5})).toBe(5);
 		expect(docSecOf({docSec: '8'})).toBe(8);
-		expect(docSecOf({docSec: 10})).toBe(0);
+		expect(docSecOf({docSec: 11})).toBe(0);
 		expect(docSecOf({docSec: 'Архив'})).toBe(0);
 		expect(docSecOf({})).toBe(0);
 	});
@@ -118,11 +120,11 @@ describe('дата в мире игры — порядок в разделе (86
 });
 
 describe('«Проверка» (Терминал-08)', () => {
-	it('раздел не 1…9 — предупреждение у файла', () => {
+	it('раздел не 1…10 — предупреждение у файла', () => {
 		const blocks = [{id: 'f1', title: 'Ф', story: true, docSec: 12, showName: 'Ф', who: ['a1'], start: true}];
 		const p = appProblems({...pack.game, blocks}).filter(x => /раздела/.test(x.text));
 
-		expect(p.map(x => x.text)).toEqual(['Сюжетный файл «Ф»: раздела 12 нет (1–9) — файл будет в разделе по умолчанию']);
+		expect(p.map(x => x.text)).toEqual(['Сюжетный файл «Ф»: раздела 12 нет (1–10) — файл будет в разделе по умолчанию']);
 		expect(p[0].level).toBe('warn');
 	});
 
@@ -159,7 +161,7 @@ describe('«Проверка» (Терминал-08)', () => {
 
 describe('блок «Раскрытие» — движок 39', () => {
 	it('версия 39; sg-published — один раз; разделы движка — те же девять', () => {
-		expect(signalyEngineVersion).toBe(42);
+		expect(signalyEngineVersion).toBe(43);
 		expect(signalyEngineBlock().match(/Macro\.add\('sg-published'/g)).toHaveLength(1);
 		expect(signalyEngineBlock()).toContain(`var revealSecDefaults = ${JSON.stringify(docSecDefaults).replace(/","/g, "', '").replace('["', "['").replace('"]', "']")};`);
 	});

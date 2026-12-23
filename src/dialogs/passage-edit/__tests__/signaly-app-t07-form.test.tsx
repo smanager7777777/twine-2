@@ -177,4 +177,14 @@ describe('<SignalyBlockPanel> — блок «Раскрытие» (<<sg-publishe
 		fireEvent.click(screen.getByLabelText('signaly.blocks.published.all'));
 		expect(onText.mock.calls[0][0]).toBe('<<sg-published sec "5" headings>>');
 	});
+
+	it('Экспресс Т14: блок «Мостик» — заголовок, условие раздела, эффекты', () => {
+		const onText = renderPanel('<<sg-bridge title "ФАЙЛЫ" columns 2>>');
+
+		expect(screen.getByText('signaly.blocks.bridge.title')).toBeTruthy();
+		fireEvent.change(screen.getByLabelText('Световолновая связь'), {target: {value: '$comm is 1'}});
+		expect(onText.mock.calls[0][0]).toBe('<<sg-bridge title "ФАЙЛЫ" columns 2 when7 "$comm is 1">>');
+		fireEvent.click(screen.getByLabelText('signaly.blocks.bridge.still'));
+		expect(onText.mock.calls[1][0]).toBe('<<sg-bridge title "ФАЙЛЫ" columns 2 still>>');
+	});
 });
