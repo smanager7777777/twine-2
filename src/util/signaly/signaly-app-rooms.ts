@@ -4,7 +4,7 @@
 
 import type {AppGame, StoryPassage} from './signaly-app';
 import {baseTools, normCode, parseObject, uid, voiceNorm} from './signaly-app-model';
-import {readCodes} from './signaly-codes';
+import {CodeTable, readCodes} from './signaly-codes';
 
 export const roomStatuses = ['unknown', 'locked', 'open', 'better', 'truth'];
 /** Открыт ли: 0, 1 — закрыт. Незнакомое слово — как «открыт». */
@@ -160,8 +160,8 @@ export function roomProblems(game: AppGame, err: (text: string, where: string) =
 }
 
 /** Коды — красные листы истории (sheet: N): для «Кучи и находки» — новое название после чтения листа. */
-export function storySheets(passages: StoryPassage[]): Array<{id: string; name: string}> {
-	const codes = readCodes(passages.find(p => p.tags.includes('sg-codes'))?.text ?? '').codes;
+export function storySheets(passages: StoryPassage[], table?: CodeTable): Array<{id: string; name: string}> {
+	const codes = (table ?? readCodes(passages.find(p => p.tags.includes('sg-codes'))?.text ?? '')).codes;
 
 	return codes.flatMap(e => {
 		const d = e.where === 'phone' || e.where === 'both' ? parseObject(e.phone) : undefined;

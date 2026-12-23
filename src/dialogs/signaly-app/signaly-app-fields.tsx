@@ -28,6 +28,8 @@ export const AppRefsContext = React.createContext<AppRefs>({
 	games: [],
 	tasks: [],
 	rooms: [],
+	res: [],
+	deps: [],
 	spy: {},
 	shared: []
 });
@@ -440,7 +442,7 @@ export function newAction(type: string, self: boolean, refs: AppRefs, loud?: boo
 		a.loud = true;
 	}
 
-	if (['open', 'notify', 'glitch', 'fix', 'module', 'app', 'color', 'torch', 'beep', 'unticker', 'game', 'ask'].includes(type)) {
+	if (['open', 'notify', 'glitch', 'fix', 'module', 'app', 'color', 'torch', 'beep', 'unticker', 'game', 'ask', 'dep', 'censor'].includes(type)) {
 		a.to = self ? 'self' : [];
 	}
 	// Терминал-01 (К0): мини-игра — первая из окна «Мини-игры»; вид перехвата — открыть звук (как редактор приложения).
@@ -453,6 +455,15 @@ export function newAction(type: string, self: boolean, refs: AppRefs, loud?: boo
 		if (refs.tasks[0]) {
 			a.task = refs.tasks[0].id;
 		}
+	}
+	// Экспресс Т19 (П-154, П-155): зависимость — снять тягу; фильтр — не слушать минуту.
+	if (type === 'dep') {
+		a.op = 'calm';
+		a.dep = refs.deps[0]?.id ?? '';
+	}
+	if (type === 'censor') {
+		a.op = 'hold';
+		a.sec = 60;
 	}
 	// Экспресс Т18 (П-152): отсек — открыть.
 	if (type === 'room') {
@@ -763,6 +774,32 @@ const ActionBody: React.FC<{a: AppGame; hit?: boolean; self: boolean; set: (patc
 					/>
 					<ChoiceField label={l('act.roomSt')} onChange={st => set({st})} options={roomStatuses.map(value => ({label: l(`rooms.st.${value}`), value}))} value={String(a.st || 'open')} />
 					{roomRank(a.st || 'open') >= 2 && <CheckField label={l('act.roomQuiet')} onChange={quiet => set({quiet: quiet || undefined})} value={!!a.quiet} />}
+				</>
+			);
+		// Экспресс Т19 (П-154): зависимость; П-155: фильтр цензуры.
+		case 'dep':
+			return (
+				<>
+					<ChoiceField
+						label={l('act.dep')}
+						onChange={dep => set({dep})}
+						options={[
+							{label: l('act.depAll'), value: ''},
+							...(a.dep && !refs.deps.some(d => d.id === a.dep) ? [{label: l('res.gone', {id: a.dep}), value: String(a.dep)}] : []),
+							...refs.deps.map(d => ({label: d.name, value: d.id}))
+						]}
+						value={String(a.dep ?? '')}
+					/>
+					<ChoiceField label={l('act.what')} onChange={op => set({op})} options={['calm', 'start', 'hold', 'go', 'off'].map(value => ({label: l(`act.depOp.${value}`), value}))} value={String(a.op || 'calm')} />
+					<ToField a={a} hit={hit} self={self} set={set} />
+				</>
+			);
+		case 'censor':
+			return (
+				<>
+					<ChoiceField label={l('act.what')} onChange={op => set({op})} options={['off', 'on', 'hold'].map(value => ({label: l(`act.censorOp.${value}`), value}))} value={String(a.op || 'off')} />
+					{a.op === 'hold' && <NumField label={l('act.seconds')} min={1} onChange={sec => set({sec})} value={Number(a.sec) || 60} />}
+					<ToField a={a} hit={hit} self={self} set={set} />
 				</>
 			);
 		case 'ask':

@@ -10,7 +10,9 @@ import * as React from 'react';
 import {AppGame} from '../../util/signaly/signaly-app';
 import {afterChoices, taskAsgBy, taskEnds, taskHasCo, taskInfKinds, taskLabel, taskModes, taskOpens, taskViews} from '../../util/signaly/signaly-app-tasks';
 import {CheckField, ChoiceField, TextField} from '../signaly-appearance/signaly-appearance-fields';
-import {AccountsField, AppActions, AreaInput, ChapterField, Checks, NumField, usePhoneL} from '../signaly-app/signaly-app-fields';
+import {baseTools} from '../../util/signaly/signaly-app-model';
+import {normPerf, taskPerfs} from '../../util/signaly/signaly-app-needs';
+import {AccountsField, AppActions, AppRefsContext, AreaInput, ChapterField, Checks, NumField, usePhoneL} from '../signaly-app/signaly-app-fields';
 
 export interface TaskFormProps {
 	/** Ошибки и предупреждения этого задания (как в «Проверке истории»). */
@@ -25,6 +27,8 @@ export interface TaskFormProps {
 
 export const TaskForm: React.FC<TaskFormProps> = ({chapterMin, problems, set, tasks, x}) => {
 	const l = usePhoneL();
+	const refs = React.useContext(AppRefsContext);
+	const p = normPerf(x);
 	const after: string[] = Array.isArray(x.after) ? x.after.map(String) : [];
 
 	return (
@@ -127,6 +131,46 @@ export const TaskForm: React.FC<TaskFormProps> = ({chapterMin, problems, set, ta
 				/>
 				<NumField hint={l('tasks.tillHint')} label={l('tasks.till')} min={0} onChange={till => set({till: Math.max(0, Math.round(till) || 0)})} value={Number(x.till) || 0} />
 				<TextField hint={l('tasks.doneEventHint')} label={l('tasks.doneEvent')} onChange={doneEvent => set({doneEvent})} value={String(x.doneEvent ?? '')} />
+			</fieldset>
+			{/* Экспресс Т19 (П-154, П-155; 06, 353, 405, 928): осмотр и особое задание, которое ведёт приложение. */}
+			<fieldset className="signaly-block-row">
+				<legend>{l('tasks.perfLegend')}</legend>
+				<ChoiceField
+					hint={l('tasks.examHint')}
+					label={l('tasks.examApp')}
+					onChange={examApp => set({examApp})}
+					options={[
+						{label: l('tasks.none'), value: ''},
+						...baseTools.map(t => ({label: l(`code.appTool.${t.id}`), value: t.id})),
+						...refs.apps.map(a => ({label: String(a.name || a.id), value: String(a.id)})),
+						...(p.examApp && !baseTools.some(t => t.id === p.examApp) && !refs.apps.some(a => String(a.id) === p.examApp) ? [{label: l('res.gone', {id: p.examApp}), value: p.examApp}] : [])
+					]}
+					value={p.examApp}
+				/>
+				{!!p.examApp && <AccountsField hint={l('tasks.examWhoHint')} label={l('tasks.examWho')} onChange={examWho => set({examWho})} value={p.examWho} />}
+				<ChoiceField hint={p.perf ? l(`tasks.perfHint.${p.perf}`) : undefined} label={l('tasks.perf')} onChange={perf => set({perf})} options={taskPerfs.map(v => ({label: v ? l(`tasks.perfs.${v}`) : l('tasks.none'), value: v}))} value={p.perf} />
+				{p.perf === 'visit' ? (
+					<ChoiceField
+						label={l('act.room')}
+						onChange={perfSys => set({perfSys})}
+						options={[
+							...(refs.rooms.some(r => r.id === p.perfSys) ? [] : [{label: p.perfSys ? l('act.roomGone', {id: p.perfSys}) : l('act.roomNone'), value: p.perfSys}]),
+							...refs.rooms.map(r => ({label: r.name, value: r.id}))
+						]}
+						value={p.perfSys}
+					/>
+				) : (
+					!!p.perf && (
+						<>
+							<AreaInput hint={l('tasks.perfTextHint')} label={l('tasks.perfText')} onChange={perfText => set({perfText})} rows={5} value={p.perfText} />
+							{p.perf === 'debate' && <AreaInput label={l('tasks.perfText2')} onChange={perfText2 => set({perfText2})} rows={5} value={p.perfText2} />}
+							{p.perf === 'debate' && <NumField label={l('tasks.perfMin')} onChange={perfMin => set({perfMin})} value={p.perfMin} />}
+							{p.perf === 'route' && <AreaInput hint={l('tasks.perfSysHint')} label={l('tasks.perfSys')} onChange={perfSys => set({perfSys})} rows={5} value={p.perfSys} />}
+							{p.perf === 'anthem' && <NumField label={l('tasks.perfTail')} min={1} onChange={perfTail => set({perfTail: Math.max(1, Math.round(perfTail))})} value={p.perfTail} />}
+							<NumField hint={l('tasks.perfStrictHint')} label={l('tasks.perfStrict')} max={100} min={0} onChange={v => set({perfStrict: Math.max(0, Math.min(100, Math.round(v)))})} value={p.perfStrict} />
+						</>
+					)
+				)}
 			</fieldset>
 			<fieldset className="signaly-block-row signaly-tasks-get">
 				<legend>{l('tasks.getActions')}</legend>

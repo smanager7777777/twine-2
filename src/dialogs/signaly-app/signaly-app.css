@@ -249,3 +249,8 @@
 	resize: vertical;
 	width: 100%;
 }
+
+/* Экспресс Т19: вкладок шестнадцать — переносятся, окно вбок не едет. */
+.signaly-app-window .signaly-tabs {
+	flex-wrap: wrap;
+}

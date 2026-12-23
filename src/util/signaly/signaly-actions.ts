@@ -167,11 +167,12 @@ export interface MusicAction {
  *   <<sg-net module "chat" broken>>               функция приложения: on | broken | denied | hidden
  *   <<sg-net room "id отсека" open>>               статус отсека: unknown | locked | open | better | truth (Экспресс Т18; 06, 411)
  *   <<sg-net ask "Заголовок" "Текст" yes "событие" no "событие" to "1">>  запрос «подтвердить / отклонить» (06, 176)
+ *   <<sg-net censor off|on>> / <<sg-net censor 60>>  фильтр цензуры: снять, вернуть, не слушать N секунд (Экспресс Т19; 06, 354)
  *   <<sg-net event "имя">>                        событие для правил центра (вкладка «Сеть и события» → «Правила»)
  * Кому (уведомление, блоки, сбой, функция): всем (по умолчанию), to self — тому, кто ввёл код, to "3, 5" — номерам сотрудников.
  */
-export type NetOp = 'notify' | 'open' | 'glitch' | 'fix' | 'alarm' | 'alarmoff' | 'chapter' | 'countdown' | 'countdownoff' | 'module' | 'event' | 'room' | 'ask';
-export const netOps: NetOp[] = ['notify', 'open', 'glitch', 'fix', 'alarm', 'alarmoff', 'chapter', 'countdown', 'countdownoff', 'module', 'event', 'room', 'ask'];
+export type NetOp = 'notify' | 'open' | 'glitch' | 'fix' | 'alarm' | 'alarmoff' | 'chapter' | 'countdown' | 'countdownoff' | 'module' | 'event' | 'room' | 'ask' | 'censor';
+export const netOps: NetOp[] = ['notify', 'open', 'glitch', 'fix', 'alarm', 'alarmoff', 'chapter', 'countdown', 'countdownoff', 'module', 'event', 'room', 'ask', 'censor'];
 /** Команды, у которых есть «кому». */
 export const netPersonal: NetOp[] = ['notify', 'open', 'glitch', 'fix', 'module', 'ask'];
 export const netRoomStates = ['unknown', 'locked', 'open', 'better', 'truth'];
@@ -744,6 +745,8 @@ function parseNet(piece: string): NetAction | undefined {
 				return {...base, op: 'countdownoff', a: '', b: ''};
 			}
 			return /^\d+$/.test(rest[0] ?? '') && b !== undefined ? {...base, op, a: rest[0], b} : undefined;
+		case 'censor':
+			return rest.length === 1 && /^(on|off|\d+)$/.test(rest[0]) ? {...base, op, a: rest[0], b: ''} : undefined;
 		case 'room':
 			return rest.length === 2 && a !== undefined && netRoomStates.includes(rest[1]) ? {...base, op, a, b: rest[1]} : undefined;
 		case 'module':
@@ -777,6 +780,8 @@ export function writeNetAction(action: NetAction) {
 			return `<<sg-net countdown ${n(action.a, 60)} ${q(action.b)}>>`;
 		case 'countdownoff':
 			return '<<sg-net countdown off>>';
+		case 'censor':
+			return `<<sg-net censor ${/^(on|off)$/.test(action.a) ? action.a : n(action.a, 60)}>>`;
 		case 'room':
 			return `<<sg-net room ${q(action.a)} ${netRoomStates.includes(action.b) ? action.b : 'open'}>>`;
 		case 'ask':

@@ -14,6 +14,7 @@ const refs = {
 	accounts: [{id: 'a1', num: '1', name: 'Один'}],
 	blocks: [], notices: [], alarms: [], glitches: [], apps: [], votes: [], palette: [], voice: {}, games: [], tasks: [],
 	rooms: [{id: 'r1', name: 'Первый'}, {id: 'r2', name: 'Второй'}],
+	res: [], deps: [],
 	spy: {}, shared: []
 };
 const show = (game: AppGame, codes: AppGame[] = []) => {

@@ -32,6 +32,7 @@ import {
 	voiceModes
 } from '../../util/signaly/signaly-app-model';
 import {CodeTable, newEntry, TableCode} from '../../util/signaly/signaly-codes';
+import {CensorFields, VoiceStrictField} from './signaly-app-needs-tab';
 import {awayOf} from '../../util/signaly/signaly-app-flow';
 import {toolsOf} from '../../util/signaly/signaly-app-rooms';
 import {CheckField, ChoiceField, TextField} from '../signaly-appearance/signaly-appearance-fields';
@@ -64,8 +65,8 @@ import {
 // Сессия 36 (Т4-6 Б): «Шапка и меню» — signaly-app-header.tsx.
 // Терминал-02 (К2): «Сюжетные файлы» — signaly-app-story-tab.tsx.
 // Терминал-05 (Т60-4 б): своя вкладка «Меню» — иконки 9×9 (позже — вид меню и разделов).
-export type AppTab = 'pack' | 'general' | 'menu' | 'header' | 'chapters' | 'blocks' | 'story' | 'apps' | 'rooms' | 'events' | 'voice' | 'qr' | 'sstv';
-export const appTabs: AppTab[] = ['pack', 'general', 'menu', 'header', 'chapters', 'blocks', 'story', 'apps', 'rooms', 'events', 'voice', 'qr', 'sstv'];
+export type AppTab = 'pack' | 'general' | 'menu' | 'header' | 'chapters' | 'blocks' | 'story' | 'apps' | 'rooms' | 'res' | 'deps' | 'events' | 'voice' | 'qr' | 'sstv';
+export const appTabs: AppTab[] = ['pack', 'general', 'menu', 'header', 'chapters', 'blocks', 'story', 'apps', 'rooms', 'res', 'deps', 'events', 'voice', 'qr', 'sstv'];
 // Терминал-03 (остаток К0-б): «Шпионаж» и «Взлом» — общие настройки, без списка (как в редакторе приложения).
 export type EventsSub = 'notices' | 'alarms' | 'glitches' | 'rules' | 'votes' | 'spy' | 'hack';
 export const eventsSubs: EventsSub[] = ['notices', 'alarms', 'glitches', 'rules', 'votes', 'spy', 'hack'];
@@ -92,6 +93,8 @@ export function usedCodes(game: AppGame, table: CodeTable) {
 		normCode(game.settingsCode),
 		...list(game, 'chapters').map(c => normCode(c.code)),
 		...list(game, 'rooms').map(r => normCode(r.code)),
+		...list(game, 'boxes').map(b => normCode(b.code)),
+		normCode(game.cabinet?.code),
 		// Терминал-03: коды шпионажа и взлома — тоже заняты.
 		normCode(game.spy?.checkCode),
 		normCode(game.spy?.breakCode),
@@ -869,9 +872,11 @@ export const EventsTab: React.FC<TabProps & {sub: EventsSub; setSub: (s: EventsS
 								<ChoiceField
 									label={l('glitches.fix')}
 									onChange={fix => set({fix})}
-									options={['time', 'shake', 'code'].map(v => ({label: l(`glitches.fixN.${v}`), value: v}))}
+									options={['time', 'shake', 'code', 'line', 'say'].map(v => ({label: l(`glitches.fixN.${v}`), value: v}))}
 									value={str('fix') || 'time'}
 								/>
+								{/* Экспресс Т19 (П-154, П-155): «от проверки линии», «от фразы». */}
+								{str('fix') === 'say' && <TextField hint={l('glitches.sayHint')} label={l('glitches.say')} onChange={say => set({say})} value={str('say')} />}
 							</>
 						)}
 						<h3>{l('glitches.random')}</h3>
@@ -1016,6 +1021,7 @@ const TickerSettings: React.FC<{game: AppGame; setGame: (g: AppGame) => void}> =
 export const VoiceTab: React.FC<TabProps> = ({game, setGame, setTable, table}) => {
 	const l = usePhoneL();
 	const refs = React.useContext(AppRefsContext);
+	const [sub, setSub] = React.useState<'speech' | 'censor'>('speech');
 	const voice = {...defaultVoice, ...(game.voice ?? {})};
 	const setVoice = (patch: AppGame) => setGame({...game, voice: {...(game.voice ?? {}), ...patch}});
 	const phrases = table.codes
@@ -1033,7 +1039,7 @@ export const VoiceTab: React.FC<TabProps> = ({game, setGame, setTable, table}) =
 			? who.map(id => refs.accounts.find(a => a.id === id)?.name || `?${id}`).join(', ')
 			: l('voice.whoAll');
 
-	return (
+	const speech = (
 		<>
 			<div className="signaly-field-hint">{l('voice.intro')}</div>
 			<h3>{l('voice.general')}</h3>
@@ -1051,6 +1057,7 @@ export const VoiceTab: React.FC<TabProps> = ({game, setGame, setTable, table}) =
 				options={['0', '1', '2'].map(v => ({label: l(`voice.sensN.${v}`), value: v}))}
 				value={String(voice.sens ?? 1)}
 			/>
+			<VoiceStrictField game={game} setGame={setGame} />
 			<CheckField label={l('voice.digits')} onChange={digits => setVoice({digits})} value={voice.digits !== false} />
 			<TextField label={l('voice.comment')} onChange={comment => setVoice({comment})} value={String(voice.comment ?? '')} />
 			<h3>{l('voice.who')}</h3>
@@ -1130,6 +1137,20 @@ export const VoiceTab: React.FC<TabProps> = ({game, setGame, setTable, table}) =
 			<AreaInput hint={l('voice.unknownHint')} label={l('voice.unknown')} onChange={unknown => setVoice({unknown})} rows={2} value={voice.unknown} />
 			<h3>{l('voice.battery')}</h3>
 			<div className="signaly-field-hint signaly-pre">{l('voice.batteryText')}</div>
+		</>
+	);
+
+	return (
+		<>
+			{/* Экспресс Т19 (06, 888): «Голос» → «Фильтр». */}
+			<div className="signaly-tabs" role="tablist">
+				{(['speech', 'censor'] as const).map(name => (
+					<button aria-selected={sub === name} className="signaly-tab" key={name} onClick={() => setSub(name)} role="tab" type="button">
+						{l(`voice.subs.${name}`)}
+					</button>
+				))}
+			</div>
+			{sub === 'censor' ? <CensorFields game={game} setGame={setGame} /> : speech}
 		</>
 	);
 };

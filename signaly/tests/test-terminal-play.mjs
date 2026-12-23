@@ -85,7 +85,7 @@ try {
 	await page.waitForSelector('.passage');
 	await page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
 	await page.waitForFunction(() => window.SgTermNet && window.SgTermNet.on, null, {timeout: 6000});
-	check('«Тест терминала»: движок 48, связь с центром', await page.evaluate(() => SugarCube.setup.signaly.engine === 48 && SgTermNet.on));
+	check('«Тест терминала»: движок 49, связь с центром', await page.evaluate(() => SugarCube.setup.signaly.engine === 49 && SgTermNet.on));
 	const list = await page.evaluate(() => document.querySelector('.passage').innerText);
 	// Терминал-07: наверху — «1. Раскрытие» (Т12), потом Т11; старое сдвинулось на один номер. Терминал-08: Т12 заменён Т13
 	// («Раскрытие по разделам», 860 — меняет 838), номера те же.
@@ -238,6 +238,9 @@ try {
 	check('терминал открыл отсек — телефонам статус и уведомление', !!(await p7.wait(o => o.t === 'state' && o.key === 'room:tt-r2' && o.value?.st === 'open')) && !!(await p7.wait(o => o.t === 'msg' && o.kind === 'notify' && o.body?.text === 'Отсек 2')));
 	await page.click('.passage a >> text="Спросить №1"');
 	check('запрос — только персонажу №1', !!(await p1.wait(o => o.t === 'msg' && o.kind === 'ask' && o.body?.evYes === 'proba-yes')) && !p7.got.some(o => o.t === 'msg' && o.kind === 'ask'));
+	// Экспресс Т19 (движок 49): выдали из шкафчика — строкой событий, номер без имени.
+	p7.send('issue', {res: 'x', name: 'Проба', acc: 'aA', num: '1', who: 'Кто-то'});
+	check('выдача из шкафчика — в строке событий, номер без имени', await stripIs(() => { SugarCube.setup.signaly.tickerCheck(); const t = SugarCube.State.variables.sgTicker; return !!t.msgs['sg:issue'] && t.issue.text === '№1 — Проба'; }, null));
 	put(p7, 'room:tt-r2', null);
 	put(p7, 'room:tt-r3', null);
 

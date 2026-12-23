@@ -36,9 +36,10 @@ import {arg, plain} from './signaly-link-form';
 import {scanArgs} from './signaly-screen-blocks';
 import {normBtn, normGame} from './signaly-app-games';
 import {awayOf, normFlow} from './signaly-app-flow';
+import {normBox, normCabinet, normCensor, normDep, normRes, voiceStrict} from './signaly-app-needs';
 import {codeRoomDefaults, normItem, normRoom, toolsOf} from './signaly-app-rooms';
 import {fileMinsOf, infCfg, normIdeo, normTask, normTaskMins, taskMinsOf, withoutTaskMins, withTaskMins} from './signaly-app-tasks';
-import {badgeCode, defaultTexts} from './signaly-app-model';
+import {badgeCode, defaultTexts, defaultVoice} from './signaly-app-model';
 import {missingStoryVars, normStorySettings, preFiles, storyBlockAppDefaults} from './signaly-app-story';
 import {normHack, normSpy, normWave} from './signaly-app-spyhack';
 import {sharedVariables, withShared} from './signaly-variables';
@@ -76,7 +77,11 @@ export const appLists: Array<[string, string]> = [
 	// Терминал-09 (К6-а, Т74-22 а): задания ЗДН — по строке на задание (окно «Задания»); в старой истории — в <<app-general>>.
 	['tasks', 'app-task'],
 	// Экспресс Т18 (К5, П-152): отсеки — по строке на отсек (вкладка «Отсеки»).
-	['rooms', 'app-room']
+	['rooms', 'app-room'],
+	// Экспресс Т19 (К9, П-153, П-154): вещества, ящики, зависимости — вкладки «Вещества» и «Зависимости».
+	['res', 'app-res'],
+	['boxes', 'app-box'],
+	['deps', 'app-dep']
 ];
 const ownKeys = [
 	'accounts',
@@ -1071,6 +1076,9 @@ export const appSections: Array<[string, string, (x: AppGame) => string]> = [
 	['tasks', 'Задания', x => `гл.${x.chapter ?? 1} · ${x.title || x.id}`],
 	// Экспресс Т18 (К5): отсеки.
 	['rooms', 'Отсеки', x => x.name || x.id],
+	['res', 'Вещества', x => x.name || x.id],
+	['boxes', 'Ящики', x => x.name || x.id],
+	['deps', 'Зависимости', x => x.name || x.id],
 	['shared', 'Общие переменные', x => `$${x.name}`],
 	// Сессия 42 (Т32-1 А): окна «за N мин» из условий терминала — центр считает их точно.
 	['termWins', 'Окна терминала «за N мин»', x => `$${x.var}${x.acc ? ` у ${x.acc}` : ''} — ${x.min} мин`]
@@ -1114,6 +1122,9 @@ export function withDefaults(game: AppGame): AppGame {
 		// Терминал-09 (К6-а): задания — тоже всегда список (SG.normalize пишет g.tasks всегда).
 		tasks: Array.isArray(game.tasks) ? game.tasks : [],
 		rooms: Array.isArray(game.rooms) ? game.rooms : [],
+		res: Array.isArray(game.res) ? game.res : [],
+		boxes: Array.isArray(game.boxes) ? game.boxes : [],
+		deps: Array.isArray(game.deps) ? game.deps : [],
 		...(Array.isArray(game.shared) && game.shared.length
 			? {shared: game.shared.map((v: AppGame) => ({label: '', value: 0, ...v}))}
 			: {})
@@ -1210,6 +1221,15 @@ function diffDefaults(game: AppGame): AppGame {
 		apps: (Array.isArray(g.apps) ? g.apps : []).map((a: AppGame) => normItem({hidden: false, till: 0, ...a})),
 		rooms: g.rooms.map((r: AppGame) => normRoom(r)),
 		tools: toolsOf(g),
+		// Экспресс Т19 (П-153…П-155): вещества, шкафчик, ящики, зависимости, фильтр — по умолчанию не отличие.
+		res: g.res.map((r: AppGame) => normRes(r)),
+		boxes: g.boxes.map((b: AppGame) => normBox(b)),
+		deps: g.deps.map((d: AppGame) => normDep(d)),
+		cabinet: normCabinet(g.cabinet),
+		censor: normCensor(g.censor),
+		depFade: String(g.depFade || ''),
+		voice: {...defaultVoice, ...(isObject(g.voice) ? g.voice : {}), strict: voiceStrict(g)},
+		glitches: (Array.isArray(g.glitches) ? g.glitches : []).map((x: AppGame) => ({say: '', ...x})),
 		// Терминал-01 (К0, П-104): поля шпионажа персонажа по умолчанию — не отличие.
 		accounts: (Array.isArray(g.accounts) ? g.accounts : []).map((a: AppGame) => ({
 			notes: [],

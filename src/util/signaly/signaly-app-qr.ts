@@ -55,6 +55,9 @@ export function qrList(game: AppGame, table: CodeTable): QrCodeRow[] {
 	});
 	// Экспресс Т18 (К5): QR отсеков.
 	list(game, 'rooms').forEach(r => add('rooms', r.code, String(r.name || 'Отсек')));
+	// Экспресс Т19 (П-153): шкафчик и ящики.
+	add('rooms', game.cabinet?.on ? game.cabinet.code : '', String(game.cabinet?.name || 'Шкафчик'));
+	list(game, 'boxes').forEach(b => add('rooms', b.code, String(b.name || 'Ящик')));
 	list(game, 'chapters').forEach((c, i) => add('chapters', c.code, String(c.name ?? `Глава ${i + 1}`)));
 	add('master', game.masterCode, 'мастерский код');
 	// Терминал-05 (06, 791): код настроек один у всех; свои коды персонажей (Терминал-04) не действуют — в QR их нет.

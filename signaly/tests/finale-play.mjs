@@ -17,6 +17,12 @@ const test =
 :: Поле {"position":"100,0","size":"100,100"}
 <<sg-code "" button "Ввод">><</sg-code>>
 
+:: Приложение [app-settings] {"position":"900,0","size":"100,100"}
+<<app-general>>{"title":"Проба","censor":{"fromCh":1,"on":true,"pairs":""}}<</app-general>>
+
+:: Фильтр {"position":"950,0","size":"100,100"}
+<<link "снять">><<sg-net censor off>><</link>> <<link "минута">><<sg-net censor 60>><</link>>
+
 :: Меню финала {"position":"200,0","size":"100,100"}
 <<sg-finale code "1234 567 890" last "Последняя строка" goto "Выбор" event "final-open">>
 <<sg-finale-row "Вопрос А" who "Отвечает А" text "Первая строка\\nвторая" audio "media/audio/answer-test.wav" volume 40>>
@@ -64,7 +70,13 @@ page.on('console', m => m.type() === 'error' && !/Failed to load resource|ERR_FI
 const hook = () =>
 	page.evaluate(() => {
 		window.sent = [];
-		window.SgTermNet.set = (key, value) => key === 'radio' || window.sent.push([key, value]);
+		window.holds = [];
+		window.SgTermNet.set = (key, value) => {
+			if (key === 'censor:all') {
+				window.holds.push(value);
+				window.SgTermNet.state[key] = value;
+			} else if (key !== 'radio') window.sent.push([key, value]);
+		};
 		window.SgTermNet.event = name => window.sent.push(['event', name]);
 		window.SgTermNet.state.accs = [{id: 'p1', num: '1'}, {id: 'p2', num: '2'}, {id: 'p3', num: '3'}, {id: 'p4', num: '4'}];
 	});
@@ -126,8 +138,10 @@ if (shots) await page.screenshot({path: path.join(shots, 'finale.png')});
 await page.click('.passage .sg-finale-row >> nth=0');
 check('ответ: вопрос, кто отвечает, две строки', (await texts('.sg-finale-ask'))[0] === 'Вопрос А' && (await texts('.sg-finale-who'))[0] === 'Отвечает А' && (await page.evaluate(() => document.querySelector('.sg-finale-text').innerText.split('\n').filter(Boolean).length)) === 2);
 check('ответ звучит со своей громкостью', await until(() => window.answers.length === 1 && !window.answers[0].paused && Math.round(window.answers[0].volume * 100) === 40));
+check('фильтр (Т19): пока терминал говорит, телефоны не слушают — на длину записи', await until(() => window.holds.length === 1 && window.holds[0].until - window.holds[0].at > 3000 && window.holds[0].until - window.holds[0].at < 7000), await page.evaluate(() => window.holds));
 await page.click('.passage .sg-finale-back');
 check('«ДАЛЬШЕ» — голос замолчал, вопроса в меню больше нет', (await page.evaluate(() => window.answers[0].paused)) && JSON.stringify(await texts('.sg-finale button')) === '["Вопрос Б"]');
+check('фильтр: замолчал раньше — снова слушают', await until(() => window.holds.length === 2 && window.holds[1].until <= window.holds[1].at + 5), await page.evaluate(() => window.holds));
 await page.waitForTimeout(500);
 await page.reload();
 await start();
@@ -190,6 +204,18 @@ await page.evaluate(() => { window.SgTermNet.state['auto:p4'] = {on: true}; });
 await vote({p1: 1, p2: 1, p3: 1});
 await tick();
 check('кто в авторежиме — голоса не ждём', (await dec()).stage === 'done' && (await dec()).result === 1, await dec());
+
+/* 5. Фильтр цензуры — командой (Т19) */
+await go('Фильтр');
+await page.evaluate(() => { window.holds = []; });
+await page.click('.passage a >> nth=1');
+await page.click('.passage a >> nth=0');
+check('<<sg-net censor>>: 60 — до времени, off — снят', await page.evaluate(() => window.holds.length === 2 && Math.abs(window.holds[0].until - window.holds[0].at - 60000) < 50 && window.holds[1].off === true), await page.evaluate(() => window.holds));
+await page.evaluate(() => { delete SugarCube.State.variables.sgFinale; });
+await go('Меню финала');
+await page.click('.passage .sg-finale-row >> nth=0');
+await page.waitForTimeout(700);
+check('мастер снял фильтр — запись терминала его не возвращает', await page.evaluate(() => window.holds.length === 2));
 
 check('ошибок в консоли нет', errors.length === 0, errors);
 await browser.close();

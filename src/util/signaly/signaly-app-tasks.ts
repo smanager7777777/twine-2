@@ -17,6 +17,7 @@
 
 import type {AppGame} from './signaly-app';
 import {mPairOf} from './signaly-app-story';
+import {normPerf} from './signaly-app-needs';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -89,7 +90,9 @@ export function normTask(raw: unknown): AppGame {
 		endMode: t.endMode === 'drop' ? 'drop' : 'self',
 		opt: !!t.opt,
 		till: Math.max(0, parseInt(t.till, 10) || 0),
-		ideo: !!t.ideo
+		ideo: !!t.ideo,
+		// Экспресс Т19 (П-154, П-155): осмотр и особое задание, которое ведёт приложение.
+		...normPerf(t)
 	};
 }
 

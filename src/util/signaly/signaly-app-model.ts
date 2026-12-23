@@ -98,6 +98,38 @@ export const defaultTexts: Record<string, string> = {
 	cabinShut: 'ЗАПЕРТО',
 	cabinAsk: 'ПРОНИКНУТЬ?',
 	sheetBad: 'ДАННЫЕ ПОВРЕЖДЕНЫ',
+	// Экспресс Т19 (П58–П60; app/05, П-153…П-155): дозы, шкафчик, «произнесите», особые задания, зависимости
+	doseHint: 'Бейдж — свой или другого, ящик',
+	doseTake: 'ПРИНЯТЬ?',
+	dosePut: 'УБРАТЬ?',
+	doseFit: 'бейдж, ящик',
+	doseDeny: 'НЕ ДЕЙСТВУЕТ',
+	cabList: 'ЛИСТ ВЫДАЧИ',
+	cabNone: 'Пока никому.',
+	cabLeft: 'Осталось:',
+	cabGive: 'ВЫДАТЬ?',
+	sayTitle: 'ПРОИЗНЕСИТЕ',
+	sayHint: 'Не расслышано. Говорите громче и чётче.',
+	sayKbd: 'ВВЕСТИ ТЕКСТОМ',
+	perfGo: 'НАЧАТЬ',
+	perfScan: 'НАВЕДИТЕ НА',
+	perfNoMate: 'Сначала отсканируйте бейдж напарника.',
+	perfTurn: 'ВАШ ХОД',
+	perfWait: 'ГОВОРИТ НАПАРНИК',
+	perfSys: 'Систем',
+	perfAcc: 'Товарищей',
+	perfDup: 'Этот бейдж уже засчитан.',
+	perfCheck: 'ПРОВЕРКА…',
+	perfHeard: 'ВАС УСЛЫШАЛИ',
+	sloganAsk: 'ПРОИЗНЕСИТЕ ЛОЗУНГ ДНЯ',
+	sloganFail: 'ЗАДАНИЕ ПРОВАЛЕНО',
+	depClose: 'ЗАКРЫТЬ',
+	depOk: 'ПОДТВЕРДИТЬ',
+	depThanks: '+{n} СПОКОЙСТВИЯ',
+	depSay: 'ВЫСКАЗАТЬ',
+	depDone: 'СКАЗАНО',
+	depBadge: 'Бейдж',
+	examCount: 'Осмотрено',
 	ideoReward: 'ОСОБАЯ НАГРАДА',
 	thanksTitle: 'БЛАГОДАРНОСТЬ',
 	thanksBtn: 'ЗАКРЫТЬ'
@@ -260,7 +292,10 @@ export const actionTypes = [
 	'task',
 	// Экспресс Т18 (П-151, П-152): запрос «подтвердить / отклонить» и статус отсека
 	'ask',
-	'room'
+	'room',
+	// Экспресс Т19 (П-154, П-155): зависимость, фильтр цензуры
+	'dep',
+	'censor'
 ];
 /** Эффекты сбоя «искажение экрана». */
 export const glitchEffects = [
@@ -456,6 +491,9 @@ export interface AppRefs {
 	tasks: Array<{id: string; title: string; chapter: number}>;
 	/** Экспресс Т18 (К5): отсеки (вкладка «Отсеки»). */
 	rooms: Array<{id: string; name: string}>;
+	/** Экспресс Т19 (К9): вещества и зависимости. */
+	res: Array<{id: string; name: string}>;
+	deps: Array<{id: string; name: string}>;
 	spy: AppGame;
 	/** Сессия 35 (Т4-3): общие с телефонами переменные (StoryInit). */
 	shared: Array<{name: string; label: string; value: unknown; personal?: boolean; byAcc?: Record<string, unknown>; maxBy?: Record<string, number>}>;
@@ -502,6 +540,14 @@ export function appRefs(passages: StoryPassage[], table: CodeTable, settings?: A
 		tasks: list('tasks')
 			.filter((x: AppGame) => x && typeof x === 'object')
 			.map((x: AppGame) => ({id: String(x.id ?? ''), title: String(x.title || 'Задание'), chapter: Math.max(1, parseInt(x.chapter, 10) || 1)})),
+		...Object.fromEntries(
+			(['res', 'deps'] as const).map(key => [
+				key,
+				list(key)
+					.filter((x: AppGame) => x && typeof x === 'object')
+					.map((x: AppGame) => ({id: String(x.id ?? ''), name: String(x.name || x.id || '')}))
+			])
+		) as Pick<AppRefs, 'res' | 'deps'>,
 		rooms: list('rooms')
 			.filter((x: AppGame) => x && typeof x === 'object')
 			.map((x: AppGame) => ({id: String(x.id ?? ''), name: String(x.name || 'Отсек')})),

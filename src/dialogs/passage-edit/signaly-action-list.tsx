@@ -137,6 +137,8 @@ const NetActionFields: React.FC<{action: NetAction; l: L; codes?: boolean; onCha
 								? '300'
 								: next === 'module'
 								? 'chat'
+								: next === 'censor'
+								? '60'
 								: next === 'room'
 								? lists.app?.rooms?.[0]?.id ?? ''
 								: next === 'notify' || next === 'alarm' || next === 'ask'
@@ -203,6 +205,17 @@ const NetActionFields: React.FC<{action: NetAction; l: L; codes?: boolean; onCha
 				) : (
 					textA(l('net.glitch'), l(op === 'fix' ? 'net.fixHint' : 'net.glitchHint'))
 				))}
+			{/* Экспресс Т19 (06, 354; П-155): фильтр цензуры телефонов. */}
+			{op === 'censor' && (
+				<ChoiceField
+					hint={l('net.censorHint')}
+					label={l('net.censor')}
+					onChange={v => onChange({a: v === 'hold' ? '60' : v})}
+					options={['hold', 'off', 'on'].map(value => ({label: l(`net.censorN.${value}`), value}))}
+					value={/^(on|off)$/.test(action.a) ? action.a : 'hold'}
+				/>
+			)}
+			{op === 'censor' && !/^(on|off)$/.test(action.a) && number(l('net.seconds'))}
 			{op === 'chapter' && number(l('net.chapter'))}
 			{op === 'countdown' && number(l('net.seconds'))}
 			{op === 'countdown' && textB(l('net.title'))}

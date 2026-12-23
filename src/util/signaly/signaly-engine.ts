@@ -94,7 +94,7 @@ import {tipBase} from './signaly-tip';
 const glitchBase = [...glitchRules(defaultGlitch, ':where(.glitchy)'), glitchKeyframes].join('\n');
 
 /** Версия движка. Увеличивать при каждом изменении кода ниже. */
-export const signalyEngineVersion = 48;
+export const signalyEngineVersion = 49;
 
 export const signalyEngineStart =
 	'/* ===== СИГНАЛЫ: движок терминала — не редактировать вручную ===== */';
@@ -264,6 +264,40 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			signalAudio[src] = audio;
 		}
 		return signalAudio[src];
+	}
+
+	// Экспресс Т19 (06, 354; П-155): пока терминал говорит вслух, телефоны его не слушают — ключ censor:all = {until}. Фильтра в пакете
+	// нет или мастер снял его сам — ключ не трогаем. Замолчал раньше — слушают сразу.
+	var censorHas = null;
+
+	function speakHold(audio) {
+		var hold = function (sec) {
+			var N = window.SgTermNet;
+
+			if (censorHas === null) {
+				censorHas = Story.filter(function (p) {
+					return p.tags.indexOf('app-settings') !== -1 && /"censor":\{[^{}]*"on":true/.test(p.text);
+				}).length > 0;
+			}
+			if (preview || !N || !censorHas || !N.state || (N.state['censor:all'] && N.state['censor:all'].off)) {
+				return;
+			}
+			N.set('censor:all', {until: N.now() + Math.round(sec * 1000), at: N.now()});
+		};
+
+		if (audio.sgHold) {
+			return audio;
+		}
+		audio.sgHold = true;
+		audio.addEventListener('playing', function () {
+			hold((isFinite(audio.duration) && audio.duration > 0 ? audio.duration - audio.currentTime : 60) + 1);
+		});
+		['pause', 'ended'].forEach(function (name) {
+			audio.addEventListener(name, function () {
+				hold(0);
+			});
+		});
+		return audio;
 	}
 
 	function signalPlay(src, volume, keep) {
@@ -2849,6 +2883,10 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			case 'event':
 				N.event(a[1]);
 				break;
+			// Экспресс Т19: фильтр цензуры — снять, вернуть, не слушать N секунд.
+			case 'censor':
+				N.set('censor:all', /^(on|off)$/.test(String(a[1])) ? {off: a[1] === 'off', at: N.now()} : {until: N.now() + (Number(a[1]) || 60) * 1000, at: N.now()});
+				break;
 			// Экспресс Т18: статус отсека; запрос «подтвердить / отклонить» — ответ приходит событием yes или no.
 			case 'room':
 				roomSet(a[1], a[2]);
@@ -3425,7 +3463,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		var bar = $('<div class="sg-rec-bar" hidden></div>').appendTo(w);
 		var fill = $('<div class="sg-rec-fill"></div>').appendTo(bar);
 		var time = $('<span class="sg-rec-time">0:00 / --:--</span>').appendTo(bar);
-		var a = new Audio(file);
+		var a = speakHold(new Audio(file));
 		var drag = null;
 		var upd = function () {
 			fill.css('width', (a.duration ? (a.currentTime / a.duration) * 100 : 0) + '%');
@@ -5032,7 +5070,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 				body.html(revMarkup(String(row.text || '').replace(/\\n/g, '\n')));
 			}
 			if (row.audio && !preview) {
-				finaleAudio = new Audio(String(row.audio));
+				finaleAudio = speakHold(new Audio(String(row.audio)));
 				finaleAudio.volume = row.volume === undefined ? 1 : Math.max(0, Math.min(1, Number(row.volume) / 100));
 				finaleAudio.play().catch(function () {});
 			}
@@ -10029,7 +10067,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 	Macro.add('sg-phones', {
 		handler: function () {
 			if (tickerCollect) {
-				tickerCollect.phones = blockArgs(this, [], ['wait', 'thanks', 'title', 'music', 'musicvolume', 'voice', 'voicevolume', 'font', 'close', 'signal', 'signalvolume', 'phrase', 'photo', 'late', 'duty', 'dutynames', 'interimg', 'daymusic', 'dayvolume', 'chapsound', 'chapvolume', 'chapsec', 'after1', 'after2'], ['nowait', 'noduty', 'noday', 'nothanks', 'norooms']);
+				tickerCollect.phones = blockArgs(this, [], ['wait', 'thanks', 'title', 'music', 'musicvolume', 'voice', 'voicevolume', 'font', 'close', 'signal', 'signalvolume', 'phrase', 'photo', 'late', 'duty', 'dutynames', 'interimg', 'daymusic', 'dayvolume', 'chapsound', 'chapvolume', 'chapsec', 'after1', 'after2', 'issue'], ['nowait', 'noduty', 'noday', 'nothanks', 'norooms', 'noissue']);
 			}
 		}
 	});
@@ -10301,6 +10339,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			chapSec: Math.max(1, Number(a.chapsec) || 7),
 			after: {1: word(a.after1, ''), 2: word(a.after2, '')},
 			duty: !a.noduty,
+			issue: word(a.issue, 'ВЫДАНО:'),
 			dutyTitle: word(a.duty, 'СВОДКА ГЛАВЫ'),
 			dutyNames: a.dutynames === 'name' ? 'name' : 'prof',
 			on: !a.nothanks
@@ -10312,6 +10351,9 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		// Экспресс Т16: пауза после конца дня и интерлюдия — надпись вместо остальных сообщений.
 		if (!a.noday) {
 			t.news.push({name: 'sg:day', net: 'day', pin: true, text: '', expr: '', priority: 0, minutes: 0, times: 0, index: t.news.length});
+		}
+		if (!a.noissue) {
+			t.news.push({name: 'sg:issue', net: 'issue', text: '', expr: '', priority: 0, minutes: 0, times: 3, index: t.news.length});
 		}
 		// Экспресс Т18 (874): отсек открылся — строкой, трижды за 10 минут.
 		if (!a.norooms) {
@@ -10371,6 +10413,18 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 	function netNews(n) {
 		if (n.net === 'thanks') {
 			return thanksWaits();
+		}
+		if (n.net === 'issue') {
+			var is = varObject('sgTicker').issue;
+			var fresh = !preview && !!is && Date.now() - is.at < 180000;
+
+			if (fresh && n.at !== is.at) {
+				// выдали ещё раз — строка новая, показов снова три
+				n.at = is.at;
+				n.text = (tickerTable && tickerTable.phones ? tickerTable.phones.issue + ' ' : '') + is.text;
+				delete (varObject('sgTicker').msgs || {})[n.name];
+			}
+			return fresh;
 		}
 		if (n.net === 'room') {
 			// открыт с начала игры — не новость
@@ -10624,6 +10678,9 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			}
 			thanksSounds(p);
 			if (p.voice) {
+				if (p.voice) {
+					speakHold(signalFor(p.voice));
+				}
 				thanksHold(layer, button, p.voice);
 			}
 		}
@@ -12097,6 +12154,9 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			}
 		} else if (o.kind === 'vote-close' && b.term) {
 			put(window.SgTermNet.voteResult(b));
+		} else if (o.kind === 'issue') {
+			// Экспресс Т19 (06, 862): из шкафчика выдали — строкой событий
+			varObject('sgTicker').issue = {text: (b.num ? '№' + b.num + ' — ' : '') + String(b.name || ''), at: Date.now()};
 		} else if (o.kind === 'code' || o.kind === 'event') {
 			var store = V.sgNet || (V.sgNet = {});
 			var got = store.got || (store.got = {});
@@ -12232,7 +12292,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 	if (window.SgTermNet) {
 		window.SgTermNet.ownVars = true;
 		window.SgTermNet.listen(function (type, o) {
-			if (type === 'msg' && o && /^(term|vote-close|code|event)$/.test(o.kind)) {
+			if (type === 'msg' && o && /^(term|vote-close|code|event|issue)$/.test(o.kind)) {
 				netPending.push(o);
 				netFlush();
 			} else if ((type === 'status' && o && o.t === 'welcome') || type === 'reset') {

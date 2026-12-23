@@ -72,7 +72,17 @@ const defaults = {
 	endMode: 'self',
 	opt: false,
 			till: 0,
-	ideo: false
+	ideo: false,
+	// Экспресс Т19 (П-154, П-155)
+	examApp: '',
+	examWho: [],
+	perf: '',
+	perfText: '',
+	perfText2: '',
+	perfSys: '',
+	perfTail: 5,
+	perfMin: 2,
+	perfStrict: 0
 };
 
 describe('normTask — как SG.normTask', () => {

@@ -51,80 +51,79 @@ export const RoomsTab: React.FC<TabProps> = ({game, sel, setGame, setSel, setTab
 	const area = (key: string, hint = false) => <AreaInput hint={hint ? l(`rooms.${key}Hint`) : undefined} label={l(`rooms.${key}`)} onChange={v => set({[key]: v})} value={r![key]} />;
 
 	return (
-		<div className="signaly-phone-split">
-			<div className="signaly-phone-list">
-				<div className="signaly-field-hint">{l('rooms.intro')}</div>
-				<ItemList
-					addLabel={l('rooms.add')}
-					confirmDelete={x => l('confirmDelete', {name: x.name})}
-					items={rooms}
-					label={x => (
-						<>
-							{String(x.name ?? '')}
-							<span className="signaly-sound-file">{l(`rooms.st.${roomStart(x, 1)}`)}</span>
-						</>
-					)}
-					onAdd={() => {
-						setGame({...game, rooms: [...rooms, {id: uid('rm'), name: l('rooms.newName', {n: rooms.length + 1}), code: free(), status: 'locked', byCh: {}}]});
-						setSel('rooms', rooms.length);
-					}}
-					onChange={next => setGame({...game, rooms: next})}
-					onSelect={k => setSel('rooms', k)}
-					selected={i}
-				/>
+		<>
+			<div className="signaly-phone-split">
+				<div className="signaly-phone-list">
+					<div className="signaly-field-hint">{l('rooms.intro')}</div>
+					<ItemList
+						addLabel={l('rooms.add')}
+						confirmDelete={x => l('confirmDelete', {name: x.name})}
+						items={rooms}
+						label={x => (
+							<>
+								{String(x.name ?? '')}
+								<span className="signaly-sound-file">{l(`rooms.st.${roomStart(x, 1)}`)}</span>
+							</>
+						)}
+						onAdd={() => {
+							setGame({...game, rooms: [...rooms, {id: uid('rm'), name: l('rooms.newName', {n: rooms.length + 1}), code: free(), status: 'locked', byCh: {}}]});
+							setSel('rooms', rooms.length);
+						}}
+						onChange={next => setGame({...game, rooms: next})}
+						onSelect={k => setSel('rooms', k)}
+						selected={i}
+					/>
+				</div>
+				{r && (
+					<div className="signaly-phone-form">
+						<TextField label={l('rooms.name')} onChange={name => set({name})} value={r.name} />
+						<TextField hint={l('rooms.codeHint')} label={l('rooms.code')} onChange={code => set({code})} value={r.code} />
+						<ChoiceField hint={l('rooms.statusHint')} label={l('rooms.status')} onChange={status => set({status})} options={roomStatuses.map(value => ({label: l(`rooms.st.${value}`), value}))} value={r.status} />
+						{refs.chapters.slice(1).map(c => (
+							<ChoiceField
+								key={c.n}
+								label={l('rooms.byCh', {n: c.n})}
+								onChange={v => {
+									const byCh = {...r.byCh};
+
+									if (v) {
+										byCh[c.n] = v;
+									} else {
+										delete byCh[c.n];
+									}
+									set({byCh});
+								}}
+								options={[{label: l('rooms.same'), value: ''}, ...roomStatuses.map(value => ({label: l(`rooms.st.${value}`), value}))]}
+								value={String(r.byCh[c.n] ?? '')}
+							/>
+						))}
+						{area('unknownText', true)}
+						{area('lockedText', true)}
+						{area('text', true)}
+						<ChoiceField
+							hint={l('rooms.ownerHint')}
+							label={l('rooms.owner')}
+							onChange={owner => set({owner})}
+							options={[
+								{label: l('rooms.ownerNone'), value: ''},
+								...(r.owner && !refs.accounts.some(a => a.id === r.owner) ? [{label: l('rooms.ownerGone', {id: r.owner}), value: r.owner}] : []),
+								...refs.accounts.map(a => ({label: accountLabel(a), value: a.id}))
+							]}
+							value={r.owner}
+						/>
+						{r.owner && (
+							<>
+								<h5 className="signaly-block-subtitle">{l('rooms.break')}</h5>
+								<div className="signaly-field-hint">{l('rooms.breakHint', {id: r.id})}</div>
+								<AppActions actions={r.breakActions} onChange={breakActions => set({breakActions})} self />
+							</>
+						)}
+						<TextField label={l('rooms.note')} onChange={note => set({note})} value={r.note} />
+					</div>
+				)}
 			</div>
 			{r && (
-				<div className="signaly-phone-form">
-					<TextField label={l('rooms.name')} onChange={name => set({name})} value={r.name} />
-					<TextField hint={l('rooms.codeHint')} label={l('rooms.code')} onChange={code => set({code})} value={r.code} />
-					<ChoiceField
-						hint={l('rooms.statusHint')}
-						label={l('rooms.status')}
-						onChange={status => set({status})}
-						options={roomStatuses.map(value => ({label: l(`rooms.st.${value}`), value}))}
-						value={r.status}
-					/>
-					{refs.chapters.slice(1).map(c => (
-						<ChoiceField
-							key={c.n}
-							label={l('rooms.byCh', {n: c.n})}
-							onChange={v => {
-								const byCh = {...r.byCh};
-
-								if (v) {
-									byCh[c.n] = v;
-								} else {
-									delete byCh[c.n];
-								}
-								set({byCh});
-							}}
-							options={[{label: l('rooms.same'), value: ''}, ...roomStatuses.map(value => ({label: l(`rooms.st.${value}`), value}))]}
-							value={String(r.byCh[c.n] ?? '')}
-						/>
-					))}
-					{area('unknownText', true)}
-					{area('lockedText', true)}
-					{area('text', true)}
-					<ChoiceField
-						hint={l('rooms.ownerHint')}
-						label={l('rooms.owner')}
-						onChange={owner => set({owner})}
-						options={[
-							{label: l('rooms.ownerNone'), value: ''},
-							...(r.owner && !refs.accounts.some(a => a.id === r.owner) ? [{label: l('rooms.ownerGone', {id: r.owner}), value: r.owner}] : []),
-							...refs.accounts.map(a => ({label: accountLabel(a), value: a.id}))
-						]}
-						value={r.owner}
-					/>
-					{r.owner && (
-						<>
-							<h5 className="signaly-block-subtitle">{l('rooms.break')}</h5>
-							<div className="signaly-field-hint">{l('rooms.breakHint', {id: r.id})}</div>
-							<AppActions actions={r.breakActions} onChange={breakActions => set({breakActions})} self />
-						</>
-					)}
-					<TextField label={l('rooms.note')} onChange={note => set({note})} value={r.note} />
-
+				<>
 					<h3>{l('rooms.points', {n: points.length})}</h3>
 					<div className="signaly-field-hint">{l('rooms.pointsHint')}</div>
 					{refs.chapters.length > 1 && points.length > 0 && (
@@ -151,12 +150,7 @@ export const RoomsTab: React.FC<TabProps> = ({game, sel, setGame, setSel, setTab
 												<div className="signaly-field-hint">{l(`rooms.st.${data!.roomSt || 'open'}`)}</div>
 											</td>
 											<td>
-												<textarea
-													aria-label={l('rooms.cellAll', {code: e.code})}
-													onChange={x => setPoint(at, {...data, answer: x.target.value})}
-													rows={3}
-													value={String(data!.answer ?? '')}
-												/>
+												<textarea aria-label={l('rooms.cellAll', {code: e.code})} onChange={x => setPoint(at, {...data, answer: x.target.value})} rows={3} value={String(data!.answer ?? '')} />
 											</td>
 											{refs.accounts.map(a => (
 												<td key={a.id}>
@@ -180,8 +174,8 @@ export const RoomsTab: React.FC<TabProps> = ({game, sel, setGame, setSel, setTab
 							{l('rooms.addPoint')}
 						</button>
 					</div>
-				</div>
+				</>
 			)}
-		</div>
+		</>
 	);
 };

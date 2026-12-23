@@ -120,6 +120,9 @@ export interface TickerPhones {
 	dutyOn: boolean;
 	/** Экспресс Т18 (06, 874): «открылся отсек» — строкой. */
 	roomsOn: boolean;
+	/** Экспресс Т19 (06, 862): выдача из шкафчика — строкой; начало строки. */
+	issueOn: boolean;
+	issue: string;
 	/** Заголовок сводки. */
 	duty: string;
 	/** Подписи строк: профессия (нет — имя) или имя. */
@@ -160,6 +163,8 @@ export const defaultPhones: TickerPhones = {
 	late: 60,
 	dutyOn: true,
 	roomsOn: true,
+	issueOn: true,
+	issue: 'ВЫДАНО:',
 	duty: 'СВОДКА ГЛАВЫ',
 	dutyNames: 'prof',
 	dayOn: true,
@@ -404,7 +409,7 @@ export function readTicker(text: string, startScreen: string): TickerData {
 	const phonesHead = findAll(text, 'sg-phones', false)[0];
 
 	if (phonesHead) {
-		const {values, flags} = readWords(phonesHead.tokens, ['wait', 'thanks', 'title', 'close', 'music', 'musicvolume', 'voice', 'voicevolume', 'font', 'signal', 'signalvolume', 'phrase', 'photo', 'late', 'duty', 'dutynames', 'interimg', 'daymusic', 'dayvolume', 'chapsound', 'chapvolume', 'chapsec', 'after1', 'after2']);
+		const {values, flags} = readWords(phonesHead.tokens, ['wait', 'thanks', 'title', 'close', 'music', 'musicvolume', 'voice', 'voicevolume', 'font', 'signal', 'signalvolume', 'phrase', 'photo', 'late', 'duty', 'dutynames', 'interimg', 'daymusic', 'dayvolume', 'chapsound', 'chapvolume', 'chapsec', 'after1', 'after2', 'issue']);
 
 		phones.waitOn = !flags.has('nowait');
 		phones.thanksOn = !flags.has('nothanks');
@@ -424,6 +429,8 @@ export function readTicker(text: string, startScreen: string): TickerData {
 		phones.late = Math.max(0, num(values.late, defaultPhones.late));
 		phones.dutyOn = !flags.has('noduty');
 		phones.roomsOn = !flags.has('norooms');
+		phones.issueOn = !flags.has('noissue');
+		phones.issue = values.issue ?? phones.issue;
 		phones.duty = values.duty ?? phones.duty;
 		phones.dutyNames = values.dutynames === 'name' ? 'name' : 'prof';
 		phones.dayOn = !flags.has('noday');
@@ -459,6 +466,8 @@ export function writePhones(p: TickerPhones): string {
 		...(p.late !== d.late ? [`late ${p.late}`] : []),
 		...(p.dutyOn ? [] : ['noduty']),
 		...(p.roomsOn ? [] : ['norooms']),
+		...(p.issueOn ? [] : ['noissue']),
+		...(p.issue !== d.issue ? [`issue ${arg(p.issue)}`] : []),
 		...(p.duty !== d.duty ? [`duty ${arg(p.duty)}`] : []),
 		...(p.dutyNames !== d.dutyNames ? [`dutynames ${p.dutyNames}`] : []),
 		...(p.dayOn ? [] : ['noday']),

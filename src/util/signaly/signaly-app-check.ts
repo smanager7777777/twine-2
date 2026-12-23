@@ -6,6 +6,7 @@
 import {AppGame, StoryPassage, storyToGame} from './signaly-app';
 import {gameQr, normBtn, normGame, spyKindKeys, spyKindsOf} from './signaly-app-games';
 import {normFlow} from './signaly-app-flow';
+import {needFiles, needProblems} from './signaly-app-needs';
 import {roomProblems} from './signaly-app-rooms';
 import {badgeCode, blockEntries, toolOf, voiceNorm} from './signaly-app-model';
 import {hasModule, normHack, normSpy, normWave} from './signaly-app-spyhack';
@@ -514,6 +515,9 @@ export function appProblems(game: AppGame, files?: Set<string>, blockPassage: (i
 	);
 	// Экспресс Т18 (П55–П57): отсеки, ловушки, предметы.
 	roomProblems(game, err, warn);
+	// Экспресс Т19 (П58–П60): вещества, шкафчик, ящики, зависимости, фильтр, особые задания.
+	needProblems(game, err, warn);
+	needFiles(game).forEach(f => files && !files.has(f.file) && err(`${f.what}: нет файла ${f.file}`, 'settings'));
 	dayProblems(game, (text, ref) => err(text, refWhere(ref)), (text, ref) => warn(text, refWhere(ref)));
 	// П49 (как SG.problems): перекос влияния считают телефоны, только когда есть назначающий.
 	rules.forEach(r => {
