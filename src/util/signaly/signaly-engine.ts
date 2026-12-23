@@ -94,7 +94,7 @@ import {tipBase} from './signaly-tip';
 const glitchBase = [...glitchRules(defaultGlitch, ':where(.glitchy)'), glitchKeyframes].join('\n');
 
 /** Версия движка. Увеличивать при каждом изменении кода ниже. */
-export const signalyEngineVersion = 54;
+export const signalyEngineVersion = 55;
 
 export const signalyEngineStart =
 	'/* ===== СИГНАЛЫ: движок терминала — не редактировать вручную ===== */';
@@ -4145,13 +4145,19 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			return '';
 		}
 
+		// как SG.taskIsOpen приложения (В1; 06, 921): нужны все условия — событие или действие и все «после»; «не позже» (late) — и без
+		// них; само задание и удалённые из списка «после» — не в счёт
+		var known = dutyTasks().map(function (x) {
+			return String(x.id);
+		});
 		var after = [].concat(t.after || []).every(function (id) {
-			return shut(st['task:' + id]) || Object.keys(st).some(function (k) {
+			return String(id) === String(t.id) || known.indexOf(String(id)) === -1 || shut(st['task:' + id]) || Object.keys(st).some(function (k) {
 				return k.indexOf('task:' + id + '@') === 0 && shut(st[k]);
 			});
 		});
+		var opened = st['taskopen:' + t.id];
 
-		return st['taskopen:' + t.id] || (!t.open && after) ? 'open' : 'wait';
+		return (opened && opened.late) || ((!t.open || opened) && after) ? 'open' : 'wait';
 	}
 
 	function systemState(row, i) {

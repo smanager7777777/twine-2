@@ -3525,7 +3525,7 @@
 				"trap": "Trap",
 				"trapHint": "Used without looking at this QR in this chapter — the text and actions below, once a chapter.",
 				"trapText": "Trap text",
-				"trapAny": "With any device, not only «use»",
+				"trapAny": "И любым прибором, в том числе «осмотреть», — при первом сканировании",
 				"trapWho": "Trap for"
 			},
 			"person": {

@@ -668,7 +668,7 @@ setup.signalySounds = {
 
 
 /* ===== СИГНАЛЫ: движок терминала — не редактировать вручную ===== */
-/* Версия движка: 54. Обновляется программой «Twine СИГНАЛЫ».
+/* Версия движка: 55. Обновляется программой «Twine СИГНАЛЫ».
    Настройки — в окне «Оформление терминала» (они лежат в таблице стилей).
    Свой код пишите ниже конца этого блока. */
 (function () {
@@ -713,7 +713,7 @@ setup.signalySounds = {
 	// Предпросмотр в программе: без стартового экрана, автокопии и защиты.
 	var preview = window.SIGNALY_PREVIEW;
 
-	setup.signaly = {engine: 54, preview: !!preview};
+	setup.signaly = {engine: 55, preview: !!preview};
 
 	// Русские служебные надписи SugarCube (этап 6, ответ 4А). Код автора стоит
 	// ниже движка, поэтому его надписи главнее.
@@ -4712,13 +4712,19 @@ setup.signalySounds = {
 			return '';
 		}
 
+		// как SG.taskIsOpen приложения (В1; 06, 921): нужны все условия — событие или действие и все «после»; «не позже» (late) — и без
+		// них; само задание и удалённые из списка «после» — не в счёт
+		var known = dutyTasks().map(function (x) {
+			return String(x.id);
+		});
 		var after = [].concat(t.after || []).every(function (id) {
-			return shut(st['task:' + id]) || Object.keys(st).some(function (k) {
+			return String(id) === String(t.id) || known.indexOf(String(id)) === -1 || shut(st['task:' + id]) || Object.keys(st).some(function (k) {
 				return k.indexOf('task:' + id + '@') === 0 && shut(st[k]);
 			});
 		});
+		var opened = st['taskopen:' + t.id];
 
-		return st['taskopen:' + t.id] || (!t.open && after) ? 'open' : 'wait';
+		return (opened && opened.late) || ((!t.open || opened) && after) ? 'open' : 'wait';
 	}
 
 	function systemState(row, i) {

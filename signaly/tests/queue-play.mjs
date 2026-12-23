@@ -31,6 +31,8 @@ ${task('t2', {who: ['a2']})}
 ${task('t3', {who: []})}
 ${task('t4', {who: ['a1', 'a3'], mode: 'team'})}
 ${task('t5', {who: ['a3'], needTerm: false})}
+${task('t6', {who: ['a3'], after: ['t7', 'нет такого', 't6']})}
+${task('t7', {who: ['a2'], needTerm: false})}
 
 :: Коды [sg-codes] {"position":"400,0","size":"100,100"}
 ${[1, 2, 3, 4].map(n => person(n, 'Имя ' + n)).join('\n')}
@@ -132,6 +134,18 @@ await put('taskasg:t3', {acc: 'a4', by: 'boss'});
 check('очередь: общее назначили — занял назначенный', same(await busy(), {acc: 'a4', num: '4', min: 2}), await busy());
 await put('task:t3', {st: 'drop'});
 check('очередь: сняли — свободен, ключ убран', (await busy()) === null && (await page.evaluate(() => window.sent.filter(x => x[0] === 'termbusy').pop()[1])) === null);
+
+// В1 (06, 921): событие и «после» — нужны оба; «не позже» — открывает и без них
+await put('taskopen:t6', {at: 1});
+check('очередь: открыто событием, а «после» не выполнено — ещё не занимает', (await busy()) === null, await busy());
+await put('task:t7', {st: 'done', acc: 'a2'});
+check('очередь: выполнены все условия — занят', same(await busy(), {acc: 'a3', num: '3', min: 2}), await busy());
+await put('task:t7', null);
+await busy();
+await put('taskopen:t6', {at: 1, late: true});
+check('очередь: «не позже» — открыто и без «после»', same(await busy(), {acc: 'a3', num: '3', min: 2}), await busy());
+await put('task:t6', {st: 'done', acc: 'a3'});
+await busy();
 
 /* ----- блокировка приложений ----- */
 const locks = () => page.evaluate(() => window.sent.filter(x => x[0] === 'lock').map(x => x[1].on));

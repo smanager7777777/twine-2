@@ -12495,7 +12495,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
      roomSt — при каком статусе действует ('' — открыт и лучше; из подходящих берётся с самым высоким; locked, unknown — пока
      закрыт: например, ремонт двери). sheet: N — красный лист: до главы N к ответу — «данные повреждены»; скан пишет центру
      sheet:<id кода> = {at, ch, st: 'bad' | 'true'}. trap — ловушка: использовали, не осмотрев этот QR в этой главе, — trapText и
-     trapActions вместо ответа (один раз); trapAny — и любым прибором; trapWho — для кого. */
+     trapActions вместо ответа (один раз); trapAny — любым прибором, и «осмотреть» (В1; 864 — глава 3); trapWho — для кого. */
   var ROOM_ST = [['unknown', 'неизвестен'], ['locked', 'заблокирован'], ['open', 'открыт'], ['better', 'улучшен'], ['truth', 'правда']];
   function roomRank(st) { for (var i = 0; i < ROOM_ST.length; i++) if (ROOM_ST[i][0] === st) return i; return 2; }
   function normRoom(r) {
@@ -14171,8 +14171,9 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         }
       }
     }
-    // П46 (06, 177): у основного предмета — сначала коды с ним, потом коды без прибора; П55 (06, 864): не настроен — как «осмотреть»
-    var apps = baseTool(app) ? [app, '', 'look'] : app ? [app, 'look'] : [app];
+    // П46 (06, 177): у основного предмета — сначала коды с ним, потом коды без прибора; П55 (06, 864): не настроен — как «осмотреть».
+    // В1: и у прочих приборов — тоже: «осмотреть» отвечает и кодом без прибора, значит, и они (раньше — «только для…»)
+    var apps = baseTool(app) ? [app, '', 'look'] : app ? [app, 'look', ''] : [app];
     // П57 (К5; 06, 411, 874): QR отсека или точки в нём — по статусу
     var room = (game.rooms || []).length ? roomOfCode(game, raw) : null, rst = room ? (state.rooms || {})[room.id] || roomStatus(room, null, state.chapter) : '', fit = {};
     if (room) {
@@ -14195,7 +14196,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       if (ok && !whenOk(game, code, state.vars, state.account)) return code.whenMode === 'wrong' ? { kind: 'wrong' } : { kind: 'code', code: code, ok: false, cond: false, variant: v };
       return { kind: 'code', code: code, ok: ok, variant: v };
     }
-    if (room && norm(room.code) === c && (!app || baseTool(app))) return { kind: 'room', room: room, st: rst };   // открыт, а ответа нет: описание отсека
+    if (room && norm(room.code) === c) return { kind: 'room', room: room, st: rst };   // открыт, а ответа нет: описание отсека (В1, 864: любым прибором)
     // П49 (Т81-12 а, 13 а): бейдж персонажа — без своего кода у прибора показывается карточка сотрудника (не вход)
     var ba = badgeAcc(game, raw);
     if (ba) return { kind: 'badge', account: ba };
@@ -14213,6 +14214,14 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       if (!pickVariant(c, state) && !allowed(c.who, state.account)) return false;
       return whenOk(game, c, state.vars || {}, state.account);
     }).map(function (c) { return { title: c.funcTitle, code: c.code || '', voice: c.voice || '' }; });
+  }
+
+  /* В1 (06, 864; глава 3): ловушка, которая срабатывает от любого прибора, — код с trapAny на этом QR, доступный персонажу */
+  function trapOf(game, state, raw) {
+    var c = norm(raw);
+    return c ? game.codes.filter(function (k) {
+      return k.trap && k.trapAny && norm(k.code) === c && (state.chapter || 1) >= k.chapter && (pickVariant(k, state) || allowed(k.who, state.account)) && whenOk(game, k, state.vars || {}, state.account);
+    })[0] || null : null;
   }
 
   /* Особый ответ персонажу: подходящий по «кому» и главе; конкретный персонаж важнее «всем», поздняя глава — ранней. */
@@ -15695,7 +15704,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     folderKey: folderKey,
     folderLevel: folderLevel,
     folderList: folderList,
-    allCodes: allCodes, badgeOf: badgeOf, badgeAcc: badgeAcc,
+    allCodes: allCodes, trapOf: trapOf, badgeOf: badgeOf, badgeAcc: badgeAcc,
     visibleBlocks: visibleBlocks,
     mPair: mPair,
     storyVoices: storyVoices,
@@ -23926,9 +23935,10 @@ var qrcode = function() {
       // П55 (184; Т82-2 а): бейдж другого — передать (кнопка «ОТДАТЬ» или своего ответа на этот бейдж у предмета нет)
       var to = a.give ? SG.badgeAcc(P.game, code) : null;
       if (giving === a.id && !to) { P.sound('err'); $('scanlay-hint').textContent = 'НУЖЕН БЕЙДЖ ПОЛУЧАТЕЛЯ'; return; }
-      if (to && to.id !== P.state.account && (giving === a.id || r.kind === 'badge')) { giveAsk(a, to); return; }
-      // не считать: чужой QR, карточку бейджа, ответ «как осмотреть» (864); у пропадающего — и отказ
-      if (a.uses && r.kind !== 'wrong' && r.kind !== 'badge' && !(r.code && r.code.app !== a.id) && !(a.gone && !r.ok)) {
+      if (to && to.id !== P.state.account && (giving === a.id || r.kind === 'badge' || (r.code && r.code.app !== a.id))) { giveAsk(a, to); return; }
+      // не считать: чужой QR, карточку бейджа, отсек (заперт или просто описание), QR раньше своей главы, ответ «как осмотреть» (864);
+      // у пропадающего — и отказ (В1: запертый отсек и ранний QR раньше тратили измерение)
+      if (a.uses && r.kind === 'code' && r.code.app === a.id && !(a.gone && !r.ok)) {
         m.appUses[a.id] = (m.appUses[a.id] || 0) + 1;
         P.save();
         var nl = left(a);
@@ -29505,7 +29515,8 @@ var qrcode = function() {
   /* ---------- П48 (К6-б): запрос назначающему ---------- */
   function cfg() { return SG.infCfg(P.game); }
   function accName(id) { var a = SG.byId(P.game.accounts || [], id); return a ? (a.num ? a.num + ' · ' : '') + (a.name || '?') : '?'; }
-  function reqLeft(t, s) { var r = s['taskreq:' + t.id]; return r && r.at ? r.at + cfg().wait * 60000 - Net.now() : cfg().wait * 60000; }
+  function reqLeft(t, s) { if (SG.taskAuto(s, P.game.taskBoss)) return 0;   // В1 (06, 351, 604): назначающий в авторежиме — система решает сразу
+    var r = s['taskreq:' + t.id]; return r && r.at ? r.at + cfg().wait * 60000 - Net.now() : cfg().wait * 60000; }
   P.taskAsks = function () { return P.game && P.acc() && P.game.taskBoss === me() ? SG.taskRequests(P.game, stateMap(), P.state.chapter || 1) : []; };
   /* окно запроса: отметить picks кандидатов → «НАЗНАЧИТЬ»; «СВЕРНУТЬ» — плашка в ЗДН */
   var askWin = null, askTimer = 0;
@@ -29603,7 +29614,8 @@ var qrcode = function() {
         var at = Net.now();
         Net.set('taskreq:' + t.id, { at: at });
         // П49 (923): вызов назначающего — до решения системы
-        Net.set(callKey(t), { on: true, at: at, until: at + cfg().wait * 60000, title: txt('taskAsk'), text: t.title || '' });
+        // В1 (06, 351): кто в авторежиме, тому не звонить; отдыхает в Рекреации (929) — молчит служба Android (SgCalls), пока не отдохнул
+        if (!SG.taskAuto(s, P.game.taskBoss)) Net.set(callKey(t), { on: true, at: at, until: at + cfg().wait * 60000, title: txt('taskAsk'), text: t.title || '' });
       }
       else if (r && online && reqLeft(t, s) <= 0) assign(t, SG.taskChoice(P.game, t, s, ch, false, Net.now()).slice(0, t.picks), 'auto');
     });
@@ -29640,7 +29652,7 @@ var qrcode = function() {
   Net.on('welcome', function () { setTimeout(here, 500); setTimeout(busyWrite, 900); });
   function asks() {
     var req = autoTick();
-    if (!req.length || P.game.taskBoss !== me()) return;
+    if (!req.length || P.game.taskBoss !== me() || (P.autoMe && P.autoMe())) return;
     var s0 = stateMap();
     function ak(t) { return t.id + ((s0['taskasg:' + t.id] || {}).again ? '@again' : ''); }   // П51: повторный запрос — снова окно
     req.filter(function (t) { return !askSeen[ak(t)]; }).forEach(function (t) {
@@ -30281,12 +30293,15 @@ var qrcode = function() {
       } }, { label: 'НЕТ', cls: 'dim' }] });
   }
 
-  /* ---------- ловушка (864): использовали, не осмотрев этот QR в этой главе ---------- */
+  /* ---------- ловушка (864): использовали, не осмотрев этот QR в этой главе; trapAny — первое же сканирование любым прибором, и
+     «осмотреть» (глава 3), — В1: раньше «осмотреть» её снимало ---------- */
   function looked() { var m = P.mine(); if (!m.looked || typeof m.looked !== 'object') m.looked = {}; return m.looked; }
   P.trapScan = function (r, app, ap, raw) {
-    var c = r.kind === 'code' ? r.code : null, k = SG.norm(raw), ch = P.state.chapter || 1, L = looked();
-    if (app === 'look') { L[k] = ch; P.saveSoon(); return false; }
-    if (!c || !c.trap || !r.ok || L[k] === ch) return false;
+    var k = SG.norm(raw), ch = P.state.chapter || 1, L = looked(), any = app ? SG.trapOf(P.game, P.flatState(), raw) : null;
+    var c = any || (r.kind === 'code' ? r.code : null);
+    if (any && (any.trapWho || []).length && any.trapWho.indexOf(me()) < 0) { any = null; c = r.kind === 'code' ? r.code : null; }
+    if (app === 'look' && !(any && L[k] !== ch)) { L[k] = ch; P.saveSoon(); return false; }
+    if (!c || !c.trap || (!any && !r.ok) || L[k] === ch) return false;
     if ((c.trapWho || []).length && c.trapWho.indexOf(me()) < 0) return false;
     if (!c.trapAny && app !== 'use') return false;
     L[k] = ch;   // один раз: дальше QR отвечает как обычно
