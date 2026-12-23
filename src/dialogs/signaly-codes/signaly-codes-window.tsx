@@ -43,7 +43,7 @@ import '../passage-edit/signaly-format-toolbar.css';
 import '../signaly-keys/signaly-keys.css';
 import '../signaly-app/signaly-app.css';
 import {AppGame, jsonText} from '../../util/signaly/signaly-app';
-import {appRefs, newPhoneCode, normCode, parseObject} from '../../util/signaly/signaly-app-model';
+import {appRefs, badgeCode, newPhoneCode, normCode, parseObject} from '../../util/signaly/signaly-app-model';
 import {AppRefsContext} from '../signaly-app/signaly-app-fields';
 import {PhoneCodeForm} from './signaly-phone-code-form';
 import {PhonePersonForm} from './signaly-phone-person-form';
@@ -454,7 +454,8 @@ export const SignalyCodesWindow: React.FC<SignalyCodesWindowProps> = props => {
 	// Занятые коды (для «Случайный» у кода входа).
 	const usedCodes = new Set<string>([
 		...table.codes.map(c => normCode(c.code)),
-		...table.people.map(p => normCode(parseObject(p.phone)?.login))
+		...table.people.map(p => normCode(parseObject(p.phone)?.login)),
+		...table.people.flatMap(p => (p.phone ? [badgeCode(parseObject(p.phone) ?? {})] : []))
 	]);
 
 	function personEditor() {

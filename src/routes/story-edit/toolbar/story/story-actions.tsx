@@ -7,6 +7,7 @@ import {SignalyEventsButton} from '../../../../dialogs/signaly-events';
 import {SignalyGamesButton} from '../../../../dialogs/signaly-games';
 import {SignalyTasksButton} from '../../../../dialogs/signaly-tasks';
 import {SignalyAppearanceButton} from '../../../../dialogs/signaly-appearance';
+import {SignalyBusyButton} from '../../../../dialogs/signaly-busy';
 import {SignalyCodesButton} from '../../../../dialogs/signaly-codes';
 import {SignalyKeysButton} from '../../../../dialogs/signaly-keys';
 import {SignalyKindsButton} from '../../../../dialogs/signaly-kinds';
@@ -56,6 +57,7 @@ export const StoryActions: React.FC<StoryActionsProps> = props => {
 			<SignalyEventsButton story={story} />
 			<SignalyGamesButton story={story} />
 			<SignalyTasksButton story={story} />
+			<SignalyBusyButton story={story} />
 			<SignalyAppButton story={story} />
 			<SignalyCheckButton story={story} />
 		</ButtonBar>

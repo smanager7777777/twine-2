@@ -147,6 +147,8 @@ el electron-app-t12 $T
 # Терминал-13 (движок 42): предметы ИНВ в форме кода и в иконках, сроки файлов и цепочки, снимок «Благодарности»
 el electron-app-t13 $T
 el electron-app-t19 $T
+# Экспресс Т24: путь автора с нуля, «Карта занятости»
+el electron-path $T
 if [ -n "$BUDGET" ]; then
   grep -v 'FAIL=0 ' $S
   [ $LEFT = 0 ] && ! grep -qv 'FAIL=0 ' $S && echo "ВСЁ ПРОШЛО ($(grep -c 'FAIL=0 ' $S))" || echo "осталось наборов: $LEFT"

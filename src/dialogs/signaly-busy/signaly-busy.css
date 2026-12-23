@@ -1,0 +1,66 @@
+/* «Twine СИГНАЛЫ 2»: окно «Карта занятости» (экспресс Т24; общие стили — в signaly-appearance.css). */
+
+.signaly-busy-body {
+	display: grid;
+	flex: 1;
+	grid-template-columns: 300px minmax(0, 1fr);
+	overflow: hidden;
+}
+
+.signaly-busy-side,
+.signaly-busy-main {
+	overflow: auto;
+	padding: var(--grid-size) calc(var(--grid-size) * 2);
+}
+
+.signaly-busy-side {
+	border-right: 1px solid var(--light-gray);
+}
+
+.signaly-busy-map {
+	overflow-x: auto;
+}
+
+.signaly-busy-map table {
+	border-collapse: collapse;
+	font-size: 12px;
+}
+
+.signaly-busy-map th,
+.signaly-busy-map td {
+	border: 1px solid var(--light-gray);
+	min-width: 84px;
+	max-width: 160px;
+	padding: 3px 5px;
+	text-align: left;
+	vertical-align: top;
+}
+
+.signaly-busy-map th:first-child {
+	background: var(--white);
+	left: 0;
+	min-width: 120px;
+	position: sticky;
+}
+
+.signaly-busy-map td div {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.signaly-busy-map .part {
+	background: var(--faint-blue);
+}
+
+.signaly-busy-map .full {
+	background: var(--light-blue);
+}
+
+.signaly-busy-map .find {
+	color: var(--gray);
+}
+
+.signaly-busy-report li {
+	margin: 2px 0;
+}

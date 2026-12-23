@@ -254,3 +254,8 @@
 .signaly-app-window .signaly-tabs {
 	flex-wrap: wrap;
 }
+
+/* Экспресс Т24: шаги «с нуля» на вкладке «Пакет». */
+.signaly-app-steps li {
+	margin: 4px 0;
+}

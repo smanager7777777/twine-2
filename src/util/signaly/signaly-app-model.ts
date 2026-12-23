@@ -426,8 +426,14 @@ export function parseObject(text: string | undefined): AppGame | undefined {
 /* ----- новые записи (как «+ Добавить» в редакторе приложения) ----- */
 
 export function newAccount(used: Set<string>): AppGame {
+	let id = uid('a');
+
+	// Экспресс Т24: разных бейджей по умолчанию мало (у восьми новых персонажей совпадали два — примерно в 1 случае из 16)
+	for (let i = 0; i < 200 && used.has(badgeOf(id)); i++) {
+		id = uid('a');
+	}
 	return {
-		id: uid('a'),
+		id,
 		name: '',
 		profession: '',
 		login: randomDigits(6, used),

@@ -100,6 +100,7 @@ export const TaskForm: React.FC<TaskFormProps> = ({chapterMin, problems, set, ta
 					value={taskViews.includes(x.view) ? x.view : 'open'}
 				/>
 				<CheckField hint={l('tasks.lowHint')} label={l(x.mode === 'one' ? 'tasks.lowOne' : 'tasks.low')} onChange={low => set({low})} value={!!x.low} />
+				<NumField hint={l('tasks.takesHint')} label={l('tasks.takes')} min={0} onChange={takes => set({takes: takes > 0 ? takes : undefined})} value={Number(x.takes) || 0} />
 				<CheckField hint={l('tasks.ideoHint')} label={l('tasks.ideo')} onChange={ideo => set({ideo})} value={!!x.ideo} />
 			</fieldset>
 			<fieldset className="signaly-block-row">

@@ -42,6 +42,7 @@ import {readSettings} from '../../util/signaly/signaly-app';
 import {appRefs, newSettings} from '../../util/signaly/signaly-app-model';
 import {AppRefsContext, usePhoneL} from './signaly-app-fields';
 import {AppPreview} from './signaly-app-preview';
+import {PackStart} from './signaly-app-start';
 import {BlocksTab} from './signaly-app-blocks';
 import {StoryTab} from './signaly-app-story-tab';
 import {QrTab, SstvTab} from './signaly-app-media-tabs';
@@ -706,6 +707,18 @@ export const SignalyAppWindow: React.FC<SignalyAppWindowProps> = props => {
 						</button>
 					</section>
 				)}
+				<PackStart
+					folder={!!folder}
+					game={work.game}
+					onStart={next => {
+						setWork(next);
+						setDirty({game: true, table: true});
+					}}
+					onTab={setTab}
+					passages={story.passages}
+					table={work.table}
+					tasks={(current.game.tasks ?? []).length}
+				/>
 				<section className="signaly-check-group">
 					<h3>{l('inStory')}</h3>
 					<p>{has ? summary(current.game) || '—' : l('empty')}</p>
