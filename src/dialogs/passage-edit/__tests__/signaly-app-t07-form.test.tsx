@@ -1,7 +1,7 @@
 // «Twine СИГНАЛЫ», Терминал-07: формы для полей П45 (app/05, П-131) и 06, 833 — отметка публикации сюжетного файла
 // («ОпубМож» по умолчанию, «ОпубСраз», снята; «М» — всегда «ОпубМож»), «объявление цикла» и «редакция того же» у блока,
 // «Раскрытие» во вкладке «Сюжетные файлы» (revealMin, revealTitle, revealHint), блок экрана «Раскрытие» (<<sg-published>>).
-import {fireEvent, render, screen} from '@testing-library/react';
+import {cleanup, fireEvent, render, screen} from '@testing-library/react';
 import * as React from 'react';
 import {FakeStateProvider, fakePassage, fakeStory} from '../../../test-util';
 import {AppGame, appBlockTag} from '../../../util/signaly/signaly-app';
@@ -218,5 +218,24 @@ describe('<SignalyBlockPanel> — блок «Раскрытие» (<<sg-publishe
 		expect(onText.mock.calls[1][0]).toContain('<<sg-cascade inline>>');
 		fireEvent.click(screen.getByText(C('add')));
 		expect(onText.mock.calls[2][0]).toContain('event "fix-2"');
+	});
+
+	it('Т20: финальное меню и решение — поля и строки', () => {
+		const F = (key: string) => `signaly.blocks.finale.${key}`;
+		const D = (key: string) => `signaly.blocks.decision.${key}`;
+		const finale = renderPanel('<<sg-finale>>\n<<sg-finale-row "В">>\n<</sg-finale>>');
+
+		fireEvent.change(screen.getByLabelText(F('code')), {target: {value: '123'}});
+		expect(finale.mock.calls[0][0]).toContain('<<sg-finale code "123">>');
+		fireEvent.change(screen.getByLabelText(F('row.who')), {target: {value: 'К'}});
+		expect(finale.mock.calls[1][0]).toContain('<<sg-finale-row "В" who "К">>');
+		cleanup();
+
+		const decision = renderPanel('<<sg-decision o1 "А">>\n<<sg-decision-row "П">>\n<</sg-decision>>');
+
+		fireEvent.change(screen.getByLabelText(D('name')), {target: {value: 'Т'}});
+		expect(decision.mock.calls[0][0]).toContain('title "Т"');
+		fireEvent.change(screen.getByLabelText(D('row.b')), {target: {value: 'О'}});
+		expect(decision.mock.calls[1][0]).toContain('<<sg-decision-row "П" b "О">>');
 	});
 });

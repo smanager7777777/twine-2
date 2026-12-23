@@ -85,7 +85,7 @@ try {
 	await page.waitForSelector('.passage');
 	await page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
 	await page.waitForFunction(() => window.SgTermNet && window.SgTermNet.on, null, {timeout: 6000});
-	check('«Тест терминала»: движок 46, связь с центром', await page.evaluate(() => SugarCube.setup.signaly.engine === 46 && SgTermNet.on));
+	check('«Тест терминала»: движок 47, связь с центром', await page.evaluate(() => SugarCube.setup.signaly.engine === 47 && SgTermNet.on));
 	const list = await page.evaluate(() => document.querySelector('.passage').innerText);
 	// Терминал-07: наверху — «1. Раскрытие» (Т12), потом Т11; старое сдвинулось на один номер. Терминал-08: Т12 заменён Т13
 	// («Раскрытие по разделам», 860 — меняет 838), номера те же.
@@ -99,7 +99,7 @@ try {
 		await page.waitForTimeout(250);
 		if (await page.evaluate(() => !!document.querySelector('.passage .error, .passage .error-view'))) bad.push(s);
 	}
-	check(`все ${screens.length} экранов проверок — без ошибок SugarCube`, screens.length === 16 && bad.length === 0, bad.join(', '));
+	check(`все ${screens.length} экранов проверок — без ошибок SugarCube`, screens.length === 18 && bad.length === 0, bad.join(', '));
 
 	// Терминал-11 (движок 40; 06, 748, 927): «кого ждём» и «Благодарность» — ключи центра с телефонов.
 	const strip = () => page.evaluate(() => (document.querySelector('#sg-ticker .sg-tk-line')?.innerText || '').trim());
@@ -225,6 +225,17 @@ try {
 	check('каскад: событие телефона чинит систему', await stripIs(n => SugarCube.State.variables.sgCascade.tiles[n - 1] === 1, red));
 	check('каскад: телефонам — ключ cascade', !!(await p7.wait(o => o.t === 'state' && o.key === 'cascade' && o.value && o.value.on && o.value.total === 9 && o.value.fixed === 1)));
 	await page.evaluate(() => { SugarCube.State.variables.sgCascade.done = true; SugarCube.State.variables.sgCascade.end = 'win'; });
+
+	// Экспресс Т20 (движок 47): решение — голос телефона через настоящий центр, закрытие голосования — телефонам.
+	await page.evaluate(() => { SugarCube.Engine.play('Т18а Решение'); });
+	await page.waitForTimeout(300);
+	for (let i = 0; i < 3; i++) await page.click('.passage .sg-decision-answer >> nth=1');
+	const poll = await p7.wait(o => o.t === 'state' && o.key === 'vote' && o.value && o.value.on && o.value.options.length === 3);
+	check('решение: телефонам — голосование с тремя вариантами', !!poll);
+	put(p7, 'v:' + poll?.value.id + ':aT', 2);
+	check('решение: голос телефона — в счёте на экране', await stripIs(() => /1 \/ \d/.test(document.querySelector('.sg-decision-left')?.textContent || ''), null));
+	await page.evaluate(() => { SugarCube.State.variables.sgDecision.until = 0; });
+	check('решение: вышло время — выбор телефона, голосование закрыто', (await stripIs(() => SugarCube.State.variables.sgDecision.result === 2, null)) && !!(await p7.wait(o => o.t === 'state' && o.key === 'vote' && o.value && o.value.on === false)));
 
 	// Экспресс Т14 (движок 43): сводка главы — по ключам телефонов.
 	const duty = () => page.evaluate(() => SugarCube.setup.signaly.dutyRows());

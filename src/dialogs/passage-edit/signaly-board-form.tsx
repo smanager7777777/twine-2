@@ -227,3 +227,80 @@ export const CascadeForm: React.FC<CascadeFormProps> = ({audio, block, fileChoic
 		</>
 	);
 };
+
+/** Финальное меню и решение (экспресс Т20; 06, 433, 597, 598, 603). */
+export const EndingForm: React.FC<CascadeFormProps> = ({audio, block, fileChoice, passages, write}) => {
+	const {t} = useTranslation();
+	const finale = block.type === 'finale';
+	const l = (key: string, options?: Record<string, unknown>) => t(`signaly.blocks.${finale ? 'finale' : 'decision'}.${key}`, options);
+	const v = block.values;
+	const rows = block.options ?? [];
+	const setRows = (next: PickOption[]) => write({...block, options: next});
+	const set = (key: string, value: Value | undefined) => write({...block, values: {...v, [key]: value}});
+	const setRow = (index: number, key: string, value: Value | undefined) =>
+		setRows(rows.map((o, i) => (i === index ? {...o, values: {...o.values, [key]: value}} : o)));
+	const text = (key: string, hint = false, label = l(key)) => (
+		<TextField hint={hint ? l(`${key}Hint`) : undefined} key={key} label={label} onChange={x => set(key, x.trim() === '' ? undefined : x)} value={String(v[key] ?? '')} />
+	);
+	const screens = (value: Value | undefined, none: string) => [
+		{label: none, value: ''},
+		...[...new Set([...(value ? [String(value)] : []), ...passages])].map(p => ({label: p, value: p}))
+	];
+
+	return (
+		<>
+			<p className="signaly-field-hint">{l('hint')}</p>
+			{finale ? (
+				<>
+					{text('code', true)}
+					{text('last', true)}
+					<ChoiceField label={l('goto')} onChange={x => set('goto', x || undefined)} options={screens(v.goto, l('none'))} value={String(v.goto ?? '')} />
+					<CheckField label={l('early')} onChange={on => set('early', on || undefined)} value={v.early === true} />
+					{text('back')}
+					{text('event', true)}
+				</>
+			) : (
+				<>
+					{text('title', false, l('name'))}
+					<RangeField label={l('minutes')} max={30} min={1} onChange={x => set('minutes', x === 5 ? undefined : x)} unit={l('m')} value={Number(v.minutes ?? 5)} />
+					{[1, 2, 3].map(n => (
+						<fieldset className="signaly-block-row" key={n}>
+							<legend>{l('outcome', {n})}</legend>
+							{text(`o${n}`, false, l('outcomeName'))}
+							{text(`t${n}`, false, l('outcomeText'))}
+							<ChoiceField label={l('outcomeGoto')} onChange={x => set(`goto${n}`, x || undefined)} options={screens(v[`goto${n}`], l('none'))} value={String(v[`goto${n}`] ?? '')} />
+						</fieldset>
+					))}
+					<RangeField label={l('show')} max={60} min={0} onChange={x => set('show', x === 6 ? undefined : x)} unit={l('s')} value={Number(v.show ?? 6)} />
+					{text('var', true)}
+					{text('event', true)}
+				</>
+			)}
+			<h4 className="signaly-block-subtitle">{l('rows')}</h4>
+			{rows.map((o, i) => (
+				<fieldset className="signaly-block-row" key={i}>
+					<legend>
+						{i + 1}
+						<IconButton disabled={i === 0} icon={<IconArrowUp />} iconOnly label={t('signaly.blocks.pick.up')} onClick={() => setRows(move(rows, i, -1))} />
+						<IconButton disabled={i === rows.length - 1} icon={<IconArrowDown />} iconOnly label={t('signaly.blocks.pick.down')} onClick={() => setRows(move(rows, i, 1))} />
+						<IconButton disabled={rows.length === 1} icon={<IconTrash />} iconOnly label={t('signaly.blocks.pick.remove')} onClick={() => setRows(rows.filter((_, k) => k !== i))} />
+					</legend>
+					{(finale ? ['label', 'who', 'text'] : ['label', 'text', 'a', 'b', 'c']).map(key => (
+						<TextField key={key} label={l(`row.${key}`)} onChange={x => setRow(i, key, x)} value={String(o.values[key] ?? '')} />
+					))}
+					{finale && (
+						<>
+							{fileChoice(l('row.audio'), String(o.values.audio ?? ''), audio, x => setRow(i, 'audio', x || undefined), l('noSound'))}
+							<ChoiceField hint={l('row.passageHint')} label={l('row.passage')} onChange={x => setRow(i, 'passage', x || undefined)} options={screens(o.values.passage, l('none'))} value={String(o.values.passage ?? '')} />
+						</>
+					)}
+				</fieldset>
+			))}
+			<div className="signaly-block-buttons">
+				<button className="signaly-button" onClick={() => setRows([...rows, {values: {label: l('newRow', {n: rows.length + 1})}, extra: []}])} type="button">
+					{l('add')}
+				</button>
+			</div>
+		</>
+	);
+};

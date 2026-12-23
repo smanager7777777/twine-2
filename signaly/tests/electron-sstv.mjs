@@ -235,7 +235,7 @@ let radio = '';
 
 await waitFor(async () => (radio = text('Радио')).includes('Декодер'));
 check('записано: тип decoder, свои цвета, порядок', /<<sg-radio-view "Декодер" type decoder [^>]*lamp "#ff0000"[^>]*decoder "#00ffff"/.test(radio) && radio.indexOf('"Декодер"') < radio.indexOf('"Старое"'), radio);
-check('движок 46', /Версия движка: 46/.test(storyFile()));
+check('движок 47', /Версия движка: 47/.test(storyFile()));
 await rw.getByRole('button', {name: 'Закрыть', exact: true}).click();
 await win.waitForTimeout(500);
 

@@ -17,7 +17,7 @@ const {readSgpack, gameToStory} = require(path.join(tools, 'signaly-app.js'));
 const {readCodes, writeCodes} = require(path.join(tools, 'signaly-codes.js'));
 const {signalyEngineVersion} = require(path.join(tools, 'signaly-engine.js'));
 
-const BUILD = 'Экспресс Т16 (движок ' + signalyEngineVersion + ')';
+const BUILD = 'Экспресс Т20 (движок ' + signalyEngineVersion + ')';
 const packPath = process.argv[2] || path.join(root, 'src/util/signaly/__tests__/fixtures/app-test-net-pack-p20.sgpack');
 const out = path.join(here, 'test-terminal.twee');
 const pack = readSgpack(new Uint8Array(fs.readFileSync(packPath)));
@@ -76,6 +76,16 @@ const sirenSound = tones([520, 0.6], [390, 0.6]);
 const netSet = (key, value) => `<<run SgTermNet.set('${key}', ${value})>>`;
 const CHECKS = [
 	['new'],
+	['Т18 Финал', 'Финальное меню и решение (движок 47)',
+		'Экспресс Т20 (06, 433, 597, 598, 603). Код 0000000020 в любом поле кода открывает этот экран.\n\n' +
+		`<<sg-finale code "0000000020" last "Последняя строка" goto "Т18а Решение">>\n<<sg-finale-row "Вопрос 1" who "Кто отвечает" text "Проба: ответ текстом и голосом." audio "${voiceSound}">>\n<<sg-finale-row "Вопрос 2" text "Проба: ответ только текстом.">>\n<</sg-finale>>\n\n` +
+		'<<link "Сначала">><<run delete State.variables.sgFinale, delete State.variables.sgDecision, Engine.show()>><</link>>\n\n' +
+		'Должно быть: выбранный вопрос исчезает из списка, голос замолкает по «ДАЛЬШЕ»; вопросы кончились — «Последняя строка» открывает решение.'],
+	['Т18а Решение', 'Решение: вопросы персонажам, три исхода, голосование на телефонах (движок 47)',
+		'<<sg-decision title "ПРОБНОЕ ГОЛОСОВАНИЕ" minutes 1 o1 "Исход 1" t1 "Описание первого." o2 "Исход 2" t2 "Описание второго." o3 "Исход 3" t3 "Описание третьего.">>\n' +
+		[1, 2, 3].map(n => `<<sg-decision-row "Персонаж ${n}" text "Проба: вопрос ${n}" a "Ответ за исход 1" b "Ответ за исход 2" c "Ответ за исход 3">>`).join('\n') +
+		'\n<</sg-decision>>\n\n<<link "Сначала">><<run delete State.variables.sgDecision, Engine.show()>><</link>>\n\n' +
+		'Должно быть: три вопроса по одному, потом три исхода — ведущий по ответам светится — и минута на голосование с телефонов (в игре — 5). Проголосовали все или вышло время — выбранный остаётся ярким.'],
 	['Т17 Ход главы', 'Конец дня, интерлюдия, экран главы (движок 46)',
 		'Экспресс Т16 (06, 632, 687, 859, 887). Кнопки ставят то же, что телефоны и пульт.\n\n' +
 		`<<link "Завершили все">>${netSet('daydone:1', 'true')}<</link>> · <<link "Интерлюдия">>${netSet('inter', '{n: 1, at: SgTermNet.now()}')}<</link>> · <<link "Интерлюдия окончена">>${netSet('interdone:1', 'true')}<</link>> · ` +

@@ -753,7 +753,9 @@
 				"bridge": "Bridge (file sections as tiles)",
 				"systems": "Systems (bridge tiles)",
 				"heaps": "Finds with codes (in a bridge section)",
-				"cascade": "Cascade of failures"
+				"cascade": "Cascade of failures",
+				"finale": "Final menu",
+				"decision": "Decision (questions and voting)"
 			},
 			"image": {
 				"title": "Image",
@@ -1249,6 +1251,60 @@
 				"onceHint": "For example 2: in this chapter the tile stays until opened.",
 				"newRow": "Find {{n}}",
 				"add": "+ Find"
+			},
+			"finale": {
+				"title": "Final menu",
+				"hint": "A list of questions: a chosen line disappears, the answer is text and voice. The code below opens the screen with this block from any code field of the terminal.",
+				"code": "Final code",
+				"codeHint": "For example 10 digits. Empty — only an event or a link opens the screen.",
+				"last": "Last line",
+				"lastHint": "Appears when the questions are over. Empty — «Что дальше?».",
+				"goto": "The last line opens the screen",
+				"early": "The last line is visible at once",
+				"back": "Button under the answer (empty — «ДАЛЬШЕ»)",
+				"event": "Event for phones on opening",
+				"eventHint": "Once.",
+				"none": "— none —",
+				"noSound": "No sound",
+				"rows": "Questions",
+				"row": {
+					"label": "Question",
+					"who": "Who answers",
+					"text": "Answer",
+					"audio": "Answer recording",
+					"passage": "Answer from a screen",
+					"passageHint": "Contents of the screen instead of the text."
+				},
+				"newRow": "Question {{n}}",
+				"add": "+ Question"
+			},
+			"decision": {
+				"title": "Decision (questions and voting)",
+				"hint": "Personal questions one by one, three answers each: the first gives a point to outcome 1, the second to 2, the third to 3. Then three outcomes, the leader is highlighted, and a vote on phones: everyone voted — their choice, some — the majority, a tie — the upper one, nobody — the highlighted one.",
+				"name": "Voting title",
+				"minutes": "Voting lasts",
+				"m": " min",
+				"s": " s",
+				"outcome": "Outcome {{n}}",
+				"outcomeName": "Name",
+				"outcomeText": "Description",
+				"outcomeGoto": "Opens the screen",
+				"show": "Show the choice for",
+				"var": "Result variable",
+				"varHint": "For example $final: 1, 2 or 3.",
+				"event": "Event for phones",
+				"eventHint": "The outcome number is added: final → final-1, final-2, final-3.",
+				"none": "— none —",
+				"rows": "Personal questions",
+				"row": {
+					"label": "To whom",
+					"text": "Question",
+					"a": "Answer → outcome 1",
+					"b": "Answer → outcome 2",
+					"c": "Answer → outcome 3"
+				},
+				"newRow": "Character {{n}}",
+				"add": "+ Question"
 			},
 			"cascade": {
 				"title": "Cascade of failures",

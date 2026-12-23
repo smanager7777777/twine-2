@@ -172,7 +172,9 @@ const addable: Array<BlockType | 'kr2' | 'states' | 'value' | 'tiles'> = [
 	'bridge',
 	'systems',
 	'heaps',
-	'cascade'
+	'cascade',
+	'finale',
+	'decision'
 ];
 
 /** Пункты «Эффект» (шаг 2.1, ответ 5А); lines — появление строк по очереди. */

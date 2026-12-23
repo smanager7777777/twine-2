@@ -52,6 +52,8 @@ game published-play $T $M $PW
 game bridge-play $T $M $PW /tmp/run/shots
 # Экспресс Т17 (движок 45): каскад поломок <<sg-cascade>>
 game cascade-play $T $M $PW /tmp/run/shots
+# Экспресс Т20 (движок 47): финальное меню и решение
+game finale-play $T $M $PW /tmp/run/shots
 # Экспресс Т16 (движок 46): конец дня, интерлюдия, экран главы
 game day-play $T $M $PW /tmp/run/shots
 game first-play $T $M $PW ""

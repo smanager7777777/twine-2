@@ -44,6 +44,18 @@ it('Т17: каскад — строки и поля туда и обратно; 
 	expect(signalyEngineBlock().split("Macro.add('sg-cascade'")).toHaveLength(2);
 });
 
+it('Т20: финальное меню и решение — туда и обратно; новое решение — восемь вопросов; экраны переименовываются', () => {
+	const finale = '<<sg-finale code "12" last "Л" goto "Конец" early>>\n<<sg-finale-row "В" who "К" text "О" volume 40>>\n<<sg-finale-row "Г" passage "Конец">>\n<</sg-finale>>';
+	const decision = '<<sg-decision title "Т" minutes 3 o1 "А" goto1 "Конец" o2 "Б" o3 "В" goto3 "Конец">>\n<<sg-decision-row "П" text "?" a "1" b "2" c "3">>\n<</sg-decision>>';
+
+	[finale, decision].forEach(text => expect(writeBlock(findBlocks(text)[0])).toBe(text));
+	expect(findBlocks(finale)[0]).toMatchObject({type: 'finale', values: {code: '12', early: true}});
+	expect(newBlock('decision').options).toHaveLength(8);
+	expect(renameScreen(decision, 'Конец', 'Финал').match(/goto[13] "Финал"/g)).toHaveLength(2);
+	expect(renameScreen(finale, 'Конец', 'Финал').match(/"Финал"/g)).toHaveLength(2);
+	['sg-finale', 'sg-decision'].forEach(m => expect(signalyEngineBlock().split(`Macro.add('${m}'`)).toHaveLength(2));
+});
+
 it('порядок разделов в движке — как в формах', () => {
 	expect(signalyEngineBlock()).toContain(`var revealSecOrder = [${docSecOrder.join(', ')}];`);
 });
