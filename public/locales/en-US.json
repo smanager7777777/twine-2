@@ -2723,6 +2723,7 @@
 				"rules": "rules",
 				"votes": "votes",
 				"games": "mini-games",
+				"tasks": "tasks",
 				"shared": "shared variables",
 				"termWins": "terminal “in N min” windows"
 			},

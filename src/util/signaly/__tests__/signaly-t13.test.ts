@@ -1,6 +1,6 @@
 // Терминал-13: Т87-1…7 «как рекомендовано» (цепочка — на 15 минут позже, сроки глав, сроки файлов, «Благодарность») и
 // К4-а в Twine (app/05, П-133): три основных предмета ИНВ в форме кода, иконки предметов и приборов.
-import {AppGame, gameToStory, readSettings, StoryPassage, storyToGame} from '../signaly-app';
+import {AppGame, gameToStory, readSettings, StoryPassage, storyToGame, writeSettings} from '../signaly-app';
 import {storyAppProblems} from '../signaly-app-check';
 import {
 	appIconKey,
@@ -110,6 +110,14 @@ describe('Т87-2 а, 3 б: сроки глав и файлов', () => {
 		expect(plain).not.toHaveProperty('fileMins');
 		expect(plain).not.toHaveProperty('taskMins');
 		expect(plain.blocks[0].openDef).toBeUndefined();
+	});
+
+	it('история, которую публиковали в build-15: подставленные заданиям сроки снимаются при чтении', () => {
+		const text = writeSettings(withTaskMins(base({tasks: [normTask({id: 't', who: ['a1'], open: 'event'})], taskMins: {1: 45}})));
+
+		expect(text).toContain('openDef');
+		expect(readSettings(text).game.tasks[0].openMin).toBe(0);
+		expect(readSettings(text).game.tasks[0]).not.toHaveProperty('openDef');
 	});
 
 	it('в истории сроков не меняли — в пакет они идут явно, и обратная загрузка их не теряет', () => {

@@ -156,7 +156,7 @@ check('без срока — «!» в списке', (await line()).startsWith('
 await tasksWin().getByRole('button', {name: /Срок «не позже» по главам/}).click();
 await field('Глава 1, минут от начала (0 — нет)', tasksWin()).fill('45');
 await win.waitForTimeout(300);
-check('Т85-24 в: срок главы — ошибки нет, у поля — подсказка', !(await line()).startsWith('!') && (await tasksWin().innerText()).includes('берётся срок главы: 45 мин'), await line());
+check('Т85-24 в: срок главы — ошибки нет, у поля — подсказка', !(await line()).startsWith('!') && (await tasksWin().innerText()).includes('берётся срок главы (в цепочке — позже): 45 мин'), await line());
 const reward = tasksWin().locator('fieldset.signaly-block-row', {hasText: 'Награда — действия (выполняет телефон исполнителя один раз)'}).last();
 
 for (let i = 0; i < 2; i++) {

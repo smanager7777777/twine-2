@@ -199,7 +199,8 @@ export function readSettings(text: string) {
 			game[list[0]].push(value);
 		}
 	}
-	return {game, problems};
+	// Терминал-13: до build-16 публикация оставляла в истории подставленные заданиям сроки глав — снять (withoutTaskMins).
+	return {game: withoutTaskMins(game), problems};
 }
 
 /* ----- номера персонажей (П-61 Т2-7: персонаж в окнах — по номеру) ----- */

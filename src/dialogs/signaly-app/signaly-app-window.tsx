@@ -524,7 +524,8 @@ export const SignalyAppWindow: React.FC<SignalyAppWindowProps> = props => {
 					type: 'updatePassage',
 					storyId: story.id,
 					passageId: settings.id,
-					props: {text: writeSettings(game)}
+					// Терминал-13: только номер — остальное в истории как было (раньше сюда попадали и подставленные при сборке сроки глав)
+					props: {text: writeSettings({...readSettings(settings.text).game, version: game.version})}
 				});
 			}
 			if (missing.length) {

@@ -127,7 +127,7 @@ await sounds().last().getByLabel('С какой главы', {exact: true}).sele
 check('«Общее»: полей «до главы N» и иконок нет (Терминал-05)', (await field('Общий код действует до главы').count()) === 0 && (await appWin().locator('.signaly-app-icon').count()) === 0);
 await appWin().getByRole('tab', {name: 'Меню', exact: true}).click();
 await win.waitForTimeout(400);
-check('«Меню» — иконки: 5 вкладок и 7 разделов, сетка 9×9, «своих» нет', (await appWin().locator('.signaly-app-icon').count()) === 12 &&
+check('«Меню» — иконки: 5 вкладок, 7 разделов, 7 предметов ИНВ и приборы, сетка 9×9, «своих» нет', (await appWin().locator('.signaly-app-icon:not([data-icon^="app-"])').count()) === 19 &&
 	(await icon('spy').locator('.signaly-app-icon-grid button').count()) === 81 && (await appWin().locator('.signaly-app-icon legend .signaly-sound-file').count()) === 0);
 const spyOn = await pixel('spy', 0, 1).getAttribute('aria-pressed');
 
