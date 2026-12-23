@@ -578,6 +578,15 @@ export const SignalyTickerWindow: React.FC<SignalyTickerWindowProps> = props => 
 						{audio(l('phones.signal'), p.signal, p.signalVolume, signal => setPhones({signal}), signalVolume => setPhones({signalVolume}))}
 						<TextField label={l('phones.title')} onChange={title => setPhones({title})} value={p.title} />
 						<TextField hint={l('phones.phraseHint')} label={l('phones.phrase')} onChange={phrase => setPhones({phrase})} value={p.phrase} />
+						<ChoiceField
+							label={l('phones.photo')}
+							onChange={photo => setPhones({photo: photo === 'color' ? 'color' : 'mono'})}
+							options={[
+								{label: l('phones.photoMono'), value: 'mono'},
+								{label: l('phones.photoColor'), value: 'color'}
+							]}
+							value={p.photo}
+						/>
 						<TextField label={l('phones.close')} onChange={closeText => setPhones({close: closeText})} value={p.close} />
 						<ChoiceField
 							label={l('phones.font')}
@@ -591,6 +600,7 @@ export const SignalyTickerWindow: React.FC<SignalyTickerWindowProps> = props => 
 						/>
 						{audio(l('phones.music'), p.music, p.musicVolume, music => setPhones({music}), musicVolume => setPhones({musicVolume}))}
 						{audio(l('phones.voice'), p.voice, p.voiceVolume, voice => setPhones({voice}), voiceVolume => setPhones({voiceVolume}))}
+						<RangeField hint={l('phones.lateHint')} label={l('phones.late')} max={300} min={0} onChange={late => setPhones({late})} unit={l('phones.lateUnit')} value={p.late} />
 						<button className="signaly-button" onClick={() => setThanksDemo(thanksDemo + 1)} type="button">
 							{l('phones.demo')}
 						</button>

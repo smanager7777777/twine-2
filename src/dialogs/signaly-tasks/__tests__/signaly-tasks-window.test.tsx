@@ -25,7 +25,7 @@ function setup(tasks: unknown[], more: Record<string, unknown> = {}) {
 		name: appSettingsName,
 		story: story.id,
 		tags: [appSettingsTag],
-		text: writeSettings({version: 1, chapters: [{name: 'Первая'}, {name: 'Вторая'}], tasks, ...more})
+		text: writeSettings({version: 1, chapters: [{name: 'Первая'}, {name: 'Вторая'}], tasks, taskMins: {}, fileMins: {}, ...more})
 	});
 
 	story.script = withEngine('');
@@ -263,6 +263,29 @@ describe('<SignalyTasksWindow>', () => {
 		save();
 		expect(saved.game().taskMins).toEqual({1: 45});
 		expect(saved()[0].openMin).toBe(0);
+	});
+
+	it('Терминал-13 (Т87-1 б, 2 а, 3 б): сроков не меняли — по умолчанию; цепочка — на 15 минут позже; файлы — своим числом', () => {
+		const saved = setup(
+			[
+				normTask({id: 't1', title: 'А', who: ['a1'], open: 'event', openEvent: 'e'}),
+				normTask({id: 't2', title: 'Б', who: ['a1'], after: ['t1']})
+			],
+			{accounts: [{id: 'a1', name: 'Первый', code: '111', num: '1'}], fileMins: undefined, taskMins: undefined}
+		);
+
+		expect(screen.queryByText(/может не открыться/)).toBeNull();
+		fireEvent.click(screen.getByText(/minsLine/));
+		const value = (k: string, i: number) => (screen.getAllByLabelText(W(k))[i] as HTMLInputElement).value;
+
+		expect([value('minsChapter', 0), value('minsChapter', 1), value('fileMinsChapter', 0)]).toEqual(['150', '105', '120']);
+		fireEvent.change(screen.getAllByLabelText(W('fileMinsChapter'))[0], {target: {value: '0'}});
+		save();
+		expect(saved.game()).toMatchObject({fileMins: {2: 75, 3: 60}});
+		expect(saved.game()).not.toHaveProperty('taskMins');
+		fireEvent.click(screen.getByText(W('minsDefault')));
+		save();
+		expect(saved.game()).toMatchObject({fileMins: {1: 120, 2: 75, 3: 60}, taskMins: {1: 150, 2: 105, 3: 90}});
 	});
 
 	it('Т85-25 б: «Чьё» — задания персонажа и общие; добавили — снова все', () => {

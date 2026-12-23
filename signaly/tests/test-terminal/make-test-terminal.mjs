@@ -17,7 +17,7 @@ const {readSgpack, gameToStory} = require(path.join(tools, 'signaly-app.js'));
 const {readCodes, writeCodes} = require(path.join(tools, 'signaly-codes.js'));
 const {signalyEngineVersion} = require(path.join(tools, 'signaly-engine.js'));
 
-const BUILD = 'Терминал-12 (движок ' + signalyEngineVersion + ')';
+const BUILD = 'Терминал-13 (движок ' + signalyEngineVersion + ')';
 const packPath = process.argv[2] || path.join(root, 'src/util/signaly/__tests__/fixtures/app-test-net-pack-p20.sgpack');
 const out = path.join(here, 'test-terminal.twee');
 const pack = readSgpack(new Uint8Array(fs.readFileSync(packPath)));
@@ -70,17 +70,19 @@ function tones(...list) {
 }
 const signalSound = tones([392, 0.2], [523, 0.2], [659, 0.5]);
 const voiceSound = tones([196, 1.2], [165, 1.3]);
+// Терминал-13 (Т87-6 б): музыка длиннее голоса — слышно, как она затихает после «ЗАКРЫТЬ».
+const musicSound = tones([98, 3], [110, 3], [98, 3], [82, 5]);
 const netSet = (key, value) => `<<run SgTermNet.set('${key}', ${value})>>`;
 const CHECKS = [
 	['new'],
-	['Т14 С телефонов', 'Строка событий: кого ждём и «Благодарность» (движок 41)',
-		'Терминал-11, 12 (06, 748, 927; Т83-14 б, Т85-18…22): строка вверху — только на этом экране. Кнопки ниже ставят то же, что телефоны, — можно проверить и без них.\n\n' +
+	['Т14 С телефонов', 'Строка событий: кого ждём и «Благодарность» (движок 42)',
+		'Терминал-11…13 (06, 748, 927; Т83-14 б, Т85-18…22, Т87-4…6): строка вверху — только на этом экране. Кнопки ниже ставят то же, что телефоны, — можно проверить и без них.\n\n' +
 		`<<link "№7 завершил день">>${netSet('dayend:aT', '{ch: 1, at: SgTermNet.now()}')}<</link>> · <<link "№1 завершил день">>${netSet('dayend:aA', '{ch: 1, at: SgTermNet.now()}')}<</link>> · ` +
 		`<<link "Завершили все">>${netSet('daydone:1', 'true')}<</link>> · <<link "Сначала">>${netSet('daydone:1', 'null')}${netSet('dayend:aT', 'null')}${netSet('dayend:aA', 'null')}<</link>>\n` +
-		`<<link "Благодарность №7">><<run SgTermNet.set('thanksimg', "${demoPic}")>>${netSet('thanks', "{acc: 'aT', name: 'Психолог', num: '7', at: SgTermNet.now(), closed: SgTermNet.now(), shot: true}")}<</link>> · <<link "Благодарность через 5 с (уйти на другой экран)">><<run setTimeout(function () { SgTermNet.set('thanks', {acc: 'aT', name: 'Психолог', num: '7', at: SgTermNet.now(), closed: SgTermNet.now(), shot: false}); }, 5000)>><</link>>\n\n` +
+		`<<link "Благодарность №7">><<run SgTermNet.set('thanksimg', "${demoPic}")>>${netSet('thanks', "{acc: 'aT', name: 'Психолог', num: '7', ch: 1, at: SgTermNet.now(), closed: SgTermNet.now(), shot: true}")}<</link>> · <<link "Благодарность через 5 с (уйти на другой экран)">><<run setTimeout(function () { SgTermNet.set('thanks', {acc: 'aT', name: 'Психолог', num: '7', at: SgTermNet.now(), closed: SgTermNet.now(), shot: false}); }, 5000)>><</link>> · <<link "Глава 2">><<sg-net chapter 2>><</link>> · <<link "Глава 1">><<sg-net chapter 1>><</link>>\n\n` +
 		'Должно быть: после «№7 завершил день» на строке — «ЖДЁМ:» и номера остальных, без имён; «Завершили все» — пропало. ' +
-		'«Благодарность» — надпись висит одна, пока не нажмут; нажали — окно на весь экран: заголовок, снимок, имя, фраза; кнопка «ЗАКРЫТЬ» появляется, когда «голос» (низкий тон, 2,5 с) дочитал; закрыли — строка пуста, второй раз не открыть. ' +
-		'Появление — сигнал из трёх нот на любом экране (кнопка «через 5 с»), один раз. Не открыли, а «Завершили все» — окно открывается само.'],
+		'«Благодарность» — надпись висит одна, пока не нажмут; нажали — окно на весь экран: заголовок, снимок (чёрно-белый, в рамке), имя, фраза, тихая музыка; кнопка «ЗАКРЫТЬ» появляется, когда «голос» (низкий тон, 2,5 с) дочитал; закрыли — музыка затихает за 3 с, строка пуста, второй раз не открыть. ' +
+		'Появление — сигнал из трёх нот на любом экране (кнопка «через 5 с»), один раз. Не открыли, а «Завершили все» — окно открывается само. «Сначала», «Благодарность №7», «Глава 2» — открывается само через 5 с (в игре — минута).'],
 	['Т13 Разделы', 'Раскрытие по разделам файлов, имя на экранах, плеер записи (движок 39)',
 		'Терминал-08 (06, 860 — меняет 838; 836; Т70-6): опубликованные файлы — по разделам файлов (как в телефоне), без имён и номеров персонажей; ' +
 		'имя — «Имя на экранах» сюжетного файла (пусто — название блока), в разделе — по дате в мире игры. Ниже — все разделы, потом только «Записи экипажа».\n\n' +
@@ -184,7 +186,7 @@ const twee = [
 	passage('Приложение', ['app-settings'], r.settingsText, '0,400'),
 	passage('Коды', ['sg-codes'], codesText, '0,550'),
 	passage('Строка событий', ['sg-ticker'], '<<sg-ticker screen "Т14 С телефонов" height 48 size 22 speed 60 pause 2 hold 2 change 0.5 mode fade order "new,general,seen">>\n<<sg-news "Обычное">><<sg-text>>Обычное сообщение строки<</sg-news>>\n' +
-		`<<sg-phones voice "${voiceSound}" voicevolume 100 signal "${signalSound}" signalvolume 100 phrase "Проверка фразы под снимком">>`, '0,700'),
+		`<<sg-phones music "${musicSound}" musicvolume 40 late 5 voice "${voiceSound}" voicevolume 100 signal "${signalSound}" signalvolume 100 phrase "Проверка фразы под снимком">>`, '0,700'),
 	...r.blocks.map((b, i) => passage(b.name, ['app-block'], b.text, `${700 + (i % 6) * 125},550`)),
 	...storyBlocks.map((b, i) => passage(b.name, ['app-block'], b.text, `${700 + (i % 6) * 125},700`)),
 	...screens,

@@ -3,16 +3,19 @@
 // «Сдвинуть» (по кругу) и «Скопировать иконку…»; без SSTV (Т60-У19). game.menuIcons[ключ] — строки из 0 и 1; ключ — вкладка нижнего меню
 // (dok, zdn, svz, inv, kod) или раздел вкладки (data, notes, scan, apps, photo, spy, hack). Иконка, равная
 // иконке приложения по умолчанию, в пакет не пишется.
+// Терминал-13 (К4-а; app/05, П-133): предметы ИНВ — look, use, spec, photo, apps (общая у приборов), tab, cfg и app-<id> прибора.
 
 import * as React from 'react';
 import {AppGame} from '../../util/signaly/signaly-app';
 import {ChoiceField} from '../signaly-appearance/signaly-appearance-fields';
 import {
+	appIconKey,
 	clearMenuIcon,
+	defaultIcon,
 	copyMenuIcon,
 	iconRowsOk,
 	invertMenuIcon,
-	menuIconDefaults,
+	menuIconItems,
 	menuIconOf,
 	menuIconSections,
 	menuIconTabs,
@@ -22,7 +25,7 @@ import {
 } from '../../util/signaly/signaly-app-model';
 import {usePhoneL} from './signaly-app-fields';
 
-const allIconKeys = [...menuIconTabs, ...menuIconSections];
+const allIconKeys = [...menuIconTabs, ...menuIconSections, ...menuIconItems];
 const shifts: Array<[string, number, number, string]> = [
 	['up', -1, 0, '↑'],
 	['down', 1, 0, '↓'],
@@ -33,7 +36,7 @@ const shifts: Array<[string, number, number, string]> = [
 const IconGrid: React.FC<{game: AppGame; name: string; k: string; setGame: (game: AppGame) => void}> = ({game, k, name, setGame}) => {
 	const l = usePhoneL();
 	const rows = menuIconOf(game, k);
-	const own = !!iconRowsOk(game.menuIcons?.[k]) && rows.join() !== (menuIconDefaults[k] ?? []).join();
+	const own = !!iconRowsOk(game.menuIcons?.[k]) && rows.join() !== defaultIcon(game, k).join();
 
 	return (
 		<fieldset className="signaly-app-icon" data-icon={k}>
@@ -91,12 +94,13 @@ const IconGrid: React.FC<{game: AppGame; name: string; k: string; setGame: (game
 /** Вкладка «Меню» окна «Приложение» (Т60-4 б): иконки; позже — вид меню и разделов по умолчанию. */
 export const MenuIconFields: React.FC<{game: AppGame; setGame: (game: AppGame) => void}> = ({game, setGame}) => {
 	const l = usePhoneL();
-	const group = (title: string, keys: string[]) => (
+	const devices = (Array.isArray(game.apps) ? game.apps : []) as AppGame[];
+	const group = (title: string, keys: string[], nameOf = (k: string) => l(`general.iconName.${k}`)) => (
 		<>
 			<h5 className="signaly-block-subtitle">{title}</h5>
 			<div className="signaly-app-icons">
 				{keys.map(k => (
-					<IconGrid game={game} k={k} key={k} name={l(`general.iconName.${k}`)} setGame={setGame} />
+					<IconGrid game={game} k={k} key={k} name={nameOf(k)} setGame={setGame} />
 				))}
 			</div>
 		</>
@@ -108,6 +112,13 @@ export const MenuIconFields: React.FC<{game: AppGame; setGame: (game: AppGame) =
 			<div className="signaly-field-hint">{l('general.iconsHint')}</div>
 			{group(l('general.iconsTabs'), menuIconTabs)}
 			{group(l('general.iconsSections'), menuIconSections)}
+			{group(l('general.iconsItems'), menuIconItems)}
+			{devices.length > 0 &&
+				group(
+					l('general.iconsDevices'),
+					devices.map(a => appIconKey(a.id)),
+					k => l('general.iconDevice', {name: devices.find(a => appIconKey(a.id) === k)?.name || k})
+				)}
 		</>
 	);
 };

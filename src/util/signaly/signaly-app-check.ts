@@ -5,7 +5,7 @@
 
 import {AppGame, StoryPassage, storyToGame} from './signaly-app';
 import {gameQr, normBtn, normGame, spyKindKeys, spyKindsOf} from './signaly-app-games';
-import {badgeCode, blockEntries, voiceNorm} from './signaly-app-model';
+import {badgeCode, blockEntries, toolOf, voiceNorm} from './signaly-app-model';
 import {hasModule, normHack, normSpy, normWave} from './signaly-app-spyhack';
 import {dayProblems, normIdeo, taskProblems} from './signaly-app-tasks';
 import {readTicker} from './signaly-ticker';
@@ -94,7 +94,8 @@ export function appProblems(game: AppGame, files?: Set<string>, blockPassage: (i
 	codes.forEach(c => {
 		const label = String(c.note || c.comment || c.code || (c.voice ? `«${c.voice}»` : '?'));
 		const vn = voiceNorm(String(c.voice ?? ''));
-		const app = c.app ? apps.find(x => x.id === c.app) : undefined;
+		// Терминал-13 (К4-а): «прибор» — и три основных предмета ИНВ (look, use, spec)
+		const app = toolOf(apps, c.app);
 
 		if (vn && voiceSeen.has(vn)) {
 			warn(`Фраза голосом «${c.voice}» повторяется: срабатывает первый код из подходящих персонажу`);

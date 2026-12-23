@@ -55,7 +55,7 @@ describe('срок «не позже» по умолчанию для главы
 		{id: 'shared', open: 'event'},
 		{id: 'two', who: ['a1'], open: 'event', chapter: 2}
 	].map(t => normTask(t));
-	const game = {accounts, chapters: [{}, {}], tasks, taskMins: {1: 45}};
+	const game = {accounts, chapters: [{}, {}], tasks, taskMins: {1: 45}, fileMins: {}};
 
 	it('сроки: только главы и числа больше нуля', () => {
 		expect(normTaskMins({1: '45', 2: 0, x: 5, 3: 'нет', 0: 4})).toEqual({1: 45});
@@ -65,11 +65,11 @@ describe('срок «не позже» по умолчанию для главы
 	it('берут те, кто может держать «конец дня»: личные, не сразу, без своего срока и не «необязательные»', () => {
 		const mins = withTaskMins(game).tasks.map((t: AppGame) => [t.id, t.openMin]);
 
-		expect(mins).toEqual([['own', 10], ['late', 45], ['after', 45], ['start', 0], ['opt', 0], ['shared', 0], ['two', 0]]);
+		expect(mins).toEqual([['own', 10], ['late', 45], ['after', 60], ['start', 0], ['opt', 0], ['shared', 0], ['two', 0]]);
 		expect(taskNeedsMin(['a1', 'a2'], tasks[6])).toBe(true);
 		// ошибка остаётся только у задания главы без срока
 		expect(run(withTaskMins(game)).filter(s => s.startsWith('E')).map(s => s.split(' ')[1])).toEqual(['two']);
-		expect(withTaskMins({...game, taskMins: undefined}).tasks).toBe(tasks);
+		expect(withTaskMins({...game, taskMins: {}}).tasks).toBe(tasks);
 	});
 
 	it('пакет → история: подставленный срок снят, изменённый в редакторе приложения — остался своим', () => {

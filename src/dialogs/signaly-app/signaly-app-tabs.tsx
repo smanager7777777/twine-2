@@ -26,6 +26,8 @@ import {
 	themeColors,
 	uid,
 	voiceHints,
+	appIconKey,
+	withMenuIcon,
 	voiceModes
 } from '../../util/signaly/signaly-app-model';
 import {CodeTable, newEntry, TableCode} from '../../util/signaly/signaly-codes';
@@ -383,7 +385,14 @@ export const DevicesTab: React.FC<TabProps> = ({game, sel, setGame, setSel, setT
 						setGame({...game, apps: [...apps, newItem.apps()]});
 						setSel('apps', apps.length);
 					}}
-					onChange={next => setGame({...game, apps: next})}
+					onChange={next =>
+						// Терминал-13: удалили прибор — его иконка в ИНВ тоже не нужна
+						setGame(
+							apps
+								.filter(x => !next.some((n: AppGame) => n.id === x.id))
+								.reduce((g: AppGame, x: AppGame) => withMenuIcon(g, appIconKey(x.id), undefined), {...game, apps: next})
+						)
+					}
 					onSelect={k => setSel('apps', k)}
 					selected={i}
 				/>

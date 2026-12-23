@@ -4,7 +4,7 @@
 
 import qrcode from 'qrcode-generator';
 import {AppGame} from './signaly-app';
-import {parseObject} from './signaly-app-model';
+import {baseTools, parseObject} from './signaly-app-model';
 import {CodeTable} from './signaly-codes';
 
 export type QrGroup = 'codes' | 'devices' | 'logins' | 'chapters' | 'master';
@@ -37,7 +37,8 @@ export function qrList(game: AppGame, table: CodeTable): QrCodeRow[] {
 	table.codes.forEach(e => {
 		const d = e.where === 'phone' || e.where === 'both' ? parseObject(e.phone) : undefined;
 
-		if (d?.app) {
+		// Терминал-13 (К4-а): код только у «осмотреть» / «использовать» / «особое» — тот же QR, что у общего кода: в «Кодах», один раз
+		if (d?.app && !baseTools.some(t => t.id === d.app)) {
 			const app = apps.find(a => a.id === d.app);
 
 			add('devices', e.code, [app?.name, e.label].filter(Boolean).join(': '));

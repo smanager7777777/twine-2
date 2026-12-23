@@ -1116,7 +1116,11 @@ export function withMediaMore<T extends Pick<BlockMedia, 'more'>>(m: T, patch: A
 export const menuIconSize = 9;
 export const menuIconTabs = ['dok', 'zdn', 'svz', 'inv', 'kod'];
 /** Терминал-05 (Т60-У19, twine2/20): без SSTV — в ИНВ раздела SSTV не будет (Т44-2 в); своя иконка sstv в пакете не трогается. */
-export const menuIconSections = ['data', 'notes', 'scan', 'apps', 'photo', 'spy', 'hack'];
+export const menuIconSections = ['data', 'notes', 'news', 'agit', 'video', 'spy', 'hack'];
+/** Терминал-13 (К4-а; app/05, П-133): предметы ИНВ — три основных, камера, прибор (общая), планшет, «Настройка». «СКАНЕРА» нет (Т69-2 а). */
+export const menuIconItems = ['look', 'use', 'spec', 'photo', 'apps', 'tab', 'cfg'];
+/** Ключ своей иконки прибора: game.menuIcons['app-<id>']; своей нет — общая иконка приборов. */
+export const appIconKey = (id: unknown) => `app-${id}`;
 export const menuIconDefaults: Record<string, string[]> = {
 	dok: ['011111100', '010000110', '010000111', '010111101', '010000001', '010111101', '010000001', '010111101', '011111111'],
 	zdn: ['000000000', '000000001', '000000011', '000000110', '100001100', '110011000', '011110000', '001100000', '000000000'],
@@ -1125,12 +1129,30 @@ export const menuIconDefaults: Record<string, string[]> = {
 	kod: ['111011101', '111011101', '000000000', '111011101', '111011101', '000000000', '111011101', '111011101', '000000000'],
 	data: ['111110000', '100011000', '100011100', '101000100', '100000100', '101110100', '100000100', '101110100', '111111100'],
 	notes: ['000000110', '000001111', '000011110', '000111100', '001111000', '011110000', '011100000', '110000000', '111111111'],
-	scan: ['111000111', '100000001', '100000001', '000000000', '011111110', '000000000', '100000001', '100000001', '111000111'],
 	apps: ['001111100', '010000010', '100010001', '100010001', '100100001', '101000101', '100000001', '010000010', '001111100'],
 	photo: ['000000000', '001110000', '111111111', '100000001', '100111001', '101000101', '100111001', '100000001', '111111111'],
 	spy: ['100000001', '010000010', '001000100', '000111000', '000111000', '000010000', '000010000', '000111000', '001111100'],
-	hack: ['001111100', '010000010', '010000010', '111111111', '110000011', '110010011', '110010011', '110000011', '111111111']
+	hack: ['001111100', '010000010', '010000010', '111111111', '110000011', '110010011', '110010011', '110000011', '111111111'],
+	news: ['111111110', '100000110', '101110101', '100000101', '101110101', '100000101', '101110101', '100000101', '111111111'],
+	agit: ['000000011', '000001111', '111111111', '111111111', '111111111', '000001111', '010000011', '010000000', '010000000'],
+	video: ['111111111', '100000001', '101000001', '101100001', '101110001', '101100001', '101000001', '100000001', '111111111'],
+	look: ['000000000', '000000000', '001111100', '010000010', '100111001', '100111001', '010000010', '001111100', '000000000'],
+	use: ['000101000', '010101000', '010101010', '010101010', '011111110', '011111110', '001111110', '001111100', '000111100'],
+	spec: ['001111100', '011000110', '000000110', '000001100', '000011000', '000110000', '000000000', '000110000', '000110000'],
+	cfg: ['000010000', '010111010', '001111100', '111000111', '011010110', '111000111', '001111100', '010111010', '000010000'],
+	tab: ['011111110', '010000010', '010101010', '010000010', '010111010', '010000010', '010111010', '010000010', '011111110']
 };
+
+/** Три основных предмета ИНВ (SG.BASE_TOOLS приложения): код с таким «прибором» срабатывает только у этого предмета. */
+export const baseTools = [
+	{id: 'look', name: 'ОСМОТРЕТЬ'},
+	{id: 'use', name: 'ИСПОЛЬЗОВАТЬ'},
+	{id: 'spec', name: 'ОСОБОЕ'}
+];
+
+/** «Прибор» кода (SG.toolOf): прибор пакета или основной предмет. */
+export const toolOf = (apps: AppGame[], id: unknown): AppGame | undefined =>
+	id ? apps.find(a => String(a.id) === String(id)) ?? baseTools.find(t => t.id === id) : undefined;
 
 /** Строки иконки, если это квадрат 5…16 из 0 и 1 (как iconRows приложения), иначе undefined. */
 export function iconRowsOk(rows: unknown): string[] | undefined {
@@ -1140,9 +1162,13 @@ export function iconRowsOk(rows: unknown): string[] | undefined {
 	return rows.every(r => typeof r === 'string' && r.length === rows.length && /^[01]+$/.test(r)) ? rows.slice() : undefined;
 }
 
+/** Иконка без своей: по умолчанию; у прибора — общая иконка приборов (itemIcon приложения). */
+export const defaultIcon = (game: AppGame, key: string): string[] =>
+	menuIconDefaults[key] ?? (key.startsWith('app-') ? iconRowsOk(game.menuIcons?.apps) ?? menuIconDefaults.apps : []);
+
 /** Иконка, которую покажет приложение: своя из game.menuIcons или по умолчанию. */
 export function menuIconOf(game: AppGame, key: string): string[] {
-	return iconRowsOk(game.menuIcons?.[key]) ?? menuIconDefaults[key] ?? [];
+	return iconRowsOk(game.menuIcons?.[key]) ?? defaultIcon(game, key);
 }
 
 /** Пиксель (r, c) переключён; своя иконка, равная иконке по умолчанию, из game.menuIcons убирается. */
@@ -1156,7 +1182,7 @@ export function toggleMenuIcon(game: AppGame, key: string, r: number, c: number)
 export function withMenuIcon(game: AppGame, key: string, rows: string[] | undefined): AppGame {
 	const icons: AppGame = {...(game.menuIcons && typeof game.menuIcons === 'object' && !Array.isArray(game.menuIcons) ? game.menuIcons : {})};
 
-	if (!rows || rows.join() === (menuIconDefaults[key] ?? []).join()) {
+	if (!rows || rows.join() === defaultIcon(game, key).join()) {
 		delete icons[key];
 	} else {
 		icons[key] = rows;

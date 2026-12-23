@@ -2145,7 +2145,13 @@
 				"demo": "Показать окно в предпросмотре",
 				"signal": "Signal when it appears (on any screen)",
 				"phrase": "Phrase under the photo",
-				"phraseHint": "Empty — no phrase."
+				"phraseHint": "Empty — no phrase.",
+				"photo": "Photo",
+				"photoMono": "black and white, framed",
+				"photoColor": "as from the phone",
+				"late": "The chapter changed and the window was not opened — open it in",
+				"lateHint": "So as not to interrupt the new chapter screen. When the day is over it opens at once.",
+				"lateUnit": " s"
 			}
 		},
 		"screens": {
@@ -2972,7 +2978,13 @@
 			},
 			"code": {
 				"app": "Where it's entered",
-				"appNone": "«Код» and «Сканер» tabs",
+				"appNone": "CODE (typed and scanned) and the three basic items",
+				"appTool": {
+					"look": "only the “Look” item",
+					"use": "only the “Use” item",
+					"spec": "only the “Special” item"
+				},
+				"appToolHint": "Only with the camera of this inventory item, no typing. Other items answer the same QR with their own codes or the common one.",
 				"appDevice": "device «{{name}}»",
 				"appHint": "Only with this device's camera, no typing.",
 				"note": "Note for the game master",
@@ -3145,6 +3157,9 @@
 				"iconsHint": "Click a cell — a pixel in the app colour or empty. \"Shift\" wraps around: what goes past an edge comes back on the other side. Tabs — the bottom menu; sections — a tab's menu screen (DOC, INV) and tabs moved out. Unchanged — the app's default icon.",
 				"iconsTabs": "Bottom menu tabs",
 				"iconsSections": "Tab sections",
+				"iconsItems": "Inventory items",
+				"iconsDevices": "Devices — own icons (none — the common “DEVICE” icon)",
+				"iconDevice": "Device “{{name}}”",
 				"iconReset": "Default",
 				"iconClear": "Clear",
 				"iconInvert": "Invert",
@@ -3166,8 +3181,15 @@
 					"kod": "CODE",
 					"data": "FILES",
 					"notes": "NOTES",
-					"scan": "SCANNER",
-					"apps": "DEVICES",
+					"news": "NEWS",
+					"agit": "POSTERS",
+					"video": "VIDEO",
+					"look": "LOOK",
+					"use": "USE",
+					"spec": "SPECIAL",
+					"tab": "TABLET",
+					"cfg": "SETUP",
+					"apps": "DEVICE",
 					"photo": "CAMERA",
 					"spy": "INTERCEPT",
 					"hack": "HACK"
@@ -4101,7 +4123,7 @@
 				"showNameNoDate": "Without the character's number, with the in-world date at the start — the section is ordered by it: \"−2 weeks. Agent's report\", \"+1 year. Letter\". Empty — \"{{title}}\".",
 				"garbleHint": "The file is garbled (until chapter {{n}}): it gets into \"Reveal\" and onto the terminal only after the tablet is fully decoded (836).",
 				"openMin": "Не позже, минут от начала главы (0 — нет)",
-				"openMinHint": "Сюжетный файл откроется сам в это время, если его ещё не открыли кодом или событием.",
+				"openMinHint": "Сюжетный файл откроется сам в это время, если его ещё не открыли кодом или событием. 0 with characters ticked — the file limit of this chapter from the “Tasks” window.",
 				"opt": "Optional: does not hold the end of the day until it arrives (once arrived — it does)",
 				"preHint": "Выдан до игры: «конец дня» не держит, напоминаний нет, раскрыть можно сразу; его запись в эфир радио (терминала и телефонов) не попадает."
 			},
@@ -4443,7 +4465,7 @@
 				},
 				"getActions": "При получении — действия (телефон исполнителя, один раз)",
 				"getActionsHint": "Когда задание пришло в «Текущие»: например, «Открыть прибор» — скрытый прибор-сканер, которым начинают задание сканом бейджа напарника (ответ прибора на код бейджа — в «Кодах»).",
-				"openMinChapter": "No value of its own — the chapter’s is used: {{n}} min.",
+				"openMinChapter": "No value of its own — the chapter’s is used (later in a chain): {{n}} min.",
 				"till": "Active until chapter (0 — only in its own)",
 				"tillHint": "Not completed by the end of its chapter — continues from the same place until the end of the given one; “at the end of the chapter” works after it."
 			}
@@ -4561,12 +4583,15 @@
 			"taskGone": "— deleted task —",
 			"whose": "Whose",
 			"whoseAll": "all tasks",
-			"minsLine": "“Not later than” by chapter: {{list}}",
+			"minsLine": "“Not later than” by chapter: tasks {{list}}; files {{files}}",
 			"minsShort": "ch.{{n}} — {{min}} min",
 			"minsNone": "none",
+			"minsDefault": "Set the usual limits",
 			"mins": "Default “not later than”",
-			"minsHint": "Used for personal tasks of the chapter that do not open at once and have no “not later than” of their own (goes to the package as the task’s own value). Not used for optional and shared tasks: they do not hold the end of the day. 0 — the chapter has none.",
-			"minsChapter": "Chapter {{n}}, minutes from the start (0 — no)"
+			"minsHint": "Used for personal tasks of the chapter that do not open at once and have no “not later than” of their own (goes to the package as the task’s own value). Not used for optional and shared tasks: they do not hold the end of the day. The next task in an “after tasks” chain gets 15 more minutes. 0 — the chapter has none.",
+			"minsChapter": "Chapter {{n}}, minutes from the start (0 — no)",
+			"fileMinsHint": "The same for story files with characters ticked in “To”. A file for everyone gets no default: it would arrive on all phones at once — set it at the file or mark the file optional.",
+			"fileMinsChapter": "Files of chapter {{n}}, minutes from the start (0 — no)"
 		}
 	}
 }

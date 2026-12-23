@@ -6,7 +6,7 @@
 
 import * as React from 'react';
 import {AppGame} from '../../util/signaly/signaly-app';
-import {voiceHints} from '../../util/signaly/signaly-app-model';
+import {baseTools, voiceHints} from '../../util/signaly/signaly-app-model';
 import {PhoneButtons} from './signaly-phone-buttons';
 import {CheckField, ChoiceField, TextField} from '../signaly-appearance/signaly-appearance-fields';
 import {
@@ -49,11 +49,13 @@ export const PhoneCodeForm: React.FC<{
 	return (
 		<>
 			<ChoiceField
-				hint={data.app ? l('code.appHint') : undefined}
+				hint={!data.app ? undefined : baseTools.some(t => t.id === data.app) ? l('code.appToolHint') : l('code.appHint')}
 				label={l('code.app')}
 				onChange={app => set({app})}
 				options={[
 					{label: l('code.appNone'), value: ''},
+					// Терминал-13 (К4-а; 06, 177): только один из трёх основных предметов ИНВ
+					...baseTools.map(t => ({label: l(`code.appTool.${t.id}`), value: t.id})),
 					...refs.apps.map(a => ({label: l('code.appDevice', {name: a.name || a.id}), value: String(a.id)}))
 				]}
 				value={str('app')}

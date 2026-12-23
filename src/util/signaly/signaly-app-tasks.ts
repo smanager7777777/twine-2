@@ -12,6 +12,8 @@
 // Терминал-12 («Поля для Twine» — app/05, П-146; Т85-24 в, 25 б): у задания till («действует до главы»), у действия награды
 // rnd («случайное из отмеченных»), у «Благодарности» task; прежние награды по счёту — только если есть; taskMins — срок
 // «не позже» по умолчанию для главы: подставляется в openMin при сборке пакета (withTaskMins), приложению менять нечего.
+// Терминал-13 (Т87-1 б, 2 а, 3 б): следующему в цепочке — на 15 минут позже; сроки глав по умолчанию (defaultTaskMins); свои
+// сроки у сюжетных файлов (fileMins) — только личным.
 
 import type {AppGame} from './signaly-app';
 import {mPairOf} from './signaly-app-story';
@@ -209,41 +211,121 @@ export function taskNeedsMin(accountIds: string[], raw: AppGame): boolean {
 	return !t.opt && !(t.openMin > 0) && !(t.mode === 'one' && taskCandidates(accountIds, t).length > t.picks) && !!(t.open || t.after.length);
 }
 
-/** Пакет для телефонов: заданиям без своего срока — срок главы; пометка openDef — чтобы обратная загрузка его сняла. */
+/** Т87-2 а: сроки по умолчанию, пока в истории их не меняли, — глава: минут от начала (ноль у главы — срока нет). */
+export const defaultTaskMins: Record<string, number> = {'1': 150, '2': 105, '3': 90};
+/** Т87-3 б: то же для сюжетных файлов — раньше заданий на полчаса: файлы нужны до заданий по ним. */
+export const defaultFileMins: Record<string, number> = {'1': 120, '2': 75, '3': 60};
+/** Т87-1 б: следующему заданию цепочки — на столько минут позже, чем предыдущему. */
+export const chainStep = 15;
+
+/** Сроки глав истории: поле не трогали — по умолчанию; трогали — что записано (пусто — сроков нет). */
+export const taskMinsOf = (game: AppGame) => (game.taskMins === undefined ? {...defaultTaskMins} : normTaskMins(game.taskMins));
+export const fileMinsOf = (game: AppGame) => (game.fileMins === undefined ? {...defaultFileMins} : normTaskMins(game.fileMins));
+
+const chapterNum = (x: AppGame) => Math.max(1, parseInt(x.chapter, 10) || 1);
+
+/**
+ * Файлу главы нужен срок (условие ошибки dayProblems приложения): сюжетный, не «необязательный», открывается не сразу, не «до
+ * игры», не «М» другого файла, своего срока нет. personal — только личные: файл для всех («Кому» пусто) сам не открывается —
+ * иначе находка одного пришла бы на все телефоны; такому срок ставит автор.
+ */
+export function fileNeedsMin(blocks: AppGame[], b: AppGame, personal = false): boolean {
+	return (
+		!!b.story &&
+		!b.opt &&
+		!b.start &&
+		!(Number(b.openMin) > 0) &&
+		String(b.chapter) !== '0' &&
+		!mPairOf(blocks, b) &&
+		(!personal || (Array.isArray(b.who) && b.who.length > 0))
+	);
+}
+
+/** Пакет для телефонов: заданиям и файлам без своего срока — срок главы; пометка openDef — чтобы обратная загрузка его сняла. */
 export function withTaskMins(game: AppGame): AppGame {
-	const mins = normTaskMins(game.taskMins);
+	const mins = taskMinsOf(game);
+	const fileMins = fileMinsOf(game);
 	const ids = (Array.isArray(game.accounts) ? game.accounts : []).map((a: AppGame) => String(a.id));
+	const isItem = (x: unknown) => !!x && typeof x === 'object';
+	const out: AppGame = {...game};
 
-	if (!Object.keys(mins).length || !Array.isArray(game.tasks)) {
-		return game;
+	if (Object.keys(mins).length && Array.isArray(game.tasks)) {
+		const byId = new Map<string, AppGame>(game.tasks.filter(isItem).map((t: AppGame) => [String(t.id), t]));
+		const known = new Map<string, number>();
+		// Т87-1 б: срок задания цепочки — не раньше, чем через 15 мин после срока каждого из его «после» той же главы.
+		const minOf = (t: AppGame, path: string[]): number => {
+			const id = String(t.id);
+			const own = Number(t.openMin) || 0;
+			const min = mins[String(chapterNum(t))] ?? 0;
+
+			if (own > 0 || !min || !taskNeedsMin(ids, t)) {
+				return own;
+			}
+			if (known.has(id)) {
+				return known.get(id)!;
+			}
+
+			let late = min;
+
+			(Array.isArray(t.after) ? t.after : []).forEach((a: unknown) => {
+				const x = byId.get(String(a));
+
+				// круг в «после заданий» — ошибка «Проверки»; здесь — только не зациклиться
+				if (x && x !== t && chapterNum(x) === chapterNum(t) && !path.includes(String(x.id))) {
+					const before = minOf(x, [...path, id]);
+
+					late = Math.max(late, before > 0 ? before + chainStep : 0);
+				}
+			});
+			if (!path.length) {
+				known.set(id, late);
+			}
+			return late;
+		};
+
+		const tasks = game.tasks.map((t: AppGame) => {
+			const min = isItem(t) && !(Number(t.openMin) > 0) ? minOf(t, []) : 0;
+
+			return min > 0 ? {...t, openMin: min, openDef: min} : t;
+		});
+
+		out.tasks = tasks.some((t: AppGame, i: number) => t !== game.tasks[i]) ? tasks : game.tasks;
 	}
-	return {
-		...game,
-		tasks: game.tasks.map((t: AppGame) => {
-			const min = t && typeof t === 'object' ? mins[String(Math.max(1, parseInt(t.chapter, 10) || 1))] : 0;
+	if (Object.keys(fileMins).length && Array.isArray(game.blocks)) {
+		const list = game.blocks.filter(isItem);
+		const blocks = game.blocks.map((b: AppGame) => {
+			const min = isItem(b) && fileNeedsMin(list, b, true) ? fileMins[String(chapterNum(b))] : 0;
 
-			return min && taskNeedsMin(ids, t) ? {...t, openMin: min, openDef: min} : t;
-		})
-	};
+			return min ? {...b, openMin: min, openDef: min} : b;
+		});
+
+		out.blocks = blocks.some((b: AppGame, i: number) => b !== game.blocks[i]) ? blocks : game.blocks;
+	}
+	return out;
 }
 
 /** Пакет → история: подставленный срок снять (поменяли его в редакторе приложения — остаётся как свой). */
 export function withoutTaskMins(game: AppGame): AppGame {
-	if (!Array.isArray(game.tasks)) {
-		return game;
-	}
-	return {
-		...game,
-		tasks: game.tasks.map((t: AppGame) => {
-			if (!t || typeof t !== 'object' || t.openDef === undefined) {
-				return t;
-			}
+	const clean = (list: unknown) =>
+		!Array.isArray(list)
+			? list
+			: list.map((t: AppGame) => {
+					if (!t || typeof t !== 'object' || t.openDef === undefined) {
+						return t;
+					}
 
-			const {openDef, ...x} = t;
+					const {openDef, ...x} = t;
 
-			return Number(x.openMin) === Number(openDef) ? {...x, openMin: 0} : x;
-		})
-	};
+					return Number(x.openMin) === Number(openDef) ? {...x, openMin: 0} : x;
+			  });
+	const out: AppGame = {...game};
+
+	['tasks', 'blocks'].forEach(k => {
+		if (Array.isArray(game[k])) {
+			out[k] = clean(game[k]);
+		}
+	});
+	return out;
 }
 
 /** Подпись задания в списках: «гл.N · Название». */
@@ -429,7 +511,7 @@ export function dayProblems(
 		const blocks = list(game.blocks);
 
 		blocks.forEach(b => {
-			if (!b.story || b.opt || b.start || Number(b.openMin) > 0 || b.chapter === 0 || mPairOf(blocks, b)) {
+			if (!fileNeedsMin(blocks, b)) {
 				return;
 			}
 			err(`Файл «${b.title || '?'}»: открывается не сразу, а «не позже» не задано — может не прийти и держать «конец дня». Поставьте «не позже» или «необязательно».`, {block: String(b.id)});

@@ -15,6 +15,7 @@ import {
 	iconRowsOk,
 	menuIconDefaults,
 	menuIconOf,
+	menuIconItems,
 	menuIconSections,
 	menuIconTabs,
 	toggleMenuIcon,
@@ -111,7 +112,7 @@ describe('коды настроек, «до главы N», «в Функция�
 
 describe('иконки меню 9×9 (Т56-7 а)', () => {
 	it('ключи — вкладки и разделы; по умолчанию — квадраты 9×9', () => {
-		expect([...menuIconTabs, ...menuIconSections].sort()).toEqual(Object.keys(menuIconDefaults).sort());
+		expect([...menuIconTabs, ...menuIconSections, ...menuIconItems].sort()).toEqual(Object.keys(menuIconDefaults).sort());
 		Object.values(menuIconDefaults).forEach(rows => expect([rows.length, iconRowsOk(rows)?.length]).toEqual([9, 9]));
 	});
 

@@ -85,7 +85,7 @@ try {
 	await page.waitForSelector('.passage');
 	await page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
 	await page.waitForFunction(() => window.SgTermNet && window.SgTermNet.on, null, {timeout: 6000});
-	check('«Тест терминала»: движок 41, связь с центром', await page.evaluate(() => SugarCube.setup.signaly.engine === 41 && SgTermNet.on));
+	check('«Тест терминала»: движок 42, связь с центром', await page.evaluate(() => SugarCube.setup.signaly.engine === 42 && SgTermNet.on));
 	const list = await page.evaluate(() => document.querySelector('.passage').innerText);
 	// Терминал-07: наверху — «1. Раскрытие» (Т12), потом Т11; старое сдвинулось на один номер. Терминал-08: Т12 заменён Т13
 	// («Раскрытие по разделам», 860 — меняет 838), номера те же.
@@ -131,9 +131,11 @@ try {
 	// Терминал-12 (движок 41; Т85-18 б): сигнал — на любом экране, один раз; надпись — на главном.
 	await page.evaluate(() => {
 		window.sgPlays = [];
+		window.sgAudio = [];
 		const play = HTMLMediaElement.prototype.play;
 		HTMLMediaElement.prototype.play = function () {
 			window.sgPlays.push(this.src.length);
+			window.sgAudio.includes(this) || window.sgAudio.push(this);
 			return play.call(this);
 		};
 		SugarCube.Engine.play('Т1 Личные');
@@ -141,7 +143,7 @@ try {
 	await page.waitForTimeout(500);
 	const lens = await page.evaluate(() => {
 		const cmd = SugarCube.Story.get('Строка событий').text;
-		return {signal: /signal "([^"]+)"/.exec(cmd)[1].length, voice: /voice "([^"]+)"/.exec(cmd)[1].length};
+		return {signal: /signal "([^"]+)"/.exec(cmd)[1].length, voice: /voice "([^"]+)"/.exec(cmd)[1].length, music: /music "([^"]+)"/.exec(cmd)[1].length};
 	});
 	const plays = len => page.evaluate(n => window.sgPlays.filter(x => x === n).length, len);
 	put(p7, 'thanksimg', pic);
@@ -168,7 +170,16 @@ try {
 		return b && !b.disabled && getComputedStyle(b).visibility === 'visible';
 	}, null, 10000));
 	check('центру — thanks.shown, снимок пока есть', !!(await p7.wait(o => o.t === 'state' && o.key === 'thanks' && o.value && o.value.shown > 0 && o.value.closed > 0 && o.value.acc === 'aT')) && !p7.got.some(o => o.t === 'state' && o.key === 'thanksimg' && !o.value));
+	// Терминал-13 (движок 42; Т87-5 в, 6 б): портрет в рамке; закрыли — музыка затихает за 3 с, а не обрывается.
+	check('снимок — чёрно-белый, в рамке', await page.evaluate(() => {
+		const s = getComputedStyle(document.querySelector('.sg-thanks-img'));
+		return s.filter.includes('grayscale(1)') && s.borderTopStyle === 'double' && parseFloat(s.borderTopWidth) > 3 && parseFloat(s.paddingTop) > 3;
+	}));
+	const music = () => page.evaluate(n => { const a = window.sgAudio.find(x => x.src.length === n); return a && {paused: a.paused, volume: a.volume}; }, lens.music);
+	const loud = await music();
 	await page.click('.sg-thanks-close');
+	const quiet = await page.waitForFunction(([n, v]) => { const a = window.sgAudio.find(x => x.src.length === n); return !a.paused && a.volume > 0 && a.volume < v * 0.7; }, [lens.music, loud?.volume ?? 0], {polling: 40, timeout: 4000}).then(() => true, () => false);
+	check('закрыли — музыка затихает и замолкает', loud && !loud.paused && Math.abs(loud.volume - 0.4) < 0.01 && quiet && await stripIs(n => window.sgAudio.find(x => x.src.length === n).paused, lens.music), JSON.stringify({loud, quiet}));
 	check('закрыли — снимок у центра стёрт', !!(await p7.wait(o => o.t === 'state' && o.key === 'thanksimg' && !o.value)));
 	check('окна и надписи больше нет', (await stripIs(() => !document.querySelector('.sg-thanks') && !(document.querySelector('#sg-ticker .sg-tk-line')?.innerText || '').includes('БЛАГОДАРНОСТЬ'))) && (await page.evaluate(() => {
 		SugarCube.setup.signaly.thanksOpen(false);
@@ -192,6 +203,18 @@ try {
 		await new Promise(r => setTimeout(r, 1500));
 		return !document.querySelector('.sg-thanks');
 	}));
+	// Терминал-13 (Т87-4 б): глава сменилась, а окно не открыли — не сразу (late, здесь 5 с; в игре — минута).
+	put(p7, 'chapter', {n: 2, at: Date.now()});
+	await stripIs(() => SgTermNet.state.chapter && SgTermNet.state.chapter.n === 2, null);
+	put(p7, 'thanks', {...thanks, ch: 1, at: Date.now(), closed: Date.now(), shot: false});
+	await stripIs(() => SgTermNet.state.thanks && SgTermNet.state.thanks.ch === 1 && !SgTermNet.state.thanks.shown, null);
+	await sleep(2500);
+	check('глава сменилась: окно — не сразу', await page.evaluate(() => !document.querySelector('.sg-thanks')));
+	check('…а через «late» — само', await stripIs(() => !!document.querySelector('.sg-thanks'), null, 6000));
+	await page.waitForFunction(() => !document.querySelector('.sg-thanks-close').disabled, null, {timeout: 10000}).catch(() => {});
+	await page.evaluate(() => document.querySelector('.sg-thanks-close')?.click());
+	put(p7, 'chapter', {n: 1, at: Date.now()});
+	await stripIs(() => SgTermNet.state.chapter && SgTermNet.state.chapter.n === 1, null);
 
 	// Терминал-07 (движок 38): телефон раскрыл файл — ключ центра reveal:… — экран «Раскрытие» показывает его сразу.
 	// Терминал-08 (движок 39; 860): по разделам, без номера и имени персонажа; «Журнал смены 1» (без «М» и «Б») — «Архив».

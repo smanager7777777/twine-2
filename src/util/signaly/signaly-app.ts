@@ -35,7 +35,7 @@ import {
 import {arg, plain} from './signaly-link-form';
 import {scanArgs} from './signaly-screen-blocks';
 import {normBtn, normGame} from './signaly-app-games';
-import {infCfg, normIdeo, normTask, normTaskMins, withoutTaskMins, withTaskMins} from './signaly-app-tasks';
+import {fileMinsOf, infCfg, normIdeo, normTask, normTaskMins, taskMinsOf, withoutTaskMins, withTaskMins} from './signaly-app-tasks';
 import {badgeCode, defaultTexts} from './signaly-app-model';
 import {missingStoryVars, normStorySettings, preFiles, storyBlockAppDefaults} from './signaly-app-story';
 import {normHack, normSpy, normWave} from './signaly-app-spyhack';
@@ -566,6 +566,18 @@ export function hasAppData(passages: StoryPassage[]) {
 	return !!codes && /\sphone\s|\swhere\s+(phone|both)\b/.test(codes.text);
 }
 
+/** Пакет со сроками глав (Терминал-13). Сами сроки — в пакете явно; пустых нет: пакет редактора приложения возвращается каким был. */
+function packMins(game: AppGame): AppGame {
+	const out = withTaskMins({...game, taskMins: taskMinsOf(game), fileMins: fileMinsOf(game)});
+
+	['taskMins', 'fileMins'].forEach(k => {
+		if (!Object.keys(out[k]).length) {
+			delete out[k];
+		}
+	});
+	return out;
+}
+
 /**
  * Пакет из истории. appFiles — файлы папки игры media/app/ (пути «media/app/…»): все
  * попадают в пакет (как «Медиа» редактора приложения), а файлы блоков вне media/app/ —
@@ -679,7 +691,8 @@ export function storyToGame(
 	radio.files.forEach(f => files.has(f.name) || files.set(f.name, f.path));
 	return {
 		// Терминал-12 (Т85-24 в): заданиям без своего «не позже» — срок по умолчанию их главы.
-		game: withTaskMins(game),
+		// Терминал-13 (Т87-2 а, 3 б): сроки, которых в истории не меняли, — по умолчанию; в пакет — явно, чтобы загрузка их не потеряла.
+		game: packMins(game),
 		files: [...files].map(([name, path]) => ({name, path})),
 		problems,
 		warnings: radio.noMp3.map(noMp3Text),
@@ -754,7 +767,8 @@ export function gameToStory(
 	fileNames: string[]
 ): AppImport {
 	// Терминал-12 (Т85-24 в): подставленный при сборке срок задания — снять, в истории он хранится у главы.
-	const game = withoutTaskMins(pack);
+	// Терминал-13: пакет, где сроков глав нет (из редактора приложения), их и не получает: игра не меняется от одной загрузки.
+	const game = withoutTaskMins({...pack, taskMins: normTaskMins(pack.taskMins), fileMins: normTaskMins(pack.fileMins)});
 	const codesPassage = codesPassageOf(passages);
 	const table = readCodes(codesPassage?.text ?? '');
 	const numbered: string[] = [];
@@ -1207,6 +1221,7 @@ function diffDefaults(game: AppGame): AppGame {
 		influence: infCfg(g),
 		// Терминал-12 (Т85-24 в): сроки глав по умолчанию (в старом пакете их нет) — пустые не отличие.
 		taskMins: normTaskMins(g.taskMins),
+		fileMins: normTaskMins(g.fileMins),
 		// Терминал-11 (К6-г, П-144): награды особых заданий; служебные надписи — недостающие дописывает и приложение.
 		// (id строк «За первое» — служебные: у строки без id он каждый раз новый, не отличие)
 		ideo: (x => ({...x, first: x.first.map((r: AppGame) => ({...r, id: ''}))}))(normIdeo(g.ideo)),

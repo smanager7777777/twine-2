@@ -9,7 +9,7 @@
 //   <<sg-news "ВИП" general priority 1 minutes 10 times 3 color "#ff0000"
 //     bold italic effect blink>>условие<<sg-text>>текст<</sg-news>>
 //   <<sg-phones wait "ЖДЁМ:" thanks "…" title "…" close "…" music "media/audio/x.mp3" musicvolume 100
-//     voice "media/audio/y.mp3" voicevolume 100 font "…" signal "…" signalvolume 100 phrase "…" nowait nothanks>> — сообщения с телефонов (Терминал-11,
+//     voice "media/audio/y.mp3" voicevolume 100 font "…" signal "…" signalvolume 100 phrase "…" photo color late 60 nowait nothanks>> — сообщения с телефонов (Терминал-11,
 //     движок 40): «кого ждём» и «Благодарность»; всё по умолчанию — команды нет.
 // Условие пустое — сообщение включено всегда. Движок (с версии 11) рисует
 // строку на экране screen, а условия и смену цикла проверяет на любом экране.
@@ -112,6 +112,10 @@ export interface TickerPhones {
 	signalVolume: number;
 	/** Терминал-12 (Т85-21 в): фраза под снимком. */
 	phrase: string;
+	/** Терминал-13 (Т87-5 в): снимок чёрно-белый, с рамкой; 'color' — как с телефона. */
+	photo: 'mono' | 'color';
+	/** Терминал-13 (Т87-4 б): глава сменилась, а окно не открыли, — откроется само через столько секунд. */
+	late: number;
 }
 
 export const defaultPhones: TickerPhones = {
@@ -128,7 +132,9 @@ export const defaultPhones: TickerPhones = {
 	font: '',
 	signal: '',
 	signalVolume: 100,
-	phrase: ''
+	phrase: '',
+	photo: 'mono',
+	late: 60
 };
 
 export interface TickerData {
@@ -362,7 +368,7 @@ export function readTicker(text: string, startScreen: string): TickerData {
 	const phonesHead = findAll(text, 'sg-phones', false)[0];
 
 	if (phonesHead) {
-		const {values, flags} = readWords(phonesHead.tokens, ['wait', 'thanks', 'title', 'close', 'music', 'musicvolume', 'voice', 'voicevolume', 'font', 'signal', 'signalvolume', 'phrase']);
+		const {values, flags} = readWords(phonesHead.tokens, ['wait', 'thanks', 'title', 'close', 'music', 'musicvolume', 'voice', 'voicevolume', 'font', 'signal', 'signalvolume', 'phrase', 'photo', 'late']);
 
 		phones.waitOn = !flags.has('nowait');
 		phones.thanksOn = !flags.has('nothanks');
@@ -378,6 +384,8 @@ export function readTicker(text: string, startScreen: string): TickerData {
 		phones.signal = values.signal ?? '';
 		phones.signalVolume = num(values.signalvolume, 100);
 		phones.phrase = values.phrase ?? '';
+		phones.photo = values.photo === 'color' ? 'color' : 'mono';
+		phones.late = Math.max(0, num(values.late, defaultPhones.late));
 	}
 
 	return {line, cycle, news, phones};
@@ -397,7 +405,9 @@ export function writePhones(p: TickerPhones): string {
 		...(p.voice ? [`voice ${arg(p.voice)}`, `voicevolume ${p.voiceVolume}`] : []),
 		...(p.font ? [`font ${arg(p.font)}`] : []),
 		...(p.signal ? [`signal ${arg(p.signal)}`, `signalvolume ${p.signalVolume}`] : []),
-		...(p.phrase ? [`phrase ${arg(p.phrase)}`] : [])
+		...(p.phrase ? [`phrase ${arg(p.phrase)}`] : []),
+		...(p.photo !== d.photo ? [`photo ${p.photo}`] : []),
+		...(p.late !== d.late ? [`late ${p.late}`] : [])
 	];
 
 	return words.length ? `<<sg-phones ${words.join(' ')}>>` : '';
