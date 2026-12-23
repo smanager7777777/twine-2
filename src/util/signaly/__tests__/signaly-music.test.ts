@@ -23,7 +23,7 @@ describe('каталог «Музыка» (шаг 7.1)', () => {
 	it('читает настройки, папки и треки', () => {
 		const c = readMusic(text);
 
-		expect(c.settings).toEqual({volume: 40, spin: 1, auto: true});
+		expect(c.settings).toMatchObject({volume: 40, spin: 1, auto: true, vote: 0});
 		expect(c.folders.map(f => [f.name, f.section, f.tracks.length])).toEqual([
 			['Классика', 'ambient', 2],
 			['Эфир', 'radio', 0]

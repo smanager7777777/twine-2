@@ -170,7 +170,7 @@ describe('музыка: подсказка папки, раздел, поясн�
 	it('каталог из плейлистов и треков радио', () => {
 		const c = readMusic(moved.music);
 
-		expect(c.settings).toEqual({volume: 10, spin: 0.8, auto: true});
+		expect(c.settings).toMatchObject({volume: 10, spin: 0.8, auto: true, vote: 0});
 		expect(c.folders.map(f => [f.name, f.section, f.tracks.length])).toEqual([
 			['Классика', 'ambient', 3],
 			['new', 'ambient', 3],
