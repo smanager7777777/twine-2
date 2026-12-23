@@ -350,6 +350,34 @@ try {
 	await page.waitForFunction(() => SugarCube.setup.phone('code', 'HACK', '7') === 1, null, {timeout: 4000}).catch(() => {});
 	await page.waitForTimeout(1200);
 	check('код HACK с телефона №7 — счёт на экране', (await page.evaluate(() => document.querySelector('.passage').innerText)).includes('с №7: 1'));
+
+	// Экспресс Т25 (движок 54; app/05, П-165, П-166): ключи termbusy, lock, vote — через настоящий центр, с экрана Т22.
+	const click = text => page.evaluate(t => [...document.querySelectorAll('.passage a')].find(a => a.textContent === t).click(), text);
+	const key = (ph, k, fn) => ph.wait(o => o.t === 'state' && o.key === k && fn(o.value), 9000);
+	await page.evaluate(() => { SugarCube.Dialog.close(); SugarCube.Engine.play('Т22 Очередь'); });
+	await page.waitForTimeout(500);
+	await click('№7 — тоже');
+	check('очередь: телефонам — терминал занят №7, срок 10 минут', !!(await key(p1, 'termbusy', v => v && v.acc === 'aT' && v.num === '7' && v.until - v.at === 600000)));
+	await click('Сначала');
+	check('очередь: освободился — ключ убран', !!(await key(p1, 'termbusy', v => v === null)));
+	await click('Заблокировать приложения');
+	await page.waitForSelector('.sg-lock-yes');
+	check('блокировка: до ответа телефонам ничего', !p7.got.some(o => o.key === 'lock'));
+	await page.evaluate(() => document.querySelector('.sg-lock-yes').click());
+	check('блокировка: «ДА» — ключ lock', !!(await key(p7, 'lock', v => v && v.on === true && v.at > 0)));
+	await page.waitForFunction(() => !SugarCube.Dialog.isOpen());
+	await click('Снять');
+	check('блокировка: снята', !!(await key(p7, 'lock', v => v && v.on === false)));
+	await click('Включить плейлист 1');
+	const mv = await key(p7, 'vote', v => v && v.on && /^music-/.test(v.id));
+	check('музыка: плейлист кончился — голосование на телефонах, итог на терминале', !!mv && mv.value.options.length === 3 && !mv.value.options.includes('Плейлист 1') && mv.value.win && mv.value.quiet, JSON.stringify(mv));
+	if (mv) {
+		put(p7, `v:${mv.value.id}:aT`, 2);
+		put(p1, `v:${mv.value.id}:aA`, 2);
+		await page.evaluate(() => { SugarCube.State.variables.sgMusic.vote.until = SgTermNet.now() + 1500; });
+		check('музыка: играет выбранный телефонами', await stripIs(x => { const s = SugarCube.State.variables.sgMusic; return s.playing && s.cur.startsWith(x + '/'); }, mv.value.options[2]));
+	}
+	await click('Стоп');
 	check('ошибок на странице нет', errors.length === 0, errors.join('; '));
 } finally {
 	await browser.close();
