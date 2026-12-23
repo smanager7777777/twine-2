@@ -188,13 +188,15 @@ await field('Вопрос (произносит ведущий)').fill('Проб
 await win.screenshot({path: shot('psy')});
 await save();
 
-const room = lines('room')[0] || {};
+// в пробном пакете приложения с build-136 есть и свои отсеки, вещества, сцены — ищем по названию
+const named = (tag, name, key = 'name') => lines(tag).find(x => x[key] === name) || {};
+const room = named('room', 'Проба отсека');
 const codes = [...passageText('Коды').matchAll(/<<sg-phone>>(.*)/g)].map(m => { try { return JSON.parse(m[1]); } catch (e) { return {}; } });
 const point = codes.find(c => c.room === room.id) || {};
 
 check('отсек сохранён: закрыт, с главы 2 открыт', room.name === 'Проба отсека' && room.code === 'T19-ROOM' && room.status === 'locked' && room.byCh?.[2] === 'open', JSON.stringify(room));
 check('точка: ответ всем и свой — первому персонажу', point.answer === 'Видят все' && point.variants?.length === 1 && point.variants[0].answer === 'Видит один' && point.variants[0].who.length === 1, JSON.stringify(point));
-check('вещество и зависимость с ним', lines('res')[0]?.name === 'Проба вещества' && lines('dep')[0]?.res?.[0] === lines('res')[0]?.id && lines('dep')[0]?.lines1 === 'Проба фразы', JSON.stringify([lines('res'), lines('dep')]));
+check('вещество и зависимость с ним', !!named('res', 'Проба вещества').id && named('dep', 'Проба фразы', 'lines1').res?.[0] === named('res', 'Проба вещества').id, JSON.stringify([lines('res'), lines('dep')]));
 check('горячая линия и временный инструмент', general().line?.on === true && general().line?.code === 'T21-LINE' && general().temp?.name === 'Проба инструмента', JSON.stringify([general().line, general().temp]));
 check('сцены сохранились', general().duel?.on === true && lines('bag')[0]?.items?.[0]?.text === 'Проба находки' && lines('psy')[0]?.steps?.[0]?.q === 'Проба вопроса', JSON.stringify([general().duel, lines('bag'), lines('psy')]));
 check('фильтр — в общих настройках', general().censor?.pairs === 'раз два | нет', JSON.stringify(general().censor));

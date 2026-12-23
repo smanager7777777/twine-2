@@ -9,7 +9,11 @@ import {normGame} from '../signaly-app-games';
 import {cascadeMismatch, cascadeRowsOf, eventHints, normCascade, normFlowers, normTablet, normTablets, phoneEventNames} from '../signaly-app-late';
 import {appRefs, defaultTexts} from '../signaly-app-model';
 import type {AppLogic} from '../signaly-app-run';
+import {parseAction, writeNetAction, NetAction} from '../signaly-actions';
 import {readCodes} from '../signaly-codes';
+import {musicDefaults, readMusic, writeMusic} from '../signaly-music';
+import {readTicker, writeTicker} from '../signaly-ticker';
+import {normTask} from '../signaly-app-tasks';
 
 let SG: AppLogic;
 
@@ -139,4 +143,33 @@ it('ознакомительный пакет из истории: только 
 	expect(intro.accounts.map((a: AppGame) => a.id)).toEqual(['a']);
 	expect(intro.blocks.map((b: AppGame) => b.title)).toEqual(['До']);
 	expect([intro.intro.acc, intro.codes.length, intro.protect.shots]).toEqual(['a', 0, false]);
+});
+
+it('блокировка приложений — действие туда и обратно; лишнее слово — код', () => {
+	['<<sg-net lock on ask>>', '<<sg-net lock on>>', '<<sg-net lock off>>'].forEach(x => {
+		const a = parseAction(x) as NetAction;
+
+		expect(a).toMatchObject({type: 'net', op: 'lock'});
+		expect(writeNetAction(a)).toBe(x);
+	});
+	expect(parseAction('<<sg-net lock on now>>').type).toBe('code');
+});
+
+it('музыка: голосование — туда и обратно, умолчания не пишутся', () => {
+	const settings = {...musicDefaults, vote: 4, voteSec: 45, voteTitle: 'Что "дальше"?', voteCh: '1, 2'};
+	const text = writeMusic('', {settings, folders: []});
+
+	expect(readMusic(text).settings).toEqual(settings);
+	expect(writeMusic('', {settings: musicDefaults, folders: []})).toContain('<<sg-music volume 30 spin 0.8 auto>>');
+	expect(readMusic('<<sg-music volume 30 spin 0.8 auto>>').settings).toEqual(musicDefaults);
+});
+
+it('очередь у терминала: числа — в «С телефонов», отметка — у задания', () => {
+	const d = readTicker('<<sg-ticker "А">>\n<<sg-phones busymin 5 nobusyask>>', '');
+
+	expect([d.phones.busyMin, d.phones.busyAsk]).toEqual([5, false]);
+	expect(writeTicker('', d)).toContain('busymin 5 nobusyask');
+	expect(normTask({id: 't', needTerm: true})).toMatchObject({needTerm: true});
+	expect(same(SG.normTask({id: 't', needTerm: true}))).toMatchObject({needTerm: true});
+	expect('needTerm' in normTask({id: 't'})).toBe(false);
 });
