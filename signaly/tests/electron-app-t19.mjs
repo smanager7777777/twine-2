@@ -1,4 +1,4 @@
-// Проверка программы (Electron), экспресс Т18, Т19 (К5, К8, К9 — app/05, П-150…П-155; движки 48, 49): вкладки «Отсеки» (отсек, точка,
+// Проверка программы (Electron), экспресс Т18, Т19, Т21 (К5, К8…К11 — app/05, П-150…П-157; движки 48…50): вкладки «Отсеки» (отсек, точка,
 // ответ персонажу), «Вещества», «Зависимости», «Голос» → «Фильтр»; всё сохранилось; тот же пакет — без отличий.
 // Запуск: TWEE=<шаблон> SHOT=<снимок.png> [PACKS=<папка с test-net-pack.sgpack>]
 //   xvfb-run -a -s "-screen 0 1600x1000x24" node signaly/tests/electron-app-t19.mjs <playwright>
@@ -161,6 +161,15 @@ await field('Фразы').fill('раз два | нет');
 await field('Сказано').fill('ну раз, два');
 check('проверка фразы — сработает', (await appWin().getByRole('status').innerText()).includes('раз два'), await appWin().getByRole('status').innerText());
 await win.screenshot({path: shot('censor')});
+// Т21: горячая линия — под фильтром; временный инструмент — в «Шпионаже».
+await field('Линия работает').check();
+await field('Номер').fill('T21-LINE');
+await win.screenshot({path: shot('line')});
+await tab('Сеть и события');
+await tab('Шпионаж');
+await field('В игре есть').check();
+await field('Название предмета').fill('Проба инструмента');
+await win.screenshot({path: shot('temp')});
 await save();
 
 const room = lines('room')[0] || {};
@@ -170,6 +179,7 @@ const point = codes.find(c => c.room === room.id) || {};
 check('отсек сохранён: закрыт, с главы 2 открыт', room.name === 'Проба отсека' && room.code === 'T19-ROOM' && room.status === 'locked' && room.byCh?.[2] === 'open', JSON.stringify(room));
 check('точка: ответ всем и свой — первому персонажу', point.answer === 'Видят все' && point.variants?.length === 1 && point.variants[0].answer === 'Видит один' && point.variants[0].who.length === 1, JSON.stringify(point));
 check('вещество и зависимость с ним', lines('res')[0]?.name === 'Проба вещества' && lines('dep')[0]?.res?.[0] === lines('res')[0]?.id && lines('dep')[0]?.lines1 === 'Проба фразы', JSON.stringify([lines('res'), lines('dep')]));
+check('горячая линия и временный инструмент', general().line?.on === true && general().line?.code === 'T21-LINE' && general().temp?.name === 'Проба инструмента', JSON.stringify([general().line, general().temp]));
 check('фильтр — в общих настройках', general().censor?.pairs === 'раз два | нет', JSON.stringify(general().censor));
 
 await app.close();

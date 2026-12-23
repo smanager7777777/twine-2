@@ -147,6 +147,8 @@ export const StoryFileFields: React.FC<{
 							<CheckField label={l('storyFile.opt')} onChange={opt => set({opt: opt || undefined})} value={s.opt} />
 						</>
 					)}
+					{/* Экспресс Т21 (П-157; 06, 432): запись может попасть на радио других персонажей. */}
+					{!!s.audio && head.chapter !== 0 && <CheckField hint={l('storyFile.airHint')} label={l('storyFile.air')} onChange={air => set({air: air || undefined})} value={s.air} />}
 					{head.garble > 0 && <div className="signaly-field-hint">{l('storyFile.garbleHint', {n: head.garble})}</div>}
 					<NumField
 						hint={l('storyFile.expectMinHint')}

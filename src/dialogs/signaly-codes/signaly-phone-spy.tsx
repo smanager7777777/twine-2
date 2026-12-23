@@ -8,7 +8,7 @@ import {AppGame} from '../../util/signaly/signaly-app';
 import {spyKindKeys, spyKindsOf} from '../../util/signaly/signaly-app-games';
 import {randomDigits} from '../../util/signaly/signaly-app-model';
 import {CheckField, ChoiceField, TextField} from '../signaly-appearance/signaly-appearance-fields';
-import {AppRefsContext, usePhoneL} from '../signaly-app/signaly-app-fields';
+import {AccountsField, AppRefsContext, usePhoneL} from '../signaly-app/signaly-app-fields';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -82,6 +82,10 @@ export const PhoneSpy: React.FC<{
 			) : (
 				<div className="signaly-field-hint">{l('spy.kindsOnlySpy')}</div>
 			)}
+			{/* Экспресс Т21 (П-156; 06, 429, 431, 878): кому закрыт всегда; заслонка от взлома. */}
+			<AccountsField hint={l('spy.denyHint')} label={l('spy.deny')} onChange={spyDeny => set({spyDeny})} value={data.spyDeny} />
+			<CheckField hint={l('spy.firewallHint')} label={l('spy.firewall')} onChange={firewall => set({firewall})} value={!!data.firewall} />
+			{!!data.firewall && <TextField hint={l('spy.firewallImgHint')} label={l('spy.firewallImg')} onChange={firewallImg => set({firewallImg: firewallImg.trim()})} value={String(data.firewallImg ?? '')} />}
 			<div className="signaly-field-label">{l('spy.codesTitle')}</div>
 			{codes.map((c, i) => (
 				<fieldset className="signaly-block-row signaly-spy-code" key={i}>

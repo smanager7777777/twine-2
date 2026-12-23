@@ -12,13 +12,14 @@ import {
 	hackResults,
 	normHack,
 	normSpy,
+	normTemp,
 	normWave,
 	sliderZeros,
 	spyFxKinds,
 	spyModes
 } from '../../util/signaly/signaly-app-spyhack';
 import {CheckField, ChoiceField, TextField} from '../signaly-appearance/signaly-appearance-fields';
-import {AccountsField, AppActions, AppRefsContext, NumField, usePhoneL} from './signaly-app-fields';
+import {accountLabel, AccountsField, AppActions, AppRefsContext, ChapterField, NumField, usePhoneL} from './signaly-app-fields';
 import {AppMediaPick} from './signaly-app-media-pick';
 
 interface Props {
@@ -77,6 +78,10 @@ export const SpySettings: React.FC<Props> = ({game, setGame}) => {
 				value={sp.videoCam}
 			/>
 			<div className="signaly-field-hint">{k('kindsHint')}</div>
+			{/* Экспресс Т21 (П-156; 06, 404, 602): подмена в части сеансов. */}
+			<Num hint={k('fakeEveryHint')} label={k('fakeEvery')} max={100} onChange={fakeEvery => set({fakeEvery})} round value={sp.fakeEvery} />
+			{sp.fakeEvery > 0 && <Num label={k('fakeCh')} max={20} min={1} onChange={fakeCh => set({fakeCh})} round value={sp.fakeCh} />}
+			<TempFields game={game} setGame={setGame} />
 			<h3>{k('sliderTitle')}</h3>
 			<CheckField hint={k('sliderHint')} label={k('slider')} onChange={slider => set({slider})} value={sp.slider} />
 			{sp.slider && (
@@ -224,6 +229,13 @@ export const HackSettings: React.FC<Props> = ({game, setGame, story}) => {
 								type="audio"
 								value={m}
 							/>
+							{/* Экспресс Т21 (П-156; 06, 429): запись на шкале — только в своей главе. */}
+							<ChoiceField
+								label={k('musicCh')}
+								onChange={v => setW({musicCh: {...w.musicCh, [m]: Number(v)}})}
+								options={[{label: k('musicChAny'), value: '0'}, ...refs.chapters.map(c => ({label: `${c.n}. ${c.name}`, value: String(c.n)}))]}
+								value={String(Number(w.musicCh[m]) || 0)}
+							/>
 							<button className="signaly-button" onClick={() => setW({music: music.filter((_, j) => j !== i)})} type="button">
 								{k('musicRemove')}
 							</button>
@@ -245,6 +257,9 @@ export const HackSettings: React.FC<Props> = ({game, setGame, story}) => {
 			<Num label={k('maxMin')} max={120} onChange={maxMin => set({maxMin})} value={x.maxMin} />
 			<Num label={k('coolMin')} max={120} onChange={coolMin => set({coolMin})} value={x.coolMin} />
 			<Num label={k('strip')} max={10} min={1} onChange={strip => set({strip})} value={x.strip} />
+			<Num hint={k('stripFromHint')} label={k('stripFrom')} max={3600} onChange={stripFrom => set({stripFrom, stripTo: Math.max(stripFrom, x.stripTo)})} value={x.stripFrom} />
+			<Num label={k('stripTo')} max={3600} onChange={v => set({stripTo: Math.max(x.stripFrom, v)})} value={x.stripTo} />
+			<Num hint={k('fwSecHint')} label={k('fwSec')} max={300} min={1} onChange={fwSec => set({fwSec})} value={x.fwSec} />
 			<CheckField label={k('spyMono')} onChange={spyMono => set({spyMono})} value={x.spyMono} />
 			<div className="signaly-field">
 				<div className="signaly-field-label">{k('okActions')}</div>
@@ -273,6 +288,8 @@ export const HackSettings: React.FC<Props> = ({game, setGame, story}) => {
 			<ChoiceField label={k('result')} onChange={result => set({result})} options={hackResults.map(m => ({label: l(`hackSet.results.${m}`), value: m}))} value={x.result} />
 			<Num label={k('blockMin')} max={120} onChange={blockMin => set({blockMin})} value={x.blockMin} />
 			<Num label={k('beepN')} max={20} onChange={beepN => set({beepN})} round value={x.beepN} />
+			<Num label={k('beepSec')} max={10} min={0.5} onChange={beepSec => set({beepSec})} value={x.beepSec} />
+			<CheckField hint={k('turnHint')} label={k('turn')} onChange={turn => set({turn})} value={x.turn} />
 		</div>
 	);
 };
@@ -298,5 +315,50 @@ const NewMusic: React.FC<{story: Story; onAdd: (file: string) => void}> = ({onAd
 				{l('hackSet.musicAddDo')}
 			</button>
 		</fieldset>
+	);
+};
+
+/** Временный инструмент перехвата (экспресс Т21; П-156; 06, 403, 513, 894). */
+const TempFields: React.FC<Props> = ({game, setGame}) => {
+	const l = usePhoneL();
+	const refs = React.useContext(AppRefsContext);
+	const t = normTemp(game.temp);
+	const set = (patch: AppGame) => setGame({...game, temp: {...(game.temp ?? {}), ...patch}});
+	const k = (key: string) => l(`temp.${key}`);
+	// никто не отмечен — все, у кого нет своих программ
+	const who = refs.accounts.filter(a => (t.who.length ? t.who.includes(a.id) : !['spy', 'hack'].some(m => (a.modules ?? []).includes(m))));
+
+	return (
+		<>
+			<h3>{k('title')}</h3>
+			<CheckField hint={k('hint')} label={k('on')} onChange={on => set({on})} value={t.on} />
+			{t.on && (
+				<>
+					<TextField label={k('name')} onChange={name => set({name})} value={t.name} />
+					<ChapterField label={k('ch')} onChange={ch => set({ch})} value={t.ch} />
+					<AccountsField hint={k('whoHint')} label={k('who')} onChange={v => set({who: v})} value={t.who} />
+					<Num hint={k('kindMinHint')} label={k('kindMin')} min={1} onChange={kindMin => set({kindMin})} value={t.kindMin} />
+					<Num label={k('real')} min={1} onChange={real => set({real})} round value={t.real} />
+					<Num label={k('noise')} onChange={noise => set({noise})} round value={t.noise} />
+					<Num hint={k('noticeHint')} label={k('noticeMin')} onChange={noticeMin => set({noticeMin})} value={t.noticeMin} />
+					<TextField label={k('noticeText')} onChange={noticeText => set({noticeText})} value={t.noticeText} />
+					{who.map(a => (
+						<AccountsField
+							key={a.id}
+							label={l('temp.except', {name: accountLabel(a)})}
+							onChange={v => {
+								const except = {...t.except, [a.id]: v};
+
+								if (!v.length) {
+									delete except[a.id];
+								}
+								set({except});
+							}}
+							value={t.except[a.id]}
+						/>
+					))}
+				</>
+			)}
+		</>
 	);
 };

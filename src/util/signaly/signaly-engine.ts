@@ -94,7 +94,7 @@ import {tipBase} from './signaly-tip';
 const glitchBase = [...glitchRules(defaultGlitch, ':where(.glitchy)'), glitchKeyframes].join('\n');
 
 /** Версия движка. Увеличивать при каждом изменении кода ниже. */
-export const signalyEngineVersion = 49;
+export const signalyEngineVersion = 50;
 
 export const signalyEngineStart =
 	'/* ===== СИГНАЛЫ: движок терминала — не редактировать вручную ===== */';
@@ -2526,6 +2526,11 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 				// 06, 603: код финала — в любом поле кода
 				if (!found && finaleOf(value)) {
 					Engine.play(finaleOf(value));
+					return;
+				}
+				// Экспресс Т21 (06, 431; П-157): номер горячей линии набран на терминале
+				if (!found && lineCode(value)) {
+					codeMessage(dayText('lineDeny', 'ЛИНИЯ НЕДОСТУПНА'));
 					return;
 				}
 				if (!found && a.table) {
@@ -10775,6 +10780,31 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			});
 		}
 		return dayTable;
+	}
+
+	// Номер горячей линии — из пакета приложения (game.line): звонить можно только с телефона.
+	var lineNumber = null;
+
+	function lineCode(value) {
+		if (lineNumber === null) {
+			lineNumber = '';
+			Story.filter(function (p) {
+				return p.tags.indexOf('app-settings') !== -1;
+			}).forEach(function (p) {
+				var m = /<<app-general>>(.*?)<<\/app-general>>/.exec(p.text);
+
+				try {
+					var line = m && JSON.parse(m[1]).line;
+
+					if (line && line.on) {
+						lineNumber = netNorm(line.code);
+					}
+				} catch (e) {
+					/* нет */
+				}
+			});
+		}
+		return lineNumber !== '' && netNorm(value) === lineNumber;
 	}
 
 	function dayText(key, def) {

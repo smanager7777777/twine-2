@@ -46,7 +46,7 @@ export const storyDefaults = {...storyAppDefaults, ...storyNewDefaults, ...story
 // Терминал-11 (П51, app/05, П-144): openMin — «не позже», мин от начала главы; opt — «необязательный» (не держит «конец дня»).
 /** Поля блока, как их дополняет SG.normalize приложения (build-111): так пакеты сравниваются без ложных отличий. */
 // Терминал-03: readDelay по умолчанию у приложения с П34 (build-112) — 15 с (06, 644; было 60).
-export const storyBlockAppDefaults = {story: false, audio: '', flash: '', readSec: 120, readDelay: 15, readActions: [] as AppGame[], mOf: '', cycle: false, revOf: '', openMin: 0, opt: false};
+export const storyBlockAppDefaults = {story: false, audio: '', flash: '', readSec: 120, readDelay: 15, readActions: [] as AppGame[], mOf: '', cycle: false, revOf: '', openMin: 0, opt: false, air: false};
 
 /** Прежнее значение по умолчанию задержки (до П34): у несюжетного блока его ставил SG.normalize. */
 export const oldReadDelay = 60;
@@ -158,6 +158,7 @@ export function normStoryBlock(more: AppGame): AppGame {
 		revOf: str(more.revOf, '').trim(),
 		openMin: Math.max(0, Number(more.openMin) || 0),
 		opt: !!more.opt,
+		air: !!more.air,
 		pub: storyPub(more),
 		docSec: docSecOf(more),
 		showName: str(more.showName, '').trim(),

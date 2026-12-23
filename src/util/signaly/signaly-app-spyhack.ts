@@ -61,7 +61,10 @@ export const spyDefaults: AppGame = {
 	checkSettings: true,
 	breakCode: '',
 	breakShakes: 3,
-	breakGap: 5
+	breakGap: 5,
+	// Экспресс Т21 (П-156): подмена — в одном сеансе из N с главы.
+	fakeEvery: 0,
+	fakeCh: 2
 };
 
 export const hackDefaults: AppGame = {
@@ -89,10 +92,16 @@ export const hackDefaults: AppGame = {
 	defendCode: '',
 	result: 'blockbeep',
 	blockMin: 1,
-	beepN: 3
+	beepN: 3,
+	// Экспресс Т21 (П-156): когда проявится полоса у жертвы, писк, очередь прерываний, заслонка.
+	stripFrom: 180,
+	stripTo: 300,
+	beepSec: 1,
+	turn: true,
+	fwSec: 20
 };
 
-export const waveDefaults: AppGame = {channels: 6, real: 3, trap: 1, holdSec: 3, tol: 2.5, trapSec: 6, trapGlitch: '', sound: true, music: []};
+export const waveDefaults: AppGame = {channels: 6, real: 3, trap: 1, holdSec: 3, tol: 2.5, trapSec: 6, trapGlitch: '', sound: true, music: [], musicCh: {}};
 
 const obj = (x: unknown): AppGame => (x && typeof x === 'object' && !Array.isArray(x) ? (x as AppGame) : {});
 /** Число в пределах; не число или меньше нижнего — значение по умолчанию (как n() у SG.normalize). */
@@ -145,6 +154,8 @@ export function normSpy(raw: unknown): AppGame {
 		sliderBand: n(x.sliderBand, 30, 4, 80),
 		sliderSilent: n(x.sliderSilent, 5, 0, 100),
 		sliderZero: pick(x.sliderZero, sliderZeros, 'cut'),
+		fakeEvery: Math.round(n(x.fakeEvery, 0, 0, 100)),
+		fakeCh: Math.round(n(x.fakeCh, 2, 1, 20)),
 		sliderHoldMin: holdMin,
 		sliderHoldMax: Math.max(holdMin, n(x.sliderHoldMax, 15, 0, 120)),
 		fail: x.fail !== false,
@@ -226,7 +237,12 @@ export function normHack(raw: unknown): AppGame {
 		defendCode: String(x.defendCode || '').trim(),
 		result: pick(x.result, hackResults, 'blockbeep'),
 		blockMin: n(x.blockMin, 1, 0, 120),
-		beepN: Math.round(n(x.beepN, 3, 0, 20))
+		beepN: Math.round(n(x.beepN, 3, 0, 20)),
+		stripFrom: n(x.stripFrom, 180, 0, 3600),
+		stripTo: Math.max(n(x.stripFrom, 180, 0, 3600), n(x.stripTo, 300, 0, 3600)),
+		beepSec: n(x.beepSec, 1, 0.5, 10),
+		turn: x.turn !== false,
+		fwSec: n(x.fwSec, 20, 1, 300)
 	};
 }
 
@@ -246,6 +262,7 @@ export function normWave(raw: unknown): AppGame {
 		trapSec: n(x.trapSec, 6, 1, 120),
 		trapGlitch: String(x.trapGlitch || ''),
 		sound: x.sound !== false,
+		musicCh: x.musicCh && typeof x.musicCh === 'object' ? x.musicCh : {},
 		music: (Array.isArray(x.music) ? x.music : []).filter((m: unknown) => typeof m === 'string' && m)
 	};
 }
@@ -253,3 +270,46 @@ export function normWave(raw: unknown): AppGame {
 /** Есть ли у кого-то из персонажей программа (функция приложения). */
 export const hasModule = (game: AppGame, module: string) =>
 	(Array.isArray(game.accounts) ? game.accounts : []).some((a: AppGame) => Array.isArray(a.modules) && a.modules.includes(module));
+
+/** Экспресс Т21 (П-156; 06, 403, 513, 894): временный инструмент перехвата — game.temp. */
+export function normTemp(raw: unknown): AppGame {
+	const t = raw && typeof raw === 'object' ? (raw as AppGame) : {};
+	const num = (v: unknown, d: number, lo: number) => (v === undefined || v === null || v === '' || !isFinite(Number(v)) ? d : Math.max(lo, Number(v)));
+
+	return {
+		...t,
+		on: !!t.on,
+		name: String(t.name || 'НЕИЗВЕСТНОЕ УСТРОЙСТВО'),
+		ch: Math.max(1, parseInt(t.ch, 10) || 2),
+		who: Array.isArray(t.who) ? t.who : [],
+		kindMin: num(t.kindMin, 60, 1),
+		real: Math.round(num(t.real, 5, 1)),
+		noise: Math.round(num(t.noise, 1, 0)),
+		except: t.except && typeof t.except === 'object' && !Array.isArray(t.except) ? t.except : {},
+		noticeMin: num(t.noticeMin, 10, 0),
+		noticeText: String(t.noticeText || '')
+	};
+}
+
+/** Экспресс Т21 (П-157; 06, 879, 896, 914): горячая линия — game.line. */
+export function normLine(raw: unknown): AppGame {
+	const x = raw && typeof raw === 'object' ? (raw as AppGame) : {};
+
+	return {
+		...x,
+		on: !!x.on,
+		ch: Math.max(1, parseInt(x.ch, 10) || 2),
+		secs: Math.max(5, Number(x.secs) || 60),
+		...Object.fromEntries(['code', 'title', 'ask', 'triggers', 'okText', 'noText', 'denyText'].map(k => [k, String(x[k] || '')])),
+		useCensor: x.useCensor !== false,
+		denyWho: Array.isArray(x.denyWho) ? x.denyWho : [],
+		okActions: Array.isArray(x.okActions) ? x.okActions : []
+	};
+}
+
+/** Экспресс Т21 (П-157; 06, 432, 680, 880): чужие записи на радио телефона — game.air. */
+export function normAir(raw: unknown): AppGame {
+	const a = raw && typeof raw === 'object' ? (raw as AppGame) : {};
+
+	return {...a, on: !!a.on, ch: Math.max(1, parseInt(a.ch, 10) || 2), n: Math.max(1, parseInt(a.n, 10) || 3), sec: Math.max(1, Number(a.sec) || 15)};
+}

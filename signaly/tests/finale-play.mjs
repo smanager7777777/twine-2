@@ -18,7 +18,7 @@ const test =
 <<sg-code "" button "Ввод">><</sg-code>>
 
 :: Приложение [app-settings] {"position":"900,0","size":"100,100"}
-<<app-general>>{"title":"Проба","censor":{"fromCh":1,"on":true,"pairs":""}}<</app-general>>
+<<app-general>>{"title":"Проба","censor":{"fromCh":1,"on":true,"pairs":""},"line":{"on":true,"code":"ЛН-112"}}<</app-general>>
 
 :: Фильтр {"position":"950,0","size":"100,100"}
 <<link "снять">><<sg-net censor off>><</link>> <<link "минута">><<sg-net censor 60>><</link>>
@@ -128,6 +128,9 @@ const type = async code => {
 };
 await type('1234567891');
 check('другой код — ничего', (await here1()) === 'Поле');
+await type('лн-112');
+check('номер горячей линии на терминале (Т21) — «ЛИНИЯ НЕДОСТУПНА»', (await here1()) === 'Поле' && /ЛИНИЯ НЕДОСТУПНА/.test(await page.evaluate(() => document.querySelector('#ui-dialog-body')?.textContent || '')), await page.evaluate(() => document.querySelector('#ui-dialog-body')?.textContent));
+await page.evaluate(() => SugarCube.Dialog.close());
 await type('1234567890');
 check('код финала в поле без таблицы и без своего ответа — меню', (await here1()) === 'Меню финала', await here1());
 check('телефонам — событие, один раз', JSON.stringify(await page.evaluate(() => window.sent)) === '[["event","final-open"]]', await page.evaluate(() => window.sent));

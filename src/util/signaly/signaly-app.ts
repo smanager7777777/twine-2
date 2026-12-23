@@ -41,7 +41,7 @@ import {codeRoomDefaults, normItem, normRoom, toolsOf} from './signaly-app-rooms
 import {fileMinsOf, infCfg, normIdeo, normTask, normTaskMins, taskMinsOf, withoutTaskMins, withTaskMins} from './signaly-app-tasks';
 import {badgeCode, defaultTexts, defaultVoice} from './signaly-app-model';
 import {missingStoryVars, normStorySettings, preFiles, storyBlockAppDefaults} from './signaly-app-story';
-import {normHack, normSpy, normWave} from './signaly-app-spyhack';
+import {normAir, normHack, normLine, normSpy, normTemp, normWave} from './signaly-app-spyhack';
 import {sharedVariables, withShared} from './signaly-variables';
 import {noMp3Text, phoneRadio, preAirText} from './signaly-app-radio';
 
@@ -1243,6 +1243,9 @@ function diffDefaults(game: AppGame): AppGame {
 			names: {},
 			call: '',
 			breakText: '',
+			spyDeny: [],
+			firewall: false,
+			firewallImg: '',
 			...a,
 			// Терминал-11 (П-142): код бейджа по умолчанию — из id.
 			badge: badgeCode(a)
@@ -1270,6 +1273,10 @@ function diffDefaults(game: AppGame): AppGame {
 		spy: normSpy(g.spy),
 		hack: normHack(g.hack),
 		wave: normWave(g.wave),
+		// Экспресс Т21 (П-156, П-157): временный инструмент, горячая линия, чужие записи.
+		temp: normTemp(g.temp),
+		line: normLine(g.line),
+		air: normAir(g.air),
 		// Терминал-02 (К0-б): свои звуки, звук вкл., порог «в руках» — по умолчанию не отличие (как SG.normalize).
 		sounds: g.sounds !== false,
 		soundSet: (Array.isArray(g.soundSet) ? g.soundSet : []).map((x: AppGame) => ({file: '', chapter: 1, who: [], ...x})),

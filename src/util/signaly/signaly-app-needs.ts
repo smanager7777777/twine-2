@@ -3,7 +3,8 @@
 // normPerf, problems приложения): те же поля и умолчания. Списки слов и фразы — только в данных истории.
 
 import type {AppGame} from './signaly-app';
-import {uid, voiceNorm} from './signaly-app-model';
+import {normCode, uid, voiceNorm} from './signaly-app-model';
+import {normLine} from './signaly-app-spyhack';
 
 const obj = (x: unknown): AppGame => (x && typeof x === 'object' ? (x as AppGame) : {});
 const arr = (x: unknown): AppGame[] => (Array.isArray(x) ? x : []);
@@ -214,6 +215,19 @@ export function needProblems(game: AppGame, err: (text: string, where: string) =
 	const has = (list: unknown, id: unknown) => arr(list).some(x => String(x.id) === String(id));
 	const s = 'settings';
 
+	// Экспресс Т21 (П-157): горячая линия.
+	if (obj(game.line).on) {
+		const line = normLine(game.line);
+
+		if (!line.code) {
+			err('Горячая линия: нет номера.', s);
+		} else if (arr(game.codes).some(c => normCode(c.code) === normCode(line.code))) {
+			err('Горячая линия: номер совпадает с другим кодом.', s);
+		}
+		if (!textRows(line.triggers).length && !(line.useCensor && obj(game.censor).on)) {
+			err('Горячая линия: нет ни одного повода — дозвониться нельзя.', s);
+		}
+	}
 	if (obj(game.censor).on) {
 		const c = normCensor(game.censor);
 		const lists = censorRows(c.pairs).length + censorRows(c.keys).length + wordList(c.neg).length + wordList(c.notNeg).length;

@@ -130,6 +130,16 @@ export const defaultTexts: Record<string, string> = {
 	depDone: 'СКАЗАНО',
 	depBadge: 'Бейдж',
 	examCount: 'Осмотрено',
+	// Экспресс Т21 (П61–П63; app/05, П-156, П-157)
+	tempNew: 'В инвентаре что-то новое.',
+	spyDeny: 'ДОСТУП ЗАПРЕЩЁН',
+	fwSync: 'СИНХРОНИЗАЦИЯ…',
+	fwLost: 'СОЕДИНЕНИЕ ПОТЕРЯНО',
+	lineAsk: 'ГОВОРИТЕ',
+	lineOk: 'ВАС СЛЫШАТ',
+	lineNo: 'ПОПРОБУЙТЕ ПОЗЖЕ',
+	lineDeny: 'ЛИНИЯ НЕДОСТУПНА',
+	airNew: 'НОВОЕ В ЭФИРЕ',
 	ideoReward: 'ОСОБАЯ НАГРАДА',
 	thanksTitle: 'БЛАГОДАРНОСТЬ',
 	thanksBtn: 'ЗАКРЫТЬ'
@@ -295,7 +305,9 @@ export const actionTypes = [
 	'room',
 	// Экспресс Т19 (П-154, П-155): зависимость, фильтр цензуры
 	'dep',
-	'censor'
+	'censor',
+	// Экспресс Т21 (П-156): временный перехват
+	'temp'
 ];
 /** Эффекты сбоя «искажение экрана». */
 export const glitchEffects = [

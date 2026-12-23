@@ -6,9 +6,10 @@ import type {Story} from '../../store/stories';
 import type {AppGame} from '../../util/signaly/signaly-app';
 import {randomDigits, uid} from '../../util/signaly/signaly-app-model';
 import {censorFind, normBox, normCabinet, normCensor, normDep, normRes, voiceStrict} from '../../util/signaly/signaly-app-needs';
+import {normAir, normLine} from '../../util/signaly/signaly-app-spyhack';
 import {storySheets} from '../../util/signaly/signaly-app-rooms';
 import {CheckField, ChoiceField, TextField} from '../signaly-appearance/signaly-appearance-fields';
-import {accountLabel, AppActions, AppRefsContext, AreaInput, Checks, ItemList, NumField, usePhoneL} from './signaly-app-fields';
+import {accountLabel, AccountsField, AppActions, AppRefsContext, AreaInput, ChapterField, Checks, ItemList, NumField, usePhoneL} from './signaly-app-fields';
 import {AppMediaPick} from './signaly-app-media-pick';
 import {TabProps, usedCodes} from './signaly-app-tabs';
 
@@ -318,6 +319,8 @@ export const CensorFields: React.FC<{game: AppGame; setGame: (g: AppGame) => voi
 					{hit ? l('censor.hit', {answers: hit.answers.join(' / '), hit: hit.hit, why: l(`censor.why.${hit.why}`)}) : l('censor.miss')}
 				</div>
 			)}
+			<LineFields game={game} setGame={setGame} />
+			<AirFields game={game} setGame={setGame} />
 		</>
 	);
 };
@@ -334,5 +337,58 @@ export const VoiceStrictField: React.FC<{game: AppGame; setGame: (g: AppGame) =>
 			onChange={strict => setGame({...game, voice: {...(game.voice ?? {}), strict: Math.max(30, Math.min(100, Math.round(strict)))}})}
 			value={voiceStrict(game)}
 		/>
+	);
+};
+
+/** Горячая линия (экспресс Т21; П-157; 06, 879, 896, 914). */
+const LineFields: React.FC<{game: AppGame; setGame: (g: AppGame) => void}> = ({game, setGame}) => {
+	const l = usePhoneL();
+	const x = normLine(game.line);
+	const set = (patch: AppGame) => setGame({...game, line: {...(game.line ?? {}), ...patch}});
+	const text = (key: string, hint = false) => <TextField hint={hint ? l(`line.${key}Hint`) : undefined} label={l(`line.${key}`)} onChange={v => set({[key]: v})} value={x[key]} />;
+
+	return (
+		<>
+			<h3>{l('line.head')}</h3>
+			<CheckField hint={l('line.onHint')} label={l('line.on')} onChange={on => set({on})} value={x.on} />
+			{x.on && (
+				<>
+					<ChapterField label={l('line.ch')} onChange={ch => set({ch})} value={x.ch} />
+					{text('code', true)}
+					{text('title')}
+					{text('ask')}
+					<NumField label={l('line.secs')} min={5} onChange={secs => set({secs: Math.max(5, Math.round(secs))})} value={x.secs} />
+					<CheckField label={l('line.useCensor')} onChange={useCensor => set({useCensor})} value={x.useCensor} />
+					<AreaInput hint={l('line.triggersHint')} label={l('line.triggers')} onChange={triggers => set({triggers})} rows={4} value={x.triggers} />
+					{text('okText')}
+					{text('noText')}
+					<AccountsField hint={l('line.denyWhoHint')} label={l('line.denyWho')} onChange={denyWho => set({denyWho})} value={x.denyWho} />
+					{text('denyText', true)}
+					<h5 className="signaly-block-subtitle">{l('line.okActions')}</h5>
+					<AppActions actions={x.okActions} onChange={okActions => set({okActions})} self />
+				</>
+			)}
+		</>
+	);
+};
+
+/** Чужие записи на радио телефона (экспресс Т21; П-157; 06, 432, 680, 880). */
+const AirFields: React.FC<{game: AppGame; setGame: (g: AppGame) => void}> = ({game, setGame}) => {
+	const l = usePhoneL();
+	const x = normAir(game.air);
+	const set = (patch: AppGame) => setGame({...game, air: {...(game.air ?? {}), ...patch}});
+
+	return (
+		<>
+			<h3>{l('air.head')}</h3>
+			<CheckField hint={l('air.onHint')} label={l('air.on')} onChange={on => set({on})} value={x.on} />
+			{x.on && (
+				<>
+					<ChapterField label={l('air.ch')} onChange={ch => set({ch})} value={x.ch} />
+					<NumField label={l('air.n')} min={1} onChange={n => set({n: Math.max(1, Math.round(n))})} value={x.n} />
+					<NumField label={l('air.sec')} min={1} onChange={sec => set({sec: Math.max(1, sec)})} value={x.sec} />
+				</>
+			)}
+		</>
 	);
 };

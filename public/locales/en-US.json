@@ -3118,7 +3118,8 @@
 					"ask": "Confirm / decline request",
 					"room": "Compartment",
 					"dep": "Addiction",
-					"censor": "Censorship filter"
+					"censor": "Censorship filter",
+					"temp": "Temporary interception"
 				},
 				"to": "To whom",
 				"toSelf": "whoever entered the code",
@@ -3259,7 +3260,12 @@
 					"off": "switch off",
 					"on": "switch on",
 					"hold": "do not listen for N seconds"
-				}
+				},
+				"tempOp": {
+					"open": "open",
+					"stop": "open to nobody any more"
+				},
+				"tempHint": "Set up in the Spying section."
 			},
 			"block": {
 				"button": "App block",
@@ -3703,7 +3709,16 @@
 					"depSay": "depSay",
 					"depDone": "depDone",
 					"depBadge": "depBadge",
-					"examCount": "examCount"
+					"examCount": "examCount",
+					"tempNew": "tempNew",
+					"spyDeny": "spyDeny",
+					"fwSync": "fwSync",
+					"fwLost": "fwLost",
+					"lineAsk": "lineAsk",
+					"lineOk": "lineOk",
+					"lineNo": "lineNo",
+					"lineDeny": "lineDeny",
+					"airNew": "airNew"
 				},
 				"autoNet": "The phone finds the center itself after login (no NETWORK QR)",
 				"autoNetHint": "First the Wi-Fi gateway (the hotspot on the game master's phone), then the whole Wi-Fi network. The phone remembers the address it found. The NETWORK QR stays as a fallback."
@@ -4353,7 +4368,13 @@
 				"codeDelete": "Delete",
 				"codeOwn": "Code",
 				"codeAdd": "+ Code with its own set",
-				"codesHint": "For example: the main code — everything open to the spy, this one — video only. If the spy program is hidden, the code opens it hidden."
+				"codesHint": "For example: the main code — everything open to the spy, this one — video only. If the spy program is hidden, the code opens it hidden.",
+				"deny": "Always closed for",
+				"denyHint": "These characters see an access denied message.",
+				"firewall": "Hacking firewall",
+				"firewallHint": "The hacker sees one still picture, then a disconnect.",
+				"firewallImg": "Picture for the hacker",
+				"firewallImgHint": "A file name from media/app; empty — section names."
 			},
 			"btn": {
 				"title": "Buttons to choose",
@@ -4572,7 +4593,9 @@
 				"openMin": "Не позже, минут от начала главы (0 — нет)",
 				"openMinHint": "Сюжетный файл откроется сам в это время, если его ещё не открыли кодом или событием. 0 with characters ticked — the file limit of this chapter from the “Tasks” window.",
 				"opt": "Optional: does not hold the end of the day until it arrives (once arrived — it does)",
-				"preHint": "Выдан до игры: «конец дня» не держит, напоминаний нет, раскрыть можно сразу; его запись в эфир радио (терминала и телефонов) не попадает."
+				"preHint": "Выдан до игры: «конец дня» не держит, напоминаний нет, раскрыть можно сразу; его запись в эфир радио (терминала и телефонов) не попадает.",
+				"air": "May get on others' radio",
+				"airHint": "The recording only: the owner has read it, both filters are off."
 			},
 			"storySet": {
 				"intro": "Common settings of the app's story files. Fields of a file itself are in the \"App block\" form (\"Story file\" box).",
@@ -4763,7 +4786,10 @@
 				"breakCode": "Cut code",
 				"breakCodeHint": "In the check window or the \"CODE\" tab. Empty — no code.",
 				"breakShakes": "Shake, times (0 — not allowed)",
-				"breakGap": "Gap between shakes, s"
+				"breakGap": "Gap between shakes, s",
+				"fakeEvery": "Substitution: one session of …",
+				"fakeEveryHint": "0 — none. Someone else is heard; the master sees the truth.",
+				"fakeCh": "Substitution from chapter"
 			},
 			"hackSet": {
 				"waveTitle": "Scale: catching the wave",
@@ -4829,7 +4855,17 @@
 					"off": "only disconnect"
 				},
 				"blockMin": "Hacker block, minutes",
-				"beepN": "Beep — on how many phones (in hand)"
+				"beepN": "Beep — on how many phones (in hand)",
+				"musicCh": "Sounds in chapter",
+				"musicChAny": "all",
+				"stripFrom": "The victim's strip appears: from, seconds",
+				"stripFromHint": "A random moment between the two.",
+				"stripTo": "Strip: to, seconds",
+				"fwSec": "Firewall: disconnect after, seconds",
+				"fwSecHint": "The hacker sees one picture and loses the connection.",
+				"beepSec": "Beep, seconds",
+				"turn": "The first interruption — others beep, then the hacker too",
+				"turnHint": "Off — the hacker beeps at once."
 			},
 			"news": {
 				"title": "News",
@@ -5126,6 +5162,52 @@
 					"key": "key word next to a negative one",
 					"curse": "the word itself"
 				}
+			},
+			"temp": {
+				"title": "Temporary interception tool",
+				"hint": "A grey blinking item for those without their own programs. Opened by an action, lasts until the end of the chapter.",
+				"on": "Present in the game",
+				"name": "Item name",
+				"ch": "Chapter",
+				"who": "For",
+				"whoHint": "Nobody ticked — everyone without own programs.",
+				"kindMin": "The kind changes every … minutes",
+				"kindMinHint": "Speech, sound and video, hacking — in a circle.",
+				"real": "Characters on the scale",
+				"noise": "False channels",
+				"noticeMin": "Not opened for … minutes — remind",
+				"noticeHint": "0 — no reminder.",
+				"noticeText": "Reminder text",
+				"except": "{{name}}: does not catch"
+			},
+			"line": {
+				"head": "Hotline",
+				"on": "The line works",
+				"onHint": "The number is typed on the phone; the terminal says the line is unavailable.",
+				"ch": "From chapter",
+				"code": "Number",
+				"codeHint": "Must differ from every code.",
+				"title": "Window title",
+				"ask": "What to say (empty — default)",
+				"secs": "Listens for, seconds",
+				"useCensor": "Everything the filter reacts to is a reason",
+				"triggers": "Other reasons",
+				"triggersHint": "A phrase per line.",
+				"okText": "There was a reason — answer",
+				"noText": "No reason — answer",
+				"denyWho": "Always unavailable for",
+				"denyWhoHint": "They hear the answer below.",
+				"denyText": "Unavailable — answer",
+				"denyTextHint": "Empty — default.",
+				"okActions": "There was a reason — actions (once a game)"
+			},
+			"air": {
+				"head": "Others' recordings on the phone radio",
+				"on": "Catch recordings of others' files",
+				"onHint": "Recordings of story files with the matching tick.",
+				"ch": "From chapter",
+				"n": "Recordings on the scale, at most",
+				"sec": "Listened longer than … seconds — counts as started"
 			}
 		},
 		"eventsWindow": {

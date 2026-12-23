@@ -442,7 +442,7 @@ export function newAction(type: string, self: boolean, refs: AppRefs, loud?: boo
 		a.loud = true;
 	}
 
-	if (['open', 'notify', 'glitch', 'fix', 'module', 'app', 'color', 'torch', 'beep', 'unticker', 'game', 'ask', 'dep', 'censor'].includes(type)) {
+	if (['open', 'notify', 'glitch', 'fix', 'module', 'app', 'color', 'torch', 'beep', 'unticker', 'game', 'ask', 'dep', 'censor', 'temp'].includes(type)) {
 		a.to = self ? 'self' : [];
 	}
 	// Терминал-01 (К0): мини-игра — первая из окна «Мини-игры»; вид перехвата — открыть звук (как редактор приложения).
@@ -460,6 +460,9 @@ export function newAction(type: string, self: boolean, refs: AppRefs, loud?: boo
 	if (type === 'dep') {
 		a.op = 'calm';
 		a.dep = refs.deps[0]?.id ?? '';
+	}
+	if (type === 'temp') {
+		a.op = 'open';
 	}
 	if (type === 'censor') {
 		a.op = 'hold';
@@ -792,6 +795,14 @@ const ActionBody: React.FC<{a: AppGame; hit?: boolean; self: boolean; set: (patc
 					/>
 					<ChoiceField label={l('act.what')} onChange={op => set({op})} options={['calm', 'start', 'hold', 'go', 'off'].map(value => ({label: l(`act.depOp.${value}`), value}))} value={String(a.op || 'calm')} />
 					<ToField a={a} hit={hit} self={self} set={set} />
+				</>
+			);
+		// Экспресс Т21 (П-156): временный перехват.
+		case 'temp':
+			return (
+				<>
+					<ChoiceField hint={l('act.tempHint')} label={l('act.what')} onChange={op => set({op})} options={['open', 'stop'].map(value => ({label: l(`act.tempOp.${value}`), value}))} value={a.op === 'stop' ? 'stop' : 'open'} />
+					{a.op !== 'stop' && <ToField a={a} hit={hit} self={self} set={set} />}
 				</>
 			);
 		case 'censor':
