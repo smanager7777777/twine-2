@@ -14,7 +14,7 @@ function uid(prefix: string) {
 }
 
 /** Виды мини-игр (П25, П29). */
-export const gameKinds = ['voice2', 'slider', 'code', 'wires', 'qr', 'qr2'];
+export const gameKinds = ['voice2', 'slider', 'code', 'wires', 'circle', 'qr', 'qr2'];
 /** Повтор игры. */
 export const gameRepeats = ['any', 'once', 'pause'];
 /** Виды перехвата (П28, П-104). */
@@ -30,6 +30,13 @@ function int(v: unknown, d: number, lo: number, hi: number) {
 	const x = Number(v);
 
 	return isFinite(x) && x >= lo ? Math.min(hi, Math.round(x)) : d;
+}
+
+/** Число (и дробное) в пределах; пусто или не число — d. */
+function dec(v: unknown, d: number, lo: number, hi: number) {
+	const n = v === '' || v === null || v === undefined ? NaN : Number(v);
+
+	return isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d;
 }
 
 /** Условия «когда» (общие переменные). */
@@ -134,6 +141,14 @@ export function normGame(input: AppGame | undefined): AppGame {
 	x.cuts = Math.min(x.wires, int(x.cuts, 3, 1, 8));
 	x.partners = arr(x.partners);
 	x.failFrom = x.failFrom === 'stage' ? 'stage' : 'zero';
+	// круг (Экспресс Т25; П69): у других видов этих полей нет — приложение допишет само
+	if (x.kind === 'circle') {
+		x.zone = dec(x.zone, 90, 10, 300);
+		x.zoneCut = dec(x.zoneCut, 30, 0, 90);
+		x.zoneUp = dec(x.zoneUp, 30, 0, 200);
+		x.turnSec = dec(x.turnSec, 2, 0.5, 20);
+		x.ease = x.ease !== false;
+	}
 	// камера на QR
 	x.qrHold = !!x.qrHold;
 	x.qrEvery = int(x.qrEvery, 2, 1, 30);
@@ -165,7 +180,7 @@ export function normGame(input: AppGame | undefined): AppGame {
 	x.random = x.random !== false;
 	x.stageSec = int(x.stageSec, 20, 0, 3600);
 	x.totalSec = int(x.totalSec, 0, 0, 36000);
-	x.maxErr = int(x.maxErr, 3, 1, 50);
+	x.maxErr = int(x.maxErr, 3, x.kind === 'circle' ? 0 : 1, 50);
 	x.buttonsAfter = int(x.buttonsAfter, 0, 0, 3600);
 	if (!gameRepeats.includes(x.repeat)) {
 		x.repeat = 'any';

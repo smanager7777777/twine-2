@@ -9,6 +9,7 @@ import {CodeTable, jsonArg} from './signaly-codes';
 import {arg, plain} from './signaly-link-form';
 import {scanArgs} from './signaly-screen-blocks';
 import {sharedVariables} from './signaly-variables';
+import {EventHint, eventHints} from './signaly-app-late';
 import {headMore, missingStoryVars, withHeadMore} from './signaly-app-story';
 import {
 	AppGame,
@@ -198,7 +199,41 @@ export const defaultTexts: Record<string, string> = {
 	synthGive: 'СКОЛЬКО ОТДАТЬ?',
 	ideoReward: 'ОСОБАЯ НАГРАДА',
 	thanksTitle: 'БЛАГОДАРНОСТЬ',
-	thanksBtn: 'ЗАКРЫТЬ'
+	thanksBtn: 'ЗАКРЫТЬ',
+	// Экспресс Т25 (П68–П71; app/05, П-163…П-166): планшеты, каскад, разделы ДОК, ознакомительная версия, блокировка
+	tabName: 'ПЛАНШЕТ',
+	tabBroken: 'ДАННЫЕ ПОВРЕЖДЕНЫ',
+	tabNeed: 'Нужен ремонт:',
+	tabNobody: 'Восстановление начнётся само. Ожидайте.',
+	tabRest: 'ВОССТАНОВЛЕНИЕ ДАННЫХ',
+	tabCode: 'ПОКАЗАТЬ КОД',
+	tabCodeHint: 'Дайте отсканировать этот код.',
+	tabOwn: 'Свой починить нельзя.',
+	tabTool: 'РЕМОНТ',
+	tabToolHint: 'Наведите на код на чужом экране',
+	tabHot: 'Инструмент перегрелся, попробуйте позже.',
+	tabFixed: 'Починено.',
+	tabAlready: 'Уже починено.',
+	tabLimit: 'Больше чинить нельзя.',
+	tabOn: 'Включился. Данные восстанавливаются.',
+	tabOpen: 'ДАННЫЕ ВОССТАНОВЛЕНЫ',
+	tabSay: 'Говорите так, чтобы вас услышало это устройство.',
+	tabHear: 'УСТРОЙСТВО СЛУШАЕТ',
+	tabHeard: 'УСЛЫШАНО',
+	tabSilent: 'Молчит. Попробуйте позже.',
+	docIntro: 'ЗАГРУЗ',
+	introTitle: 'ЗАКРЫТО',
+	introShut: 'ДОСТУПНО ПОСЛЕ НАЧАЛА ИГРЫ',
+	lockTitle: 'ИГРА ОКОНЧЕНА',
+	lockText: 'Приложение заблокировано.',
+	docMine: 'ЛИЧНОЕ',
+	postersAll: 'Все плакаты',
+	termBusy: 'ТЕРМИНАЛ ЗАНЯТ',
+	flowerBusy: 'Сейчас не время.',
+	cascNo: 'Эту систему чинит другой сотрудник.',
+	cascWhole: 'Система исправна.',
+	cascLook: 'ТРЕБУЕТСЯ РЕМОНТ',
+	cascEnd: 'РЕМОНТ ПРЕКРАЩЁН'
 };
 
 /** Терминал-11 (П-142; 06, 925): код бейджа по умолчанию — «ID-» и 5 знаков из id персонажа (то же вычисление, что SG.badgeOf). */
@@ -368,7 +403,9 @@ export const actionTypes = [
 	'duel',
 	// Экспресс Т23 (П-161): речь с телефонов, строка вверху
 	'speech',
-	'topline'
+	'topline',
+	// Экспресс Т25 (П-166): после игры — заблокировать приложения
+	'lock'
 ];
 /** Эффекты сбоя «искажение экрана». */
 export const glitchEffects = [
@@ -575,6 +612,8 @@ export interface AppRefs {
 	deps: Array<{id: string; name: string}>;
 	/** Экспресс Т23 (К13): речь с телефонов. */
 	speeches?: Array<{id: string; name: string}>;
+	/** Экспресс Т25: названия событий телефонов — подсказки в полях «Событие». */
+	events?: EventHint[];
 	spy: AppGame;
 	/** Сессия 35 (Т4-3): общие с телефонами переменные (StoryInit). */
 	shared: Array<{name: string; label: string; value: unknown; personal?: boolean; byAcc?: Record<string, unknown>; maxBy?: Record<string, number>}>;
@@ -632,6 +671,11 @@ export function appRefs(passages: StoryPassage[], table: CodeTable, settings?: A
 		rooms: list('rooms')
 			.filter((x: AppGame) => x && typeof x === 'object')
 			.map((x: AppGame) => ({id: String(x.id ?? ''), name: String(x.name || 'Отсек')})),
+		events: eventHints({
+			...game,
+			codes: table.codes.map(c => parseObject(c.phone)).filter(Boolean),
+			blocks: passages.filter(p => p.tags.includes(appBlockTag)).map(p => readBlock(p.name, p.text, n => n)).filter(Boolean)
+		}),
 		spy: game.spy && typeof game.spy === 'object' ? game.spy : {},
 		shared: withStoryVars(passages, sharedVariables(passages.find(p => p.name === 'StoryInit')?.text ?? ''))
 	};

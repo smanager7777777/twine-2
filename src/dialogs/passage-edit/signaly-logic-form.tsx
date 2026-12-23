@@ -40,6 +40,8 @@ import {
 import {AreaField} from './signaly-block-panel';
 import {Story} from '../../store/stories';
 import {codesTag, readCodes} from '../../util/signaly/signaly-codes';
+import {EventHint, eventHints} from '../../util/signaly/signaly-app-late';
+import {EventField} from '../signaly-app/signaly-event-field';
 
 type L = (key: string, options?: Record<string, unknown>) => string;
 
@@ -129,7 +131,7 @@ export interface CondLists {
 	tracks?: string[];
 	folders?: string[];
 	/** Сессия 32: названия из данных приложения в истории — для «Телефонам: …». */
-	app?: {glitches: string[]; blocks: string[]; events: string[]; rooms?: Array<{id: string; name: string}>};
+	app?: {glitches: string[]; blocks: string[]; events: string[]; rooms?: Array<{id: string; name: string}>; hints?: EventHint[]};
 	/** Сессия 40 (Т31-1…3): личные переменные («у каждого своя») из окна «Переменные». */
 	personal?: string[];
 }
@@ -159,6 +161,8 @@ function appLists(story: Story) {
 		// Экспресс Т18: отсеки — для «Телефонам: отсек».
 		rooms: (Array.isArray(game.rooms) ? game.rooms : []).map((r: any) => ({id: String(r?.id ?? ''), name: String(r?.name || 'Отсек')})), // eslint-disable-line @typescript-eslint/no-explicit-any
 		blocks: names(game.blocks, 'title'),
+		// Экспресс Т25: названия событий телефонов — подсказки.
+		hints: eventHints(game),
 		events: [...new Set(names((game.rules ?? []).filter((r: Record<string, unknown>) => r.on === 'event'), 'event'))]
 	};
 }
@@ -250,8 +254,9 @@ const SpecialRow: React.FC<{cond: Cond; onChange: (c: Partial<Cond>) => void}> =
 					(['code', 'event'] as const).map(w => ({label: l(`cond.phoneWhats.${w}`), value: w})),
 					phone => onChange({phone: phone as 'code' | 'event'})
 				)}
-				<TextField
+				<EventField
 					hint={l(c.phone === 'event' ? 'cond.phoneEventHint' : 'cond.phoneCodeHint')}
+					hints={c.phone === 'event' ? lists.app?.hints : undefined}
 					label={l(c.phone === 'event' ? 'cond.phoneEvent' : 'cond.phoneCode')}
 					onChange={code => onChange({code})}
 					value={c.code ?? ''}

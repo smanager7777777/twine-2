@@ -106,6 +106,43 @@
     psyHints: 'ВКЛЮЧИТЬ ПОДСКАЗКИ?',
     psyAsked: 'СПРОСИЛ',
     psyStop: 'НЕ ГОВОРИ',
+    // П68 (К12-г; 06, 695, 734–742): планшет и его ремонт (тексты автора — в пакете)
+    tabName: 'ПЛАНШЕТ',
+    tabBroken: 'ДАННЫЕ ПОВРЕЖДЕНЫ',
+    tabNeed: 'Нужен ремонт:',
+    tabNobody: 'Восстановление начнётся само. Ожидайте.',
+    tabRest: 'ВОССТАНОВЛЕНИЕ ДАННЫХ',
+    tabCode: 'ПОКАЗАТЬ КОД',
+    tabCodeHint: 'Дайте отсканировать этот код.',
+    tabOwn: 'Свой починить нельзя.',
+    tabTool: 'РЕМОНТ',
+    tabToolHint: 'Наведите на код на чужом экране',
+    tabHot: 'Инструмент перегрелся, попробуйте позже.',
+    tabFixed: 'Починено.',
+    tabAlready: 'Уже починено.',
+    tabLimit: 'Больше чинить нельзя.',
+    tabOn: 'Включился. Данные восстанавливаются.',
+    tabOpen: 'ДАННЫЕ ВОССТАНОВЛЕНЫ',
+    tabSay: 'Говорите так, чтобы вас услышало это устройство.',
+    tabHear: 'УСТРОЙСТВО СЛУШАЕТ',
+    tabHeard: 'УСЛЫШАНО',
+    tabSilent: 'Молчит. Попробуйте позже.',
+    // П71 (345, 867): ознакомительная версия, блокировка
+    docIntro: 'ЗАГРУЗ',
+    introTitle: 'ЗАКРЫТО',
+    introShut: 'ДОСТУПНО ПОСЛЕ НАЧАЛА ИГРЫ',
+    lockTitle: 'ИГРА ОКОНЧЕНА',
+    lockText: 'Приложение заблокировано.',
+    // П70 (860, 886): разделы ДОК, терминал занят
+    docMine: 'ЛИЧНОЕ',
+    postersAll: 'Все плакаты',
+    termBusy: 'ТЕРМИНАЛ ЗАНЯТ',
+    flowerBusy: 'Сейчас не время.',
+    // П69 (К12, К14): каскад поломок
+    cascNo: 'Эту систему чинит другой сотрудник.',
+    cascWhole: 'Система исправна.',
+    cascLook: 'ТРЕБУЕТСЯ РЕМОНТ',
+    cascEnd: 'РЕМОНТ ПРЕКРАЩЁН',
     // П65 (К12-б)
     robNone: 'НИЧЕГО НЕ НАШЛОСЬ',
     alarmAsk: 'ПОДНЯТЬ ТРЕВОГУ?',
@@ -335,6 +372,10 @@
     // «Общие правила» игры (настройки → «Правила»; у персонажа — a.rulesText, «Личные правила»); game.rules — правила событий, не путать
     g.soundCheck = Array.isArray(g.soundCheck) ? g.soundCheck.slice(0, 9).map(function (f) { return String(f || ''); }) : [];
     g.rulesText = String(g.rulesText || '');
+    // П71 (06, 867): запрет копирования (copy) и снимков экрана (shots); intro — ознакомительный пакет {acc} (только у пакета из introPack)
+    g.protect = g.protect && typeof g.protect === 'object' ? g.protect : {};
+    g.protect.copy = g.protect.copy !== false; g.protect.shots = g.protect.shots !== false;
+    if (g.intro && typeof g.intro === 'object' && g.intro.acc) g.intro = { acc: String(g.intro.acc) }; else delete g.intro;
     // П43 (Т63-2 б; П-127): образец ползунка «Текст» — одна запись media/app (как элемент soundCheck); пусто — числа
     if (g.textSample) g.textSample = String(g.textSample); else delete g.textSample;
     // П43 (06, 829; П-128; контракт — Twine «Терминал-06»): радио телефона — виды с эфиром, передачи, помехи (файлы — mp3)
@@ -440,6 +481,9 @@
       b.revOf = typeof b.revOf === 'string' ? b.revOf.trim() : '';
       // П46 (06, 833; контракт twine2/05, 26): отметка публикации — '' «ОпубМож» (по умолчанию), 'now' «ОпубСраз»
       // (после «Прочтено» владельца телефон публикует сам), 'no' — снята (в списке «РАСКРЫТИЯ» нет); у «М» — всегда ''
+      b.tablet = normTablet(b.tablet);   // П68 (06, 695): файл в планшете — до ремонта и восстановления; нет — null
+      b.docSec = +b.docSec === Math.round(+b.docSec) && +b.docSec >= 1 && +b.docSec <= 10 ? +b.docSec : 0;   // П70 (860)
+      b.showName = typeof b.showName === 'string' ? b.showName : '';
       b.air = !!b.air;   // П63 (432): запись файла может попасть на радио других персонажей
       b.pub = (b.pub === 'now' || b.pub === 'no') && !b.mOf ? b.pub : '';
     });
@@ -447,6 +491,8 @@
     g.story.remind1 = numOr(g.story.remind1, 10, 0, 1440);
     g.story.remind2 = numOr(g.story.remind2, 20, 0, 1440);
     g.story.quietMin = numOr(g.story.quietMin, 10, 0, 120);
+    g.story.docSecs = g.story.docSecs !== false;   // П70 (860)
+    g.story.docSecNames = Array.isArray(g.story.docSecNames) ? g.story.docSecNames.map(function (x) { return String(x == null ? '' : x); }) : [];
     g.story.revealMin = numOr(g.story.revealMin, 15, 0, 1440);   // П45 (06, 675)
     g.story.remindEvery = numOr(g.story.remindEvery, 15, 0, 1440);   // П34 (06, 645)
     g.story.remind2More = storyVoices({ remind2More: g.story.remind2More }).filter(function (f) { return f !== String(g.story.remind2Mp3 || '').trim(); });
@@ -588,6 +634,9 @@
     g.air = normAir(g.air);
     g.duel = normDuel(g.duel);   // П64 (К12-а)
     g.theft = normTheft(g.theft);   // П65 (К12-б)
+    g.tablets = normTablets(g.tablets);   // П68 (К12-г)
+    g.cascade = normCascade(g.cascade);   // П69
+    g.flowers = normFlowers(g.flowers);   // П70
     g.rest = normRest(g.rest);   // П66 (К12-в)
     g.speeches = (Array.isArray(g.speeches) ? g.speeches : []).map(normSpeech);   // П67 (К13)
     g.psy = (Array.isArray(g.psy) ? g.psy : []).map(normPsy);
@@ -785,6 +834,49 @@
   }
   /* что сказать, чтобы получить отсрочку: конец фразы, не больше трёх слов (185) */
   function depWords(text) { return voiceNorm(String(text || '').replace(/[*_#~]/g, '')).split(' ').filter(Boolean).slice(-3).join(' '); }
+  /* П69 (06, 241, 286, 886, 893; Т45-3 б — П-115): каскад поломок — src/player/cascade.js; ход считает терминал (ключ cascade).
+     who — чей телефон кричит и чинит (пусто — чинит любой, кричит у того, кто починил); rows — системы: название, QR, событие ремонта
+     (пусто — название), как в строках блока терминала; game — мини-игра «круг» ('' — обычные числа); miss — событие «внеочередная
+     поломка»; screams — крики (случайно, без повторов, пока не прозвучат все); last — последний; from — до скольких целых систем крик
+     самый тихий; minVol — самый тихий, %; delay — тишина перед последним, с; cut — оборвать последний через столько секунд (0 — запись целиком). */
+  function normCascade(c) {
+    c = c && typeof c === 'object' ? c : {};
+    c.who = Array.isArray(c.who) ? c.who : [];
+    c.rows = (Array.isArray(c.rows) ? c.rows : []).filter(function (r) { return r && typeof r === 'object'; }).map(function (r) {
+      r.id = r.id || uid('cs');
+      ['name', 'code', 'event', 'comment', 'where'].forEach(function (k) { r[k] = String(r[k] == null ? '' : r[k]); });
+      return r;
+    });
+    c.game = String(c.game || ''); c.miss = String(c.miss == null ? 'cascade-miss' : c.miss); c.last = String(c.last || '');
+    c.screams = (Array.isArray(c.screams) ? c.screams : []).filter(function (f) { return typeof f === 'string' && f; });
+    c.from = Math.round(numOr(c.from, 5, 0, 50)); c.minVol = numOr(c.minVol, 20, 1, 100); c.delay = numOr(c.delay, 2, 0, 30); c.cut = numOr(c.cut, 0, 0, 10);
+    return c;
+  }
+  /* П70 (06, 177): предмет на бейдж другого — src/player/flowers.js; app — предмет ('' — нет), min — минут, music, color */
+  function normFlowers(f) {
+    f = f && typeof f === 'object' ? f : {};
+    f.app = String(f.app || ''); f.min = numOr(f.min, 3, 0.5, 60); f.music = String(f.music || '');
+    f.color = /^#[0-9a-f]{6}$/i.test(f.color || '') ? f.color : '#ff7ab8';
+    return f;
+  }
+  /* П70 (06, 886): терминал занят другим — ключ центра termbusy = {acc, num, at, until}; старше 10 мин без until — не считается */
+  function termBusy(v, acc, now) {
+    if (!v || typeof v !== 'object' || (v.acc && v.acc === acc)) return '';
+    if ((+v.until || (+v.at || 0) + 600000) <= now) return '';
+    return String(v.num == null ? '' : v.num) || '?';
+  }
+  function cascadeRow(game, raw) {
+    var k = qrNorm(norm(raw));
+    return k ? ((game.cascade && game.cascade.rows) || []).filter(function (r) { return qrNorm(norm(r.code)) === k; })[0] || null : null;
+  }
+  function cascadeEvent(r) { return String(r.event || r.name || '').trim(); }
+  /* Громкость крика (доля от самого громкого): чем больше целых систем сверх from, тем громче; каждый следующий — громче прежнего
+     (prev), даже если системы за это время снова сломались. Полная громкость — только у последнего. */
+  function cascadeLevel(c, v, prev) {
+    var s = Math.max(0, Math.min(1, ((+v.ok || 0) - c.from) / Math.max(1, (+v.total || 0) - 1 - c.from)));
+    return prev == null || prev < 0 ? s : Math.min(1, Math.max(s, prev + 0.05));
+  }
+  function cascadeVol(c, level) { var lo = Math.min(0.85, c.minVol / 100); return lo + (0.85 - lo) * level; }
   /* П67 (К13; 06, 367, 884): речь по кускам — src/player/speech.js; sec — сколько звучит кусок (самый длинный), spread — разнос, с */
   function normSpeech(x) {
     x = x && typeof x === 'object' ? x : {};
@@ -861,6 +953,83 @@
     });
     Object.keys(max).forEach(function (k) { if (max[k] > 0) out.push({ name: k, pct: Math.max(0, Math.min(100, Math.round(100 * (sum[k] || 0) / max[k]))) }); });
     return out;
+  }
+  /* П68 (К12-г; 06, 695, 734–742, 803, 836, 870): планшеты — src/player/tablet.js.
+     game.tablets: fixers — кто чинит: way 'solder' (инструмент с перегревом coolMin мин) | 'act' (скан кода «действием») | 'talk'
+     («допрос»: talkN разных фраз phrases за talkSec с, между ними talkGap с, не вышло — снова через againSec с; sounds — «реакции»),
+     n — сколько планшетов может починить (0 — сколько угодно); autoMin — сам чинится через столько минут после последнего файла.
+     block.tablet: fix — кто может починить этот (пусто — любой из fixers); steps — что раскрывает текст: {file | task, min} — прочтённый
+     файл, выполненное задание, min — засчитать в эту минуту главы и так; пусто — сюжетные файлы владельца той же главы выше по
+     списку; at — минута главы, раньше которой целиком не откроется (и к которой чинится сам); fixActions — после ремонта. */
+  var TABLET_WAYS = [['solder', 'инструментом (потом перегрев)'], ['act', 'действием (скан кода)'], ['talk', '«допросом» — фразы вслух']];
+  function normTablets(t) {
+    t = t && typeof t === 'object' ? t : {};
+    t.coolMin = numOr(t.coolMin, 10, 0, 1440); t.autoMin = numOr(t.autoMin, 10, 0, 1440);
+    t.talkN = Math.round(numOr(t.talkN, 3, 1, 50)); t.talkSec = numOr(t.talkSec, 120, 5, 3600); t.talkGap = numOr(t.talkGap, 10, 0, 600); t.againSec = numOr(t.againSec, 60, 0, 3600);
+    t.phrases = String(t.phrases || '');
+    t.sounds = (Array.isArray(t.sounds) ? t.sounds : []).filter(function (f) { return typeof f === 'string' && f; });
+    t.fixers = (Array.isArray(t.fixers) ? t.fixers : []).filter(function (f) { return f && typeof f === 'object'; }).map(function (f) {
+      f.acc = String(f.acc || ''); f.way = TABLET_WAYS.some(function (w) { return w[0] === f.way; }) ? f.way : 'act'; f.n = Math.round(numOr(f.n, 0, 0, 99)); return f;
+    });
+    return t;
+  }
+  function normTablet(t) {
+    if (!t || typeof t !== 'object' || t.on === false) return null;
+    t.on = true;
+    t.fix = Array.isArray(t.fix) ? t.fix : [];
+    t.steps = (Array.isArray(t.steps) ? t.steps : []).filter(function (x) { return x && typeof x === 'object'; }).map(function (x) { return { file: String(x.file || ''), task: x.file ? '' : String(x.task || ''), min: Math.max(0, +x.min || 0) }; });
+    t.at = Math.max(0, +t.at || 0);
+    t.fixActions = Array.isArray(t.fixActions) ? t.fixActions : [];
+    return t;
+  }
+  function tabletKey(acc, id) { return 'tablet:' + acc + ':' + id; }
+  function tabletCode(acc, id) { return norm('SGTAB:' + acc + ':' + id); }
+  /* чей планшет показан кодом: {acc, b} */
+  function tabletByCode(game, raw) {
+    var k = norm(raw), r = null;
+    if (k.indexOf('SGTAB:') !== 0) return null;
+    game.blocks.forEach(function (b) { if (b.tablet && !r) game.accounts.forEach(function (a) { if (!r && tabletCode(a.id, b.id) === k) r = { acc: a.id, b: b }; }); });
+    return r;
+  }
+  /* сколько планшетов починил персонаж (st — состояние центра) */
+  function tabletUsed(st, acc) { return Object.keys(st || {}).filter(function (k) { return k.indexOf('tablet:') === 0 && st[k] && st[k].by === acc; }).length; }
+  /* кто может починить планшет владельца: [{acc, way, n, left}]; left — сколько ещё может (-1 — сколько угодно) */
+  function tabletFixers(game, b, owner, st) {
+    var t = game.tablets || normTablets(null), only = (b.tablet && b.tablet.fix) || [];
+    return t.fixers.filter(function (f) { return f.acc && f.acc !== owner && (!only.length || only.indexOf(f.acc) >= 0) && byId(game.accounts, f.acc); })
+      .map(function (f) { return { acc: f.acc, way: f.way, n: f.n, left: f.n ? Math.max(0, f.n - tabletUsed(st, f.acc)) : -1 }; });
+  }
+  function tabletSteps(game, b, acc) {
+    var own = ((b.tablet && b.tablet.steps) || []).filter(function (x) { return x.file ? x.file !== b.id && byId(game.blocks, x.file) : byId(game.tasks || [], x.task); });
+    if (own.length) return own;
+    var ch = fileChapter(game, b);
+    return game.blocks.slice(0, Math.max(0, game.blocks.indexOf(b))).filter(function (x) {
+      return x.story && !x.mOf && !x.tablet && !x.opt && x.chapter !== 0 && fileOwn(game, x, acc) && fileChapter(game, x) === ch;
+    }).map(function (x) { return { file: x.id, task: '', min: 0 }; });
+  }
+  /* Сколько раскрыто: o — {read: {блок: время}, st — состояние центра, min — минута главы, past — глава прошла}.
+     share — доля букв (после ремонта): от 10 до 70 %, целиком — только full: файлы прочитаны все, задания — выполнены или их время вышло. */
+  var TAB_MIN = 0.1, TAB_MAX = 0.7;
+  function tabletStat(game, b, acc, o) {
+    var t = b.tablet, l = tabletSteps(game, b, acc), done = 0, files = 0, tasks = 0, last = 0, due = !t.at || o.min >= t.at;
+    l.forEach(function (x) {
+      var stub = x.min > 0 && o.min >= x.min, late = t.at > 0 && due, ok;
+      if (x.file) { ok = !!o.read[x.file]; if (ok) last = Math.max(last, +o.read[x.file] || 0); else files++; }
+      else { ok = taskDoneFor(game, x.task, o.st || {}, acc) || stub || late; if (!ok) tasks++; }
+      if (ok || stub) done++;
+    });
+    var p = l.length ? done / l.length : t.at ? Math.min(1, o.min / t.at) : 1;
+    return { total: l.length, done: done, files: files, tasks: tasks, last: last, due: due, share: Math.round((TAB_MIN + (TAB_MAX - TAB_MIN) * p) * 100) / 100, full: !!o.past || (!files && !tasks && due) };
+  }
+  /* Текст планшета: раскрытые буквы — сначала первые в словах, потом случайные; чем больше доля, тем больше букв, раскрытые не прячутся;
+     остальные — меняющиеся 0 и 1 и сбойные знаки (tick — номер кадра). */
+  function tabletText(text, share, seed, tick) {
+    var ch = String(text || '').split(''), L = /[0-9A-Za-z\u00c0-\u024f\u0400-\u04ff]/, r = rng(seed), first = [], rest = [];
+    ch.forEach(function (c, i) { if (L.test(c)) (i && L.test(ch[i - 1]) ? rest : first).push([r(), i]); });
+    function by(a, b) { return a[0] - b[0]; }
+    var order = first.sort(by).concat(rest.sort(by)), n = Math.round(order.length * share), g = rng(seed + ':' + (tick || 0));
+    order.slice(n).forEach(function (x) { var q = g(); ch[x[1]] = q < 0.46 ? '0' : q < 0.92 ? '1' : GARB[Math.floor((q - 0.92) / 0.08 * GARB.length) % GARB.length]; });
+    return ch.join('');
   }
   /* П65 (К12-б; 06, 546, 591, 621–623): кража — src/player/theft.js. Числа — по главам: «1, 3» — в главе 1 и дальше; минуты */
   function normTheft(t) {
@@ -1790,7 +1959,7 @@
   /* П46 (К4-а; 06, 832, 834, 835; Т69 — П-132): ИНВ — не разделы, а список предметов (плеер: invItems): три основных →
      радио → остальные по порядку появления → «Настройка». Из разделов осталась только КАМЕРА (экран снимка — предмет
      «Камера», 835); СКАНЕР — кнопкой «СКАНИРОВАТЬ QR» во вкладке КОД (Т69-2 а); ПРИБОРЫ — каждый прибор отдельным предметом. */
-  var MENU_GROUPS = [['dok', 'ДОК', ['data', 'notes', 'news', 'agit', 'video']], ['zdn', 'ЗДН', ['tasks']], ['svz', 'СВЗ', ['chat']],
+  var MENU_GROUPS = [['dok', 'ДОК', ['data', 'notes', 's1', 'news', 'agit', 'video', 's10', 's5', 's6', 's7', 's8', 's9']], ['zdn', 'ЗДН', ['tasks']], ['svz', 'СВЗ', ['chat']],
     ['inv', 'ИНВ', ['photo', 'sstv']], ['kod', 'КОД', ['code']]];   // sstv — скрыт (П-45), числится за ИНВ, как прежде
   /* П46 (06, 177; Т69-1 а): три основных предмета ИНВ — встроенные сканеры («прибор» кода — их id). Код с таким прибором
      срабатывает только у него; код без прибора — у любого из трёх (как прежде вкладкой «СКАНЕР»), кроме мастерских,
@@ -1835,11 +2004,19 @@
     hack: ['001111100', '010000010', '010000010', '111111111', '110000011', '110010011', '110010011', '110000011', '111111111'],
     sstv: ['000010000', '001000100', '010010010', '100111001', '000111000', '000010000', '000010000', '000111000', '001111100'],
     news: ['111111110', '100000110', '101110101', '100000101', '101110101', '100000101', '101110101', '100000101', '111111111'],
+    s1: ['001111100', '010000010', '100010001', '100000001', '100110001', '100010001', '010010010', '001111100', '000000000'],
+    s5: ['111111111', '100000001', '111111111', '010000010', '010111010', '010000010', '010000010', '010000010', '011111110'],
+    s6: ['011111110', '010000010', '010111010', '010101010', '010111010', '010000010', '011111010', '010000010', '011111110'],
+    s7: ['100000001', '010000010', '001000100', '000101000', '000010000', '000111000', '000010000', '000010000', '001111100'],
+    s8: ['001110000', '010001000', '100000100', '100000100', '100000100', '010001000', '001111100', '000000110', '000000011'],
+    s9: ['000010000', '000110000', '000110100', '001101100', '011001110', '110010011', '110111011', '011111110', '001111100'],
+    s10: ['011111110', '100000001', '101010101', '100000001', '011111110', '000110000', '000100000', '001000000', '000000000'],
     agit: ['000000011', '000001111', '111111111', '111111111', '111111111', '000001111', '010000011', '010000000', '010000000'],
     video: ['111111111', '100000001', '101000001', '101100001', '101110001', '101100001', '101000001', '100000001', '111111111'],
     // П46 (К4-а; 06, 177, 533, 834): иконки предметов ИНВ — глаз, ладонь, вопрос, шестерёнка «Настройки», планшет (836)
     look: ['000000000', '000000000', '001111100', '010000010', '100111001', '100111001', '010000010', '001111100', '000000000'],
     use: ['000101000', '010101000', '010101010', '010101010', '011111110', '011111110', '001111110', '001111100', '000111100'],
+    solder: ['000000011', '000000111', '000001110', '000111100', '000111000', '001100000', '011000000', '110000000', '100010100'],   // П68: инструмент ремонта
     spec: ['001111100', '011000110', '000000110', '000001100', '000011000', '000110000', '000000000', '000110000', '000110000'],
     cfg: ['000010000', '010111010', '001111100', '111000111', '011010110', '111000111', '001111100', '010111010', '000010000'],
     res: ['000111000', '001000100', '001000100', '001000100', '001111100', '001111100', '001111100', '001111100', '000111000'],   // П58: доза
@@ -1849,7 +2026,65 @@
      (и события) из папки верхнего уровня с таким названием (без учёта регистра); «Видео» — каталог вспышек
      (game.story.videoFolder, по умолчанию «Видео»). Внутри раздела — подпапки как в ФАЙЛАХ («Агитация/Реклама»,
      «Агитация/Агитплакаты»). В ФАЙЛАХ эти папки не показываются. */
+  /* П70 (06, 860, 889, 899, 901; контракт — twine2/05, 30, 41): разделы ДОК — те же десять и в том же порядке, что на терминале, и ЛИЧНОЕ
+     (раздел data: копия своих сюжетных файлов и всё, что не попало в разделы). game.story.docSecs === false — прежние папки
+     (НОВОСТИ, АГИТАЦИЯ, ВИДЕО). У блока: docSec — номер 1…10 (0 — по умолчанию), showName — имя для всех; названия — story.docSecNames. */
+  var DOC_NAMES = ['Земуслуги', 'Новости', 'Плакаты', 'Видео', 'Архив', 'Записи экипажа', 'Световолновая связь', 'Найденное', 'Раздел 9', 'Реклама'];
+  var DOC_TABS = ['s1', 'news', 'agit', 'video', 's5', 's6', 's7', 's8', 's9', 's10'], DOC_ORDER = [1, 2, 3, 4, 10, 5, 6, 7, 8, 9];
+  function docSecs(game) { return !!game && !(game.story && game.story.docSecs === false); }
+  function docSecNames(game) { var own = (game && game.story && game.story.docSecNames) || []; return DOC_NAMES.map(function (d, i) { return String(own[i] == null ? '' : own[i]).trim() || d; }); }
+  function docSecNum(game, b) {
+    if (!b) return 0;
+    var n = +b.docSec;
+    if (n === Math.round(n) && n >= 1 && n <= DOC_NAMES.length) return n;
+    if (b.cycle) return 2;
+    if (b.story) return b.mOf || /[МM]$/.test(String(b.title || '').trim()) ? 6 : /-[БB]\d/.test(String(b.title || '')) ? 7 : 5;
+    // не сюжетный — по папке с названием раздела; прежние папки: «Агитация» — Плакаты («Агитация/Реклама» — Реклама), каталог видео
+    var names = docSecNames(game).map(function (x) { return x.toLowerCase(); }), path = folderPath(b.section).map(function (x) { return x.toLowerCase(); }), r = 0;
+    path.forEach(function (p) { var i = names.indexOf(p); if (i >= 0) r = i + 1; });
+    if (!r && path[0] === 'агитация') r = 3;
+    if (!r && path[0] && path[0] === String((game && game.story && game.story.videoFolder) || 'Видео').toLowerCase()) r = 4;
+    return r;
+  }
+  /* Дата в мире игры, дней: из начала имени («−1 год 1 месяц.», «+7 лет.»), нет — из кода («…-1010» — годы, месяцы, недели, дни), нет — null. */
+  function worldDays(name, title) {
+    var m = /^\s*([−–+-])\s*((?:\d+\s*[а-яё]+\.?\s*)+)/i.exec(String(name || '')), d = 0, re = /(\d+)\s*([а-яё]+)/gi, u;
+    if (m) {
+      while ((u = re.exec(m[2]))) { var w = u[2].toLowerCase(); d += +u[1] * (/^(год|лет)/.test(w) ? 365 : /^месяц/.test(w) ? 30 : /^недел/.test(w) ? 7 : /^(дн|ден)/.test(w) ? 1 : 0); }
+      return m[1] === '+' ? d : -d;
+    }
+    var c = /-(\d)(\d)(\d)(\d)\s*[МM]?\s*$/.exec(String(title || ''));
+    return c ? -(+c[1] * 365 + +c[2] * 30 + +c[3] * 7 + +c[4]) : null;
+  }
+  /* по дате в мире игры, без даты — в конце, по времени прихода (at(b)) */
+  function docSort(list, at) {
+    return list.map(function (b, i) { var d = worldDays(b.showName, b.title0 || b.title); return { b: b, i: i, d: d == null ? Infinity : d, t: at(b) || 0 }; })
+      .sort(function (x, y) { return x.d === y.d ? x.t - y.t || x.i - y.i : x.d < y.d ? -1 : 1; }).map(function (x) { return x.b; });
+  }
+  /* Общие файлы, которых у персонажа своих нет: раскрытые другими (reveal:…). Сюжетный — под именем для всех, без «Прочтено» и без
+     отметки «новое»; не сюжетный (плакат с бумаги) — сам блок. mine — видимые свои блоки. */
+  function sharedBlocks(game, state, st, mine) {
+    var have = {}, out = [];
+    (mine || []).forEach(function (b) { have[b.id] = 1; });
+    Object.keys(st || {}).forEach(function (k) {
+      var v = /^reveal:/.test(k) ? st[k] : null, id = v && String(v.id || k.split(':').slice(2).join(':')), b = id && byId(game.blocks, id);
+      if (!b || have[id] || (b.garble && (state.chapter || 1) < b.garble)) return;
+      have[id] = 1;
+      if (!b.story) { out.push(Object.assign({}, b, { who: [], shared: true, at: +v.at || 0 })); return; }
+      out.push({ id: 'sh-' + id, title: String(b.showName || '').trim() || b.title, title0: b.title, showName: b.showName || '', section: '', docSec: docSecNum(game, b), who: [], chapter: 1, event: true, shared: true, at: +v.at || 0,
+        items: (b.audio ? [{ type: 'audio', file: b.audio, title: 'ЗАПИСЬ' }] : []).concat(b.items || [], b.flash ? [{ type: 'video', file: b.flash }] : []) });
+    });
+    return out;
+  }
+  /* Плакат или лозунг, отсканированный с бумаги (545, 620, 901): не сюжетный блок «Плакатов» и «Рекламы», ещё не открытый всем. */
+  function posterPub(game, b, st) {
+    var n = docSecNum(game, b);
+    return !!b && !b.story && !b.hidden && !b.event && (n === 3 || n === 10) && b.pub !== 'no' && !(b.start && !(b.who || []).length) &&
+      !Object.keys(st || {}).some(function (k) { return /^reveal:/.test(k) && st[k] && k.split(':').slice(2).join(':') === b.id; });
+  }
   function docSecOf(game, b) {
+    if (game && game.intro) return docSecNum(game, b) === 1 ? 's1' : '';   // П71: в ознакомительной — «ЗАГРУЗ» и раздел 1
+    if (docSecs(game)) return DOC_TABS[docSecNum(game, b) - 1] || '';
     if (b && b.cycle) return 'news';   // П45 (Т67-3 а): «объявление цикла» — всегда в НОВОСТЯХ, где бы ни лежало
     var top = String(folderPath(b && b.section)[0] || '').toLowerCase();
     if (!top) return '';
@@ -2084,7 +2319,7 @@
   var GAME_REPEAT = [['any', 'без ограничений'], ['once', 'один раз'], ['pause', 'снова — через паузу']];
   /* П25 (06, 151): виды мини-игр (конструктор М7) */
   var GAME_KINDS = [['voice2', 'два выбора голосом'], ['slider', 'ползунок (держать в коридоре)'], ['code', 'код под таймером (запомнить и ввести)'], ['wires', 'провода (схема — у напарника)'],
-    ['qr', 'камера на QR (загрузка, пока камера видит QR)'], ['qr2', 'камеры на QR вдвоём и больше (цвет — вариант — выбор)']];
+    ['circle', 'круг (остановить стрелку в зоне)'], ['qr', 'камера на QR (загрузка, пока камера видит QR)'], ['qr2', 'камеры на QR вдвоём и больше (цвет — вариант — выбор)']];
   /* П29 (06, 164, 167): «удерживай камеру на QR». Вид 'qr' — загрузка этапа идёт, пока камера видит QR; 'qr2' — у каждого участника
      свой QR, у ведущего «НУЖНЫЙ ВАРИАНТ» на цветном фоне и серые варианты, у отвечающего — те же варианты в цветах; роли — по кругу
      парами; qrHold — у других видов «держать камеру на QR во время игры». Проверка раз в qrEvery с; срыв — помехи, игра стоит
@@ -2100,6 +2335,16 @@
     if (own) return qrNorm(own) === t;
     return !x.qrList.length || x.qrList.some(function (q) { return qrNorm(q) === t; });
   }
+  /* П69 (Т45-3 б — П-115; Т54-11, 12): вид 'circle' — по кругу бежит стрелка, на круге зона. Попал — стрелка разворачивается, зона меньше и
+     в новом месте; мимо — на этап назад; мимо на нулевом — ошибка (errActions, maxErr; 0 — без предела), зона больше. stages — этапов
+     после нулевого, но не больше 3 / 4 / 5 в главах 1 / 2 / 3. zone — градусы, zoneCut / zoneUp — %, turnSec — оборот, с. ease — после полных
+     провалов подряд легче: 1 — стрелка медленнее, 2 — зона в полкруга и не уменьшается, 3 — весь круг. */
+  function circleStages(x, chapter) { return Math.min(x.stages, Math.max(1, +chapter || 1) + 2); }
+  function circleRing(x, o) {
+    var k = 1 + 0.25 * ((o.level || 1) - 1), f = x.ease ? o.fails || 0 : 0;
+    var z = Math.min(300, x.zone * Math.pow(1 + x.zoneUp / 100, o.grow || 0) / k) * Math.pow(1 - x.zoneCut / 100, o.stage || 0);
+    return { zone: f >= 3 ? 360 : f === 2 ? 180 : Math.max(10, Math.min(300, z)), turn: x.turnSec / k * (f ? 1.5 : 1) };
+  }
   function normGame(x) {
     x = Object.assign({ kind: 'voice2', name: 'Мини-игра', title: '', pairs: [], stages: 3, random: true, stageSec: 20, totalSec: 0, maxErr: 3, buttonsAfter: 0,
       repeat: 'any', pauseMin: 5, okActions: [], errActions: [], failActions: [], okText: '', failText: '' }, x || {});
@@ -2110,6 +2355,9 @@
     // код: цифр, показ (с), +цифр на этап; провода: проводов, перерезать, напарники (кому схема)
     x.digits = n(x.digits, 4, 1, 12); x.showSec = n(x.showSec, 3, 1, 30); x.grow = n(x.grow, 1, 0, 4);
     x.wires = n(x.wires, 5, 2, 8); x.cuts = Math.min(x.wires, n(x.cuts, 3, 1, 8)); x.partners = Array.isArray(x.partners) ? x.partners : [];
+    // круг (П69)
+    x.zone = numOr(x.zone, 90, 10, 300); x.zoneCut = numOr(x.zoneCut, 30, 0, 90); x.zoneUp = numOr(x.zoneUp, 30, 0, 200); x.turnSec = numOr(x.turnSec, 2, 0.5, 20);
+    x.ease = x.ease !== false;
     x.failFrom = x.failFrom === 'stage' ? 'stage' : 'zero';   // провал: снова «с нуля» или с этапа
     // П29: камера на QR
     x.qrHold = !!x.qrHold;
@@ -2131,7 +2379,7 @@
     x.random = x.random !== false;
     x.stageSec = n(x.stageSec, 20, 0, 3600);
     x.totalSec = n(x.totalSec, 0, 0, 36000);
-    x.maxErr = n(x.maxErr, 3, 1, 50);
+    x.maxErr = n(x.maxErr, 3, x.kind === 'circle' ? 0 : 1, 50);
     x.buttonsAfter = n(x.buttonsAfter, 0, 0, 3600);
     if (!GAME_REPEAT.some(function (r) { return r[0] === x.repeat; })) x.repeat = 'any';
     x.pauseMin = n(x.pauseMin, 5, 0, 1440);
@@ -2471,10 +2719,13 @@
       return own(b);
     });
   }
-  /* П46 (06, 836): сюжетный файл с искажениями (garble — до главы N; ремонт планшета — К12) хранится в ИНВ планшетом:
-     в «Документы», в «РАСКРЫТИЕ» и на терминал — только после полной расшифровки. Расшифровку по ремонту даст К12 —
-     менять только здесь. */
-  function tabletOf(state, b) { return !!(b && b.story && b.garble && (state.chapter || 1) < b.garble); }
+  /* П46 (06, 836): сюжетный файл с искажениями (garble — до главы N; ремонт — tablet, П68) хранится в ИНВ планшетом:
+     в «Документы», в «РАСКРЫТИЕ» и на терминал — только после полной расшифровки. */
+  /* П68 (06, 695, 870): файл с tablet — в планшете, пока телефон владельца не записал его восстановленным (state.tabOpen) */
+  function tabletOf(state, b) {
+    if (!b) return false;
+    return !!(b.story && b.garble && (state.chapter || 1) < b.garble) || !!(b.tablet && !(state.tabOpen || {})[b.id]);
+  }
   function tabletBlocks(game, state) {
     return visibleBlocks(game, state, true).filter(function (b) { return tabletOf(state, b); });
   }
@@ -2487,7 +2738,7 @@
     return x && x !== b ? x : null;
   }
   /* Можно ли передать блок по QR: сюжетный файл и файл «М» — нельзя (06, 198). */
-  function canShare(game, b) { return !!(b && b.share && !b.story && !mPair(game, b)); }
+  function canShare(game, b) { return !!(b && b.share && !b.story && !b.tablet && !mPair(game, b)); }
 
   /* Что делает введённый или отсканированный код.
      app — прибор ('' — вкладки «Код» и «Сканер»). Возвращает {kind, ...}:
@@ -2671,7 +2922,7 @@
 
   /* ---------- действия (у кодов, правил, на пульте мастера) ---------- */
   var ACTIONS = {
-    open: 'Открыть блоки', notify: 'Уведомление', alarm: 'Аварийный режим', dep: 'Зависимость', censor: 'Фильтр цензуры', duel: 'Потасовка', speech: 'Речь с телефонов', topline: 'Строка вверху экрана', temp: 'Временный перехват', glitch: 'Сбой / состояние', fix: 'Убрать сбой',
+    open: 'Открыть блоки', notify: 'Уведомление', alarm: 'Аварийный режим', dep: 'Зависимость', censor: 'Фильтр цензуры', lock: 'Блокировка приложений', duel: 'Потасовка', speech: 'Речь с телефонов', topline: 'Строка вверху экрана', temp: 'Временный перехват', glitch: 'Сбой / состояние', fix: 'Убрать сбой',
     ask: 'Запрос «подтвердить / отклонить»', room: 'Отсек (открыть, закрыть, улучшить)', module: 'Функция приложения', app: 'Открыть прибор', chapter: 'Глава для всех', term: 'Переменная терминала',
     event: 'Событие (для правил и терминала)', countdown: 'Обратный отсчёт', vote: 'Голосование', color: 'Цвет интерфейса',
     torch: 'Вспышка (фонарик)', beep: 'Короткий сигнал', game: 'Мини-игра', spykind: 'Вид перехвата (шпионаж)', task: 'Задание (выполнено / открыть / снять)'
@@ -2758,6 +3009,7 @@
         var ct = a.to === 'self' || a.to == null ? (ctx.self ? [ctx.self] : ['all']) : Array.isArray(a.to) && a.to.length ? a.to : ['all'];
         ct.forEach(function (id) { out.net.push({ t: 'set', key: 'censor:' + id, value: a.op === 'hold' ? { until: plus(Math.max(1, +a.sec || 60) * 1000), at: now } : { off: a.op !== 'on', at: now }, local: id === ctx.self || id === 'all' }); });
       }
+      else if (a.type === 'lock') out.net.push({ t: 'set', key: 'lock', value: { on: a.on !== false, at: now }, local: true });   // П71 (867)
       else if (a.type === 'dep') route(a, 'depset', { dep: a.dep || '', op: a.op || 'calm' });   // П59
       // П56 (К4-г; 06, 176): запрос персонажу — ответ уходит событием (терминалу и правилам)
       else if (a.type === 'ask') route(a, 'ask', { id: a.id || String(a.title || '') + '|' + String(a.text || ''), title: a.title || '', text: a.text || '', yes: a.yes || '', no: a.no || '', evYes: a.evYes || '', evNo: a.evNo || '' });
@@ -3175,6 +3427,10 @@
     out[0].codeKey = 'masterCode';
     out.splice(1, 0, { key: 's', kind: 'settings', code: game.settingsCode, label: 'настройки игрока', group: 'Мастер', obj: game,
       codeKey: 'settingsCode', comment: 'settingsComment', where: null });
+    // П69: QR систем каскада (тот же QR у обычного кода — одна наклейка, второй раз не печатать)
+    ((game.cascade && game.cascade.rows) || []).forEach(function (r) {
+      if (r.code && !out.some(function (x) { return norm(x.code) === norm(r.code); })) out.push({ key: 'q' + r.id, kind: 'cascade', code: r.code, label: r.name, group: 'Сцены', obj: r, codeKey: 'code', comment: 'comment', where: 'where' });
+    });
     return out;
   }
 
@@ -3405,6 +3661,52 @@
       t.steps.forEach(function (q, i) { if (!q.q || !q.a[0].short || !q.a[1].short) err('Тест «' + t.title + '», вопрос ' + (i + 1) + ': нужны фраза и два коротких ответа.'); });
       if (!t.steps.length) warn('Тест «' + t.title + '»: нет вопросов.');
     });
+    // П70: предмет на бейдж другого
+    if (game.flowers && game.flowers.app && !byId(game.apps || [], game.flowers.app)) err('«Предмет на бейдж другого»: предмет удалён.');
+    if (game.flowers && game.flowers.music && files && !files[game.flowers.music]) err('«Предмет на бейдж другого»: нет файла ' + game.flowers.music);
+    // П69: каскад поломок
+    var csc = game.cascade || normCascade(null), csSeen = {};
+    if (csc.rows.length) {
+      if (!csc.who.length) warn('Каскад поломок: не выбрано, кто чинит, — чинить сможет любой, крики — у того, кто починил.');
+      csc.who.forEach(function (id) { if (!byId(game.accounts, id)) err('Каскад поломок: в «кто чинит» — удалённый персонаж.'); });
+      if (csc.game && (byId(game.games || [], csc.game) || {}).kind !== 'circle') err('Каскад поломок: выбранная мини-игра удалена или это не «круг».');
+      csc.rows.forEach(function (r, i) {
+        var nm = 'Каскад поломок, система «' + (r.name || i + 1) + '»', ev = cascadeEvent(r).toUpperCase(), cd = norm(r.code);
+        if (!cd) err(nm + ': нет QR.');
+        if (!ev) err(nm + ': нет ни названия, ни события ремонта.');
+        if (cd && csSeen['c' + cd]) err(nm + ': такой QR уже есть у другой системы.');
+        if (ev && csSeen['e' + ev]) err(nm + ': такое событие уже есть у другой системы.');
+        csSeen['c' + cd] = csSeen['e' + ev] = true;
+      });
+      if (!csc.miss.trim()) warn('Каскад поломок: нет события «внеочередная поломка» — промах на нулевом этапе ничего не сломает.');
+      if (!csc.screams.length) warn('Каскад поломок: нет записей крика — будет встроенный сигнал.');
+      if (!csc.last) warn('Каскад поломок: нет записи последнего крика — будет встроенный сигнал.');
+      csc.screams.concat(csc.last || []).forEach(function (f) { if (files && !files[f]) err('Каскад поломок: нет файла ' + f); });
+    }
+    // П68 (К12-г): планшеты
+    var tbs = game.blocks.filter(function (b) { return b.tablet; }), tbc = game.tablets || normTablets(null), tbn = {};
+    if (tbs.length) {
+      if (!tbc.fixers.length) warn('Планшеты: не выбрано, кто их чинит, — починятся только сами («Сцены» → «Планшеты»).');
+      tbc.fixers.forEach(function (f) {
+        if (!byId(game.accounts, f.acc)) err('Планшеты: в списке «кто чинит» не выбран персонаж.');
+        if (f.way === 'talk' && rowsOf(tbc.phrases).length < tbc.talkN) err('Планшеты: для «допроса» нужно не меньше ' + tbc.talkN + ' фраз, а есть ' + rowsOf(tbc.phrases).length + '.');
+      });
+      tbc.sounds.forEach(function (f) { if (files && !files[f]) err('Планшеты, «реакция»: нет файла ' + f); });
+    }
+    tbs.forEach(function (b) {
+      var t = b.tablet, nm = 'Файл в планшете «' + (b.title || '?') + '»', own = b.who || [];
+      if (!own.length) warn(nm + ': не выбран владелец — планшет найдёт каждый.');
+      own.forEach(function (id) {
+        tbn[id] = (tbn[id] || 0) + 1;
+        if (tbc.fixers.length && !tabletFixers(game, b, id, {}).length) warn(nm + ': починить некому (свой чинить нельзя) — починится только сам.');
+      });
+      (t.steps || []).forEach(function (x) { if (x.file ? !byId(game.blocks, x.file) : !byId(game.tasks || [], x.task)) err(nm + ': среди «что раскрывает» — удалённый файл или задание.'); });
+      if (!t.at && (t.steps || []).some(function (x) { return x.task && !x.min; })) warn(nm + ': ждёт задание, а время «и так» не задано — если задание не выполнят, файл откроется только в следующей главе.');
+      if (!t.at && !tabletSteps(game, b, own[0] || '').length) warn(nm + ': перед ним нет файлов и время не задано — откроется целиком сразу после ремонта.');
+      if (b.garble) warn(nm + ': отмечено и «искажён до главы» — до неё не откроется, хоть и починен.');
+      if (!(b.items || []).some(function (it) { return it.type === 'text' && it.text; })) warn(nm + ': нет текста — в планшете будет пусто.');
+    });
+    Object.keys(tbn).forEach(function (id) { if (tbn[id] > 1) { var a = byId(game.accounts, id); warn('Планшеты: у «' + (a ? a.name : id) + '» их ' + tbn[id] + ' — задумано не больше одного.'); } });
     // П65 (К12-б)
     if (game.theft && game.theft.on && !byId(game.accounts, game.theft.boss)) warn('Кражи: не выбран капитан — снять блок с нарушителя сможет только пульт.');
     (game.bags || []).forEach(function (b) { if (!b.code) warn('Багаж «' + b.name + '»: нет QR.'); });
@@ -3752,6 +4054,29 @@
     return o;
   }
 
+  /* П71 (06, 345, 867; Т72-20…24): ознакомительный пакет персонажа — новый объект игры, в котором только: он сам (без пароля и функций), его
+     сюжетные файлы, выданные до игры (глава 0, с «М»), общие статьи раздела 1, открытые с начала, и «Общие правила». Кодов, правил
+     событий, чужих файлов и мастерского кода нет. Медиа — writePack(…, true): только нужные. */
+  function introPack(game, accId) {
+    var a = byId(game.accounts, accId);
+    if (!a) return null;
+    function own(b) { return (b.who || []).indexOf(accId) >= 0; }
+    var pre = {}, blocks = [];
+    game.blocks.forEach(function (b) { if (b.story && !b.mOf && b.chapter === 0 && own(b)) pre[b.id] = 1; });
+    game.blocks.forEach(function (b) {
+      var p = mPair(game, b), mine = !!(pre[b.id] || (p && pre[p.id]));
+      var com = !b.story && !b.hidden && docSecNum(game, b) === 1 && b.start && b.chapter <= 1 && (!(b.who || []).length || own(b));
+      if (!mine && !com) return;
+      blocks.push({ id: b.id, title: b.title, section: '', docSec: com ? 1 : 0, showName: b.showName || '', story: mine, mOf: b.mOf || '', who: [], chapter: mine ? 0 : 1, start: true, pub: 'no', audio: b.audio || '', flash: b.flash || '',
+        items: clone(b.items || []) });
+    });
+    if (String(game.rulesText || '').trim()) blocks.push({ id: 'intro-rules', title: 'Правила', section: '', who: [], chapter: 1, start: true, items: [{ type: 'text', text: game.rulesText }] });
+    return normalize({ title: game.title, version: game.version, intro: { acc: accId }, firstRun: false, sounds: game.sounds, masterCode: uid('x') + uid('y'), settingsCode: uid('z'),
+      texts: clone(game.texts || {}), chapters: [clone(Object.assign({}, game.chapters[0], { message: '', actions: [] }))], menuIcons: clone(game.menuIcons || {}), protect: clone(game.protect || {}), colors: clone(game.colors || null) || undefined,
+      story: { docSecs: true, docSecNames: clone((game.story && game.story.docSecNames) || []) },
+      accounts: [{ id: a.id, name: a.name, profession: a.profession, num: a.num, color: a.color, items: clone(a.items || []), login: '', modules: [] }], blocks: blocks });
+  }
+
   function usedFiles(game) {
     var used = {};
     game.accounts.concat(game.blocks).forEach(function (o) {
@@ -3770,6 +4095,9 @@
     (game.speeches || []).forEach(function (x) { x.files.forEach(function (f) { used[f] = true; }); });   // П67
     if (game.rest) game.rest.music.forEach(function (m) { if (m.file) used[m.file] = true; });   // П66
     (game.psy || []).forEach(function (t) { t.steps.forEach(function (q) { if (q.pic) used[q.pic] = true; if (q.flash) used[q.flash] = true; }); });
+    if (game.tablets) (game.tablets.sounds || []).forEach(function (f) { used[f] = true; });   // П68
+    if (game.flowers && game.flowers.music) used[game.flowers.music] = true;   // П70
+    if (game.cascade) (game.cascade.screams || []).concat(game.cascade.last || []).forEach(function (f) { used[f] = true; });   // П69
     if (game.duel) ['goneImg', 'fallAudio', 'deadAudio'].forEach(function (k) { if (game.duel[k]) used[game.duel[k]] = true; });   // П64
     var r = game.radio;
     if (r) { (r.views || []).forEach(function (v) { if (v.noise) used[v.noise] = true; }); (r.tx || []).concat(r.jams || []).forEach(function (t) { if (t.file) used[t.file] = true; }); }
@@ -3927,8 +4255,8 @@
     sharedVar: sharedVar,
     normEvent: normEvent, EVENT_KEYS: EVENT_KEYS, accRef: accRef, varValue: varValue, winValue: winValue, initOf: initOf, maxOf: maxOf, accIds: accIds, pvKey: pvKey, whenValue: whenValue, WIN_MAX: WIN_MAX,
     MENU_TABS: MENU_TABS,
-    MENU_GROUPS: MENU_GROUPS,
-    BASE_TOOLS: BASE_TOOLS, baseTool: baseTool, baseInfo: baseInfo, normItem: normItem, fitFor: fitFor, normSpeech: normSpeech, speechPlan: speechPlan, gameLog: gameLog, normRest: normRest, normPsy: normPsy, psyScore: psyScore, normTheft: normTheft, normBag: normBag, normTrip: normTrip, normDuel: normDuel, duelPairs: duelPairs, duelTurn: duelTurn, duelVictim: duelVictim, doseReset: doseReset, normLine: normLine, lineHit: lineHit, normAir: normAir, airPool: airPool, normTemp: normTemp, tempWho: tempWho, tempKind: tempKind, tempTargets: tempTargets, normCensor: normCensor, censorFind: censorFind, censorWords: censorWords, sayMatch: sayMatch, sayOk: sayOk, TASK_PERF: TASK_PERF, rowsOf: rowsOf, normDep: normDep, depLines: depLines, depWords: depWords, normRes: normRes, normBox: normBox, normCabinet: normCabinet, cabinetOf: cabinetOf, boxOf: boxOf, ROOM_ST: ROOM_ST, roomRank: roomRank, normRoom: normRoom, roomStatus: roomStatus, roomMap: roomMap, roomOfCode: roomOfCode, toolPhrase: toolPhrase, toolTag: toolTag, qrTag: qrTag, qrTable: qrTable, toolOf: toolOf, tabletOf: tabletOf, tabletBlocks: tabletBlocks,
+    MENU_GROUPS: MENU_GROUPS, DOC_NAMES: DOC_NAMES, DOC_TABS: DOC_TABS, DOC_ORDER: DOC_ORDER, docSecs: docSecs, docSecNames: docSecNames, docSecNum: docSecNum, worldDays: worldDays, docSort: docSort, sharedBlocks: sharedBlocks, posterPub: posterPub,
+    BASE_TOOLS: BASE_TOOLS, baseTool: baseTool, baseInfo: baseInfo, normItem: normItem, fitFor: fitFor, normSpeech: normSpeech, speechPlan: speechPlan, gameLog: gameLog, normRest: normRest, normPsy: normPsy, psyScore: psyScore, normTheft: normTheft, introPack: introPack, normFlowers: normFlowers, termBusy: termBusy, normCascade: normCascade, cascadeRow: cascadeRow, cascadeEvent: cascadeEvent, cascadeLevel: cascadeLevel, cascadeVol: cascadeVol, circleStages: circleStages, circleRing: circleRing, normTablets: normTablets, normTablet: normTablet, TABLET_WAYS: TABLET_WAYS, tabletKey: tabletKey, tabletCode: tabletCode, tabletByCode: tabletByCode, tabletUsed: tabletUsed, tabletFixers: tabletFixers, tabletSteps: tabletSteps, tabletStat: tabletStat, tabletText: tabletText, tabletOf: tabletOf, normBag: normBag, normTrip: normTrip, normDuel: normDuel, duelPairs: duelPairs, duelTurn: duelTurn, duelVictim: duelVictim, doseReset: doseReset, normLine: normLine, lineHit: lineHit, normAir: normAir, airPool: airPool, normTemp: normTemp, tempWho: tempWho, tempKind: tempKind, tempTargets: tempTargets, normCensor: normCensor, censorFind: censorFind, censorWords: censorWords, sayMatch: sayMatch, sayOk: sayOk, TASK_PERF: TASK_PERF, rowsOf: rowsOf, normDep: normDep, depLines: depLines, depWords: depWords, normRes: normRes, normBox: normBox, normCabinet: normCabinet, cabinetOf: cabinetOf, boxOf: boxOf, ROOM_ST: ROOM_ST, roomRank: roomRank, normRoom: normRoom, roomStatus: roomStatus, roomMap: roomMap, roomOfCode: roomOfCode, toolPhrase: toolPhrase, toolTag: toolTag, qrTag: qrTag, qrTable: qrTable, toolOf: toolOf, tabletOf: tabletOf, tabletBlocks: tabletBlocks,
     MENU_ICONS: MENU_ICONS,
     menuGroupOf: menuGroupOf,
     menuIcon: menuIcon, SEC_ICONS: SEC_ICONS, docSecOf: docSecOf, MENU_PROGS: MENU_PROGS, funcsFor: funcsFor, settingsCodeOn: settingsCodeOn,

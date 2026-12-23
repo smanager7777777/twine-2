@@ -51,6 +51,8 @@ import {DepsTab, ResTab} from './signaly-app-needs-tab';
 import {RoomsTab} from './signaly-app-rooms-tab';
 import {Probe, ScenesTab} from './signaly-app-scenes-tab';
 import {MenuIconFields} from './signaly-app-icons';
+import {IntroPacks} from './signaly-app-late-fields';
+import {loadAppLogic} from '../signaly-busy/signaly-app-logic';
 import {addPassageEditors, useDialogsContext} from '../context';
 import {
 	AppTab,
@@ -545,6 +547,45 @@ export const SignalyAppWindow: React.FC<SignalyAppWindowProps> = props => {
 		}
 	}
 
+	/** Экспресс Т25 (П71; 06, 345): ознакомительный пакет персонажа — собирает логика самого приложения. */
+	async function saveIntro(id: string) {
+		setBusy(true);
+		setMessage([]);
+		try {
+			const SG = await loadAppLogic();
+			const built = storyToGame(story.passages, await appFiles());
+			const intro = SG.introPack(SG.normalize(JSON.parse(JSON.stringify(built.game))), id);
+
+			if (!intro) {
+				throw new Error(l('introNobody'));
+			}
+
+			const used = new Set<string>(Object.keys(SG.usedFiles(intro)));
+			const {files, missing} = await readFiles(built.files.filter(f => used.has(f.name)));
+			const who = String(intro.accounts[0]?.name || id);
+			const name = `${String(built.game.title || story.name)}-${who}-до-игры.sgpack`.replace(/[\\/:*?"<>|]+/g, '_');
+			const data = writeSgpack(intro, files);
+			const b = bridge();
+			const options = {n: intro.blocks.length, files: Object.keys(files).length};
+
+			if (folder && b?.signalyWriteAppPack) {
+				setMessage([l('introBuilt', {...options, path: await b.signalyWriteAppPack(folder, name, data)})]);
+			} else {
+				const {saveAs} = await import('file-saver');
+
+				saveAs(new Blob([data], {type: 'application/zip'}), name);
+				setMessage([l('introBuilt', {...options, path: name})]);
+			}
+			if (missing.length) {
+				setMessage(m => [...m, l('missing', {list: missing.join(', ')})]);
+			}
+		} catch (e) {
+			setMessage([String((e as Error).message ?? e)]);
+		} finally {
+			setBusy(false);
+		}
+	}
+
 	return (
 		<div
 			aria-label={l('title')}
@@ -719,6 +760,11 @@ export const SignalyAppWindow: React.FC<SignalyAppWindowProps> = props => {
 					table={work.table}
 					tasks={(current.game.tasks ?? []).length}
 				/>
+				{has && (
+					<AppRefsContext.Provider value={refs}>
+						<IntroPacks busy={busy} onSave={saveIntro} />
+					</AppRefsContext.Provider>
+				)}
 				<section className="signaly-check-group">
 					<h3>{l('inStory')}</h3>
 					<p>{has ? summary(current.game) || '—' : l('empty')}</p>

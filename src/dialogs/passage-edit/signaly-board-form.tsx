@@ -9,6 +9,8 @@ import type {AppGame} from '../../util/signaly/signaly-app';
 import {taskLabel} from '../../util/signaly/signaly-app-tasks';
 import {PickOption, ScreenBlock, Value} from '../../util/signaly/signaly-screen-blocks';
 import {CheckField, ChoiceField, RangeField, TextField} from '../signaly-appearance/signaly-appearance-fields';
+import {EventField} from '../signaly-app/signaly-event-field';
+import {CondListsContext} from './signaly-logic-form';
 
 export interface BoardFormProps {
 	block: ScreenBlock;
@@ -170,6 +172,7 @@ export interface CascadeFormProps {
 export const CascadeForm: React.FC<CascadeFormProps> = ({audio, block, fileChoice, passages, write}) => {
 	const {t} = useTranslation();
 	const l = (key: string, options?: Record<string, unknown>) => t(`signaly.blocks.cascade.${key}`, options);
+	const hints = React.useContext(CondListsContext).app?.hints?.filter(h => h.key === 'repair' || h.key === 'cascadeMiss' || h.key === 'own');
 	const v = block.values;
 	const rows = block.options ?? [];
 	const setRows = (next: PickOption[]) => write({...block, options: next});
@@ -200,7 +203,7 @@ export const CascadeForm: React.FC<CascadeFormProps> = ({audio, block, fileChoic
 			{num('ok', 0, Math.max(1, rows.length - 1), 4)}
 			{num('every', 5, 300, 60, l('s'))}
 			{num('limit', 0, 60, 10, l('m'))}
-			{text('miss')}
+			<EventField hint={l('missHint')} hints={hints} label={l('miss')} onChange={x => set('miss', x.trim() === '' ? undefined : x)} value={String(v.miss ?? '')} />
 			{flag('inline')}
 			{flag('manual')}
 			<h4 className="signaly-block-subtitle">{l('sounds')}</h4>
@@ -224,8 +227,9 @@ export const CascadeForm: React.FC<CascadeFormProps> = ({audio, block, fileChoic
 						<IconButton disabled={rows.length === 1} icon={<IconTrash />} iconOnly label={t('signaly.blocks.pick.remove')} onClick={() => setRows(rows.filter((_, k) => k !== i))} />
 					</legend>
 					{['label', 'event', 'code'].map(key => (
-						<TextField
+						<EventField
 							hint={key === 'label' ? undefined : l(`${key}Hint`)}
+							hints={key === 'event' ? hints : undefined}
 							key={key}
 							label={l(key)}
 							onChange={x => setRow(i, key, x.trim() === '' && key !== 'label' ? undefined : x)}

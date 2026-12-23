@@ -1982,7 +1982,8 @@
 					"event": "Event (for center rules)",
 					"room": "Compartment: status",
 					"ask": "Confirm / decline request",
-					"censor": "Censorship filter"
+					"censor": "Censorship filter",
+					"lock": "Блокировка приложений (после игры)"
 				},
 				"title": "Title",
 				"text": "Text",
@@ -2031,7 +2032,8 @@
 					"countdown": "Countdown on all phones.",
 					"countdownoff": "Remove the countdown.",
 					"module": "Turn an app feature on, broken or hidden.",
-					"event": "The terminal tells the center about an event; app editor rules decide what it does."
+					"event": "The terminal tells the center about an event; app editor rules decide what it does.",
+					"lock": "Приложение закроется на всех телефонах, кроме телефонов мастера, — и после перезапуска, и без сети."
 				},
 				"blocksFromApp": "Comma-separated. App blocks in the story: {{list}}.",
 				"allGlitches": "all glitches",
@@ -2060,7 +2062,13 @@
 					"hold": "do not listen for N seconds",
 					"off": "switch off for all",
 					"on": "switch back on"
-				}
+				},
+				"lock": "Что сделать",
+				"lockN": {
+					"on": "заблокировать",
+					"off": "снять"
+				},
+				"lockAsk": "Сначала спросить на терминале"
 			},
 			"personal": {
 				"name": "Variable",
@@ -3040,7 +3048,9 @@
 					"terminal": "Terminal (if you need one): screens that send something to phones: {{n}}. Action block → To phones.",
 					"run": "Check: the workload map runs a chapter; “Publish pack” checks the story and builds the file for phones."
 				}
-			}
+			},
+			"introNobody": "Такого персонажа в пакете нет.",
+			"introBuilt": "Ознакомительный пакет: {{path}} — файлов и статей {{n}}, медиа {{files}}."
 		},
 		"phone": {
 			"flow": {
@@ -3182,7 +3192,8 @@
 					"temp": "Temporary interception",
 					"duel": "Scuffle",
 					"speech": "Speech from phones",
-					"topline": "Line at the top"
+					"topline": "Line at the top",
+					"lock": "Блокировка приложений (после игры)"
 				},
 				"to": "To whom",
 				"toSelf": "whoever entered the code",
@@ -3335,7 +3346,12 @@
 				"speechStop": "Stop the speech",
 				"toplineText": "Text (empty — remove)",
 				"toplineHint": "0 — until removed.",
-				"countLine": "As a line at the top"
+				"countLine": "As a line at the top",
+				"lockHint": "Приложение закроется на всех телефонах, кроме телефонов мастера, — и после перезапуска, и без сети.",
+				"lockOp": {
+					"on": "заблокировать",
+					"off": "снять"
+				}
 			},
 			"block": {
 				"button": "App block",
@@ -3843,7 +3859,40 @@
 					"sceneLeave": "sceneLeave",
 					"sceneBack": "sceneBack",
 					"notSent": "notSent",
-					"synthGive": "synthGive"
+					"synthGive": "synthGive",
+					"tabName": "Планшет: предмет",
+					"tabBroken": "Планшет: сломан",
+					"tabNeed": "Планшет: кто починит (дальше — список)",
+					"tabNobody": "Планшет: чинить некому",
+					"tabRest": "Планшет: после ремонта (дальше — процент)",
+					"tabCode": "Планшет: кнопка с кодом",
+					"tabCodeHint": "Планшет: под кодом",
+					"tabOwn": "Планшет: свой",
+					"tabTool": "Инструмент ремонта: предмет",
+					"tabToolHint": "Инструмент ремонта: подсказка под камерой",
+					"tabHot": "Инструмент ремонта: перегрев",
+					"tabFixed": "Планшет: починен (тому, кто чинил)",
+					"tabAlready": "Планшет: уже починен",
+					"tabLimit": "Планшет: больше чинить нельзя",
+					"tabOn": "Планшет: починен (владельцу)",
+					"tabOpen": "Планшет: файл восстановлен",
+					"tabSay": "«Допрос»: указание тому, кто чинит",
+					"tabHear": "«Допрос»: владельцу",
+					"tabHeard": "«Допрос»: кнопка владельца (со второй попытки)",
+					"tabSilent": "«Допрос»: не вышло",
+					"docIntro": "Ознакомительная: раздел файлов",
+					"introTitle": "Ознакомительная: закрытая вкладка, заголовок",
+					"introShut": "Ознакомительная: закрытая вкладка",
+					"lockTitle": "После игры: заголовок",
+					"lockText": "После игры: текст",
+					"docMine": "ДОК: раздел своих файлов",
+					"postersAll": "ДОК: просмотр всех плакатов",
+					"termBusy": "Строка: терминал занят (дальше — номер)",
+					"flowerBusy": "Предмет на бейдж другого: сейчас нельзя",
+					"cascNo": "Каскад: чинит другой",
+					"cascWhole": "Каскад: система цела",
+					"cascLook": "Каскад: осмотр сломанной системы",
+					"cascEnd": "Каскад: кончился во время ремонта"
 				},
 				"autoNet": "The phone finds the center itself after login (no NETWORK QR)",
 				"autoNetHint": "First the Wi-Fi gateway (the hotspot on the game master's phone), then the whole Wi-Fi network. The phone remembers the address it found. The NETWORK QR stays as a fallback."
@@ -4551,7 +4600,8 @@
 					"code": "timed code (remember and enter)",
 					"wires": "wires (scheme — at the partner)",
 					"qr": "camera on QR (loading while the camera sees the QR)",
-					"qr2": "cameras on QR for two or more (colour — option — choice)"
+					"qr2": "cameras on QR for two or more (colour — option — choice)",
+					"circle": "круг (остановить стрелку в зоне)"
 				},
 				"name": "Name (for the master and actions)",
 				"title": "Title on the screen",
@@ -4674,7 +4724,17 @@
 				"watchTitle": "Watching",
 				"watch": "Others see the course of the game by the same code or QR",
 				"watchHint": "While the game runs, a character for whom the game's code is not open enters or scans the same code and instead of a refusal sees its course: who plays, the stage, noise, the result. When nobody plays — the code's usual refusal.",
-				"delete": "Delete"
+				"delete": "Delete",
+				"circle": "Круг",
+				"circleHint": "По кругу бежит стрелка, её останавливают в подсвеченной зоне. Попал — стрелка разворачивается, зона меньше и в новом месте. Мимо — на этап назад; мимо на нулевом этапе — ошибка, зона больше. «Этапов» — после нулевого, но не больше 3 / 4 / 5 в главах 1 / 2 / 3.",
+				"zone": "Зона, градусов",
+				"turnSec": "Оборот стрелки, секунд",
+				"zoneCut": "После попадания зона меньше на, %",
+				"zoneUp": "После промаха на нулевом этапе больше на, %",
+				"ease": "После провалов подряд — легче",
+				"easeHint": "1 — стрелка медленнее, 2 — зона в полкруга, 3 — весь круг. В каскаде не действует.",
+				"errCircle": "Действия при промахе на нулевом этапе",
+				"maxErrCircle": "0 — без предела."
 			},
 			"storyFile": {
 				"title": "Story file",
@@ -4780,7 +4840,9 @@
 				"secs": "File sections",
 				"secsHint": "Ten sections — the same on the terminal and on phones (860), in order; a file has a section number (\"Section\" in the story file form). Empty — the default name; the ninth defaults to \"Раздел 9\": set your own.",
 				"sec": "Section",
-				"secDefault": "Empty — \"{{name}}\"."
+				"secDefault": "Empty — \"{{name}}\".",
+				"docSecs": "ДОК телефона — по этим разделам",
+				"docSecsHint": "Первым — «ЛИЧНОЕ». Файл, раскрытый одним, появляется в разделе у всех. Снято — прежние папки."
 			},
 			"sounds": {
 				"own": "Own sounds: {{n}}",
@@ -5352,7 +5414,10 @@
 					"trips": "Expeditions",
 					"rest": "Recreation",
 					"psy": "Psychological test",
-					"speech": "Speech from phones"
+					"speech": "Speech from phones",
+					"tablets": "Планшеты",
+					"cascade": "Каскад поломок",
+					"flowers": "Предмет на бейдж"
 				},
 				"remove": "Remove",
 				"try": "Try the scene",
@@ -5515,7 +5580,130 @@
 					"spread": "Gap between pieces, up to seconds",
 					"spreadHint": "Random.",
 					"file": "Piece {{n}}"
+				},
+				"tablets": {
+					"intro": "Какой файл лежит в планшете — у самого файла: «Блок приложения» → «Файл лежит в планшете». Свой планшет починить нельзя: код сканируют с чужого экрана.",
+					"fixer": "Кто чинит {{n}}",
+					"add": "+ Кто чинит",
+					"acc": "Персонаж",
+					"choose": "— не выбран —",
+					"way": "Как",
+					"ways": {
+						"solder": "инструментом (потом перегрев)",
+						"act": "действием (скан кода)",
+						"talk": "«допросом» — фразы вслух"
+					},
+					"n": "Сколько планшетов",
+					"nHint": "0 — сколько угодно.",
+					"coolMin": "Перегрев инструмента, минут",
+					"autoMin": "Сам чинится через, минут",
+					"autoMinHint": "После последнего прочитанного файла перед ним; если чинить некому — после находки.",
+					"talk": "«Допрос»",
+					"talkN": "Сколько разных фраз",
+					"talkSec": "За сколько секунд",
+					"talkGap": "Между фразами не меньше, секунд",
+					"againSec": "Не вышло — снова через, секунд",
+					"phrases": "Фразы",
+					"phrasesHint": "Каждая с новой строки. Их видит тот, кто чинит; засчитывает телефон владельца.",
+					"soundsHint": "«Реакция» устройства владельца — случайная, без повторов; нет записей — короткий сигнал.",
+					"sound": "Реакция"
+				},
+				"cascade": {
+					"intro": "Ведёт каскад терминал — блок «Каскад поломок». Пока он идёт, скан QR системы открывает мини-игру «круг»: починил — терминалу уходит событие ремонта, промах на нулевом этапе — внеочередная поломка.",
+					"who": "Кто чинит",
+					"whoHint": "С его телефона — крики. Никто не отмечен — любой.",
+					"system": "Система {{n}}",
+					"name": "Система: название",
+					"code": "Система: QR",
+					"event": "Система: событие ремонта",
+					"eventHint": "Пусто — название. То же, что в строке блока терминала.",
+					"add": "+ Система",
+					"fromTerminal": "Взять строки с терминала ({{n}})",
+					"miss": "Внеочередная поломка — событие",
+					"missHint": "То же, что в блоке терминала.",
+					"game": "Мини-игра «круг»",
+					"gameHint": "Свои числа — окно «Мини-игры», вид «круг». В каскаде нет предела ошибок и времени.",
+					"gameUsual": "обычная: 3 этапа, зона 90°, оборот 2 с",
+					"screamsHint": "Крики при ремонте — случайно, без повторов; нет записей — встроенный сигнал.",
+					"scream": "Крик",
+					"minVol": "Самый тихий крик, %",
+					"from": "До скольких целых систем — самый тихий",
+					"fromHint": "Дальше — громче с каждым ремонтом.",
+					"last": "Последний крик — починены все",
+					"delay": "Тишина перед последним, секунд",
+					"cut": "Оборвать последний через, секунд",
+					"cutHint": "0 — запись целиком.",
+					"noPeople": "Персонажей ещё нет."
+				},
+				"flowers": {
+					"intro": "Персонаж сканирует этим предметом чужой бейдж — у обоих экраны меняют цвет, играет музыка и видно видео с камеры другого. Любой из двоих может свернуть или прервать.",
+					"app": "Предмет",
+					"none": "— нет —",
+					"min": "Сколько минут",
+					"color": "Цвет экранов",
+					"music": "Музыка"
 				}
+			},
+			"eventHints": {
+				"is": "Это событие: {{text}}.",
+				"cabinet_break": "проникли в медшкафчик",
+				"line_ok": "дозвонились на горячую линию",
+				"duel_start": "потасовка началась",
+				"duel_win": "в потасовке есть победитель",
+				"duel_got": "победитель получил предмет",
+				"shot": "выстрел",
+				"scene_info": "сцена: сведения прочитаны",
+				"scene_gone": "сцена: заставка и тишина",
+				"scene_dead": "сцена: жертве «не доставлено»",
+				"scene_back": "сцена: возвращение",
+				"scene_end": "сцена закончилась",
+				"shame": "порицание",
+				"trip_start": "экспедиция началась",
+				"trip_done": "экспедиция пройдена",
+				"rest_start": "Рекреация началась",
+				"psy_done": "психотест окончен",
+				"tablet_fixed": "планшет починен персонажем",
+				"tablet_open": "файл из планшета восстановлен",
+				"speech_piece": "кусок речи прозвучал",
+				"cabin": "проникли: {{name}}",
+				"repair": "каскад: починена система «{{name}}»",
+				"cascadeMiss": "каскад: внеочередная поломка",
+				"taskOpen": "открывает задание «{{name}}»",
+				"taskDone": "завершает задание «{{name}}»",
+				"own": "действие «Событие»: {{name}}",
+				"yes": "ответ «да» на запрос «{{name}}»",
+				"no": "ответ «нет» на запрос «{{name}}»"
+			},
+			"protect": {
+				"title": "До игры и после",
+				"copy": "Запретить выделение и копирование текста",
+				"shots": "Запретить снимки и запись экрана",
+				"shotsHint": "Кроме телефонов мастера и тестировщика. На пробе — снимите, чтобы присылать снимки ошибок с телефона игрока.",
+				"hint": "Ознакомительный пакет — вкладка «Пакет». После игры — действие «Блокировка приложений», пульт мастера или кнопка терминала.",
+				"intro": "Ознакомительные пакеты",
+				"introHint": "Отдельный файл каждому персонажу: его файлы главы «до игры», статьи первого раздела, открытые с начала, и «Общие правила»; остальное серое, сети и входа нет. Полный пакет откроют поверх. Сначала — «Сохранить».",
+				"introSave": "Собрать: {{name}}"
+			},
+			"tabletFile": {
+				"on": "Файл лежит в планшете",
+				"onHint": "Планшет появляется в ИНВ владельца, когда файл открылся. Сначала ремонт, потом текст проступает постепенно; восстановлен — файл приходит в «Документы». Кто и как чинит — «Приложение» → «Сцены» → «Планшеты».",
+				"owner": "Планшет — у одного владельца: в «Кому» отметьте одного персонажа.",
+				"at": "Время файла, минут от начала главы",
+				"atHint": "0 — нет. Раньше этой минуты целиком не откроется; к ней сломанный планшет чинится сам.",
+				"fix": "Кто может починить",
+				"fixHint": "Никто не отмечен — любой из тех, кто чинит. Свой планшет починить нельзя.",
+				"steps": "Что раскрывает текст",
+				"stepsHint": "Чем больше сделано, тем больше букв.",
+				"stepsEmpty": "Пусто — сюжетные файлы владельца той же главы, которые в списке блоков стоят выше этого.",
+				"step": "Шаг {{n}}",
+				"stepWhat": "Файл или задание",
+				"stepNone": "— выбрать —",
+				"file": "файл: {{name}}",
+				"task": "задание: {{name}}",
+				"stepMin": "Засчитать на минуте главы",
+				"stepMinHint": "0 — нет. Файлы, чтобы открыть целиком, всё равно нужно прочесть.",
+				"stepAdd": "+ Шаг",
+				"actions": "Починили — действия (на телефоне того, кто чинил)"
 			}
 		},
 		"eventsWindow": {

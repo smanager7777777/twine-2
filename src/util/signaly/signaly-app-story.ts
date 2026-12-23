@@ -41,7 +41,7 @@ export const storyNewDefaults = {remindEvery: 15, remind2More: [] as string[], r
  */
 export const storyRevealDefaults = {revealMin: 15, revealTitle: 'СИСТЕМА', revealHint: 'Файлы можно опубликовать: Настройки → Раскрытие.'};
 
-export const storyDefaults = {...storyAppDefaults, ...storyNewDefaults, ...storyRevealDefaults};
+export const storyDefaults = {...storyAppDefaults, ...storyNewDefaults, ...storyRevealDefaults, docSecs: true};
 
 // Терминал-11 (П51, app/05, П-144): openMin — «не позже», мин от начала главы; opt — «необязательный» (не держит «конец дня»).
 /** Поля блока, как их дополняет SG.normalize приложения (build-111): так пакеты сравниваются без ложных отличий. */
@@ -89,7 +89,9 @@ export function normStorySettings(s: unknown): AppGame {
 		revealTitle: str(x.revealTitle, storyRevealDefaults.revealTitle),
 		revealHint: str(x.revealHint, storyRevealDefaults.revealHint),
 		videoFolder: str(x.videoFolder, storyDefaults.videoFolder),
-		readLabel: str(x.readLabel, storyDefaults.readLabel)
+		readLabel: str(x.readLabel, storyDefaults.readLabel),
+		// Экспресс Т25 (П-165; 06, 860): ДОК телефона — по разделам терминала
+		docSecs: x.docSecs !== false
 	};
 }
 

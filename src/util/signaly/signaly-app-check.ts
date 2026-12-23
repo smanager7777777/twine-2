@@ -8,6 +8,7 @@ import {gameQr, normBtn, normGame, spyKindKeys, spyKindsOf} from './signaly-app-
 import {normFlow} from './signaly-app-flow';
 import {needFiles, needProblems} from './signaly-app-needs';
 import {roomProblems} from './signaly-app-rooms';
+import {cascadeMismatch, cascadeRowsOf, lateFiles, lateProblems} from './signaly-app-late';
 import {sceneFiles, sceneProblems} from './signaly-app-scenes';
 import {badgeCode, blockEntries, toolOf, voiceNorm} from './signaly-app-model';
 import {hasModule, normHack, normSpy, normWave} from './signaly-app-spyhack';
@@ -520,7 +521,9 @@ export function appProblems(game: AppGame, files?: Set<string>, blockPassage: (i
 	needProblems(game, err, warn);
 	// Экспресс Т22 (П64–П66): сцены.
 	sceneProblems(game, err, warn);
-	[...needFiles(game), ...sceneFiles(game)].forEach(f => files && !files.has(f.file) && err(`${f.what}: нет файла ${f.file}`, 'settings'));
+	// Экспресс Т25 (П68–П70): планшеты, каскад, предмет на бейдж другого.
+	lateProblems(game, err, warn, blockPassage);
+	[...needFiles(game), ...sceneFiles(game), ...lateFiles(game)].forEach(f => files && !files.has(f.file) && err(`${f.what}: нет файла ${f.file}`, 'settings'));
 	dayProblems(game, (text, ref) => err(text, refWhere(ref)), (text, ref) => warn(text, refWhere(ref)));
 	// П49 (как SG.problems): перекос влияния считают телефоны, только когда есть назначающий.
 	rules.forEach(r => {
@@ -547,6 +550,13 @@ export function storyAppProblems(passages: StoryPassage[], appFiles?: string[], 
 		text: p.text,
 		passage: p.where === 'codes' ? codes : p.where === 'settings' ? settings : p.where
 	}));
+
+	// Экспресс Т25: каскад — строки блока терминала и вкладки «Сцены» → «Каскад поломок» совпадают.
+	passages.forEach(p => {
+		if (/<<sg-cascade[\s>]/.test(p.text)) {
+			cascadeMismatch(built.game, cascadeRowsOf(p.text)).forEach(text => list.push({level: 'warn' as const, text: `Каскад поломок: ${text}.`, passage: p.name}));
+		}
+	});
 
 	const music = passages.find(p => p.tags.includes('sg-music'))?.name ?? 'Музыка';
 	// Терминал-11 (06, 417, 927): «Благодарность» терминал показывает на строке событий.

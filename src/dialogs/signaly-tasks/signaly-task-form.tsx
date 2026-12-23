@@ -13,6 +13,7 @@ import {CheckField, ChoiceField, TextField} from '../signaly-appearance/signaly-
 import {baseTools} from '../../util/signaly/signaly-app-model';
 import {normPerf, taskPerfs} from '../../util/signaly/signaly-app-needs';
 import {AccountsField, AppActions, AppRefsContext, AreaInput, ChapterField, Checks, NumField, usePhoneL} from '../signaly-app/signaly-app-fields';
+import {AppEventField} from '../signaly-app/signaly-app-late-fields';
 
 export interface TaskFormProps {
 	/** Ошибки и предупреждения этого задания (как в «Проверке истории»). */
@@ -112,7 +113,7 @@ export const TaskForm: React.FC<TaskFormProps> = ({chapterMin, problems, set, ta
 					value={taskOpens.includes(x.open) ? x.open : ''}
 				/>
 				{x.open === 'event' && (
-					<TextField hint={l('tasks.openEventHint')} label={l('tasks.openEvent')} onChange={openEvent => set({openEvent})} value={String(x.openEvent ?? '')} />
+					<AppEventField hint={l('tasks.openEventHint')} label={l('tasks.openEvent')} onChange={openEvent => set({openEvent})} value={String(x.openEvent ?? '')} />
 				)}
 				<NumField hint={chapterMin ? `${l('tasks.openMinChapter', {n: chapterMin})} ${l('tasks.openMinHint')}` : l('tasks.openMinHint')} label={l('tasks.openMin')} min={0} onChange={openMin => set({openMin: Math.max(0, openMin || 0)})} value={Number(x.openMin) || 0} />
 				<CheckField hint={l('tasks.optHint')} label={l('tasks.opt')} onChange={opt => set({opt})} value={!!x.opt} />
@@ -131,7 +132,7 @@ export const TaskForm: React.FC<TaskFormProps> = ({chapterMin, problems, set, ta
 					value={x.endMode === 'drop' ? 'drop' : 'self'}
 				/>
 				<NumField hint={l('tasks.tillHint')} label={l('tasks.till')} min={0} onChange={till => set({till: Math.max(0, Math.round(till) || 0)})} value={Number(x.till) || 0} />
-				<TextField hint={l('tasks.doneEventHint')} label={l('tasks.doneEvent')} onChange={doneEvent => set({doneEvent})} value={String(x.doneEvent ?? '')} />
+				<AppEventField hint={l('tasks.doneEventHint')} label={l('tasks.doneEvent')} onChange={doneEvent => set({doneEvent})} value={String(x.doneEvent ?? '')} />
 			</fieldset>
 			{/* Экспресс Т19 (П-154, П-155; 06, 353, 405, 928): осмотр и особое задание, которое ведёт приложение. */}
 			<fieldset className="signaly-block-row">

@@ -4,7 +4,7 @@
 
 import * as React from 'react';
 import {AppGame} from '../../util/signaly/signaly-app';
-import {gameKinds, gameQr, gameRepeats, newBranch, newFork} from '../../util/signaly/signaly-app-games';
+import {gameKinds, gameQr, gameRepeats, newBranch, newFork, normGame} from '../../util/signaly/signaly-app-games';
 import {CheckField, ChoiceField, TextField} from '../signaly-appearance/signaly-appearance-fields';
 import {
 	AccountsField,
@@ -155,14 +155,14 @@ export const GameForm: React.FC<{x: AppGame; set: (patch: AppGame) => void}> = (
 			<h5 className="signaly-block-subtitle">{l('games.game')}</h5>
 			<ChoiceField
 				label={l('games.kind')}
-				onChange={kind => set({kind})}
+				onChange={kind => set(kind === 'circle' ? normGame({...x, kind}) : {kind})}
 				options={gameKinds.map(v => ({label: l(`games.kinds.${v}`), value: v}))}
 				value={String(x.kind || 'voice2')}
 			/>
 			<TextField label={l('games.name')} onChange={name => set({name})} value={String(x.name ?? '')} />
 			<TextField label={l('games.title')} onChange={title => set({title})} value={String(x.title ?? '')} />
 			<Int label={l('games.stages')} max={50} min={1} onChange={stages => set({stages})} value={x.stages} />
-			<Int label={l('games.maxErr')} max={50} min={1} onChange={maxErr => set({maxErr})} value={x.maxErr} />
+			<Int hint={x.kind === 'circle' ? l('games.maxErrCircle') : undefined} label={l('games.maxErr')} max={50} min={x.kind === 'circle' ? 0 : 1} onChange={maxErr => set({maxErr})} value={x.maxErr} />
 			<ChoiceField
 				label={l('games.repeat')}
 				onChange={repeat => set({repeat})}
@@ -219,6 +219,19 @@ export const GameForm: React.FC<{x: AppGame; set: (patch: AppGame) => void}> = (
 					<Int label={l('games.digits')} max={12} min={1} onChange={digits => set({digits})} value={x.digits} />
 					<Int label={l('games.showSec')} max={30} min={1} onChange={showSec => set({showSec})} value={x.showSec} />
 					<Int label={l('games.grow')} max={4} min={0} onChange={grow => set({grow})} value={x.grow} />
+				</>
+			)}
+
+			{/* Экспресс Т25 (П69; П-115): круг со стрелкой и зоной. */}
+			{x.kind === 'circle' && (
+				<>
+					<h5 className="signaly-block-subtitle">{l('games.circle')}</h5>
+					<div className="signaly-field-hint">{l('games.circleHint')}</div>
+					<NumField label={l('games.zone')} max={300} min={10} onChange={zone => set({zone})} value={Number(x.zone ?? 90)} />
+					<NumField label={l('games.turnSec')} max={20} min={0.5} onChange={turnSec => set({turnSec})} value={Number(x.turnSec ?? 2)} />
+					<NumField label={l('games.zoneCut')} max={90} onChange={zoneCut => set({zoneCut})} value={Number(x.zoneCut ?? 30)} />
+					<NumField label={l('games.zoneUp')} max={200} onChange={zoneUp => set({zoneUp})} value={Number(x.zoneUp ?? 30)} />
+					<CheckField hint={l('games.easeHint')} label={l('games.ease')} onChange={ease => set({ease})} value={x.ease !== false} />
 				</>
 			)}
 
@@ -327,7 +340,7 @@ export const GameForm: React.FC<{x: AppGame; set: (patch: AppGame) => void}> = (
 			<TextField label={l('games.failText')} onChange={failText => set({failText})} value={String(x.failText ?? '')} />
 			<div className="signaly-field-label">{l('games.okActions')}</div>
 			<AppActions actions={x.okActions} co={coop} onChange={okActions => set({okActions})} self />
-			<div className="signaly-field-label">{l('games.errActions')}</div>
+			<div className="signaly-field-label">{l(x.kind === 'circle' ? 'games.errCircle' : 'games.errActions')}</div>
 			<AppActions actions={x.errActions} onChange={errActions => set({errActions})} self />
 			<div className="signaly-field-label">{l('games.failActions')}</div>
 			<AppActions actions={x.failActions} co={coop} loud onChange={failActions => set({failActions})} self />

@@ -17,11 +17,13 @@ import {
 	readAnnounces,
 	writeAnnounces
 } from '../../util/signaly/signaly-announce';
-import {readSettings, settingsPassageOf} from '../../util/signaly/signaly-app';
+import {readSettings, settingsPassageOf, storyToGame} from '../../util/signaly/signaly-app';
+import {eventHints} from '../../util/signaly/signaly-app-late';
 import {engineVersionIn, withEngine} from '../../util/signaly/signaly-appearance';
 import {signalyEngineVersion} from '../../util/signaly/signaly-engine';
 import {freeSpot} from '../../util/signaly/signaly-keys';
 import {CheckField, ChoiceField, RangeField, TextField} from '../signaly-appearance/signaly-appearance-fields';
+import {EventField} from '../signaly-app/signaly-event-field';
 import {useLists} from '../passage-edit/signaly-block-panel';
 import {saveStoryWithUpgrade} from '../signaly-upgrade';
 import '../signaly-appearance/signaly-appearance.css';
@@ -94,6 +96,7 @@ export const SignalyAnnounceWindow: React.FC<{onClose: () => void; story: Story}
 		return () => window.removeEventListener('keydown', onKey);
 	});
 
+	const hints = React.useMemo(() => eventHints(storyToGame(story.passages).game), [story.passages]);
 	const text = (key: 'name' | 'event' | 'when' | 'text' | 'done' | 'timertext' | 'timerend' | 'timerevent', hint = false) => (
 		<TextField hint={hint ? l(`${key}Hint`) : undefined} label={l(key)} onChange={v => set({[key]: v})} value={row[key]} />
 	);
@@ -171,7 +174,7 @@ export const SignalyAnnounceWindow: React.FC<{onClose: () => void; story: Story}
 							{text('name', true)}
 							<h3>{l('whenHead')}</h3>
 							<ChoiceField label={l('start')} onChange={v => set({start: v as Announce['start']})} options={announceStarts.map(value => ({label: l(`starts.${value}`), value}))} value={row.start} />
-							{row.start === 'event' && text('event', true)}
+							{row.start === 'event' && <EventField hint={l('eventHint')} hints={hints} label={l('event')} onChange={v => set({event: v})} value={row.event} />}
 							{row.start === 'when' && text('when', true)}
 							{row.start === 'chapter' && (
 								<>

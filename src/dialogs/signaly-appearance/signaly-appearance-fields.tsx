@@ -260,12 +260,14 @@ export const ButtonsField: React.FC<ChoiceFieldProps> = props => {
 export interface TextFieldProps {
 	hint?: string;
 	label: string;
+	/** Подсказки при наборе (Экспресс Т25): значение и пояснение. */
+	list?: Array<{label?: string; value: string}>;
 	onChange: (value: string) => void;
 	value: string;
 }
 
 export const TextField: React.FC<TextFieldProps> = props => {
-	const {hint, label, onChange, value} = props;
+	const {hint, label, list, onChange, value} = props;
 	const id = useFieldId();
 
 	return (
@@ -273,9 +275,17 @@ export const TextField: React.FC<TextFieldProps> = props => {
 			<input
 				className="signaly-text"
 				id={id}
+				list={list?.length ? `${id}-list` : undefined}
 				onChange={e => onChange(e.target.value)}
 				value={value}
 			/>
+			{!!list?.length && (
+				<datalist id={`${id}-list`}>
+					{list.map(o => (
+						<option key={o.value} label={o.label} value={o.value} />
+					))}
+				</datalist>
+			)}
 		</FieldFrame>
 	);
 };

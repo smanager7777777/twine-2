@@ -472,6 +472,9 @@ export function newAction(type: string, self: boolean, refs: AppRefs, loud?: boo
 	if (type === 'speech') {
 		a.speech = refs.speeches?.[0]?.id ?? '';
 	}
+	if (type === 'lock') {
+		a.on = true;
+	}
 	if (type === 'topline') {
 		a.text = '';
 		a.seconds = 60;
@@ -821,6 +824,9 @@ const ActionBody: React.FC<{a: AppGame; hit?: boolean; self: boolean; set: (patc
 					<CheckField label={l('act.speechStop')} onChange={stop => set({on: stop ? false : undefined})} value={a.on === false} />
 				</>
 			);
+		// Экспресс Т25 (П-166; 06, 867): после игры.
+		case 'lock':
+			return <ChoiceField hint={l('act.lockHint')} label={l('act.what')} onChange={v => set({on: v === 'on'})} options={['on', 'off'].map(value => ({label: l(`act.lockOp.${value}`), value}))} value={a.on === false ? 'off' : 'on'} />;
 		case 'topline':
 			return (
 				<>

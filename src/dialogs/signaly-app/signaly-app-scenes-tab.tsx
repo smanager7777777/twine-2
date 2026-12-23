@@ -4,10 +4,12 @@
 import * as React from 'react';
 import type {Story} from '../../store/stories';
 import type {AppGame} from '../../util/signaly/signaly-app';
+import {cascadeRowsOf} from '../../util/signaly/signaly-app-late';
 import {randomDigits, uid} from '../../util/signaly/signaly-app-model';
 import {normBag, normDuel, normPsy, normRest, normSpeech, normTheft, normTrip, theftMins} from '../../util/signaly/signaly-app-scenes';
 import {CheckField, TextField} from '../signaly-appearance/signaly-appearance-fields';
 import {accountLabel, AccountsField, AppActions, AppRefsContext, AreaInput, ChapterField, NumField, usePhoneL} from './signaly-app-fields';
+import {CascadeSub, FlowersSub, TabletsSub} from './signaly-app-late-fields';
 import {AppMediaPick} from './signaly-app-media-pick';
 import {NumbersField, RefField} from './signaly-app-needs-tab';
 import {TabProps, usedCodes} from './signaly-app-tabs';
@@ -22,7 +24,7 @@ export interface Probe {
 }
 
 const listOf = (x: unknown): any[] => (Array.isArray(x) ? x : []);
-const subs = ['duel', 'theft', 'bags', 'trips', 'rest', 'psy', 'speech'] as const;
+const subs = ['duel', 'theft', 'bags', 'trips', 'rest', 'psy', 'speech', 'tablets', 'cascade', 'flowers'] as const;
 type Sub = (typeof subs)[number];
 
 interface Props extends TabProps {
@@ -289,6 +291,13 @@ export const ScenesTab: React.FC<Props> = props => {
 				{button(k('speech.add'), () => speeches.add({id: uid('sp'), name: k('speech.newName', {n: speeches.list.length + 1}), files: []}))}
 			</>
 		);
+	} else if (sub === 'tablets') {
+		// Экспресс Т25 (П-163…П-165): планшеты, каскад, предмет на бейдж другого.
+		body = <TabletsSub free={free} game={game} setGame={setGame} story={story} />;
+	} else if (sub === 'cascade') {
+		body = <CascadeSub free={free} game={game} rows={story.passages.flatMap(p => cascadeRowsOf(p.text))} setGame={setGame} story={story} />;
+	} else if (sub === 'flowers') {
+		body = <FlowersSub free={free} game={game} setGame={setGame} story={story} />;
 	} else {
 		const tests = items('psy');
 

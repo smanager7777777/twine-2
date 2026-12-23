@@ -137,6 +137,8 @@ const NetActionFields: React.FC<{action: NetAction; l: L; codes?: boolean; onCha
 								? '300'
 								: next === 'module'
 								? 'chat'
+								: next === 'lock'
+								? 'on'
 								: next === 'censor'
 								? '60'
 								: next === 'room'
@@ -147,7 +149,7 @@ const NetActionFields: React.FC<{action: NetAction; l: L; codes?: boolean; onCha
 								? lists.app?.glitches[0] ?? ''
 								: '',
 						// текст уведомления и аварии — одно, заголовок окна блоков и отсчёта — другое
-						b: next === 'module' ? 'on' : next === 'room' ? 'open' : sameB(op, next as NetOp) ? action.b : ''
+						b: next === 'module' ? 'on' : next === 'room' ? 'open' : next === 'lock' ? 'ask' : sameB(op, next as NetOp) ? action.b : ''
 					})
 				}
 				options={netOps.map(o => ({label: l(`net.ops.${o}`), value: o}))}
@@ -215,6 +217,9 @@ const NetActionFields: React.FC<{action: NetAction; l: L; codes?: boolean; onCha
 					value={/^(on|off)$/.test(action.a) ? action.a : 'hold'}
 				/>
 			)}
+			{/* Экспресс Т25 (06, 867): после эпилога — блокировка приложений. */}
+			{op === 'lock' && <ChoiceField label={l('net.lock')} onChange={a => onChange({a})} options={['on', 'off'].map(value => ({label: l(`net.lockN.${value}`), value}))} value={action.a === 'off' ? 'off' : 'on'} />}
+			{op === 'lock' && <CheckField label={l('net.lockAsk')} onChange={ask => onChange({b: ask ? 'ask' : ''})} value={action.b === 'ask'} />}
 			{op === 'censor' && !/^(on|off)$/.test(action.a) && number(l('net.seconds'))}
 			{op === 'chapter' && number(l('net.chapter'))}
 			{op === 'countdown' && number(l('net.seconds'))}

@@ -41,6 +41,7 @@ import {ChapterFlowFields} from './signaly-app-flow-form';
 import {withVoiceMode, voiceModeOf} from '../signaly-codes/signaly-phone-person-form';
 import {Story} from '../../store/stories';
 import {revOfOptions} from '../../util/signaly/signaly-app-story';
+import {AppEventField, ProtectFields} from './signaly-app-late-fields';
 import {AppMediaPick} from './signaly-app-media-pick';
 import {SoundCheckFields, SoundSetFields} from './signaly-app-sounds';
 import {HackSettings, SpySettings} from './signaly-app-spyhack';
@@ -98,6 +99,7 @@ export function usedCodes(game: AppGame, table: CodeTable) {
 		normCode(game.cabinet?.code),
 		normCode(game.rest?.code),
 		normCode(game.line?.code),
+		...list(game.cascade ?? {}, 'rows').map(r => normCode(r.code)),
 		...[...list(game, 'bags'), ...list(game, 'trips'), ...list(game, 'trips').flatMap(t => list(t, 'points')), ...list(game.rest ?? {}, 'music')].map(x => normCode(x.code)),
 		// Терминал-03: коды шпионажа и взлома — тоже заняты.
 		normCode(game.spy?.checkCode),
@@ -252,6 +254,7 @@ export const GeneralTab: React.FC<TabProps & {story?: Story}> = ({game, setGame,
 			{(['mono', 'grain', 'scan', 'stamp'] as const).map(k => (
 				<CheckField key={k} label={l(`general.photoFlag.${k}`)} onChange={v => setSub('photo', {[k]: v})} value={photo[k] !== false} />
 			))}
+			<ProtectFields game={game} setGame={setGame} />
 			<h3>{l('general.texts')}</h3>
 			{Object.keys(defaultTexts).map(k => (
 				<TextField key={k} label={l(`general.text.${k}`)} onChange={v => setSub('texts', {[k]: v})} value={String(texts[k] ?? '')} />
@@ -684,7 +687,7 @@ export const PhoneRuleForm: React.FC<{rule: AppGame; set: (patch: AppGame) => vo
 				</>
 			)}
 			{on === 'event' && (
-				<TextField hint={l('rules.eventHint')} label={l('rules.event')} onChange={event => set({event})} value={str('event')} />
+				<AppEventField hint={l('rules.eventHint')} label={l('rules.event')} onChange={event => set({event})} value={str('event')} />
 			)}
 			{on === 'chapter' && <ChapterField label={l('rules.chapter')} onChange={chapter => set({chapter})} value={x.chapter} />}
 			{(on === 'chapter' || on === 'every' || on === 'interend') && (

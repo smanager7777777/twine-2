@@ -21,7 +21,7 @@ import {
 	storyVars,
 	withRemindVoices
 } from '../../util/signaly/signaly-app-story';
-import {ChoiceField, TextField} from '../signaly-appearance/signaly-appearance-fields';
+import {CheckField, ChoiceField, TextField} from '../signaly-appearance/signaly-appearance-fields';
 import {AppMediaPick} from './signaly-app-media-pick';
 import {AreaInput, NumField, usePhoneL} from './signaly-app-fields';
 import {TabProps} from './signaly-app-tabs';
@@ -121,6 +121,7 @@ export const StoryTab: React.FC<TabProps & {story: Story}> = ({game, setGame, st
 			{/* Терминал-08 (06, 860): разделы файлов — одни на терминале и в телефоне; у девятого — своё название. */}
 			<h3>{l('storySet.secs')}</h3>
 			<div className="signaly-field-hint">{l('storySet.secsHint')}</div>
+			<CheckField hint={l('storySet.docSecsHint')} label={l('storySet.docSecs')} onChange={docSecs => set({docSecs})} value={s.docSecs} />
 			{docSecOrder.map(n => n - 1).map(i => (
 				<TextField
 					hint={l('storySet.secDefault', {name: docSecDefaults[i]})}

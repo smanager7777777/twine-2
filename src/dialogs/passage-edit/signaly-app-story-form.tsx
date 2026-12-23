@@ -15,6 +15,7 @@ import {BlockHead} from '../../util/signaly/signaly-app-model';
 import {defaultDocSec, docSecNames, docSecOrder, headMore, looksLikeM, mBase, normStoryBlock, revOfOptions, storyToggle, withHeadMore, worldDays} from '../../util/signaly/signaly-app-story';
 import {CheckField, ChoiceField, TextField} from '../signaly-appearance/signaly-appearance-fields';
 import {AppActions, AppRefsContext, NumField, usePhoneL} from '../signaly-app/signaly-app-fields';
+import {TabletFields} from '../signaly-app/signaly-app-late-fields';
 import {AppMediaPick} from '../signaly-app/signaly-app-media-pick';
 
 /** «Кому» совпадает (порядок не важен; пусто — у всех). */
@@ -147,6 +148,8 @@ export const StoryFileFields: React.FC<{
 							<CheckField label={l('storyFile.opt')} onChange={opt => set({opt: opt || undefined})} value={s.opt} />
 						</>
 					)}
+					{/* Экспресс Т25 (П-163; 06, 695): файл лежит в планшете. */}
+					{!s.mOf && head.chapter !== 0 && <TabletFields id={head.id} onChange={tablet => set({tablet})} value={more.tablet} who={head.who} />}
 					{/* Экспресс Т21 (П-157; 06, 432): запись может попасть на радио других персонажей. */}
 					{!!s.audio && head.chapter !== 0 && <CheckField hint={l('storyFile.airHint')} label={l('storyFile.air')} onChange={air => set({air: air || undefined})} value={s.air} />}
 					{head.garble > 0 && <div className="signaly-field-hint">{l('storyFile.garbleHint', {n: head.garble})}</div>}
