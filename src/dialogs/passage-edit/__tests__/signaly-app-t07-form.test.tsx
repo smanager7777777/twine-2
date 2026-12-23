@@ -187,4 +187,24 @@ describe('<SignalyBlockPanel> — блок «Раскрытие» (<<sg-publishe
 		fireEvent.click(screen.getByLabelText('signaly.blocks.bridge.still'));
 		expect(onText.mock.calls[1][0]).toBe('<<sg-bridge title "ФАЙЛЫ" columns 2 still>>');
 	});
+
+	it('Экспресс Т15: «Системы» — строка, экран, срочно; «Кучи» — код и глава', () => {
+		const S = (k: string) => `signaly.blocks.systems.${k}`;
+		const H = (k: string) => `signaly.blocks.heaps.${k}`;
+		const onText = renderPanel('<<sg-systems title "С">>\n<<sg-system "А">>\n<</sg-systems>>');
+
+		fireEvent.change(screen.getByLabelText(S('var')), {target: {value: '$a'}});
+		expect(onText.mock.calls[0][0]).toBe('<<sg-systems title "С">>\n<<sg-system "А" var "$a">>\n<</sg-systems>>');
+		fireEvent.change(screen.getByLabelText(S('goto')), {target: {value: 'Раздел'}});
+		expect(onText.mock.calls[1][0]).toContain('<<sg-system "А" goto "Раздел">>');
+		fireEvent.click(screen.getByText(S('add')));
+		expect(onText.mock.calls[2][0].match(/<<sg-system /g)).toHaveLength(2);
+
+		const onHeap = renderPanel('<<sg-heaps>>\n<<sg-heap "К">>\n<</sg-heaps>>');
+
+		fireEvent.change(screen.getByLabelText(H('code')), {target: {value: 'Q1'}});
+		expect(onHeap.mock.calls[0][0]).toBe('<<sg-heaps>>\n<<sg-heap "К" code "Q1">>\n<</sg-heaps>>');
+		fireEvent.change(screen.getByLabelText(H('from')), {target: {value: '3'}});
+		expect(onHeap.mock.calls[1][0]).toContain('<<sg-heap "К" from 3>>');
+	});
 });

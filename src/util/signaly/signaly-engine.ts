@@ -87,13 +87,14 @@ import {signalyStrings} from './signaly-l10n';
 import {cameraDefaults, cameraKeys, hackDefaults, hackKeys, timerDefaults} from './signaly-screen-blocks';
 import {signalyNetModule} from './signaly-net-module';
 import {signalyJsQR} from './signaly-jsqr';
+import {signalyQrCode} from './signaly-qrcode';
 import {tipBase} from './signaly-tip';
 
 /** Глитч по умолчанию — правила с нулевой силой (их перекрывает всё остальное). */
 const glitchBase = [...glitchRules(defaultGlitch, ':where(.glitchy)'), glitchKeyframes].join('\n');
 
 /** Версия движка. Увеличивать при каждом изменении кода ниже. */
-export const signalyEngineVersion = 43;
+export const signalyEngineVersion = 44;
 
 export const signalyEngineStart =
 	'/* ===== СИГНАЛЫ: движок терминала — не редактировать вручную ===== */';
@@ -3535,10 +3536,14 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			}
 		}
 
-		var lock = String(a.lock || 'ЗАПИСЬ НЕДОСТУПНА');
+		revealShow(b, rec.show || b.title || rec.id, sound, String(a.lock || 'ЗАПИСЬ НЕДОСТУПНА'));
+	}
+
+	// Окно с содержимым блока приложения: записи и видео — по sound, иначе — надпись lock.
+	function revealShow(b, title, sound, lock) {
 		var flash = b.more.flash ? 'media/app/' + String(b.more.flash) : '';
 
-		Dialog.create(rec.show || b.title || rec.id, 'sg-published-dialog');
+		Dialog.create(title, 'sg-published-dialog');
 
 		var body = $(Dialog.body());
 		var audio = function (file, caption, video) {
@@ -3840,43 +3845,94 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		return el;
 	}
 
+	// Части мостика: файлы (<<sg-bridge>>), системы (<<sg-systems>>); кучи (<<sg-heaps>>) — внутри файлов. Ширина частей — по числу
+	// плиток (06, 917). Перерисовка — только когда что-то изменилось: у плиток не сбиваются эффекты, у списка — прокрутка.
 	function bridgeRender(box) {
-		var a = box.sgBridge;
-		var names = revealNames();
-		var records = bridgeRecords();
-		var shown = revealSecOrder.filter(function (sec) {
-			return bridgeWhen(a, sec);
-		});
-		var sec = shown.indexOf(box.sgSec) === -1 ? 0 : box.sgSec;
-		var of = function (n) {
-			return records.filter(function (r) {
-				return r.sec === n;
-			});
-		};
-		// перерисовывать — только когда список изменился: у плиток не сбиваются эффекты, у списка — прокрутка
-		var stamp = JSON.stringify([sec, shown, records.map(function (r) {
-			return [r.key, r.sec, r.show];
-		})]);
+		var files = box.sgBridge ? bridgeFiles(box) : null;
+		var systems = box.sgSystems ? box.sgSystems.rows.map(systemState) : null;
+		var stamp = JSON.stringify([files && files.stamp, systems]);
 
 		if (box.sgStamp === stamp) {
 			return;
 		}
 		box.sgStamp = stamp;
-		box.sgSec = sec;
 		box.innerHTML = '';
-
-		var part = $('<div class="sg-bridge-part"></div>').appendTo(box);
-		var head = $('<div class="sg-bridge-head"></div>').text(sec ? names[sec - 1] : String(a.title === undefined ? 'ФАЙЛЫ' : a.title)).appendTo(part);
-
-		if (!head.text()) {
-			head.remove();
+		if (files) {
+			bridgeDrawFiles(box, files);
 		}
-		if (!sec) {
-			var grid = $('<div class="sg-bridge-tiles"></div>').css('gridTemplateColumns', 'repeat(' + Math.max(1, Math.round(Number(a.columns)) || 2) + ', minmax(0, 1fr))').appendTo(part);
+		if (systems) {
+			systemsDraw(box, systems);
+		}
+	}
 
-			part[0].style.flexGrow = String(Math.max(1, shown.length));
-			shown.forEach(function (n) {
-				var tile = bridgeTile(names[n - 1], of(n).length ? function () {
+	function bridgePart(box, cls, title) {
+		var part = $('<div class="sg-bridge-part"></div>').addClass(cls).appendTo(box);
+
+		if (title) {
+			$('<div class="sg-bridge-head"></div>').text(title).appendTo(part);
+		}
+		return part;
+	}
+
+	function bridgeGrid(part, columns, count) {
+		part[0].style.flexGrow = String(Math.max(1, count));
+		return $('<div class="sg-bridge-tiles"></div>').css('gridTemplateColumns', 'repeat(' + Math.max(1, Math.round(Number(columns)) || 2) + ', minmax(0, 1fr))').appendTo(part);
+	}
+
+	function bridgeFiles(box) {
+		var a = box.sgBridge;
+		var heaps = (box.sgHeaps ? box.sgHeaps.rows : []).filter(heapHere);
+		var own = {};
+
+		heaps.concat(box.sgHeaps ? box.sgHeaps.rows : []).forEach(function (h) {
+			own[String(h.block || '')] = true;
+		});
+
+		// файл кучи — в самой куче, отдельной строкой не показывается
+		var records = bridgeRecords().filter(function (r) {
+			return !own[r.id];
+		});
+		var shown = revealSecOrder.filter(function (sec) {
+			return bridgeWhen(a, sec);
+		});
+		var sec = shown.indexOf(box.sgSec) === -1 ? 0 : box.sgSec;
+
+		return {
+			sec: sec,
+			shown: shown,
+			records: records,
+			heaps: heaps,
+			stamp: [sec, shown, records.map(function (r) {
+				return [r.key, r.sec, r.show];
+			}), heaps.map(function (h) {
+				return [heapName(h), heapTile(h)];
+			})]
+		};
+	}
+
+	function bridgeDrawFiles(box, f) {
+		var a = box.sgBridge;
+		var names = revealNames();
+		var sec = f.sec;
+		var part = bridgePart(box, 'sg-bridge-files', sec ? names[sec - 1] : String(a.title === undefined ? 'ФАЙЛЫ' : a.title));
+		var of = function (n) {
+			return f.records.filter(function (r) {
+				return r.sec === n;
+			});
+		};
+		var heapsOf = function (n) {
+			return f.heaps.filter(function (h) {
+				return !heapTile(h) && heapSec(box) === n;
+			});
+		};
+		var tiles = f.heaps.filter(heapTile);
+
+		box.sgSec = sec;
+		if (!sec) {
+			var grid = bridgeGrid(part, a.columns, f.shown.length + tiles.length);
+
+			f.shown.forEach(function (n) {
+				var tile = bridgeTile(names[n - 1], of(n).length || heapsOf(n).length ? function () {
 					box.sgSec = n;
 					bridgeRender(box);
 				} : null);
@@ -3884,12 +3940,22 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 				tile.setAttribute('data-sec', String(n));
 				grid.append(tile);
 			});
+			tiles.forEach(function (h) {
+				var tile = bridgeTile(heapName(h), function () {
+					heapOpen(h, box);
+				});
+
+				tile.classList.add('sg-bridge-heap');
+				grid.append(tile);
+			});
 			return;
 		}
 
+		part[0].style.flexGrow = String(Math.max(1, f.shown.length + tiles.length));
+
 		var list = $('<div class="sg-bridge-list"></div>').attr('data-sec', String(sec)).appendTo(part);
 		var row = function (text, act, id) {
-			$('<button type="button" class="sg-bridge-file"></button>').text(text).attr('data-id', id).appendTo(list).on('click', act);
+			return $('<button type="button" class="sg-bridge-file"></button>').text(text).attr('data-id', id).appendTo(list).on('click', act);
 		};
 		var files = bridgeSort(of(sec));
 		var posters = sec === 3 ? files.filter(bridgePoster) : [];
@@ -3899,13 +3965,18 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 				postersOpen(posters.map(bridgePoster), a);
 			}, '');
 		}
+		heapsOf(sec).forEach(function (h) {
+			row(heapName(h), function () {
+				heapOpen(h, box);
+			}, String(h.block || '')).addClass('sg-bridge-heap');
+		});
 		files.forEach(function (r) {
 			revealArgsOf[r.key] = a;
 			row(r.show, function () {
 				revealOpen(r.key);
 			}, r.id);
 		});
-		if (!files.length) {
+		if (!list.children().length) {
 			$('<div class="sg-published-empty"></div>').text(String(a.empty || 'ПУСТО')).appendTo(list);
 		}
 		$('<button type="button" class="sg-bridge-back"></button>')
@@ -3916,6 +3987,273 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 				bridgeRender(box);
 			});
 	}
+
+	/* ----- «Системы» плитками (Экспресс Т15, движок 44; 06, 890 (4), 892, 916, 917) ----- */
+
+	// <<sg-systems title "СИСТЕМЫ" columns 2>><<sg-system "Название" var "$имя" goto "Экран" tasks "t1,t2" urgent "условие">>…<</sg-systems>>
+	// сразу после <<sg-bridge>> — правая часть мостика, иначе — сам по себе. Значение переменной: пусто или 0 — не открыта (серая),
+	// 1 — требует ремонта (красная), 2 и другое — работает. Работает, а в этой главе есть незакрытые задания с ней — жёлтая, иначе —
+	// зелёная. Открыто задание — плитка медленно мигает; красная с верным urgent — мигает часто; у серой — белый шум.
+	function systemTask(t) {
+		var st = netState();
+		var ch = revealChapter();
+		var first = Math.max(1, parseInt(t.chapter, 10) || 1);
+		var last = Math.max(first, parseInt(t.till, 10) || 0);
+		var shut = function (v) {
+			return v === true || !!(v && (v.st === 'done' || v.st === 'drop'));
+		};
+		var ids = codes().people.map(function (p) {
+			return p.app;
+		}).filter(function (id) {
+			return id && (!(t.who || []).length || t.who.map(String).indexOf(id) !== -1);
+		});
+		var closed = t.mode === 'each' ? ids.length > 0 && ids.every(function (id) {
+			return shut(st['task:' + t.id + '@' + id]);
+		}) : shut(st['task:' + t.id]);
+
+		if (first > ch || last < ch || closed) {
+			return '';
+		}
+
+		var after = [].concat(t.after || []).every(function (id) {
+			return shut(st['task:' + id]) || Object.keys(st).some(function (k) {
+				return k.indexOf('task:' + id + '@') === 0 && shut(st[k]);
+			});
+		});
+
+		return st['taskopen:' + t.id] || (!t.open && after) ? 'open' : 'wait';
+	}
+
+	function systemState(row, i) {
+		var value = row['var'] ? State.getVar(/^[$_]/.test(String(row['var'])) ? String(row['var']) : '$' + row['var']) : 2;
+		var ids = String(row.tasks || '').split(',').map(function (x) {
+			return x.trim();
+		}).filter(Boolean);
+		var kinds = dutyTasks().filter(function (t) {
+			return ids.indexOf(String(t.id)) !== -1;
+		}).map(systemTask);
+		var urgent = false;
+		// предпросмотр: по кругу все виды
+		var state = preview ? ['ok', 'task', 'broken', 'closed'][i % 4] :
+			value === undefined || value === null || value === '' || value === false || String(value) === '0' ? 'closed' :
+			String(value) === '1' ? 'broken' :
+			kinds.some(Boolean) ? 'task' : 'ok';
+
+		if (state === 'broken' && row.urgent && !preview) {
+			try {
+				urgent = !!Scripting.evalTwineScript(String(row.urgent));
+			} catch (e) {
+				console.error('СИГНАЛЫ: условие «срочно» системы «' + row.label + '»', e);
+			}
+		}
+		return {name: String(row.label || ''), state: state, blink: urgent ? 'fast' : state !== 'closed' && kinds.indexOf('open') !== -1 ? 'slow' : '', go: String(row['goto'] || '')};
+	}
+
+	function systemsDraw(box, systems) {
+		var a = box.sgSystems.args;
+		var part = bridgePart(box, 'sg-bridge-systems', String(a.title === undefined ? 'СИСТЕМЫ' : a.title));
+		var grid = bridgeGrid(part, a.columns, systems.length);
+
+		systems.forEach(function (x) {
+			var tile = bridgeTile(x.name, x.state !== 'closed' && x.go ? function () {
+				if (Story.has(x.go)) {
+					Engine.play(x.go);
+				}
+			} : null);
+
+			tile.classList.remove('sg-bridge-dim');
+			tile.classList.add('sg-system', 'sg-system-' + x.state);
+			if (x.blink) {
+				tile.classList.add('sg-system-' + x.blink);
+			}
+			grid.append(tile);
+		});
+	}
+
+	// Рядом с мостиком — его частью; нет мостика — сам по себе.
+	function bridgeJoin(output) {
+		var all = output.querySelectorAll ? output.querySelectorAll('.sg-bridge') : [];
+		var box = all[all.length - 1];
+
+		if (!box) {
+			box = document.createElement('div');
+			box.className = 'sg-bridge';
+			bridgeLive.push(box);
+			output.appendChild(box);
+		}
+		return box;
+	}
+
+	Macro.add('sg-systems', {
+		tags: ['sg-system'],
+		handler: function () {
+			var box = bridgeJoin(this.output);
+
+			revealListen();
+			box.sgSystems = {
+				args: blockArgs(this, [], ['title', 'columns'], []),
+				rows: this.payload.slice(1).map(function (part) {
+					return blockArgs({args: part.args}, ['label'], ['var', 'goto', 'tasks', 'urgent'], []);
+				})
+			};
+			bridgeRender(box);
+		}
+	});
+
+	/* ----- Кучи и находки с кодом (Экспресс Т15, движок 44; 06, 423, 886, 890 (3)) ----- */
+
+	// <<sg-heaps sec 9 button "ПОКАЗАТЬ КОД" seconds 30>><<sg-heap "Куча 1" after "Новое название" text "Описание" code "QR" block "id" var "$имя"
+	// seen "Описание потом" from 3 tile "2,3" once "2">>…<</sg-heaps>> — строки раздела sec мостика (сразу после <<sg-bridge>>).
+	// До скана — описание и QR; отсканировали (верна переменная или файл block опубликован) — новое название у всех и содержимое
+	// блока; запись — по кнопке, из колонок терминала. from — с какой главы есть; tile — в каких главах — плиткой среди разделов;
+	// once — в каких из них после прочтения возвращается в раздел.
+	function heapList(v) {
+		return String(v === undefined ? '' : v).split(',').map(function (x) {
+			return Math.round(Number(x)) || 0;
+		}).filter(Boolean);
+	}
+
+	function heapSec(box) {
+		return Math.round(Number(box.sgHeaps.args.sec)) || 9;
+	}
+
+	function heapHere(h) {
+		return preview || revealChapter() >= (Math.round(Number(h.from)) || 1);
+	}
+
+	function heapSeen(h) {
+		var st = netState();
+		var name = String(h['var'] || '');
+
+		if (preview) {
+			return false;
+		}
+		if (name && State.getVar(/^[$_]/.test(name) ? name : '$' + name)) {
+			return true;
+		}
+		return !!h.block && Object.keys(st).some(function (k) {
+			return /^reveal:/.test(k) && st[k] && String(st[k].id || k.split(':').slice(2).join(':')) === String(h.block);
+		});
+	}
+
+	function heapName(h) {
+		return String((heapSeen(h) && h.after) || h.label || '');
+	}
+
+	function heapTile(h) {
+		var ch = revealChapter();
+		var read = varObject('sgHeapRead')[String(h.label)] || [];
+
+		return heapList(h.tile).indexOf(ch) !== -1 && !(heapList(h.once).indexOf(ch) !== -1 && read.indexOf(ch) !== -1);
+	}
+
+	function heapOpen(h, box) {
+		var a = box.sgHeaps.args;
+		var seen = heapSeen(h);
+		var b = seen && h.block ? revealBlocks()[h.block] : null;
+		var name = heapName(h);
+
+		if (b) {
+			revealShow(b, name, true, '');
+		} else {
+			Dialog.create(name, 'sg-published-dialog');
+
+			var body = $(Dialog.body());
+			var text = String((seen && h.seen) || h.text || '');
+
+			$('<div class="sg-published-text"></div>').html(revMarkup(text.replace(/\\n/g, '\n'))).appendTo(body);
+			if (h.code) {
+				$('<button type="button" class="sg-heap-code"></button>')
+					.text(String(a.button === undefined ? 'ПОКАЗАТЬ КОД' : a.button))
+					.appendTo(body)
+					.on('click', function () {
+						qrShow(String(h.code), name, Number(a.seconds) || 30);
+					});
+			}
+			Dialog.open();
+		}
+
+		var read = varObject('sgHeapRead');
+		var ch = revealChapter();
+		var list = read[String(h.label)] || [];
+
+		if (!preview && list.indexOf(ch) === -1) {
+			read[String(h.label)] = list.concat(ch);
+			saveVars();
+		}
+	}
+
+	Macro.add('sg-heaps', {
+		tags: ['sg-heap'],
+		handler: function () {
+			var all = this.output.querySelectorAll ? this.output.querySelectorAll('.sg-bridge') : [];
+			var box = all[all.length - 1];
+
+			if (!box || !box.sgBridge) {
+				return this.error('<<sg-heaps>> — сразу после <<sg-bridge>>');
+			}
+			box.sgHeaps = {
+				args: blockArgs(this, [], ['sec', 'button', 'seconds'], []),
+				rows: this.payload.slice(1).map(function (part) {
+					return blockArgs({args: part.args}, ['label'], ['after', 'text', 'seen', 'code', 'block', 'var', 'from', 'tile', 'once'], []);
+				})
+			};
+			bridgeRender(box);
+		}
+	});
+
+	// «Показать код» (886): QR на весь экран N секунд; щелчок или Esc — раньше.
+	var qrMake = null;
+
+	function qrShow(code, caption, seconds) {
+		if (!qrMake) {
+			(function () {
+				var module = {exports: {}};
+				var exports = module.exports;
+				var define;
+
+				${signalyQrCode}
+				qrMake = module.exports;
+			})();
+		}
+		$('.sg-qr-show').remove();
+
+		var q = qrMake(0, 'M');
+		var path = '';
+
+		q.addData(code);
+		q.make();
+
+		var n = q.getModuleCount();
+
+		for (var r = 0; r < n; r++) {
+			for (var c = 0; c < n; c++) {
+				if (q.isDark(r, c)) {
+					path += 'M' + (c + 4) + ' ' + (r + 4) + 'h1v1h-1z';
+				}
+			}
+		}
+
+		var over = $('<div class="sg-qr-show"><svg viewBox="0 0 ' + (n + 8) + ' ' + (n + 8) + '" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#ffffff"/><path fill="#000000" d="' + path + '"/></svg><div class="sg-qr-name"></div><div class="sg-qr-bar"><div></div></div></div>').appendTo(document.body);
+		var close = function () {
+			clearTimeout(timer);
+			$(document).off('.sgQr');
+			over.remove();
+		};
+		var timer = setTimeout(close, seconds * 1000);
+
+		over.attr('data-code', code).find('.sg-qr-name').text(caption);
+		over.find('.sg-qr-bar div').css('animationDuration', seconds + 's');
+		over.on('click', close);
+		$(document).on('keydown.sgQr', function (e) {
+			if (e.key === 'Escape') {
+				e.stopPropagation();
+				close();
+			}
+		});
+	}
+
+	setup.signaly.qrShow = qrShow;
 
 	// «Все плакаты» (860, 545): плакат на всё окно, стрелки по бокам; щелчок по плакату или минута без движения — слайд-шоу в
 	// случайном порядке (смена — 30 с); щелчок в слайд-шоу — снова стрелки; «✕», Esc — закрыть.
@@ -4007,22 +4345,35 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		});
 		bridgeLive.forEach(function (box) {
 			bridgeRender(box);
-			if (box.sgBridge.still || Math.random() > 0.3) {
+			if (box.sgBridge && box.sgBridge.still) {
 				return;
 			}
 
-			var tiles = box.querySelectorAll('.sg-bridge-tile');
-			var tile = tiles[Math.floor(Math.random() * tiles.length)];
-			var fx = bridgeEffects[Math.floor(Math.random() * bridgeEffects.length)];
+			// не открытые системы — белый шум часто (892)
+			var shut = box.querySelectorAll('.sg-system-closed');
 
-			if (!tile || /sg-fx-/.test(tile.className)) {
+			if (shut.length && Math.random() < 0.6) {
+				bridgeFx(shut[Math.floor(Math.random() * shut.length)], ['sg-fx-noise', 900]);
+			}
+			if (Math.random() > 0.3) {
 				return;
 			}
-			tile.classList.add(fx[0]);
-			setTimeout(function () {
-				tile.classList.remove(fx[0]);
-			}, fx[1]);
+
+			// мигающую по делу не трогаем: сигнал важнее красоты
+			var tiles = box.querySelectorAll('.sg-bridge-tile:not(.sg-system-slow):not(.sg-system-fast):not(.sg-system-closed)');
+
+			bridgeFx(tiles[Math.floor(Math.random() * tiles.length)], bridgeEffects[Math.floor(Math.random() * bridgeEffects.length)]);
 		});
+	}
+
+	function bridgeFx(tile, fx) {
+		if (!tile || /sg-fx-/.test(tile.className)) {
+			return;
+		}
+		tile.classList.add(fx[0]);
+		setTimeout(function () {
+			tile.classList.remove(fx[0]);
+		}, fx[1]);
 	}
 
 	setup.signaly.bridgeRecords = bridgeRecords;
@@ -4044,7 +4395,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 	});
 	setInterval(bridgeTick, 1500);
 	$(document).on(':passagestart', function () {
-		$('.sg-posters').remove();
+		$('.sg-posters, .sg-qr-show').remove();
 	});
 
 	engineStyle.textContent +=
@@ -4077,7 +4428,22 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		'.sg-posters button { background: none; border: none; color: inherit; cursor: pointer; font-size: 7vh; padding: 0 3vw; }\n' +
 		'.sg-posters button.sg-posters-close { font-size: 4vh; padding: 1vh 2vw; position: absolute; right: 0; top: 0; }\n' +
 		'.sg-posters-show button { visibility: hidden; }\n' +
-		'.sg-posters-show img { max-height: 100vh; max-width: 100vw; }\n';
+		'.sg-posters-show img { max-height: 100vh; max-width: 100vw; }\n' +
+		'button.sg-system { border: 2px solid currentColor; box-shadow: 0 0 6px currentColor; }\n' +
+		'button.sg-system-ok { color: #22cc44; }\n' +
+		'button.sg-system-task { color: #e0b400; }\n' +
+		'button.sg-system-broken { color: #ff3322; }\n' +
+		'button.sg-system-closed { color: #777777; cursor: default; }\n' +
+		'button.sg-system-slow { animation: sg-system-blink 2.4s ease-in-out infinite; }\n' +
+		'button.sg-system-fast { animation: sg-system-blink 0.7s ease-in-out infinite; }\n' +
+		'@keyframes sg-system-blink { 50% { opacity: 0.35; } }\n' +
+		'.sg-heap-code { margin-top: 1em; }\n' +
+		'.sg-qr-show { align-items: center; background: #000000; cursor: pointer; display: flex; flex-direction: column; gap: 2vh; inset: 0; justify-content: center; position: fixed; z-index: 2147483100; }\n' +
+		'.sg-qr-show svg { height: 78vh; width: 78vh; }\n' +
+		'.sg-qr-name { font-size: 4vh; }\n' +
+		'.sg-qr-bar { border: 1px solid currentColor; height: 1.2vh; width: 78vh; }\n' +
+		'.sg-qr-bar div { animation: sg-qr-bar 30s linear forwards; background: currentColor; height: 100%; width: 100%; }\n' +
+		'@keyframes sg-qr-bar { to { width: 0; } }\n';
 
 	/* ----- Список состояний (шаг 5.1) ----- */
 

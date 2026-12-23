@@ -17,7 +17,7 @@ const {readSgpack, gameToStory} = require(path.join(tools, 'signaly-app.js'));
 const {readCodes, writeCodes} = require(path.join(tools, 'signaly-codes.js'));
 const {signalyEngineVersion} = require(path.join(tools, 'signaly-engine.js'));
 
-const BUILD = 'Экспресс Т14 (движок ' + signalyEngineVersion + ')';
+const BUILD = 'Экспресс Т15 (движок ' + signalyEngineVersion + ')';
 const packPath = process.argv[2] || path.join(root, 'src/util/signaly/__tests__/fixtures/app-test-net-pack-p20.sgpack');
 const out = path.join(here, 'test-terminal.twee');
 const pack = readSgpack(new Uint8Array(fs.readFileSync(packPath)));
@@ -75,12 +75,16 @@ const musicSound = tones([98, 3], [110, 3], [98, 3], [82, 5]);
 const netSet = (key, value) => `<<run SgTermNet.set('${key}', ${value})>>`;
 const CHECKS = [
 	['new'],
-	['Т15 Мостик', 'Мостик: разделы файлов плитками, плакаты; сводка главы по щелчку на цикл (движок 43)',
-		'Экспресс Т14 (06, 860, 890…892, 901, 917, 918).\n\n<<sg-bridge title "ФАЙЛЫ" columns 2 audio "true">>\n\n' +
+	['Т15 Мостик', 'Мостик: разделы файлов плитками, плакаты; сводка главы по щелчку на цикл; системы, находки с кодом (движок 44)',
+		'Экспресс Т14, Т15 (06, 860, 423, 886, 890…892, 901, 916…918).\n\n<<sg-bridge title "ФАЙЛЫ" columns 2 audio "true">>\n' +
+		'<<sg-systems title "СИСТЕМЫ" columns 1>>\n<<sg-system "Не открыта" var "$t15a">>\n<<sg-system "Требует ремонта" var "$t15b" urgent "$t15b is 1">>\n<<sg-system "Работает" goto "Т13 Разделы">>\n<</sg-systems>>\n' +
+		'<<sg-heaps>>\n<<sg-heap "Находка" text "Отсканируйте код с экрана." code "T15" tile "2" once "2">>\n<</sg-heaps>>\n\n' +
+		'<<link "Открыть и починить">><<set $t15a to 2>><<set $t15b to 2>><</link>> · <<link "Сломать">><<set $t15b to 1>><</link>> · <<link "Глава 2">><<sg-net chapter 2>><</link>> · <<link "Глава 1">><<sg-net chapter 1>><</link>>\n\n' +
 		'<<link "Сводка главы">><<run setup.signaly.dutyOpen()>><</link>>\n\n' +
 		'Должно быть: десять плиток, «Реклама» — после «Видео»; без файлов — тусклые; изредка одна плитка мягко гаснет, мерцает или идёт рябью. ' +
 		'Опубликовали файл с телефона — его раздел зажигается сам; щелчок — список на том же месте, «НАЗАД» — плитки. ' +
-		'«Сводка главы» — по персонажам проценты заданий и файлов главы; выполнили или прочитали на телефоне — растут в открытом окне.'],
+		'«Сводка главы» — по персонажам проценты заданий и файлов главы; выполнили или прочитали на телефоне — растут в открытом окне. ' +
+		'«Системы» — серая с белым шумом, красная часто мигает, зелёная открывает экран; «Открыть и починить» — обе зелёные. «Находка» — в девятом разделе, в главе 2 — плиткой, после прочтения — снова в разделе; «ПОКАЗАТЬ КОД» — QR на весь экран 30 секунд.'],
 	['Т14 С телефонов', 'Строка событий: кого ждём и «Благодарность» (движок 42)',
 		'Терминал-11…13 (06, 748, 927; Т83-14 б, Т85-18…22, Т87-4…6): строка вверху — только на этом экране. Кнопки ниже ставят то же, что телефоны, — можно проверить и без них.\n\n' +
 		`<<link "№7 завершил день">>${netSet('dayend:aT', '{ch: 1, at: SgTermNet.now()}')}<</link>> · <<link "№1 завершил день">>${netSet('dayend:aA', '{ch: 1, at: SgTermNet.now()}')}<</link>> · ` +

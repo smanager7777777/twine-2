@@ -60,9 +60,11 @@ export type BlockType =
 	| 'radio'
 	| 'ambient'
 	| 'published'
-	| 'bridge';
+	| 'bridge'
+	| 'systems'
+	| 'heaps';
 export type CaseKind = 'case' | 'wrong';
-type PartKind = CaseKind | 'step' | 'state' | 'row' | 'win' | 'fail' | 'miss' | 'opt';
+type PartKind = CaseKind | 'step' | 'state' | 'row' | 'win' | 'fail' | 'miss' | 'opt' | 'system' | 'heap';
 export type Value = string | number | boolean;
 export type Values = Record<string, Value | undefined>;
 
@@ -88,7 +90,9 @@ export const blockMacros: Record<BlockType, string> = {
 	ambient: 'sg-ambient',
 	// Терминал-07 (06, 675, 795, 833; К11): раскрытые файлы персонажей — общие ключи центра reveal:… (движок 38).
 	published: 'sg-published',
-	bridge: 'sg-bridge'
+	bridge: 'sg-bridge',
+	systems: 'sg-systems',
+	heaps: 'sg-heaps'
 };
 
 const partMacros: Record<PartKind, string> = {
@@ -100,8 +104,14 @@ const partMacros: Record<PartKind, string> = {
 	win: 'sg-hack-win',
 	fail: 'sg-hack-fail',
 	miss: 'sg-hack-miss',
-	opt: 'sg-opt'
+	opt: 'sg-opt',
+	system: 'sg-system',
+	heap: 'sg-heap'
 };
+
+/** Блоки со строками options: чем пишется строка. */
+const optionParts = {pick: 'opt', systems: 'system', heaps: 'heap'} as const;
+const hasOptions = (type: string): type is keyof typeof optionParts => type in optionParts;
 
 export const blockTypes = Object.keys(blockMacros) as BlockType[];
 
@@ -298,6 +308,27 @@ const specs: Record<BlockType | PartKind, ArgSpec> = {
 			...Object.fromEntries(Array.from({length: 10}, (_, i) => [`when${i + 1}`, 'string' as const]))
 		},
 		flags: ['still'],
+		container: false
+	},
+	// Экспресс Т15 (06, 890, 892, 916, 917): «Системы» — плитка: var — 0 не открыта, 1 сломана, 2 работает; goto — экран; tasks — id
+	// заданий через запятую; urgent — условие частого мигания. Кучи и находки (423, 886, 890 (3)) — строки раздела sec мостика.
+	systems: {pos: [], keys: {title: 'string', columns: 'number'}, flags: [], container: true},
+	system: {pos: ['label'], keys: {var: 'string', goto: 'string', tasks: 'string', urgent: 'string'}, flags: [], container: false},
+	heaps: {pos: [], keys: {sec: 'number', button: 'string', seconds: 'number'}, flags: [], container: true},
+	heap: {
+		pos: ['label'],
+		keys: {
+			after: 'string',
+			text: 'string',
+			seen: 'string',
+			code: 'string',
+			block: 'string',
+			var: 'string',
+			from: 'number',
+			tile: 'string',
+			once: 'string'
+		},
+		flags: [],
 		container: false
 	},
 	// Шаг 5.1: список состояний. form: link / button / tile (плитка).
@@ -644,7 +675,7 @@ function writeArgs(values: Values, extra: string[], spec: ArgSpec) {
 
 /* ----- Поиск блоков в тексте ----- */
 
-const openRe = /<<(sg-(?:image|video|alarm|dialog|code|place|timer|chain|articles|list|hack|camera|pick|volume|radio|ambient|published|bridge)|include)(?=[\s>])/g;
+const openRe = /<<(sg-(?:image|video|alarm|dialog|code|place|timer|chain|articles|list|hack|camera|pick|volume|radio|ambient|published|bridge|systems|heaps)|include)(?=[\s>])/g;
 
 function macroType(name: string): BlockType | undefined {
 	return blockTypes.find(type => blockMacros[type] === name);
@@ -755,8 +786,8 @@ export function findBlocks(text: string): ScreenBlock[] {
 					.filter(part => part.kind === 'state')
 					.map(({values, extra, content}) => ({values, extra, content}));
 				block.rows = parts.filter(part => part.kind === 'row').map(({values, extra}) => ({values, extra}));
-			} else if (type === 'pick') {
-				block.options = parseCases(content, /<<sg-(opt)(?=[\s>])/g).map(({values, extra}) => ({values, extra}));
+			} else if (hasOptions(type)) {
+				block.options = parseCases(content, /<<sg-(opt|system|heap)(?=[\s>])/g).map(({values, extra}) => ({values, extra}));
 			} else if (type === 'hack') {
 				const parts = (parseCases(content, /<<sg-hack-(win|fail|miss)(?=[\s>])/g) as unknown) as Array<{
 					kind: keyof HackActions;
@@ -775,7 +806,7 @@ export function findBlocks(text: string): ScreenBlock[] {
 		// Внутри тревоги, окна и кнопки на экране могут стоять другие блоки и
 		// эффекты — их тоже ищем (у поля кода внутри — таблица кодов, у цепочки —
 		// шаги).
-		openRe.lastIndex = type === 'code' || type === 'chain' || type === 'list' || type === 'hack' || type === 'pick' ? block.to : scan.end;
+		openRe.lastIndex = type === 'code' || type === 'chain' || type === 'list' || type === 'hack' || hasOptions(type) ? block.to : scan.end;
 	}
 	return blocks;
 }
@@ -834,8 +865,9 @@ export function writeBlock(block: Omit<ScreenBlock, 'from' | 'to'>) {
 
 		return `${head}\n${lines.map(line => line + '\n').join('')}<</${name}>>`;
 	}
-	if (block.type === 'pick') {
-		const lines = (block.options ?? []).map(o => `<<${partMacros.opt}${writeArgs(o.values, o.extra, specs.opt)}>>\n`);
+	if (hasOptions(block.type)) {
+		const part = optionParts[block.type];
+		const lines = (block.options ?? []).map(o => `<<${partMacros[part]}${writeArgs(o.values, o.extra, specs[part])}>>\n`);
 
 		return `${head}\n${lines.join('')}<</${name}>>`;
 	}
@@ -920,6 +952,10 @@ export function newBlock(type: BlockType): Omit<ScreenBlock, 'from' | 'to'> {
 			};
 		case 'articles':
 			return {type, values: {columns: 1, headings: true}, extra: []};
+		case 'systems':
+			return {type, values: {title: 'СИСТЕМЫ', columns: 2}, extra: [], options: [{values: {label: 'Система 1'}, extra: []}]};
+		case 'heaps':
+			return {type, values: {}, extra: [], options: [{values: {label: 'Находка 1'}, extra: []}]};
 		case 'bridge':
 			return {type, values: {title: 'ФАЙЛЫ', columns: 2}, extra: []};
 		case 'published':

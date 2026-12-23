@@ -24,6 +24,23 @@ const test =
 	`
 :: Мостик {"position":"100,0","size":"100,100"}
 <<sg-bridge title "ФАЙЛЫ БОРТА" columns 2 when7 "$brComm is 1" idle 5 each 1 lock "ЗАКРЫТО">>
+<<sg-systems title "СИСТЕМЫ" columns 1>>
+<<sg-system "Узел А" var "$sysA" goto "Отсек А" tasks "t1,t2">>
+<<sg-system "Узел Б" var "$sysB" urgent "$sysUrgent is true">>
+<<sg-system "Узел В">>
+<</sg-systems>>
+<<sg-heaps seconds 2>>
+<<sg-heap "Куча 1" after "Куча открыта" text "Просто **куча**" code "QR-HEAP-1" block "h1" from 3>>
+<<sg-heap "Ящик" text "Требует ремонта" seen "Работает" code "QR-BOX" var "$box" tile "2,3" once "2">>
+<</sg-heaps>>
+
+:: Одни системы {"position":"200,0","size":"100,100"}
+<<sg-systems title "ОТДЕЛЬНО" columns 3>>
+<<sg-system "Узел Г" var "$sysA">>
+<</sg-systems>>
+
+:: Отсек А {"position":"300,0","size":"100,100"}
+Экран отсека
 
 :: Строка событий [sg-ticker] {"position":"0,900","size":"100,100"}
 <<sg-ticker screen "Мостик" height 48 size 22 speed 60 pause 2 hold 2 change 0.5 mode fade order "new,general,seen">>
@@ -59,6 +76,7 @@ const test =
 	block('1-1-0010', '"f1" who "1"', {story: true, audio: 'rec.mp3', showName: '−1 год. Личный'}) +
 	block('Поздний', '"f2" who "2"', {story: true, showName: '+3 года. Поздний'}) +
 	block('2-2-Б009', '"f3" who "1,2"', {story: true, showName: 'Письмо'}) +
+	block('Лист', '"h1" who "1"', {story: true, opt: true, docSec: 9, audio: 'rec.mp3'}, 'Что внутри кучи') +
 	block('Вторая глава', '"f4" who "1" chapter 2', {story: true, showName: 'Вторая'});
 
 fs.mkdirSync(gameDir, {recursive: true});
@@ -93,7 +111,7 @@ const go = async name => {
 	await page.evaluate(n => SugarCube.Engine.play(n), name);
 	await page.waitForTimeout(350);
 };
-const tiles = () => page.evaluate(() => [...document.querySelectorAll('.sg-bridge-tile')].map(t => ({sec: Number(t.dataset.sec), name: t.textContent, dim: t.disabled && t.classList.contains('sg-bridge-dim')})));
+const tiles = () => page.evaluate(() => [...document.querySelectorAll('.sg-bridge-tile[data-sec]')].map(t => ({sec: Number(t.dataset.sec), name: t.textContent, dim: t.disabled && t.classList.contains('sg-bridge-dim')})));
 const list = () => page.evaluate(() => [...document.querySelectorAll('.sg-bridge-file')].map(t => t.textContent));
 const open = async sec => {
 	await page.click(`.sg-bridge-tile[data-sec="${sec}"]`);
@@ -110,8 +128,8 @@ let t = await tiles();
 
 check('порядок разделов: «Реклама» после «Видео»; раздел с условием скрыт', t.map(x => x.sec).join() === '1,2,3,4,10,5,6,8,9', t);
 check('названия — из «Приложения»', t.at(-1)?.name === 'Свой девятый' && t[4]?.name === 'Реклама', t);
-check('без файлов — тусклые, не нажимаются', t.filter(x => !x.dim).map(x => x.sec).join() === '1,3,10', t);
-check('заголовок', (await page.textContent('.sg-bridge-head')) === 'ФАЙЛЫ БОРТА');
+check('без файлов — тусклые, не нажимаются', t.filter(x => !x.dim).map(x => x.sec).join() === '1,3,10,9', t);
+check('заголовок', (await page.textContent('.sg-bridge-files .sg-bridge-head')) === 'ФАЙЛЫ БОРТА');
 if (shots) await page.waitForTimeout(1200).then(() => page.screenshot({path: path.join(shots, 'bridge.png')}));
 
 /* 2. Общие файлы */
@@ -187,13 +205,13 @@ check('эффекты — по одной плитке и пропадают', a
 	Math.random = () => 0.1;
 	for (let i = 0; i < 6; i++) {
 		SugarCube.setup.signaly.bridgeTick();
-		const n = document.querySelectorAll('.sg-bridge-tile[class*="sg-fx-"]').length;
+		const n = document.querySelectorAll('.sg-bridge-tile[class*="sg-fx-"]:not(.sg-system-closed)').length;
 
 		most = Math.max(most, n);
 		seen += n;
 	}
 	Math.random = real;
-	document.querySelector('.sg-bridge-tile[class*="sg-fx-"]').id = 'sgFxTile';
+	document.querySelector('.sg-bridge-tile[class*="sg-fx-"]:not(.sg-system-closed)').id = 'sgFxTile';
 	return seen > 0 && most === 1;
 }));
 check('…эффект снят', await until(() => !/sg-fx-/.test(document.querySelector('#sgFxTile').className), null, 9000));
@@ -215,6 +233,88 @@ await setState({'task:t1': {st: 'done', acc: 'a1'}, 'task:t2@a1': {st: 'done'}, 
 check('всё сделано — 100 %; общее задание — у назначенного', await until(() => [...document.querySelectorAll('.sg-duty-pct')].map(x => x.textContent).join() === '100%,85%', null, 3000), await rows());
 await setState({chapter: {n: 2}, 'task:t1': {st: 'done', acc: 'a1'}, 'dayleft:a1': {ch: 2, t: 1, f: 2}});
 check('новая глава — с 0 %', await until(() => [...document.querySelectorAll('.sg-duty-pct')].map(x => x.textContent).join() === '0%,0%', null, 3000), await rows());
+await close();
+
+/* 7. «Системы» (Т15) */
+const systems = () => page.evaluate(() => [...document.querySelectorAll('.sg-system')].map(x => x.textContent + ' ' + [...x.classList].filter(c => /^sg-system-/.test(c)).map(c => c.slice(10)).join('+')));
+const setVars = vars => page.evaluate(v => {
+	Object.keys(v).forEach(k => SugarCube.State.setVar(k, v[k]));
+	SugarCube.setup.signaly.bridgeTick();
+}, vars);
+
+await setState({});
+await setVars({$sysA: 0, $sysB: 1, $sysUrgent: false});
+check('правая часть мостика; серая, красная, без переменной — зелёная', (await systems()).join('|') === 'Узел А closed|Узел Б broken|Узел В ok' && (await page.locator('.sg-bridge > .sg-bridge-part').count()) === 2, await systems());
+const widths = await page.evaluate(() => [...document.querySelectorAll('.sg-bridge-part')].map(x => x.getBoundingClientRect().width));
+check('917: шире та часть, где плиток больше', widths[0] > widths[1] * 2, widths);
+await page.click('.sg-system >> nth=0', {force: true});
+check('не открытая — щелчок ничего не делает', await page.evaluate(() => SugarCube.State.passage === 'Мостик'));
+await setVars({$sysA: 2, $sysUrgent: true});
+check('работает, а в главе есть её задания — жёлтая, открытое — медленно мигает; срочная — часто', (await systems()).join('|') === 'Узел А task+slow|Узел Б broken+fast|Узел В ok', await systems());
+await setState({'task:t1': {st: 'done', acc: 'a1'}, 'task:t2@a1': {st: 'done'}});
+check('осталось задание у второго — ещё жёлтая', (await systems())[0] === 'Узел А task+slow', await systems());
+await setState({'task:t1': {st: 'done', acc: 'a1'}, 'task:t2@a1': {st: 'done'}, 'task:t2@a2': {st: 'drop'}});
+check('все задания закрыты — зелёная', (await systems())[0] === 'Узел А ok', await systems());
+await page.waitForTimeout(400);
+if (shots) await setVars({$sysA: 0}).then(() => page.screenshot({path: path.join(shots, 'bridge-systems.png')})).then(() => setVars({$sysA: 2}));
+await page.click('.sg-system >> nth=0');
+check('щелчок — экран отсека', await until(() => SugarCube.State.passage === 'Отсек А'));
+await go('Одни системы');
+check('без мостика — сами по себе', (await systems()).join() === 'Узел Г ok' && (await page.textContent('.sg-bridge-head')) === 'ОТДЕЛЬНО', await systems());
+await go('Мостик');
+
+/* 8. Кучи и находка (Т15) */
+const heapTiles = () => page.evaluate(() => [...document.querySelectorAll('.sg-bridge-tile.sg-bridge-heap')].map(x => x.textContent));
+
+await setState({});
+check('глава 1: находка — в разделе 9, плиткой нет', (await heapTiles()).length === 0);
+await open(9);
+check('куч до их главы нет', (await list()).join() === 'Ящик', await list());
+await page.click('.sg-bridge-file');
+await page.waitForTimeout(400);
+check('до скана — описание и кнопка кода', await page.evaluate(() => document.querySelector('#ui-dialog-body').textContent.includes('Требует ремонта') && document.querySelector('.sg-heap-code').textContent === 'ПОКАЗАТЬ КОД'));
+await page.click('.sg-heap-code');
+if (shots) await page.screenshot({path: path.join(shots, 'bridge-qr.png')});
+const qr = await page.evaluate(async () => {
+	const svg = document.querySelector('.sg-qr-show svg').outerHTML.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600"');
+	const img = new Image();
+
+	img.src = 'data:image/svg+xml,' + encodeURIComponent(svg);
+	await img.decode();
+	const c = document.createElement('canvas');
+
+	c.width = c.height = 600;
+	const x = c.getContext('2d');
+
+	x.drawImage(img, 0, 0, 600, 600);
+	const read = window.jsQR(x.getImageData(0, 0, 600, 600).data, 600, 600);
+
+	return read && read.data;
+});
+check('QR на экране читается', qr === 'QR-BOX', qr);
+check('QR сам закрылся', await until(() => !document.querySelector('.sg-qr-show')));
+await close();
+await back();
+await setState({chapter: {n: 2}});
+check('глава 2 — плиткой (прочитано в главе 1 — не в счёт)', (await heapTiles()).join() === 'Ящик', await heapTiles());
+await page.click('.sg-bridge-tile.sg-bridge-heap');
+await page.waitForTimeout(400);
+await close();
+check('прочитали в главе 2 — снова в раздел', await until(() => !document.querySelector('.sg-bridge-tile.sg-bridge-heap')));
+await setState({chapter: {n: 3}});
+check('глава 3 — снова плиткой', (await heapTiles()).join() === 'Ящик', await heapTiles());
+await setVars({$box: 1});
+await page.click('.sg-bridge-tile.sg-bridge-heap');
+await page.waitForTimeout(400);
+check('переменная верна — описание после скана', (await page.textContent('#ui-dialog-body .sg-published-text')).includes('Работает'));
+await close();
+await open(9);
+check('глава 3 — куча есть, прежнее название', (await list()).join() === 'Куча 1', await list());
+await setState({chapter: {n: 3}, ...reveal('h1', 'a1', 1)});
+check('блок опубликован с телефона — новое название, второй строкой файла нет', (await list()).join() === 'Куча открыта', await list());
+await page.click('.sg-bridge-file');
+await page.waitForTimeout(400);
+check('содержимое блока и запись — кнопкой', await page.evaluate(() => document.querySelector('#ui-dialog-body').textContent.includes('Что внутри кучи') && document.querySelectorAll('#ui-dialog-body .sg-rec').length === 1));
 await close();
 
 check('ошибок в консоли нет', errors.length === 0, errors);

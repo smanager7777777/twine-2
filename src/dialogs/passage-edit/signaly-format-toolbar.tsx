@@ -169,7 +169,9 @@ const addable: Array<BlockType | 'kr2' | 'states' | 'value' | 'tiles'> = [
 	'radio',
 	'ambient',
 	'published',
-	'bridge'
+	'bridge',
+	'systems',
+	'heaps'
 ];
 
 /** Пункты «Эффект» (шаг 2.1, ответ 5А); lines — появление строк по очереди. */

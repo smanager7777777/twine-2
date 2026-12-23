@@ -70,6 +70,8 @@ import {findTips} from '../../util/signaly/signaly-tip';
 import {TipForm} from './signaly-tip-form';
 import {AppBlockForm} from './signaly-app-block-form';
 import {appBlockTag, appSettingsName, readSettings} from '../../util/signaly/signaly-app';
+import {blockEntries} from '../../util/signaly/signaly-app-model';
+import {BoardForm} from './signaly-board-form';
 import {docSecNames, docSecOrder} from '../../util/signaly/signaly-app-story';
 import {hasBlockHead, removeBlockHead} from '../../util/signaly/signaly-app-model';
 import {addPassageEditors, useDialogsContext} from '../context';
@@ -921,6 +923,25 @@ export const SignalyBlockPanel: React.FC<SignalyBlockPanelProps> = props => {
 						{range('columns', l('articles.columns'), 1, 6, 1, '')}
 						{check('headings', l('published.headings'))}
 					</>
+				);
+				break;
+			}
+
+			case 'systems':
+			case 'heaps': {
+				// Экспресс Т15: части мостика.
+				const game = readSettings(story.passages.find(p => p.name === appSettingsName)?.text ?? '').game;
+
+				title = l(`${block.type}.title`);
+				body = (
+					<BoardForm
+						block={block}
+						blocks={blockEntries(story.passages).map(b => ({id: b.id, name: b.passage.name}))}
+						names={docSecNames(game.story)}
+						passages={passages}
+						tasks={game.tasks ?? []}
+						write={write}
+					/>
 				);
 				break;
 			}
