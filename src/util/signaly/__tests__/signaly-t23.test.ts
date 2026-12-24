@@ -37,7 +37,7 @@ it('экран: чужой текст не трогается, порядок �
 it('что мешает: без названия, одинаковые, без начала, пустые', () => {
 	const x = newAnnounce('А');
 
-	expect(announceProblems([x, {...x, event: 'e', text: 'т'}, newAnnounce(' ')])).toEqual({emptyName: true, duplicates: ['А'], noStart: ['А', ' '], silent: ['А', ' ']});
+	expect(announceProblems([x, {...x, event: 'e', text: 'т'}, newAnnounce(' ')])).toEqual({emptyName: true, duplicates: ['А'], noStart: ['А', ' '], silent: ['А', ' '], noLine: []});
 });
 
 it('речь с телефонов, сирена, голосование: пакет туда и обратно; умолчания — не отличие; файлы проверяются', () => {

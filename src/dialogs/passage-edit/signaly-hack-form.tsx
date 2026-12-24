@@ -22,12 +22,14 @@ export interface HackFormProps extends ActionContext {
 	winWidth: number;
 	fontSize: number;
 	write: (next: Omit<ScreenBlock, 'from' | 'to'>) => void;
+	/** Экспресс Т28: коды телефонов с действием «событие терминалу» — для QR «помощь коллеги». */
+	helpCodes: Array<{code: string; event: string; name: string}>;
 }
 
 const places = ['top', 'bottom', 'left', 'right'];
 
 export const HackForm: React.FC<HackFormProps> = props => {
-	const {block, fileChoice, fontSize, audioFiles, passages, savedColors, winWidth, write} = props;
+	const {block, fileChoice, fontSize, helpCodes, audioFiles, passages, savedColors, winWidth, write} = props;
 	const {t} = useTranslation();
 	const l = (key: string, options?: Record<string, unknown>) => t(`signaly.blocks.hack.${key}`, options);
 	const v = block.values;
@@ -37,7 +39,7 @@ export const HackForm: React.FC<HackFormProps> = props => {
 		typeof v[key] === 'number' ? (v[key] as number) : fallback ?? (hackDefaults[key] as number);
 	const text = (key: keyof typeof hackDefaults) => (v[key] === undefined ? String(hackDefaults[key]) : String(v[key]));
 	const range = (
-		key: keyof typeof hackDefaults | 'size' | 'misssize',
+		key: keyof typeof hackDefaults | 'size' | 'misssize' | 'time' | 'help',
 		label: string,
 		min: number,
 		max: number,
@@ -54,7 +56,7 @@ export const HackForm: React.FC<HackFormProps> = props => {
 		/>
 	);
 	// Две строки итоговой надписи пишутся в поле через « / ».
-	const twoLines = (key: 'wintext' | 'failtext', title: string, hint?: string) => (
+	const twoLines = (key: 'wintext' | 'failtext' | 'timeout', title: string, hint?: string) => (
 		<TextField
 			hint={hint}
 			label={title}
@@ -95,6 +97,13 @@ export const HackForm: React.FC<HackFormProps> = props => {
 	const rare = lengths.filter(item => !item.usable).map(item => item.size);
 	const key = String(v.key ?? '').trim();
 	const missPlace = String(v.missplace ?? '');
+	// Экспресс Т28 (06, 196): время и помощь коллеги.
+	const time = Number(v.time) || 0;
+	const help = Number(v.help) || 0;
+	const codeOf = (c?: {code: string; event: string}) => ({
+		helpcode: c?.code,
+		helpevent: c && c.event !== hackDefaults.helpevent ? c.event : undefined
+	});
 	const textSize = typeof v.size === 'number' ? v.size : fontSize;
 	// Ширина символа моноширинного шрифта — около 0,6 размера текста.
 	const fieldWidth = Math.round(
@@ -114,6 +123,37 @@ export const HackForm: React.FC<HackFormProps> = props => {
 			<TextField hint={l('keyHint')} label={l('key')} onChange={value => set('key', value.trim() || undefined)} value={key} />
 			{range('count', l('count'), 2, 30, count)}
 			{range('attempts', l('attempts'), 1, 12, num('attempts'))}
+
+			<h4 className="signaly-block-subtitle">{l('timeTitle')}</h4>
+			<CheckField hint={l('timeOnHint')} label={l('timeOn')} onChange={on => set('time', on ? 90 : undefined)} value={time > 0} />
+			{time > 0 && (
+				<>
+					{range('time', l('time'), 10, 600, time, l('seconds'), 5)}
+					<TextField hint={l('timebyHint')} label={l('timeby')} onChange={value => set('timeby', value || undefined)} value={String(v.timeby ?? '')} />
+					{label('timetext', l('timetext'), l('timetextHint'))}
+					{twoLines('timeout', l('timeout'), l('failtextHint'))}
+					<CheckField hint={l('helpOnHint')} label={l('helpOn')} onChange={on => write({...block, values: {...v, help: on ? 30 : undefined, ...(on && !v.helpcode && helpCodes[0] ? codeOf(helpCodes[0]) : {})}})} value={help > 0} />
+					{help > 0 && (
+						<>
+							{range('help', l('help'), 5, 300, help, l('seconds'), 5)}
+							<ChoiceField
+								hint={helpCodes.length ? l('helpcodeHint') : l('helpcodeNone')}
+								label={l('helpcode')}
+								onChange={value => write({...block, values: {...v, ...codeOf(helpCodes.find(c => c.code === value))}})}
+								options={[
+									{label: '—', value: ''},
+									...(v.helpcode && !helpCodes.some(c => c.code === String(v.helpcode)) ? [{label: l('helpcodeGone', {code: v.helpcode}), value: String(v.helpcode)}] : []),
+									...helpCodes.map(c => ({label: `${c.code} — ${c.name || c.event}`, value: c.code}))
+								]}
+								value={String(v.helpcode ?? '')}
+							/>
+							{range('helpchance', l('helpchance'), 5, 100, num('helpchance'), '%', 5)}
+							<TextField hint={l('helpwhoHint')} label={l('helpwho')} onChange={value => set('helpwho', value || undefined)} value={String(v.helpwho ?? '')} />
+							{place('helpplace', l('helpplace'), String(v.helpplace ?? 'right'))}
+						</>
+					)}
+				</>
+			)}
 
 			<h4 className="signaly-block-subtitle">{l('fieldTitle')}</h4>
 			{range('columns', l('columns'), 1, 6, num('columns'))}

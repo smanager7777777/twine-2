@@ -94,7 +94,7 @@ import {tipBase} from './signaly-tip';
 const glitchBase = [...glitchRules(defaultGlitch, ':where(.glitchy)'), glitchKeyframes].join('\n');
 
 /** Версия движка. Увеличивать при каждом изменении кода ниже. */
-export const signalyEngineVersion = 61;
+export const signalyEngineVersion = 62;
 
 export const signalyEngineStart =
 	'/* ===== СИГНАЛЫ: движок терминала — не редактировать вручную ===== */';
@@ -417,6 +417,14 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		'.sg-camera-off { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; text-align: center; background: #000000; }\n' +
 		'.sg-camera-off canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; image-rendering: pixelated; }\n' +
 		'.sg-camera-off span { position: relative; padding: 0 0.5em; }\n' +
+		// Экспресс Т28: каналы — картинка поверх веб-камеры, под «нет сигнала»; помехи — без надписи
+		'.sg-camera-view, .sg-camera-view img, .sg-camera-view video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }\n' +
+		'.sg-camera-view { background: #000000; }\n' +
+		'.sg-camera-view img, .sg-camera-view video { object-fit: cover; }\n' +
+		'.sg-camera-off.sg-camera-snow span { visibility: hidden; }\n' +
+		'.sg-camera-off.sg-camera-snow canvas { opacity: 1 !important; }\n' +
+		'.sg-camera-bar { align-items: center; display: flex; justify-content: space-between; margin-top: 0.4em; }\n' +
+		'.sg-camera-bar button { font-size: 1.4em; line-height: 1; padding: 0.25em 0.9em; }\n' +
 		// Заглушка предпросмотра: сетка и крест по центру видео — видно, как оно сдвинуто.
 		'.sg-camera-grid { background-color: #555555; background-image: linear-gradient(transparent calc(50% - 4px), #cccccc calc(50% - 4px), #cccccc calc(50% + 4px), transparent calc(50% + 4px)), linear-gradient(90deg, transparent calc(50% - 4px), #cccccc calc(50% - 4px), #cccccc calc(50% + 4px), transparent calc(50% + 4px)), linear-gradient(#999999 3px, transparent 3px), linear-gradient(90deg, #999999 3px, transparent 3px); background-size: 100% 100%, 100% 100%, 100px 100px, 100px 100px; }\n' +
 		// Шаг 5.4: кнопка камеры прячется, когда захват подключён; подсказка.
@@ -432,6 +440,13 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		'.sg-hack-box.sg-on { background-color: var(--sg-hack-light); box-shadow: 0 0 6px var(--sg-hack-light); }\n' +
 		'.sg-hack-label { font-weight: bold; line-height: 1.1; visibility: hidden; }\n' +
 		'.sg-hack-label.sg-on { visibility: visible; }\n' +
+		'.sg-hack-clock { font-variant-numeric: tabular-nums; }\n' +
+		'.sg-hack-help { text-align: center; visibility: hidden; width: 8em; }\n' +
+		'.sg-hack-help.sg-on { visibility: visible; }\n' +
+		'.sg-hack-help svg { display: block; height: auto; width: 100%; }\n' +
+		'.sg-hack-help-name { font-weight: bold; overflow-wrap: anywhere; }\n' +
+		'.sg-hack-help.sg-wrong .sg-hack-help-name { animation: sg-hack-wrong 0.3s 4 alternate; }\n' +
+		'@keyframes sg-hack-wrong { to { opacity: 0.1; } }\n' +
 		'.sg-hack-layer { pointer-events: none; position: fixed; z-index: 1002; }\n' +
 		'.sg-hack-over { align-items: center; display: flex; font-weight: bold; justify-content: center; line-height: 1; pointer-events: none; position: fixed; text-align: center; z-index: 1003; }\n' +
 		'@keyframes sg-hack-flash { 0% { opacity: 0.85; } 100% { opacity: 0; } }\n' +
@@ -698,6 +713,207 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		});
 	}
 
+	// Экспресс Т28 (движок 62; 06, 195, 526; app/05, П-172): каналы. phones 2 clip1 "media/video/…" … clip6 chnoise 1 chsound "…" chvolume 40
+	// chlabel "КАНАЛ {номер}". Канал 1 — сама камера блока, остальные перемешаны при каждом показе экрана: фронтальные камеры телефонов
+	// (чья — выбирает случай, при каждом переключении заново) и зацикленные ролики без звука. Переключение — chnoise секунд белого шума.
+	// Кадров нет: занята, свёрнут — помехи, через 8 с — другой телефон; показать некому — «нет сигнала» и вопрос снова через 5 с.
+	function channelOption(a, name) {
+		return a[name] === undefined ? cameraDefaults[name] : a[name];
+	}
+
+	function channelList(a) {
+		var rest = [];
+		var i;
+
+		for (i = 0; i < Math.min(12, Math.floor(Number(a.phones) || 0)); i++) {
+			rest.push({kind: 'phone'});
+		}
+		for (i = 1; i <= 6; i++) {
+			if (a['clip' + i]) {
+				rest.push({kind: 'clip', src: String(a['clip' + i])});
+			}
+		}
+		return rest.length ? [{kind: 'camera'}].concat(preview ? rest : hackShuffle(rest)) : null;
+	}
+
+	function channelClose(item) {
+		var c = item.chan;
+
+		if (!c) {
+			return;
+		}
+		if (c.run) {
+			clearTimeout(c.run.again);
+			if (c.run.stop) {
+				c.run.stop();
+			}
+		}
+		c.run = null;
+		if (c.clip) {
+			c.clip.pause();
+			c.clip = null;
+		}
+		c.view.textContent = '';
+		c.view.style.display = 'none';
+	}
+
+	function channelPhone(item, run, not) {
+		var N = window.SgTermNet;
+		var c = item.chan;
+
+		run.stop = null;
+		run.who = '';
+		run.img = false;
+		if (!N || !N.camAsk) {
+			run.none = true;
+			return;
+		}
+		N.camAsk(function (list) {
+			if (c.run !== run) {
+				return;
+			}
+
+			var other = list.filter(function (who) {
+				return who !== not;
+			});
+			var pool = other.length ? other : list;
+
+			if (!pool.length) {
+				run.none = true;
+				run.again = setTimeout(function () {
+					channelPhone(item, run, '');
+				}, 5000);
+				cameraRefresh();
+				return;
+			}
+			run.none = false;
+			run.at = Date.now();
+			run.who = c.who = pool[Math.floor(Math.random() * pool.length)];
+			run.stop = N.cam(run.who, function (o) {
+				if (c.run !== run) {
+					return;
+				}
+				run.img = !!o.img;
+				if (o.img) {
+					run.at = Date.now();
+					run.shot.src = o.img;
+				}
+				cameraRefresh();
+			});
+		});
+	}
+
+	function channelSound(a) {
+		var volume = Number(channelOption(a, 'chvolume'));
+
+		if (preview || !(volume > 0)) {
+			return;
+		}
+		if (!a.chsound && !channelHiss) {
+			// своего звука нет — секунда шипения: WAV, 8 бит, 11025 Гц
+			var size = 11025;
+			var view = new DataView(new ArrayBuffer(44 + size));
+
+			['RIFF', 'WAVE', 'fmt ', 'data'].forEach(function (word, i) {
+				for (var k = 0; k < 4; k++) {
+					view.setUint8([0, 8, 12, 36][i] + k, word.charCodeAt(k));
+				}
+			});
+			view.setUint32(4, 36 + size, true);
+			view.setUint32(16, 16, true);
+			view.setUint16(20, 1, true);
+			view.setUint16(22, 1, true);
+			view.setUint32(24, size, true);
+			view.setUint32(28, size, true);
+			view.setUint16(32, 1, true);
+			view.setUint16(34, 8, true);
+			view.setUint32(40, size, true);
+			for (var i = 0; i < size; i++) {
+				view.setUint8(44 + i, 128 + (Math.random() * 160 - 80) * Math.min(1, (size - i) / 1500));
+			}
+			channelHiss = URL.createObjectURL(new Blob([view], {type: 'audio/wav'}));
+		}
+		signalPlay(a.chsound ? String(a.chsound) : channelHiss, volume);
+	}
+
+	var channelHiss = '';
+
+	function channelOpen(item, index, first) {
+		var c = item.chan;
+		var count = c.list.length;
+
+		channelClose(item);
+		c.index = (index + count) % count;
+
+		var channel = c.list[c.index];
+		var run = {};
+
+		c.run = run;
+		c.until = first || preview ? 0 : Date.now() + Math.max(0, Number(channelOption(item.args, 'chnoise')) || 0) * 1000;
+		c.label.textContent = String(channelOption(item.args, 'chlabel')).split('{номер}').join(String(c.index + 1));
+		if (channel.kind === 'clip') {
+			var clip = document.createElement('video');
+
+			['loop', 'muted', 'autoplay'].forEach(function (flag) {
+				clip.setAttribute(flag, '');
+				clip[flag] = true;
+			});
+			clip.setAttribute('playsinline', '');
+			clip.src = channel.src;
+			c.clip = clip;
+			c.view.appendChild(clip);
+			c.view.style.display = '';
+			clip.play().catch(function () {});
+		} else if (channel.kind === 'phone') {
+			run.shot = document.createElement('img');
+			run.shot.alt = '';
+			c.view.appendChild(run.shot);
+			c.view.style.display = '';
+			if (!preview) {
+				channelPhone(item, run, c.who);
+			}
+		}
+		if (!first) {
+			channelSound(item.args);
+		}
+		cameraRefresh();
+	}
+
+	// Есть ли картинка на выбранном канале; нет — помехи (snow) или «нет сигнала».
+	function channelLive(item) {
+		var c = item.chan;
+		var kind = c.list[c.index].kind;
+		var run = c.run || {};
+		var wait = Date.now() < c.until;
+
+		item.off.classList.toggle('sg-camera-snow', wait || (kind === 'phone' && !run.none && !run.img));
+		return !wait && (kind === 'camera' ? cameraLive(item.source) : kind === 'clip' ? !!c.clip && c.clip.readyState >= 2 : !!run.img);
+	}
+
+	function channelBar(item, root) {
+		var c = item.chan;
+		var bar = document.createElement('div');
+
+		[['prev', '◀', -1], ['', '', 0], ['next', '▶', 1]].forEach(function (x) {
+			var el = document.createElement(x[0] ? 'button' : 'span');
+
+			if (x[0]) {
+				el.type = 'button';
+				el.className = 'sg-camera-' + x[0];
+				el.textContent = x[1];
+				el.addEventListener('click', function () {
+					channelOpen(item, c.index + x[2]);
+				});
+			} else {
+				c.label = el;
+				el.className = 'sg-camera-channel';
+			}
+			bar.appendChild(el);
+		});
+		bar.className = 'sg-camera-bar';
+		root.appendChild(bar);
+	}
+
 	function cameraRefresh() {
 		cameraItems.forEach(function (item) {
 			if (!item.video) {
@@ -706,7 +922,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 
 			var live = cameraLive(item.source);
 
-			item.off.style.display = live ? 'none' : '';
+			item.off.style.display = (item.chan ? channelLive(item) : live) ? 'none' : '';
 			// Шаг 5.4 (ответ 2А): подключено — кнопки нет, отключилось — вернулась.
 			if (item.link) {
 				item.link.classList.toggle('sg-off', live);
@@ -762,6 +978,20 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 	function cameraTick() {
 		cameraRefresh();
 		cameraItems.forEach(function (item) {
+			var run = item.chan && item.chan.run;
+
+			if (run && item.box.isConnected) {
+				item.seen = true;
+				if (run.who && !run.img && Date.now() - run.at > 8000) {
+					var gone = run.who;
+
+					run.stop();
+					channelPhone(item, run, gone);
+				}
+			} else if (run && item.seen) {
+				// блок убрали с экрана без перехода — телефону больше не снимать
+				channelClose(item);
+			}
 			if (item.canvas && item.off.style.display !== 'none' && item.box.isConnected) {
 				cameraNoise(item);
 			}
@@ -769,8 +999,16 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 	}
 
 	$(document).on(':passageinit', function () {
+		cameraItems.forEach(channelClose);
 		cameraItems = [];
 	});
+	setup.signaly.camera = function () {
+		return cameraItems.map(function (item) {
+			var c = item.chan;
+
+			return {off: item.off.style.display !== 'none', snow: item.off.classList.contains('sg-camera-snow'), channels: c ? c.list.length : 0, index: c ? c.index : 0, kind: c ? c.list[c.index].kind : 'camera', who: (c && c.run && c.run.who) || ''};
+		});
+	};
 
 	Macro.add('sg-camera', {
 		handler: function () {
@@ -785,7 +1023,8 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			var off = document.createElement('div');
 			var label = document.createElement('span');
 			var noise = a.nonoise === undefined ? cameraDefaults.nonoise : Number(a.nonoise) || 0;
-			var item = {box: box, off: off, source: source};
+			var list = channelList(a);
+			var item = {box: box, off: off, source: source, args: a, chan: list ? {list: list, index: 0, until: 0, who: ''} : null};
 			var picture;
 
 			root.className = 'sg-camera';
@@ -819,11 +1058,16 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			picture.style.marginLeft = (Number(a.shiftx) || 0) + 'px';
 			picture.style.marginTop = (Number(a.shifty) || 0) + 'px';
 			box.appendChild(picture);
+			if (item.chan) {
+				item.chan.view = document.createElement('div');
+				item.chan.view.className = 'sg-camera-view';
+				box.appendChild(item.chan.view);
+			}
 
 			off.className = 'sg-camera-off';
 			off.style.color = a.nocolor || 'var(--sg-text, #00cc00)';
 			off.style.fontSize = Math.max(16, Math.round(Math.min(width, height * 2) / 12)) + 'px';
-			if (noise > 0) {
+			if (noise > 0 || item.chan) {
 				item.canvas = document.createElement('canvas');
 				item.canvas.width = 160;
 				item.canvas.height = Math.max(1, Math.round(160 * height / width));
@@ -834,6 +1078,9 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			off.appendChild(label);
 			box.appendChild(off);
 			root.appendChild(box);
+			if (item.chan) {
+				channelBar(item, root);
+			}
 
 			if (source === 'window') {
 				item.link = document.createElement('span');
@@ -857,6 +1104,9 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			}
 			cameraItems.push(item);
 			putPlaced(this, root, a, 'camera');
+			if (item.chan) {
+				channelOpen(item, 0, true);
+			}
 			cameraRefresh();
 			if (source === 'web') {
 				cameraConnect('web');
@@ -4573,12 +4823,28 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 						this,
 						['name'],
 						['event', 'chapter', 'minutes', 'when', 'delay', 'text', 'audio', 'volume', 'view', 'seconds', 'music', 'silence', 'done', 'speech', 'timer', 'timerat', 'timertext', 'timerend', 'timerevent', 'timergoto'],
-						['manual']
+						['manual', 'important']
 					)
 				);
 			}
 		}
 	});
+
+	// Экспресс Т28 (движок 62; 06, 692, 801): <<sg-announce-gap 10>> — короткие с голосом не чаще раза в 10 минут (0 — без счёта); нет — 10.
+	var sayGap = 10;
+
+	Macro.add('sg-announce-gap', {
+		handler: function () {
+			if (sayCollect) {
+				sayGap = Math.max(0, Number(this.args[0]) || 0);
+			}
+		}
+	});
+
+	// Короткое с голосом: запись поверх музыки. Важное, длинное (музыка затихает) и с таймером — вне счёта: и не ждут, и не считаются.
+	function sayShort(a) {
+		return !!a.audio && !a.important && a.music !== 'pause' && !a.timer;
+	}
 
 	// Пора ли: событие пришло; глава началась minutes минут назад; условие верно.
 	function sayReady(a, store) {
@@ -4784,8 +5050,8 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 	$(document).on(':passagedisplay', sayPlace);
 	window.addEventListener('resize', sayPlace);
 
-	function sayShow(a) {
-		var view = String(a.view || 'big');
+	function sayShow(a, mute) {
+		var view = mute ? 'line' : String(a.view || 'big');
 
 		sayHide();
 		if (view === 'none' || !a.text) {
@@ -4805,7 +5071,10 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 	function sayStart(a) {
 		var store = varObject('sgSay');
 		var N = window.SgTermNet;
-		var run = {a: a, at: Date.now()};
+		var short = sayShort(a);
+		// голос был недавно — это объявление строкой, без голоса
+		var mute = short && sayGap > 0 && store.voice > 0 && Date.now() >= store.voice && Date.now() - store.voice < sayGap * 60000;
+		var run = {a: a, at: Date.now(), mute: mute};
 		var over = function () {
 			if (run.over) {
 				return;
@@ -4827,6 +5096,9 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		sayNow = run;
 		store.done = store.done || {};
 		store.done[a.name] = Date.now();
+		if (short && !mute) {
+			store.voice = Date.now();
+		}
 		if (a.timer) {
 			store.timer = {name: a.name, from: Date.now() + (Number(a.timerat) || 0) * 1000, sec: Math.max(5, Number(a.timer) || 180)};
 		}
@@ -4836,13 +5108,15 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			N.set('speech', {id: String(a.speech), at: N.now()});
 		}
 		saveVars();
-		sayShow(a);
+		sayShow(a, mute);
 		if (a.music === 'pause' && musState().playing && musState().cur) {
 			// терминал перезапустили — музыку, как всегда после сбоя, включает мастер
 			run.music = musState().cur;
 			musFadeOut(5);
 		}
-		if (a.audio) {
+		if (mute) {
+			setTimeout(over, a.text ? Math.max(1, Number(a.seconds) || 8) * 1000 : 0);
+		} else if (a.audio) {
 			var audio = speakHold(new Audio(String(a.audio)));
 
 			run.audio = audio;
@@ -5060,7 +5334,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 	setInterval(sayTick, 500);
 	setup.signaly.sayTick = sayTick;
 	setup.signaly.sayNow = function () {
-		return sayNow ? {name: sayNow.a.name, over: !!sayNow.over, music: sayNow.music || '', playing: !!sayNow.audio && !sayNow.audio.paused} : null;
+		return sayNow ? {name: sayNow.a.name, over: !!sayNow.over, music: sayNow.music || '', mute: !!sayNow.mute, playing: !!sayNow.audio && !sayNow.audio.paused} : null;
 	};
 	engineStyle.textContent +=
 		'.sg-say { pointer-events: none; position: fixed; text-align: center; z-index: 2147481000; }\n' +
@@ -11186,10 +11460,149 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		}
 	}
 
+	/* Экспресс Т28 (движок 62; 06, 196): время и помощь коллеги. time 90 — секунд на взлом (нет — без счёта), timeby "7: 120, 3: 60" — своё
+	   у того, кто сейчас у терминала ($sgBusy — задание «нужен терминал»). help 30 helpcode "КОД" [helpevent "событие"] [helpchance 50]
+	   [helpwho "3, 5"] — с этим шансом в свой момент появляется маленький QR, над ним — чей телефон нужен; его скан прибавляет время,
+	   раз за взлом. Код — из пакета телефонов, с действием «событие терминалу»: по нему видно, кто сканировал. */
+	var hackRuns = [];
+
+	function hackAtDesk() {
+		return String(((State.variables.sgBusy || {}).now || {}).num || '').split(',')[0].trim();
+	}
+
+	function hackSeconds(a) {
+		var me = hackAtDesk();
+		var sec = hackNumber(a.time, 0, 0);
+
+		String(a.timeby || '').split(/[,;]+/).forEach(function (part) {
+			var pair = part.split(':');
+
+			if (me && pair.length === 2 && pair[0].trim().replace(/^#/, '') === me && Number(pair[1]) > 0) {
+				sec = Number(pair[1]);
+			}
+		});
+		return sec;
+	}
+
+	// Кого звать: из helpwho или любой с телефоном, но не тот, кто у терминала, и не в авторежиме.
+	function hackMate(a) {
+		var only = String(a.helpwho || '').split(/[,;]+/).map(function (x) {
+			return x.trim().replace(/^#/, '');
+		}).filter(Boolean);
+		var st = netState();
+		var me = hackAtDesk();
+		var pool = codes().people.filter(function (p) {
+			return p.app && p.id && (!only.length || only.indexOf(p.id) !== -1) && p.id !== me && !st['auto:' + p.app];
+		});
+
+		return pool[Math.floor(Math.random() * pool.length)] || null;
+	}
+
+	function hackClock(run) {
+		var s = Math.max(0, Math.ceil(run.ms / 1000));
+
+		run.clock.textContent = hackText(hackOption(run.a, 'timetext'), {'время': Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2)});
+		run.clock.style.color = s <= 10 ? String(hackOption(run.a, 'misscolor')) : '';
+	}
+
+	function hackCalls(run, who) {
+		return setup.phone('event', String(hackOption(run.a, 'helpevent')), who);
+	}
+
+	function hackTimeStart(run) {
+		var a = run.a;
+		var sec = hackSeconds(a);
+		var help = hackNumber(a.help, 0, 0);
+
+		if (!sec) {
+			return;
+		}
+		run.ms = sec * 1000;
+		run.at = Date.now();
+		run.clock = document.createElement('div');
+		run.clock.className = 'sg-hack-clock';
+		run.tries.parentNode.insertBefore(run.clock, run.tries.nextSibling);
+		hackClock(run);
+
+		var mate = null;
+
+		if (help && a.helpcode) {
+			// предпросмотр — всегда на месте, чтобы видеть, куда встанет
+			mate = preview ? {id: '', prof: 'КОЛЛЕГА'} : Math.random() * 100 < hackNumber(a.helpchance, hackDefaults.helpchance, 0) ? hackMate(a) : null;
+		}
+		if (mate) {
+			run.mate = mate;
+			run.sec = help;
+			run.show = run.ms * (0.4 + Math.random() * 0.35);
+			run.help = document.createElement('div');
+			run.help.className = 'sg-hack-help' + (preview ? ' sg-on' : '');
+			$('<div class="sg-hack-help-name"></div>').text(String(mate.prof || mate.name || mate.id).toUpperCase()).appendTo(run.help);
+			$('<div></div>').html(qrSvg(String(a.helpcode))).appendTo(run.help);
+			run.box.querySelector('.sg-hack-' + (['top', 'left', 'bottom'].indexOf(String(a.helpplace)) === -1 ? 'right' : String(a.helpplace))).appendChild(run.help);
+		}
+		if (!preview) {
+			hackRuns.push(run);
+		}
+	}
+
+	// Весь экран закрыт — время стоит.
+	function hackHold() {
+		return Dialog.isOpen() || !!thanksLayer || !!dayLayer || !!shameLayer || !!document.querySelector('.sg-qr-show, .sg-rec-overlay, .sg-say-big');
+	}
+
+	function hackTick() {
+		hackRuns = hackRuns.filter(function (run) {
+			return !run.over && run.box.isConnected;
+		});
+		hackRuns.forEach(function (run) {
+			var now = Date.now();
+
+			if (!hackHold()) {
+				run.ms -= now - run.at;
+			}
+			run.at = now;
+			if (run.help && !run.help.classList.contains('sg-on') && run.ms <= run.show && window.SgTermNet && window.SgTermNet.on) {
+				run.help.classList.add('sg-on');
+				run.was = {mine: hackCalls(run, run.mate.id), all: hackCalls(run, '')};
+			} else if (run.was && hackCalls(run, run.mate.id) > run.was.mine) {
+				run.ms += run.sec * 1000;
+				run.help.classList.remove('sg-on');
+				run.help = run.was = null;
+				run.clock.setAttribute('data-helped', run.mate.id);
+			} else if (run.was && hackCalls(run, '') > run.was.all) {
+				// сканировал не тот — имя мигает
+				run.was.all = hackCalls(run, '');
+				run.help.classList.remove('sg-wrong');
+				void run.help.offsetWidth;
+				run.help.classList.add('sg-wrong');
+			}
+			hackClock(run);
+			if (run.ms <= 0) {
+				hackFail(run, String(hackOption(run.a, 'timeout')));
+			}
+		});
+	}
+
+	setInterval(hackTick, 200);
+
+	function hackFail(run, text) {
+		hackRunCode(run.code.fail);
+		run.hint.textContent = '';
+		hackFinal(run, text);
+		saveVars();
+		hackLeave(run, run.a.fail);
+	}
+
 	function hackFinal(run, text) {
 		var field = run.field;
 
 		run.over = true;
+		if (run.clock) {
+			run.clock.textContent = '';
+		}
+		if (run.help) {
+			run.help.remove();
+		}
 		if (field.isConnected) {
 			field.style.minHeight = field.offsetHeight + 'px';
 			field.style.minWidth = field.offsetWidth + 'px';
@@ -11254,11 +11667,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			hackReact(run);
 			return;
 		}
-		hackRunCode(run.code.fail);
-		run.hint.textContent = '';
-		hackFinal(run, String(hackOption(a, 'failtext')));
-		saveVars();
-		hackLeave(run, a.fail);
+		hackFail(run, String(hackOption(a, 'failtext')));
 	}
 
 	Macro.add('sg-hack', {
@@ -11347,6 +11756,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			memo.last = picked.key;
 			hackDraw(run);
 			hackShowTries(run);
+			hackTimeStart(run);
 			run.field.addEventListener('click', function (ev) {
 				var word = ev.target.closest ? ev.target.closest('.sg-hack-word') : null;
 

@@ -4,7 +4,7 @@
 import * as React from 'react';
 import type {Story} from '../../store/stories';
 import type {AppGame} from '../../util/signaly/signaly-app';
-import {finalEnds, normCascade, normFinal, normFlowers, normProtect, normTablet, normTablets, tabletWays} from '../../util/signaly/signaly-app-late';
+import {finalEnds, normCascade, normFinal, normFlowers, normProtect, normTablet, normTablets, normTcam, tabletWays} from '../../util/signaly/signaly-app-late';
 import {uid} from '../../util/signaly/signaly-app-model';
 import {CheckField, ChoiceField, TextField} from '../signaly-appearance/signaly-appearance-fields';
 import {accountLabel, AccountsField, AppActions, AppRefsContext, AreaInput, ColorInput, NumField, usePhoneL} from './signaly-app-fields';
@@ -230,6 +230,27 @@ export const FinalSub: React.FC<SubProps> = ({game, setGame}) => {
 					</div>
 				))}
 			{!refs.accounts.length && <div className="signaly-notice">{l('noAccounts')}</div>}
+		</>
+	);
+};
+
+/** П74 (06, 526): камеры телефонов — каналом на терминале. */
+export const TcamSub: React.FC<SubProps> = ({game, setGame}) => {
+	const l = usePhoneL();
+	const k = (key: string) => l(`scenes.tcam.${key}`);
+	const t = normTcam(game.tcam);
+	const set = (patch: AppGame) => setGame({...game, tcam: {...(game.tcam ?? {}), ...patch}});
+
+	return (
+		<>
+			<div className="signaly-field-hint">{k('intro')}</div>
+			<CheckField label={k('on')} onChange={on => set({on})} value={t.on} />
+			{t.on && (
+				<>
+					<CheckField hint={k('markHint')} label={k('mark')} onChange={mark => set({mark})} value={t.mark} />
+					<AccountsField hint={k('whoHint')} label={k('who')} onChange={who => set({who})} value={t.who} />
+				</>
+			)}
 		</>
 	);
 };

@@ -42,6 +42,8 @@ export interface Announce {
 	timerend: string;
 	timerevent: string;
 	timergoto: string;
+	/** Экспресс Т28 (06, 801): важное — голос вне счёта «не чаще раза в N минут». */
+	important: boolean;
 	/** Незнакомые слова — как были. */
 	extra: string[];
 }
@@ -80,6 +82,7 @@ export function newAnnounce(name: string): Announce {
 		timerend: '',
 		timerevent: '',
 		timergoto: '',
+		important: false,
 		extra: []
 	};
 }
@@ -103,6 +106,8 @@ export function readAnnounces(text: string): Announce[] {
 
 				if (key === 'manual') {
 					a.start = 'manual';
+				} else if (key === 'important') {
+					a.important = true;
 				} else if (known.has(key) && tokens.length) {
 					const value = word(tokens.shift());
 
@@ -129,6 +134,7 @@ export function writeAnnounce(a: Announce): string {
 		...numbers.filter(([k]) => a[k] !== d[k]).map(([k]) => `${k} ${a[k]}`),
 		...(a.view !== d.view ? [`view ${a.view}`] : []),
 		...(a.music !== d.music ? [`music ${a.music}`] : []),
+		...(a.important ? ['important'] : []),
 		...texts.filter(k => a[k]).map(k => `${k} ${arg(a[k])}`),
 		...a.extra
 	];
@@ -136,20 +142,35 @@ export function writeAnnounce(a: Announce): string {
 	return `<<sg-announce ${words.join(' ')}>>`;
 }
 
-export function writeAnnounces(text: string, list: Announce[]): string {
-	const rest = (text.trim() ? text : announceHeader).split('\n').filter(line => !lineRe.test(line));
+/** Экспресс Т28 (06, 692): короткие с голосом — не чаще раза в столько минут; 0 — без счёта. Строка <<sg-announce-gap N>>, 10 не пишется. */
+export const announceGapDefault = 10;
+const gapRe = /^<<sg-announce-gap\s+"?([\d.]+)"?\s*>>\s*$/;
 
-	return [rest.join('\n').replace(/\s*$/, ''), ...list.map(writeAnnounce)].join('\n');
+export function readAnnounceGap(text: string): number {
+	const line = text.split('\n').find(x => gapRe.test(x));
+
+	return line ? Number(gapRe.exec(line)![1]) || 0 : announceGapDefault;
+}
+
+/** Короткое с голосом — то, что попадает под счёт (так же считает движок). */
+export const announceShort = (a: Announce) => !!a.audio && !a.important && a.music !== 'pause' && !a.timer;
+
+export function writeAnnounces(text: string, list: Announce[], gap = readAnnounceGap(text)): string {
+	const rest = (text.trim() ? text : announceHeader).split('\n').filter(line => !lineRe.test(line) && !gapRe.test(line));
+
+	return [rest.join('\n').replace(/\s*$/, ''), ...(gap === announceGapDefault ? [] : [`<<sg-announce-gap ${gap}>>`]), ...list.map(writeAnnounce)].join('\n');
 }
 
 /** Что мешает сохранить. */
-export function announceProblems(list: Announce[]) {
+export function announceProblems(list: Announce[], gap = announceGapDefault) {
 	const names = list.map(a => a.name.trim());
 
 	return {
 		emptyName: names.some(n => !n),
 		duplicates: [...new Set(names.filter((n, i) => n && names.indexOf(n) !== i))],
 		noStart: list.filter(a => (a.start === 'event' && !a.event.trim()) || (a.start === 'when' && !a.when.trim())).map(a => a.name),
-		silent: list.filter(a => !a.text.trim() && !a.audio && !a.speech && !a.timer).map(a => a.name)
+		silent: list.filter(a => !a.text.trim() && !a.audio && !a.speech && !a.timer).map(a => a.name),
+		/** Лишнее показывается строкой, а показать нечего. */
+		noLine: gap > 0 ? list.filter(a => announceShort(a) && !a.text.trim()).map(a => a.name) : []
 	};
 }

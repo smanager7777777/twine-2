@@ -8,12 +8,15 @@ import {IconButton} from '../../components/control/icon-button';
 import {Story, updatePassage, useStoriesContext} from '../../store/stories';
 import {
 	Announce,
+	announceGapDefault,
 	announcePassageName,
 	announceProblems,
+	announceShort,
 	announceStarts,
 	announceTag,
 	announceViews,
 	newAnnounce,
+	readAnnounceGap,
 	readAnnounces,
 	writeAnnounces
 } from '../../util/signaly/signaly-announce';
@@ -38,6 +41,7 @@ export const SignalyAnnounceWindow: React.FC<{onClose: () => void; story: Story}
 	const {media, passages} = useLists(story);
 	const passage = story.passages.find(p => p.tags.includes(announceTag)) ?? story.passages.find(p => p.name === announcePassageName);
 	const [rows, setRows] = React.useState<Announce[]>(() => readAnnounces(passage?.text ?? ''));
+	const [gap, setGap] = React.useState(() => readAnnounceGap(passage?.text ?? ''));
 	const [selected, setSelected] = React.useState(0);
 	const [saved, setSaved] = React.useState(true);
 	const speeches: Array<{id: string; name: string}> = React.useMemo(() => {
@@ -46,11 +50,12 @@ export const SignalyAnnounceWindow: React.FC<{onClose: () => void; story: Story}
 		return (Array.isArray(list) ? list : []).map(x => ({id: String(x.id), name: String(x.name || x.id)}));
 	}, [story.passages]);
 	const row = rows[selected];
-	const found = announceProblems(rows);
+	const found = announceProblems(rows, gap);
 	const errors = [...(found.emptyName ? [l('problems.emptyName')] : []), ...(found.duplicates.length ? [l('problems.duplicates', {names: found.duplicates.join(', ')})] : [])];
 	const warnings = [
 		...(found.noStart.length ? [l('problems.noStart', {names: found.noStart.join(', ')})] : []),
-		...(found.silent.length ? [l('problems.silent', {names: found.silent.join(', ')})] : [])
+		...(found.silent.length ? [l('problems.silent', {names: found.silent.join(', ')})] : []),
+		...(found.noLine.length ? [l('problems.noLine', {names: found.noLine.join(', ')})] : [])
 	];
 
 	function change(next: Announce[]) {
@@ -67,7 +72,7 @@ export const SignalyAnnounceWindow: React.FC<{onClose: () => void; story: Story}
 	};
 
 	function save() {
-		const text = writeAnnounces(passage?.text ?? '', rows);
+		const text = writeAnnounces(passage?.text ?? '', rows, gap);
 
 		if (engineVersionIn(story.script) < signalyEngineVersion) {
 			saveStoryWithUpgrade(dispatch, stories, story, {script: withEngine(story.script), stylesheet: story.stylesheet});
@@ -126,6 +131,19 @@ export const SignalyAnnounceWindow: React.FC<{onClose: () => void; story: Story}
 			<div className="signaly-appearance-body signaly-sounds-body">
 				<div className="signaly-appearance-settings">
 					<p className="signaly-field-hint">{l('intro')}</p>
+					<RangeField
+						hint={l('gapHint')}
+						label={l('gap')}
+						max={60}
+						min={0}
+						onChange={minutes => {
+							setGap(minutes);
+							setSaved(false);
+						}}
+						unit={l('gapUnit')}
+						value={gap}
+					/>
+					{gap !== announceGapDefault && <p className="signaly-field-hint">{l('gapUsual', {n: announceGapDefault})}</p>}
 					<div className="signaly-kinds-list">
 						{rows.map((a, i) => (
 							<button aria-pressed={i === selected} className="signaly-kinds-item" key={i} onClick={() => setSelected(i)} type="button">
@@ -195,6 +213,12 @@ export const SignalyAnnounceWindow: React.FC<{onClose: () => void; story: Story}
 								value={row.audio}
 							/>
 							{row.audio ? <RangeField label={l('volume')} max={100} min={0} onChange={volume => set({volume})} unit="%" value={row.volume} /> : !row.speech && num('seconds')}
+							{row.audio && row.music !== 'pause' && !row.timer && (
+								<>
+									<CheckField hint={l('importantHint', {n: gap})} label={l('important')} onChange={important => set({important})} value={row.important} />
+									{announceShort(row) && gap > 0 && num('seconds')}
+								</>
+							)}
 							{!row.audio && (speeches.length > 0 || !!row.speech) && (
 								<ChoiceField
 									hint={l('speechHint')}

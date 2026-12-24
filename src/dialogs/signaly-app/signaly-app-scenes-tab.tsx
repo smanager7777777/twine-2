@@ -9,7 +9,7 @@ import {randomDigits, uid} from '../../util/signaly/signaly-app-model';
 import {normBag, normDuel, normPsy, normRest, normSpeech, normTheft, normTrip, theftMins} from '../../util/signaly/signaly-app-scenes';
 import {CheckField, TextField} from '../signaly-appearance/signaly-appearance-fields';
 import {accountLabel, AccountsField, AppActions, AppRefsContext, AreaInput, ChapterField, NumField, usePhoneL} from './signaly-app-fields';
-import {CascadeSub, FinalSub, FlowersSub, TabletsSub} from './signaly-app-late-fields';
+import {CascadeSub, FinalSub, FlowersSub, TabletsSub, TcamSub} from './signaly-app-late-fields';
 import {AppMediaPick} from './signaly-app-media-pick';
 import {NumbersField, RefField} from './signaly-app-needs-tab';
 import {TabProps, usedCodes} from './signaly-app-tabs';
@@ -24,7 +24,7 @@ export interface Probe {
 }
 
 const listOf = (x: unknown): any[] => (Array.isArray(x) ? x : []);
-const subs = ['duel', 'theft', 'bags', 'trips', 'rest', 'psy', 'speech', 'tablets', 'cascade', 'flowers', 'final'] as const;
+const subs = ['duel', 'theft', 'bags', 'trips', 'rest', 'psy', 'speech', 'tablets', 'cascade', 'flowers', 'final', 'tcam'] as const;
 type Sub = (typeof subs)[number];
 
 interface Props extends TabProps {
@@ -314,6 +314,9 @@ export const ScenesTab: React.FC<Props> = props => {
 	} else if (sub === 'final') {
 		// Экспресс Т27 (П-170).
 		body = <FinalSub free={free} game={game} setGame={setGame} story={story} />;
+	} else if (sub === 'tcam') {
+		// Экспресс Т28 (П-172).
+		body = <TcamSub free={free} game={game} setGame={setGame} story={story} />;
 	} else {
 		const tests = items('psy');
 

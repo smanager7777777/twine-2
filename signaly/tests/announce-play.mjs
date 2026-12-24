@@ -28,6 +28,10 @@ const test =
 <<sg-announce "Рука" manual text "Рукой" seconds 1>>
 <<sg-announce "Речь" event "speech" speech "sp1">>
 <<sg-announce "Таймер" event "timer" text "Старт" seconds 1 timer 7 timerat 1 timertext "ДО КОНЦА" timerend "ВСЁ" timerevent "time-up" timergoto "Финиш">>
+<<sg-announce "Раз" manual text "Первый голос" audio "media/audio/say-short.wav" volume 61>>
+<<sg-announce "Два" manual text "Второй голос" audio "media/audio/say-short.wav" volume 62 seconds 2 done "two-done">>
+<<sg-announce "Три" manual text "Важный голос" audio "media/audio/say-short.wav" volume 63 important>>
+<<sg-announce "Без текста" manual audio "media/audio/say-short.wav" volume 64 done "mute-done">>
 
 :: Музыка [sg-music] {"position":"0,400","size":"100,100"}
 <<sg-music volume 40 spin 0.5>>
@@ -149,6 +153,28 @@ await page.evaluate(() => { window.played = []; });
 await event('speech');
 check('речь — ключом телефонам', await until(() => window.sent.some(x => x[0] === 'speech' && x[1].id === 'sp1')));
 check('что не прозвучало с телефонов — терминал договорил тихо, по порядку', await until(() => window.played.filter(x => /^p\d/.test(x[0])).length >= 3, null, 12000) && await page.evaluate(() => { const p = window.played.filter(x => /^p\d/.test(x[0])); return p.map(x => x[0]).join() === 'p0.wav,p1.wav,p2.wav' && p.every(x => x[1] === 40); }), await page.evaluate(() => window.played));
+await free();
+
+/* 4а. Экспресс Т28 (06, 692, 801): короткие с голосом — не чаще раза в 10 минут */
+const say = name => page.evaluate(n => { const s = SugarCube.State.variables.sgSay; delete s.done[n]; s.due[n] = Date.now(); }, name);
+const voiced = v => page.evaluate(x => window.played.some(p => p[1] === x), v);
+const ago = min => page.evaluate(m => { SugarCube.State.variables.sgSay.voice = Date.now() - m * 60000; }, min);
+await ago(11);
+await page.evaluate(() => { window.played = []; });
+await say('Раз');
+check('голоса не было 11 минут — звучит', (await isSaid('Раз')) && (await until(() => window.played.some(p => p[1] === 61))));
+await free();
+await say('Два');
+check('сразу следом — строкой внизу, без голоса', (await isSaid('Два')) && (await page.evaluate(() => document.querySelector('.sg-say').classList.contains('sg-say-line') && SugarCube.setup.signaly.sayNow().mute)));
+await free();
+check('…событие телефонам — всё равно; голоса не было', (await page.evaluate(() => window.sent.some(x => x[1] === 'two-done'))) && !(await voiced(62)));
+await ago(9);
+await say('Три');
+check('важное — с голосом и посреди экрана', (await isSaid('Три')) && (await until(() => window.played.some(p => p[1] === 63))) && (await page.evaluate(() => document.querySelector('.sg-say').classList.contains('sg-say-big'))));
+await free();
+check('…и счёта не сбивает', await page.evaluate(() => Date.now() - SugarCube.State.variables.sgSay.voice >= 9 * 60000));
+await say('Без текста');
+check('лишнее без текста — молча, событие уходит', (await until(() => window.sent.some(x => x[1] === 'mute-done'))) && !(await voiced(64)));
 await free();
 
 /* 5. Таймер */

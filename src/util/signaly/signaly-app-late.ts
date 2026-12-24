@@ -121,6 +121,26 @@ export function normProtect(raw: unknown): AppGame {
 	return {...p, copy: p.copy !== false, shots: p.shots !== false};
 }
 
+/* ----- камеры телефонов на терминале (П74; 06, 526) ----- */
+
+/** on — отдают терминалу кадры; mark — значок на телефоне; who — чьи камеры ([] — у всех). Как SG.normTcam. */
+export function normTcam(raw: unknown): AppGame {
+	const t = obj(raw);
+
+	return {...t, on: t.on !== false, mark: !!t.mark, who: arr(t.who).map(String)};
+}
+
+/** Коды телефонов, которые шлют терминалу событие, — для «помощи коллеги» во взломе (06, 196). */
+export function terminalEventCodes(game: AppGame): Array<{code: string; event: string; name: string}> {
+	return arr(game.codes).flatMap(c => {
+		const act = [...arr(c.actions), ...arr(c.variants).flatMap(x => arr(x.actions))].find(x => x.type === 'event' && String(x.name || '').trim());
+
+		return act && c.code ? [{code: String(c.code), event: String(act.name).trim(), name: String(c.label || '')}] : [];
+	});
+}
+
+const cameraPhonesRe = /<<sg-camera(?=\s)(?:"(?:[^"\\]|\\.)*"|[^>"])*\sphones\s+"?[1-9]/;
+
 /* ----- финал (П72; 06, 204) ----- */
 
 export const finalEnds = ['any', 'e1', 'e2', 'e3'];
@@ -178,6 +198,25 @@ export function lateScreens(game: AppGame, screens: Array<{name: string; text: s
 		} else if (letterBackRe.test(p.text) && !letters) {
 			add('«Письма вернулись»: в игре нет задания «письмо».');
 		}
+		// Экспресс Т28: каналы с телефонов; помощь коллеги во взломе.
+		if (cameraPhonesRe.test(p.text) && !normTcam(game.tcam).on) {
+			add('«Камера»: каналы с телефонов есть, а телефоны камеру не отдают — «Приложение» → «Сцены» → «Камеры телефонов».');
+		}
+		for (const m of p.text.matchAll(/<<sg-hack(?=\s)((?:"(?:[^"\\]|\\.)*"|[^>"])*)>>/g)) {
+			const word = (key: string) => {
+				const x = new RegExp(`\\s${key}\\s+(?:"((?:[^"\\\\]|\\\\.)*)"|([^\\s">]+))`).exec(m[1]);
+
+				return (x ? x[1] ?? x[2] : '').trim();
+			};
+			const code = word('helpcode');
+			const event = word('helpevent') || 'hack-help';
+
+			if (Number(word('help')) > 0 && !code) {
+				add('«Терминал взлома»: помощь коллеги включена, а код не выбран — QR не появится.');
+			} else if (Number(word('help')) > 0 && !terminalEventCodes(game).some(c => norm(c.code) === norm(code) && c.event.toLowerCase() === event.toLowerCase())) {
+				add(`«Терминал взлома»: у телефонов нет кода «${code}» с действием «событие терминалу» «${event}» — скан коллеги времени не прибавит.`);
+			}
+		}
 		for (const m of p.text.matchAll(/<<sg-ink-row\s+(?:"((?:[^"\\]|\\.)*)"|([^\s>]+))((?:"(?:[^"\\]|\\.)*"|[^>"])*)>>/g)) {
 			const name = m[1] ?? m[2] ?? '';
 
@@ -216,6 +255,10 @@ export function lateProblems(game: AppGame, err: Say, warn: Say, blockPassage: (
 
 	if (f.app && !has(game.apps, f.app)) {
 		err('«Предмет на бейдж другого»: предмет удалён.', s);
+	}
+	// Экспресс Т28 (П-172).
+	if (normTcam(game.tcam).on) {
+		normTcam(game.tcam).who.forEach((id: string) => !has(game.accounts, id) && err('«Камеры телефонов на терминале»: персонаж удалён.', s));
 	}
 	// Экспресс Т27 (П-170): финал и письма.
 	Object.keys(normFinal(game.final).after).forEach(id => !has(game.accounts, id) && err('Финал: личное «после» у удалённого персонажа.', s));

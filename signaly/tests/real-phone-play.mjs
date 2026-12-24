@@ -68,7 +68,7 @@ const waitFor = async (fn, ms = 5000) => {
 	}
 	return false;
 };
-const browser = await chromium.launch({args: ['--autoplay-policy=no-user-gesture-required']});
+const browser = await chromium.launch({args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream']});
 const errors = [];
 async function realPhone(name, login) {
 	const ctx = await browser.newContext({viewport: {width: 400, height: 800}, hasTouch: true});
@@ -172,6 +172,42 @@ try {
 	await page.evaluate(() => SgTermNet.personalAdd('hacks', '7', 2));
 	const w7 = await page.waitForFunction(k => SgTermNet.state[k] === 2, 'win:hacks@' + id7 + ':7', {timeout: 6000}).then(() => true, () => false);
 	check('Т32-1: центр посчитал «за 7 мин» = 2, терминал: sgPersonalWin("hacks", "7", 7) = 2', w7 && (await page.evaluate(() => window.sgPersonalWin('hacks', '7', 7))) === 2);
+
+	// Экспресс Т28 (06, 196, 526): канал с настоящего телефона; скан настоящего телефона прибавляет время взлома
+	await closeDlg(p7);
+	await closeDlg(p1);
+	const show = async code => {
+		await page.evaluate(() => SugarCube.Engine.play('Т7 Уведомления'));
+		// событие этой истории «2 взлома за минуту» открывает своё окно и после перехода — закрыть, иначе оно накроет экран
+		await page.waitForFunction(() => SugarCube.Dialog.isOpen(), null, {timeout: 2500}).catch(() => {});
+		await page.evaluate(() => SugarCube.Dialog.close());
+		await page.waitForTimeout(300);
+		await page.evaluate(c => new SugarCube.Wikifier(document.querySelector('.passage'), c), code);
+		await page.waitForTimeout(300);
+	};
+	const cam = () => page.evaluate(() => SugarCube.setup.signaly.camera()[0] || {});
+	await show('<<sg-camera width 320 height 240 phones 1>>');
+	await page.evaluate(() => document.querySelector('.sg-camera-next').click());
+	const live = await waitFor(async () => { const c = await cam(); return c.kind === 'phone' && !c.off && !!c.who; }, 12000);
+	check('канал с телефона: настоящий кадр на терминале', live && (await page.evaluate(() => document.querySelector('.sg-camera-view img').naturalWidth)) >= 200, JSON.stringify(await cam()));
+	const on = p => p.evaluate(() => window.sgPlayer.P.tcamStat ? !!window.sgPlayer.P.tcamStat().on : null);
+	const filmed = [await on(p7), await on(p1)];
+	await page.evaluate(() => document.querySelector('.sg-camera-prev').click());
+	await sleep(1500);
+	check('ушли с канала — телефон камеру закрыл', filmed.includes(null) || (filmed.filter(Boolean).length === 1 && !(await on(p7)) && !(await on(p1))), JSON.stringify(filmed));
+	for (const p of [p7, p1]) {
+		await p.evaluate(() => {
+			const g = window.SG.normalize({accounts: [], chapters: [], codes: [{id: 'hh', code: 'ПМ1', label: 'Помощь', who: [], answer: 'Принято', actions: [{type: 'event', name: 'hack-help'}]}]});
+
+			window.sgPlayer.game().codes.push(g.codes[0]);
+		});
+	}
+	await show('<<sg-hack words "СТОЛ, ДОМА" key "СТОЛ" count 2 rows 4 cols 12 time 20 help 60 helpcode "ПМ1" helpchance 100 helpwho "7">><</sg-hack>>');
+	check('помощь коллеги: QR для №7', await waitFor(() => page.evaluate(() => !!document.querySelector('.sg-hack-help.sg-on')), 16000));
+	await p1.evaluate(() => window.sgPlayer.enter('ПМ1', 'scan'));
+	check('сканировал №1 — времени не прибавилось', (await waitFor(() => page.evaluate(() => !!document.querySelector('.sg-hack-help.sg-wrong')))) && !(await page.evaluate(() => document.querySelector('.sg-hack-clock').hasAttribute('data-helped'))));
+	await p7.evaluate(() => window.sgPlayer.enter('ПМ1', 'scan'));
+	check('сканировал №7 — плюс минута', (await waitFor(() => page.evaluate(() => document.querySelector('.sg-hack-clock').getAttribute('data-helped') === '7'))) && /1:\d\d/.test(await page.evaluate(() => document.querySelector('.sg-hack-clock').textContent)), await page.evaluate(() => document.querySelector('.sg-hack-clock').textContent));
 	master.close();
 	check('ошибок на страницах нет', errors.length === 0, errors.join('; '));
 } finally {

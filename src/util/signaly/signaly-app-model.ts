@@ -253,7 +253,9 @@ export const defaultTexts: Record<string, string> = {
 	inkNo: 'НЕВЕРНО',
 	crewYour: 'ВАША ГРУППА',
 	finalWait: 'ОЖИДАНИЕ РЕШЕНИЯ',
-	finalVote: 'ВАШ ГОЛОС'
+	finalVote: 'ВАШ ГОЛОС',
+	// Экспресс Т28 (П74; app/05, П-172)
+	tcamMark: 'КАМЕРА ВКЛЮЧЕНА'
 };
 
 /** Терминал-11 (П-142; 06, 925): код бейджа по умолчанию — «ID-» и 5 знаков из id персонажа (то же вычисление, что SG.badgeOf). */

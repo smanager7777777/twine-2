@@ -1117,7 +1117,27 @@
 				"delay": "How long to show the result before leaving",
 				"hint": "Attempts reset on entry. After success the screen is no longer shown: going to it leads straight to the success screen. Check with Test; preview runs no actions or transitions.",
 				"fxcolor": "Flash or flicker color",
-				"tooWide": "The field is wider than the terminal window: about {{width}} with a {{win}} window. Reduce columns, characters or text size."
+				"tooWide": "The field is wider than the terminal window: about {{width}} with a {{win}} window. Reduce columns, characters or text size.",
+				"timeTitle": "Время",
+				"timeOn": "Взлом на время",
+				"timeOnHint": "Время вышло — провал, как после последней попытки. Открыто окно или объявление на весь экран — время стоит.",
+				"time": "На взлом",
+				"timeby": "Своё время — по номерам",
+				"timebyHint": "«7: 120, 3: 60» — номер сотрудника и секунды. Действует, когда известно, кто у терминала: открыто его задание «нужен терминал».",
+				"timetext": "Надпись о времени",
+				"timetextHint": "{время} — сколько осталось.",
+				"timeout": "Время вышло — текст вместо поля",
+				"helpOn": "Помощь коллеги",
+				"helpOnHint": "Посреди взлома рядом с полем появляется маленький QR, над ним — чей телефон нужен. Скан прибавляет время, раз за взлом.",
+				"help": "Скан прибавляет",
+				"helpcode": "Код в QR",
+				"helpcodeHint": "Один на всех: терминал сам видит, кто сканировал. Код — многоразовый.",
+				"helpcodeNone": "Нет подходящего: в «Кодах» добавьте код для телефонов с действием «Событие терминалу», например hack-help.",
+				"helpcodeGone": "{{code}} — нет у телефонов",
+				"helpchance": "Появляется с вероятностью",
+				"helpwho": "Кого звать",
+				"helpwhoHint": "Номера через запятую; пусто — любого, кроме того, кто у терминала.",
+				"helpplace": "Где QR"
 			},
 			"camera": {
 				"title": "Camera",
@@ -1145,7 +1165,18 @@
 				"offHint": "Shown while the camera is not connected, is unplugged or the window is closed. In the preview, click the camera to see it.",
 				"offColor": "Label color",
 				"offNoise": "Noise",
-				"placeTitle": "Place and border"
+				"placeTitle": "Place and border",
+				"channelsTitle": "Каналы",
+				"phones": "Каналов с телефонов игроков",
+				"phonesHint": "Канал 1 — сама камера. Чей телефон покажут, решает случай; порядок каналов — тоже.",
+				"clip": "Ролик {{n}}",
+				"noClip": "— нет —",
+				"chlabel": "Надпись под экраном",
+				"chlabelHint": "{номер} — номер канала. Чья камера — не подписывается.",
+				"chnoise": "Белый шум при переключении",
+				"chsound": "Звук переключения",
+				"hiss": "— шипение —",
+				"chvolume": "Громкость переключения"
 			},
 			"pick": {
 				"title": "Cycling button",
@@ -4029,7 +4060,8 @@
 					"inkNo": "Цвета: неверно",
 					"crewYour": "Камеры вместе: группа",
 					"finalWait": "Финал: ожидание",
-					"finalVote": "Финал: голос"
+					"finalVote": "Финал: голос",
+					"tcamMark": "Камера на терминале: значок"
 				},
 				"autoNet": "The phone finds the center itself after login (no NETWORK QR)",
 				"autoNetHint": "First the Wi-Fi gateway (the hotspot on the game master's phone), then the whole Wi-Fi network. The phone remembers the address it found. The NETWORK QR stays as a fallback."
@@ -5581,7 +5613,8 @@
 					"tablets": "Планшеты",
 					"cascade": "Каскад поломок",
 					"flowers": "Предмет на бейдж",
-					"final": "Финал"
+					"final": "Финал",
+					"tcam": "Камеры телефонов"
 				},
 				"remove": "Remove",
 				"try": "Try the scene",
@@ -5815,6 +5848,14 @@
 					"e1": "Итог 1",
 					"e2": "Итог 2",
 					"e3": "Итог 3"
+				},
+				"tcam": {
+					"intro": "Пока на терминале открыт канал с камерой телефона, телефон шлёт туда снимок с фронтальной камеры раз в секунду, без звука. Сканеру, перехвату и снимкам камера отдаётся сразу. Каналы — в блоке экрана «Камера».",
+					"on": "Телефоны отдают камеру терминалу",
+					"mark": "Значок на телефоне, пока камера на терминале",
+					"markHint": "Без него игрок узнает, только увидев себя на экране.",
+					"who": "Чьи камеры",
+					"whoHint": "Никто не отмечен — у всех."
 				}
 			},
 			"eventHints": {
@@ -6073,8 +6114,15 @@
 				"emptyName": "An announcement has no name.",
 				"duplicates": "Equal names: {{names}}.",
 				"noStart": "No start: {{names}}.",
-				"silent": "Empty: {{names}}."
-			}
+				"silent": "Empty: {{names}}.",
+				"noLine": "Нет текста — если голос был недавно, показать будет нечего: {{names}}."
+			},
+			"gap": "Короткие с голосом — не чаще раза в",
+			"gapUnit": " мин",
+			"gapHint": "Лишнее — строкой внизу экрана, без голоса. 0 — без счёта.",
+			"gapUsual": "Обычно — {{n}}.",
+			"important": "Важное — всегда с голосом",
+			"importantHint": "Не считается и не ждёт. Длинные (музыка затихает) и с таймером — тоже вне счёта. Прочие — раз в {{n}} мин."
 		},
 		"busy": {
 			"button": "Workload map",

@@ -17,6 +17,7 @@ import {
 import {findEffects} from '../../util/signaly/signaly-effects';
 import {readKinds} from '../../util/signaly/signaly-kinds';
 import {
+	cameraClips,
 	cameraDefaults,
 	ChainStep,
 	CodeCase,
@@ -69,7 +70,8 @@ import {eventTag, findEvent, setEventHead} from '../../util/signaly/signaly-even
 import {findTips} from '../../util/signaly/signaly-tip';
 import {TipForm} from './signaly-tip-form';
 import {AppBlockForm} from './signaly-app-block-form';
-import {appBlockTag, appSettingsName, readSettings} from '../../util/signaly/signaly-app';
+import {appBlockTag, appSettingsName, readSettings, storyToGame} from '../../util/signaly/signaly-app';
+import {terminalEventCodes} from '../../util/signaly/signaly-app-late';
 import {storySheets} from '../../util/signaly/signaly-app-rooms';
 import {blockEntries} from '../../util/signaly/signaly-app-model';
 import {BoardForm, CascadeForm, EndingForm, PhonesForm, RoomsForm, SynthForm} from './signaly-board-form';
@@ -1079,6 +1081,7 @@ export const SignalyBlockPanel: React.FC<SignalyBlockPanelProps> = props => {
 						current={passage.name}
 						fileChoice={fileChoice}
 						fontSize={(readAppearance(story.stylesheet) ?? defaultAppearance).fontSize}
+						helpCodes={terminalEventCodes(storyToGame(story.passages).game)}
 						passages={passages}
 						savedColors={savedColors}
 						variables={knownVariables(story.passages)}
@@ -1101,6 +1104,22 @@ export const SignalyBlockPanel: React.FC<SignalyBlockPanelProps> = props => {
 						value={num(key, 0)}
 					/>
 				);
+
+				const crop0 = (key: string, label: string, min: number, max: number, hint?: string) => (
+					<RangeField hint={hint} label={label} max={max} min={min} onChange={value => set(key, value || undefined)} unit="" value={num(key, 0)} />
+				);
+				// ролики подряд, без пропусков; за последним — ещё одно пустое поле
+				const files = cameraClips.map(key => str(key)).filter(Boolean);
+				const clips = cameraClips.slice(0, Math.min(cameraClips.length, files.length + 1));
+				const setClip = (i: number, file: string) => {
+					const next = files.slice();
+
+					next[i] = file;
+
+					const kept = next.filter(Boolean);
+
+					write({...block, values: {...v, ...Object.fromEntries(cameraClips.map((key, n) => [key, kept[n] || undefined]))}});
+				};
 
 				title = l('camera.title');
 				body = (
@@ -1135,6 +1154,27 @@ export const SignalyBlockPanel: React.FC<SignalyBlockPanelProps> = props => {
 						/>
 						{color('nocolor', l('camera.offColor'), '#00cc00')}
 						{range('nonoise', l('camera.offNoise'), 0, 100, cameraDefaults.nonoise, '%')}
+						{/* Экспресс Т28 (06, 195, 526): каналы. */}
+						<h4 className="signaly-block-subtitle">{l('camera.channelsTitle')}</h4>
+						{crop0('phones', l('camera.phones'), 0, 6, l('camera.phonesHint'))}
+						{clips.map((key, i) => (
+							<React.Fragment key={key}>
+								{fileChoice(t('signaly.blocks.camera.clip', {n: i + 1}), str(key), media.video, value => setClip(i, value), l('camera.noClip'))}
+							</React.Fragment>
+						))}
+						{(num('phones', 0) > 0 || clips.some(key => v[key])) && (
+							<>
+								<TextField
+									hint={l('camera.chlabelHint')}
+									label={l('camera.chlabel')}
+									onChange={value => set('chlabel', value === cameraDefaults.chlabel ? undefined : value)}
+									value={str('chlabel', cameraDefaults.chlabel)}
+								/>
+								{range('chnoise', l('camera.chnoise'), 0, 5, cameraDefaults.chnoise, seconds, 0.1)}
+								{fileChoice(l('camera.chsound'), str('chsound'), media.audio, value => set('chsound', value || undefined), l('camera.hiss'))}
+								{range('chvolume', l('camera.chvolume'), 0, 100, cameraDefaults.chvolume, '%')}
+							</>
+						)}
 						<h4 className="signaly-block-subtitle">{l('camera.placeTitle')}</h4>
 						{place()}
 					</>

@@ -54,6 +54,8 @@ game bridge-play $T $M $PW /tmp/run/shots
 game cascade-play $T $M $PW /tmp/run/shots
 # Экспресс Т20 (движок 47): финальное меню и решение
 game finale-play $T $M $PW /tmp/run/shots
+# Экспресс Т28 (движок 62): каналы камеры (веб-камера, телефоны, ролики), время взлома и помощь коллеги
+game channels-play $T $M $PW /tmp/run/shots
 # Экспресс Т27 (движок 61): письма игроков, «цвета», финал на телефонах
 game letters-play $T $M $PW /tmp/run/shots
 # Экспресс Т18 (движок 48): отсеки на терминале, запрос персонажу

@@ -200,7 +200,12 @@ export const hackDefaults = {
 	fxcolor: '#ffffff',
 	misssize: 72,
 	missover: 240,
-	missvolume: 100
+	missvolume: 100,
+	// Экспресс Т28 (06, 196): время и помощь коллеги
+	timetext: 'Время: {время}',
+	timeout: 'Время вышло!\nТерминал заблокирован.',
+	helpevent: 'hack-help',
+	helpchance: 50
 };
 
 /**
@@ -212,8 +217,15 @@ export const cameraDefaults = {
 	height: 1000,
 	button: 'Подключить камеру',
 	nosignal: 'НЕТ СИГНАЛА',
-	nonoise: 30
+	nonoise: 30,
+	// Экспресс Т28 (06, 195, 526): каналы
+	chlabel: 'КАНАЛ {номер}',
+	chnoise: 1,
+	chvolume: 40
 };
+
+/** Сколько роликов-каналов у камеры (clip1 … clip6). */
+export const cameraClips = [1, 2, 3, 4, 5, 6].map(n => `clip${n}`);
 
 const specs: Record<BlockType | PartKind, ArgSpec> = {
 	image: {
@@ -533,7 +545,19 @@ const specs: Record<BlockType | PartKind, ArgSpec> = {
 			missplace: 'string',
 			misssize: 'number',
 			misscolor: 'string',
-			fxcolor: 'string'
+			fxcolor: 'string',
+			// Экспресс Т28 (06, 196): time — секунд на взлом; timeby — «номер: секунд, …» у того, кто у терминала; help — сколько
+			// секунд прибавляет скан коллеги; helpcode — код из пакета телефонов, helpevent — событие, которое он шлёт терминалу.
+			time: 'number',
+			timeby: 'string',
+			timetext: 'string',
+			timeout: 'string',
+			help: 'number',
+			helpcode: 'string',
+			helpevent: 'string',
+			helpchance: 'number',
+			helpwho: 'string',
+			helpplace: 'string'
 		},
 		flags: ['frame', 'usedglitch'],
 		container: true
@@ -555,6 +579,18 @@ const specs: Record<BlockType | PartKind, ArgSpec> = {
 			nosignal: 'string',
 			nocolor: 'string',
 			nonoise: 'number',
+			// Экспресс Т28 (06, 195, 526): каналы — камеры телефонов (сколько) и ролики
+			phones: 'number',
+			clip1: 'string',
+			clip2: 'string',
+			clip3: 'string',
+			clip4: 'string',
+			clip5: 'string',
+			clip6: 'string',
+			chlabel: 'string',
+			chnoise: 'number',
+			chsound: 'string',
+			chvolume: 'number',
 			...placeKeys
 		},
 		flags: [],

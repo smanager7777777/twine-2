@@ -37,7 +37,7 @@ import {scanArgs} from './signaly-screen-blocks';
 import {normBtn, normGame} from './signaly-app-games';
 import {awayOf, normFlow} from './signaly-app-flow';
 import {normBox, normCabinet, normCensor, normDep, normRes, voiceStrict} from './signaly-app-needs';
-import {normCascade, normFinal, normFlowers, normProtect, normTablet, normTablets} from './signaly-app-late';
+import {normCascade, normFinal, normFlowers, normProtect, normTablet, normTablets, normTcam} from './signaly-app-late';
 import {normBag, normDuel, normPsy, normRest, normSpeech, normTheft, normTrip, sirenSecOf} from './signaly-app-scenes';
 import {codeRoomDefaults, normItem, normRoom, toolsOf} from './signaly-app-rooms';
 import {fileMinsOf, infCfg, normIdeo, normTask, normTaskMins, taskMinsOf, withoutTaskMins, withTaskMins} from './signaly-app-tasks';
@@ -1257,6 +1257,8 @@ function diffDefaults(game: AppGame): AppGame {
 		protect: normProtect(g.protect),
 		// Экспресс Т27 (П-170): личное «после».
 		final: normFinal(g.final),
+		// Экспресс Т28 (П-172).
+		tcam: normTcam(g.tcam),
 		duel: normDuel(g.duel),
 		theft: normTheft(g.theft),
 		rest: normRest(g.rest),
