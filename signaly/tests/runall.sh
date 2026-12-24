@@ -159,6 +159,7 @@ el electron-app-t19 $T
 el electron-app-t25 $T
 # Экспресс Т27: письмо, «вопрос и четыре варианта», «камеры вместе», {роль}, финал
 el electron-app-t27 $T
+el electron-app-t28 $T
 # Экспресс Т24: путь автора с нуля, «Карта занятости»
 el electron-path $T
 if [ -n "$BUDGET" ]; then

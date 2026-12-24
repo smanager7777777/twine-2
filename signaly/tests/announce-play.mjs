@@ -108,7 +108,7 @@ check('без событий — тишина', (await said()) === '' && (await 
 
 /* 1. По событию, по одному */
 await event('short');
-check('событие — объявление внизу экрана, две строки, своя громкость', (await isSaid('Короткое')) && await page.evaluate(() => document.querySelector('.sg-say').classList.contains('sg-say-line') && document.querySelector('.sg-say-text').innerText.trim().split('\n').length === 2 && window.played.some(x => x[0] === 'say-short.wav' && x[1] === 60)), await page.evaluate(() => [document.querySelector('.sg-say')?.innerText, window.played]));
+check('событие — объявление внизу экрана, две строки, своя громкость', (await isSaid('Короткое')) && await until(() => document.querySelector('.sg-say').classList.contains('sg-say-line') && document.querySelector('.sg-say-text').innerText.trim().split('\n').length === 2 && window.played.some(x => x[0] === 'say-short.wav' && x[1] === 60)), await page.evaluate(() => [document.querySelector('.sg-say')?.innerText, window.played]));
 check('второе на то же событие ждёт первого', await isSaid('Второе') && await page.evaluate(() => window.sent.some(x => x[1] === 'short-done')));
 await free();
 await event('short');
