@@ -160,7 +160,7 @@ try {
 	await page.waitForSelector('.passage');
 	await page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
 	await page.waitForFunction(() => window.SgTermNet && window.SgTermNet.on, null, {timeout: 6000});
-	check('движок 62: терминал подключился к центру', await page.evaluate(() => SugarCube.setup.signaly.engine === 62 && SgTermNet.on));
+	check('движок 63: терминал подключился к центру', await page.evaluate(() => SugarCube.setup.signaly.engine === 63 && SgTermNet.on));
 	check('мастер видит терминал в сети', !!(await master.wait(o => o.t === 'peers' && o.peers.some(p => p.role === 'terminal' && p.online))));
 	check('огонёк в углу виден (в истории есть сеть)', await page.evaluate(() => [...document.body.children].some(e => e.title && /^Сеть/.test(e.title))));
 
@@ -289,6 +289,9 @@ try {
 	check('после перезагрузки общая переменная — значение центра (8)', (await page.evaluate(() => SugarCube.State.variables.power)) === 8);
 
 	// без связи — очередь, огонёк красный, потом уходит
+	// Экспресс В4 (движок 63): отправленное ждёт подтверждения центра — сначала дождаться, чтобы в очереди было только своё
+	await page.waitForFunction(() => localStorage.getItem('sg-term-net-queue') === '[]', null, {timeout: 9000}).catch(() => {});
+	check('центр подтвердил отправленное — хранить нечего', await page.evaluate(() => localStorage.getItem('sg-term-net-queue') === '[]'));
 	center.kill();
 	await sleep(600);
 	await page.evaluate(() => SugarCube.Engine.play('NetHome'));

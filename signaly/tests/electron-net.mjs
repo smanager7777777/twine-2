@@ -65,7 +65,7 @@ const storyFile = () =>
 		.replace(/&#39;/g, "'")
 		.replace(/&amp;/g, '&');
 
-check('в истории движок 62', storyFile().includes('Версия движка: 62'));
+check('в истории движок 63', storyFile().includes('Версия движка: 63'));
 
 const openPassage = async name => {
 	// Окна других пассажей — закрыть (редактор берётся первый на странице).

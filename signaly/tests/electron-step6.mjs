@@ -196,7 +196,7 @@ check('форма блока открылась', (await panel().getByText('Кн
 
 const moved = storyFile();
 
-check('движок 62 поставлен', moved.includes('Версия движка: 62'));
+check('движок 63 поставлен', moved.includes('Версия движка: 63'));
 
 await fill('Переменная', '$mode');
 await select('Вид', 'amber');
