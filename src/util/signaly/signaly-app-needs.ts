@@ -185,7 +185,15 @@ export function censorFind(raw: AppGame, text: string): CensorHit | undefined {
 /* ----- особые задания (П-155) и осмотр (П-154) ----- */
 
 // visit — «побывать в отсеке» (П66): вид сохраняется, форма — отсек.
-export const taskPerfs = ['', 'speech', 'anthem', 'debate', 'route', 'slogan', 'dark', 'visit'];
+// letter — письмо: набрать или надиктовать (П72).
+export const taskPerfs = ['', 'speech', 'anthem', 'debate', 'route', 'slogan', 'dark', 'visit', 'letter'];
+
+/** Письмо: число в пределах; пусто или не число — d (numOr приложения). */
+const within = (v: unknown, d: number, hi: number) => {
+	const n = v === '' || v === null || v === undefined ? NaN : Number(v);
+
+	return isFinite(n) ? Math.max(0, Math.min(hi, n)) : d;
+};
 
 export function normPerf(t: AppGame): AppGame {
 	return {
@@ -194,6 +202,9 @@ export function normPerf(t: AppGame): AppGame {
 		perfTail: Math.max(1, int(t.perfTail) || 5),
 		perfMin: Math.max(0.1, Number(t.perfMin) || 2),
 		perfStrict: Math.max(0, Math.min(100, int(t.perfStrict))),
+		// Экспресс Т27 (П-170): минут на письмо, знаков (0 — без предела)
+		letterMin: within(t.letterMin, 5, 120),
+		letterMax: Math.round(within(t.letterMax, 600, 5000)),
 		examWho: arr(t.examWho)
 	};
 }
@@ -258,6 +269,12 @@ export function needProblems(game: AppGame, err: (text: string, where: string) =
 		if (t.perf === 'visit') {
 			if (!has(game.rooms, t.perfSys)) {
 				err(`${nm}: не выбран отсек.`, 'tasks');
+			}
+			return;
+		}
+		if (t.perf === 'letter') {
+			if (raw.mode !== 'each' && arr(raw.who).length !== 1) {
+				warn(`${nm} (письмо): не «каждому своё» — письмо отправит только один.`, 'tasks');
 			}
 			return;
 		}

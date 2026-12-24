@@ -475,6 +475,11 @@ export function newAction(type: string, self: boolean, refs: AppRefs, loud?: boo
 	if (type === 'lock') {
 		a.on = true;
 	}
+	// Экспресс Т27 (П-170): финал — сначала «ожидание решения».
+	if (type === 'final') {
+		a.st = 'wait';
+		a.end = 0;
+	}
 	if (type === 'topline') {
 		a.text = '';
 		a.seconds = 60;
@@ -827,6 +832,18 @@ const ActionBody: React.FC<{a: AppGame; hit?: boolean; self: boolean; set: (patc
 		// Экспресс Т25 (П-166; 06, 867): после игры.
 		case 'lock':
 			return <ChoiceField hint={l('act.lockHint')} label={l('act.what')} onChange={v => set({on: v === 'on'})} options={['on', 'off'].map(value => ({label: l(`act.lockOp.${value}`), value}))} value={a.on === false ? 'off' : 'on'} />;
+		// Экспресс Т27 (П-170; 06, 203, 204): экран финала; письма вернулись.
+		case 'final':
+			return (
+				<>
+					<ChoiceField hint={l('act.finalHint')} label={l('act.final')} onChange={st => set({st})} options={['wait', 'after', 'off'].map(value => ({label: l(`act.finalSt.${value}`), value}))} value={['after', 'off'].includes(String(a.st)) ? String(a.st) : 'wait'} />
+					{a.st === 'after' && (
+						<ChoiceField label={l('act.finalEnd')} onChange={end => set({end: Number(end)})} options={[0, 1, 2, 3].map(n => ({label: l(`act.finalEnds.${n}`), value: String(n)}))} value={String(Number(a.end) || 0)} />
+					)}
+				</>
+			);
+		case 'letterback':
+			return <div className="signaly-field-hint">{l('act.letterbackHint')}</div>;
 		case 'topline':
 			return (
 				<>

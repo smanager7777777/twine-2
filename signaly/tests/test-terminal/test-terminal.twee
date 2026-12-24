@@ -18,7 +18,7 @@
 
 :: StoryScript [script]
 /* ===== СИГНАЛЫ: движок терминала — не редактировать вручную ===== */
-/* Версия движка: 60. Обновляется программой «Twine СИГНАЛЫ».
+/* Версия движка: 61. Обновляется программой «Twine СИГНАЛЫ».
    Настройки — в окне «Оформление терминала» (они лежат в таблице стилей).
    Свой код пишите ниже конца этого блока. */
 (function () {
@@ -63,7 +63,7 @@
 	// Предпросмотр в программе: без стартового экрана, автокопии и защиты.
 	var preview = window.SIGNALY_PREVIEW;
 
-	setup.signaly = {engine: 60, preview: !!preview};
+	setup.signaly = {engine: 61, preview: !!preview};
 
 	// Русские служебные надписи SugarCube (этап 6, ответ 4А). Код автора стоит
 	// ниже движка, поэтому его надписи главнее.
@@ -2812,6 +2812,17 @@
 		}, 0);
 	}
 
+	// Экран финала на телефонах — ключ центра final = {st, end, at}: wait — «ожидание решения» (и голосование на нём), after — личное «после»
+	// итога end (0 — любой); иначе — убрать. Телефон мастера не закрывается.
+	function finalSet(st, end) {
+		var N = window.SgTermNet;
+
+		if (preview || !N) {
+			return;
+		}
+		N.set('final', st === 'wait' || st === 'after' ? {st: st, end: st === 'after' ? Math.max(0, Math.min(3, Math.round(Number(end)) || 0)) : 0, at: N.now()} : null);
+	}
+
 	// Действие «Телефонам: …» — <<sg-net notify "Заголовок" "Текст" [to self | to "3, 5"]>> и др.
 	function netRun(args) {
 		var N = window.SgTermNet;
@@ -2872,6 +2883,13 @@
 			// Экспресс Т25 (06, 867): после игры — блокировка приложений; ask — сначала спросить на терминале.
 			case 'lock':
 				netLock(a[1] !== 'off', a.indexOf('ask') === 2);
+				break;
+			// Экспресс Т27 (06, 203, 204; app/05, П-170): финал на телефонах — wait, after [итог], off; письма вернулись.
+			case 'final':
+				finalSet(String(a[1]), a[2]);
+				break;
+			case 'letterback':
+				N.set('letterback', {at: N.now()});
 				break;
 			// Экспресс Т19: фильтр цензуры — снять, вернуть, не слушать N секунд.
 			case 'censor':
@@ -5961,6 +5979,8 @@
 	// <<sg-decision-row "Капитан" text "Вопрос" a "…" b "…" c "…">>: вопросы персонажам по одному; ответ a, b, c — балл исходу 1, 2, 3. Потом —
 	// три исхода с описанием, ведущий подсвечен, голосование на телефонах minutes минут: все проголосовали — их вариант, часть — по
 	// большинству, поровну — тот, что выше в списке, никто — подсвеченный. Всё — в $sgDecision: переживает перезагрузку.
+	// Экспресс Т27 (06, 204): wait — на телефонах «ожидание решения», как только решение открыли (голосуют на этом же экране); after N —
+	// личное «после» выбранного итога через N секунд после того, как открылся экран исхода.
 	var decisionBoxes = [];
 
 	function decisionOf() {
@@ -6051,6 +6071,9 @@
 		store.count = count;
 		store.stage = 'done';
 		store.at = Date.now();
+		if (a.after !== undefined) {
+			store.after = store.at + (Math.max(0, Number(a.show === undefined ? 6 : a.show)) + Math.max(0, Number(a.after) || 0)) * 1000;
+		}
 		if (name) {
 			State.setVar(/^[$_]/.test(name) ? name : '$' + name, store.result + 1);
 		}
@@ -6105,6 +6128,17 @@
 			if (go && Story.has(go)) {
 				Engine.play(go);
 			}
+		}
+	}
+
+	// Личное «после» — и когда экран решения уже закрыт, и после перезагрузки.
+	function finalTick() {
+		var store = State.variables.sgDecision;
+
+		if (!preview && started && !restoring && store && store.stage === 'done' && store.after && Date.now() >= store.after) {
+			store.after = 0;
+			saveVars();
+			finalSet('after', store.result + 1);
 		}
 	}
 
@@ -6165,16 +6199,27 @@
 			var box = document.createElement('div');
 
 			box.className = 'sg-decision';
-			box.sgArgs = blockArgs(this, [], ['title', 'minutes', 'var', 'event', 'show', 'o1', 't1', 'goto1', 'o2', 't2', 'goto2', 'o3', 't3', 'goto3'], []);
+			box.sgArgs = blockArgs(this, [], ['title', 'minutes', 'var', 'event', 'show', 'after', 'o1', 't1', 'goto1', 'o2', 't2', 'goto2', 'o3', 't3', 'goto3'], ['wait']);
 			box.sgRows = this.payload.slice(1).map(function (part) {
 				return blockArgs({args: part.args}, ['label'], ['text', 'a', 'b', 'c'], []);
 			});
 			decisionBoxes.push(box);
 			decisionDraw(box);
 			this.output.appendChild(box);
+			if (box.sgArgs.wait && !preview) {
+				var store = decisionOf();
+
+				if (!store.wait && store.stage !== 'done') {
+					store.wait = 1;
+					saveVars();
+					finalSet('wait');
+				}
+			}
 		}
 	});
 	setInterval(decisionTick, 500);
+	setInterval(finalTick, 500);
+	setup.signaly.finalTick = finalTick;
 	engineStyle.textContent +=
 		'.sg-finale, .sg-decision { display: flex; flex-direction: column; gap: 0.7em; }\n' +
 		'.sg-finale-ask { font-size: 1.4em; font-weight: bold; margin-bottom: 0.5em; }\n' +
@@ -6189,6 +6234,414 @@
 		'.sg-decision-off { opacity: 0.2; }\n' +
 		'.sg-decision-left { font-size: 1.6em; text-align: center; white-space: pre; }\n' +
 		'.sg-decision-step { opacity: 0.6; }\n';
+
+	/* ----- Письма на экране (Экспресс Т27, движок 61; 06, 203, 517, 633, 793; app/05, П-170) ----- */
+
+	// <<sg-letters title "ВХОДЯЩИЕ" from "{номер} · {имя}" date "…" why "НЕ ДОСТАВЛЕНО" speed 25 pause 8 sound "…" volume 40 back end event "…"
+	// goto "Экран" empty "…">>: письма, которые игроки отправили с телефонов (ключи центра letter:<персонаж>), — по очереди, буква за буквой;
+	// внизу — why. back start | end — когда на телефонах «письма вернулись». Всё — в $sgLetters: после перезагрузки — с того же письма.
+	// Показаны все — листаются кнопками. Текст писем — только текст: разметка и команды в нём не действуют.
+	var letterBoxes = [];
+
+	function letterAll() {
+		var st = netState();
+
+		return Object.keys(st).filter(function (k) {
+			return k.indexOf('letter:') === 0 && st[k] && String(st[k].text || '').trim();
+		}).map(function (k) {
+			return {id: k.slice(7), num: String(st[k].num || ''), name: String(st[k].name || ''), text: String(st[k].text).trim(), at: Number(st[k].at) || 0};
+		}).sort(function (a, b) {
+			return (Number(a.num) || 1e9) - (Number(b.num) || 1e9) || a.at - b.at;
+		});
+	}
+
+	function letterOf(id) {
+		return letterAll().filter(function (x) {
+			return x.id === id;
+		})[0];
+	}
+
+	function letterSay(box, on) {
+		var a = box.sgArgs;
+
+		if (box.sgSound && !on) {
+			box.sgSound.pause();
+			box.sgSound = null;
+		} else if (on && !box.sgSound && a.sound) {
+			box.sgSound = new Audio(String(a.sound));
+			box.sgSound.loop = true;
+			box.sgSound.volume = a.volume === undefined ? 0.4 : Math.max(0, Math.min(1, Number(a.volume) / 100));
+			box.sgSound.play().catch(function () {});
+		}
+	}
+
+	function letterBack(a, when) {
+		var N = window.SgTermNet;
+		var store = varObject('sgLetters');
+
+		if (N && !preview && !store.back && String(a.back || '') === when) {
+			store.back = 1;
+			N.set('letterback', {at: N.now()});
+		}
+	}
+
+	// Письмо x; full — сразу целиком.
+	function letterShow(box, x, full) {
+		var a = box.sgArgs;
+		var fill = function (s) {
+			return String(s).split('{номер}').join(x.num).split('{имя}').join(x.name);
+		};
+
+		box.innerHTML = '';
+		if (a.title !== '') {
+			$('<div class="sg-finale-ask"></div>').text(String(a.title === undefined ? 'ВХОДЯЩИЕ' : a.title)).appendTo(box);
+		}
+		$('<div class="sg-letters-from"></div>').text(fill(a.from === undefined ? '{номер} · {имя}' : a.from)).appendTo(box);
+		if (a.date) {
+			$('<div class="sg-letters-date"></div>').text(fill(a.date)).appendTo(box);
+		}
+		$('<div class="sg-letters-text"></div>').text(full ? x.text : '').appendTo(box);
+		$('<div class="sg-letters-why"></div>').text(fill(a.why === undefined ? 'НЕ ДОСТАВЛЕНО' : a.why)).toggleClass('sg-letters-hide', !full).appendTo(box);
+		box.sgLetter = {x: x, at: Date.now(), n: 0, full: !!full};
+	}
+
+	// Всё показано: листать.
+	function letterNav(box, store) {
+		var at = box.sgAt === undefined ? store.ids.length - 1 : box.sgAt;
+		var x = letterOf(store.ids[at]);
+
+		if (x) {
+			letterShow(box, x, true);
+		}
+		if (store.ids.length > 1) {
+			var nav = $('<div class="sg-letters-nav"></div>').appendTo(box);
+
+			[['‹', -1], [null, 0], ['›', 1]].forEach(function (b) {
+				if (b[0] === null) {
+					$('<span></span>').text(at + 1 + ' / ' + store.ids.length).appendTo(nav);
+					return;
+				}
+				$('<button type="button"></button>').text(b[0]).appendTo(nav).on('click', function () {
+					box.sgAt = (at + b[1] + store.ids.length) % store.ids.length;
+					letterNav(box, store);
+				});
+			});
+		}
+	}
+
+	function letterTick() {
+		letterBoxes = letterBoxes.filter(function (box) {
+			if (document.body.contains(box)) {
+				return true;
+			}
+			letterSay(box, false);
+			return false;
+		});
+
+		var box = letterBoxes[0];
+
+		if (!box || preview || !started || restoring || box.sgDone) {
+			return;
+		}
+
+		var a = box.sgArgs;
+		var store = varObject('sgLetters');
+		var cur = box.sgLetter;
+
+		if (store.done) {
+			box.sgDone = true;
+			box.classList.remove('sg-letters-run');
+			letterNav(box, store);
+			return;
+		}
+		if (!store.ids) {
+			var all = letterAll();
+
+			// связи нет или писем нет — ждём здесь же
+			if (!all.length) {
+				if (!box.firstChild) {
+					$('<div class="sg-letters-empty"></div>').text(String(a.empty === undefined ? 'Сообщений нет.' : a.empty)).appendTo(box);
+				}
+				return;
+			}
+			store.ids = all.map(function (x) {
+				return x.id;
+			});
+			store.n = 0;
+			letterBack(a, 'start');
+			saveVars();
+		}
+		if (!cur || cur.full && Date.now() - cur.at >= Math.max(0, a.pause === undefined ? 8 : Number(a.pause) || 0) * 1000) {
+			if (cur) {
+				store.n++;
+				saveVars();
+			}
+
+			var x = null;
+
+			while (store.n < store.ids.length && !(x = letterOf(store.ids[store.n]))) {
+				// после перезагрузки письма приходят от центра не сразу
+				if (!letterAll().length) {
+					if (!box.firstChild) {
+						$('<div class="sg-letters-empty"></div>').text('…').appendTo(box);
+					}
+					return;
+				}
+				store.n++;
+			}
+			if (x) {
+				box.classList.add('sg-letters-run');
+				letterShow(box, x);
+				letterSay(box, true);
+				return;
+			}
+			store.done = 1;
+			letterBack(a, 'end');
+			if (a.event && window.SgTermNet) {
+				window.SgTermNet.event(String(a.event));
+			}
+			saveVars();
+			if (a['goto'] && Story.has(String(a['goto']))) {
+				Engine.play(String(a['goto']));
+			}
+			return;
+		}
+		if (!cur.full) {
+			var chars = Array.from(cur.x.text);
+			var n = Math.min(chars.length, Math.floor(((Date.now() - cur.at) / 1000) * Math.max(1, Number(a.speed) || 25)));
+			var body = box.querySelector('.sg-letters-text');
+
+			if (n > cur.n) {
+				cur.n = n;
+				body.textContent = chars.slice(0, n).join('');
+				body.scrollTop = body.scrollHeight;
+			}
+			if (n >= chars.length) {
+				cur.full = true;
+				cur.at = Date.now();
+				letterSay(box, false);
+				$(box).find('.sg-letters-why').removeClass('sg-letters-hide');
+			}
+		}
+	}
+
+	Macro.add('sg-letters', {
+		handler: function () {
+			var box = document.createElement('div');
+
+			box.className = 'sg-letters';
+			box.sgArgs = blockArgs(this, [], ['title', 'from', 'date', 'why', 'speed', 'pause', 'sound', 'volume', 'back', 'event', 'goto', 'empty'], []);
+			if (preview) {
+				letterShow(box, {num: '1', name: 'Персонаж', text: 'Письмо с телефона персонажа — буква за буквой.'}, true);
+			} else {
+				letterBoxes.push(box);
+			}
+			this.output.appendChild(box);
+		}
+	});
+	setInterval(letterTick, 40);
+	setup.signaly.letterTick = letterTick;
+
+	/* ----- «Цвета»: слово на экране, ответы на телефонах (Экспресс Т27, движок 61; 06, 541 (6); app/05, П-171) ----- */
+
+	// <<sg-ink title "…" button "НАЧАТЬ" seconds 20 pause 4 opts "Красный, Синий" event "…" goto "Экран">> со строками
+	// <<sg-ink-row "Жёлтый" ok "Зелёный" color "#22cc44" audio "…" volume 100>>: слово, каким цветом оно написано и сам цвет; запись — голос,
+	// который произносит слово. Раунд = строка. Телефонам — ключ центра ink = {id, n, of, opts, ok, at}, ответы — inka:<персонаж>; ответили все,
+	// кроме авторежима, или вышло время — итог на pause секунд и следующее слово. Кончили или ушли с экрана — ключ убран.
+	var inkBoxes = [];
+
+	function inkRows(box) {
+		return box.sgRows.filter(function (r) {
+			return String(r.ok || '').trim();
+		});
+	}
+
+	// Варианты на телефонах: свой список или все цвета и слова строк.
+	function inkOpts(box) {
+		var own = String(box.sgArgs.opts || '').split(',');
+		var out = [];
+
+		inkRows(box).forEach(function (r) {
+			own.push(String(r.ok));
+			if (!box.sgArgs.opts) {
+				own.push(String(r.label || ''));
+			}
+		});
+		own.forEach(function (x) {
+			x = x.trim();
+			if (x && !out.some(function (y) {
+				return netNorm(y) === netNorm(x);
+			})) {
+				out.push(x);
+			}
+		});
+		return out.sort();
+	}
+
+	function inkSay(box, row) {
+		if (box.sgSound) {
+			box.sgSound.pause();
+			box.sgSound = null;
+		}
+		if (row && row.audio && !preview) {
+			box.sgSound = speakHold(new Audio(String(row.audio)));
+			box.sgSound.volume = row.volume === undefined ? 1 : Math.max(0, Math.min(1, Number(row.volume) / 100));
+			box.sgSound.play().catch(function () {});
+		}
+	}
+
+	function inkRound(box, store, n) {
+		var N = window.SgTermNet;
+		var rows = inkRows(box);
+		var row = rows[n - 1];
+		var now = N ? N.now() : Date.now();
+		var opts = inkOpts(box);
+
+		store.n = n;
+		store.st = 'ask';
+		store.until = now + Math.max(3, Number(box.sgArgs.seconds) || 20) * 1000;
+		if (N) {
+			N.set('ink', {id: store.id, n: n, of: rows.length, opts: opts, ok: opts.map(netNorm).indexOf(netNorm(row.ok)), at: now});
+		}
+		saveVars();
+		inkDraw(box, store);
+		inkSay(box, row);
+	}
+
+	function inkClear(store) {
+		if (window.SgTermNet) {
+			window.SgTermNet.set('ink', null);
+		}
+		store.id = '';
+		saveVars();
+	}
+
+	function inkAnswers(store) {
+		var st = netState();
+
+		return decisionVoters().map(function (x) {
+			return st['inka:' + x.id];
+		}).filter(function (v) {
+			return v && v.id === store.id && Number(v.n) === store.n;
+		});
+	}
+
+	function inkDraw(box, store) {
+		var a = box.sgArgs;
+		var rows = inkRows(box);
+		var row = rows[(store.n || 1) - 1];
+		var run = !!store.id && !!row;
+
+		box.innerHTML = '';
+		box.classList.toggle('sg-ink-run', run);
+		if (a.title) {
+			$('<div class="sg-finale-ask"></div>').text(String(a.title)).appendTo(box);
+		}
+		if (run || preview) {
+			$('<div class="sg-ink-word"></div>').text(row ? String(row.label || '') : '').css('color', row && row.color ? String(row.color) : '').appendTo(box);
+			$('<div class="sg-ink-info"></div>').text(preview ? 'РАУНД 1 / ' + rows.length : '').appendTo(box);
+		} else if (!store.done && rows.length) {
+			$('<button type="button" class="sg-ink-go"></button>').text(String(a.button || 'НАЧАТЬ')).appendTo(box).on('click', function () {
+				store.id = 'ink-' + (window.SgTermNet ? window.SgTermNet.now() : Date.now());
+				inkRound(box, store, 1);
+			});
+		} else if (store.done) {
+			$('<div class="sg-ink-info"></div>').text(String(a.end === undefined ? 'ГОТОВО' : a.end)).appendTo(box);
+		}
+	}
+
+	function inkTick() {
+		inkBoxes = inkBoxes.filter(function (box) {
+			if (document.body.contains(box)) {
+				return true;
+			}
+			inkSay(box, null);
+			return false;
+		});
+
+		var store = State.variables.sgInk;
+		var box = inkBoxes[0];
+
+		if (preview || !started || restoring || !store || !store.id) {
+			return;
+		}
+		// ушли с экрана посреди игры — телефоны отпустить
+		if (!box) {
+			inkClear(store);
+			return;
+		}
+
+		var rows = inkRows(box);
+		var now = window.SgTermNet ? window.SgTermNet.now() : Date.now();
+		var got = inkAnswers(store);
+		var all = decisionVoters().length;
+		var row = rows[store.n - 1];
+
+		if (!row) {
+			inkClear(store);
+			inkDraw(box, store);
+			return;
+		}
+		if (store.st === 'ask' && ((all && got.length >= all) || now >= store.until)) {
+			store.st = 'show';
+			store.until = now + Math.max(0, box.sgArgs.pause === undefined ? 4 : Number(box.sgArgs.pause) || 0) * 1000;
+			saveVars();
+		}
+		if (store.st === 'ask') {
+			$(box).find('.sg-ink-info').text('РАУНД ' + store.n + ' / ' + rows.length + ' · ' + Math.max(0, Math.ceil((store.until - now) / 1000)) + ' с' + (all ? ' · ОТВЕТИЛИ ' + got.length + ' / ' + all : ''));
+			return;
+		}
+		$(box).find('.sg-ink-info').text(String(row.ok).toUpperCase() + ' · ВЕРНО: ' + got.filter(function (v) {
+			return v.ok;
+		}).length + (all ? ' / ' + all : ''));
+		if (now < store.until) {
+			return;
+		}
+		if (store.n < rows.length) {
+			inkRound(box, store, store.n + 1);
+			return;
+		}
+		store.done = 1;
+		inkClear(store);
+		inkSay(box, null);
+		inkDraw(box, store);
+		if (box.sgArgs.event && window.SgTermNet) {
+			window.SgTermNet.event(String(box.sgArgs.event));
+		}
+		if (box.sgArgs['goto'] && Story.has(String(box.sgArgs['goto']))) {
+			Engine.play(String(box.sgArgs['goto']));
+		}
+	}
+
+	Macro.add('sg-ink', {
+		tags: ['sg-ink-row'],
+		handler: function () {
+			var box = document.createElement('div');
+
+			box.className = 'sg-ink';
+			box.sgArgs = blockArgs(this, [], ['title', 'button', 'seconds', 'pause', 'opts', 'end', 'event', 'goto'], []);
+			box.sgRows = this.payload.slice(1).map(function (part) {
+				return blockArgs({args: part.args}, ['label'], ['ok', 'color', 'audio', 'volume'], []);
+			});
+			inkBoxes.push(box);
+			inkDraw(box, preview ? {} : varObject('sgInk'));
+			this.output.appendChild(box);
+		}
+	});
+	setInterval(inkTick, 250);
+	setup.signaly.inkTick = inkTick;
+	engineStyle.textContent +=
+		'.sg-letters, .sg-ink { display: flex; flex-direction: column; gap: 0.7em; }\n' +
+		'.sg-letters-from { font-size: 1.25em; font-weight: bold; overflow-wrap: anywhere; }\n' +
+		'.sg-letters-date { opacity: 0.75; }\n' +
+		'.sg-letters-text { border-left: 2px solid currentColor; font-size: 1.15em; line-height: 1.5; max-height: 55vh; min-height: 9em; overflow: auto; overflow-wrap: anywhere; padding-left: 1em; white-space: pre-wrap; }\n' +
+		'.sg-letters-why { color: #ff3322; font-weight: bold; }\n' +
+		'.sg-letters-hide { visibility: hidden; }\n' +
+		'.sg-letters-nav { align-items: center; display: flex; gap: 1em; justify-content: center; }\n' +
+		'.sg-ink { align-items: center; text-align: center; }\n' +
+		'.sg-ink-word { font-size: 5em; font-weight: bold; line-height: 1.2; overflow-wrap: anywhere; text-transform: uppercase; }\n' +
+		'.sg-ink-info { font-size: 1.4em; min-height: 1.4em; white-space: pre-wrap; }\n' +
+		'button.sg-ink-go { font-size: 1.4em; }\n';
 
 	/* ----- Список состояний (шаг 5.1) ----- */
 
@@ -12985,7 +13438,7 @@
 	var homeTouch = 0;
 	var homeOwn = false;
 	var homeMouse = '';
-	var homeKeep = '.sg-hack, .sg-cascade, .sg-finale, .sg-decision, .sg-synth, .sg-radio, .sg-camera, .sg-chain, .sg-timer[data-sg-timer], ' +
+	var homeKeep = '.sg-hack, .sg-cascade, .sg-finale, .sg-decision, .sg-letters-run, .sg-ink, .sg-synth, .sg-radio, .sg-camera, .sg-chain, .sg-timer[data-sg-timer], ' +
 		'video, iframe, textarea, input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="button"]), ' +
 		'svg[shape-rendering="crispEdges"], img[src*="qr" i]';
 
@@ -15589,37 +16042,39 @@ body { background: #000; display: block; }
 
 
 :: Начало {"position":"0,200","size":"100,100"}
-ТЕСТ ТЕРМИНАЛА — сборка: Т26 (движок 60)
+ТЕСТ ТЕРМИНАЛА — сборка: Экспресс Т27 (движок 61)
 Пакет телефонов: test-net-pack из релиза signaly-app (П20). Центр — мастерский телефон; терминал: Ctrl+Shift+N → адрес центра или «QR камерой».
 
 НОВОЕ В СБОРКЕ:
-[[1. Терминал занят, голосование за музыку, блокировка приложений, «сбой не устранён» (движок 54)|Т22 Очередь]]
-[[2. Экран «устраните поломку»|Т22а Красный]]
-[[3. Объявления терминала и таймер (движок 52)|Т21 Объявления]]
-[[4. Сцены: порицание, музыка, синтез (движок 51)|Т20 Сцены]]
-[[5. Отсеки и их QR, запрос персонажу (движок 48)|Т19 Отсеки]]
-[[6. Финальное меню и решение (движок 47)|Т18 Финал]]
-[[7. Решение: вопросы персонажам, три исхода, голосование на телефонах (движок 47)|Т18а Решение]]
-[[8. Конец дня, интерлюдия, экран главы (движок 46)|Т17 Ход главы]]
-[[9. Каскад поломок (движок 45)|Т16 Каскад]]
-[[10. Мостик: разделы файлов плитками, плакаты; сводка главы по щелчку на цикл; системы, находки с кодом (движок 44)|Т15 Мостик]]
-[[11. Строка событий: кого ждём и «Благодарность» (движок 42)|Т14 С телефонов]]
-[[12. Раскрытие по разделам файлов, имя на экранах, плеер записи (движок 39)|Т13 Разделы]]
-[[13. Команды «кому: №7» и «Глава 1» (исправлено)|Т11 Номер]]
+[[1. Письма игроков, «цвета», финал на телефонах (движок 61)|Т23 Письма]]
+[[2. «Цвета»: слово на экране, ответы на телефонах (движок 61)|Т23а Цвета]]
+[[3. Терминал занят, голосование за музыку, блокировка приложений, «сбой не устранён» (движок 54)|Т22 Очередь]]
+[[4. Экран «устраните поломку»|Т22а Красный]]
+[[5. Объявления терминала и таймер (движок 52)|Т21 Объявления]]
+[[6. Сцены: порицание, музыка, синтез (движок 51)|Т20 Сцены]]
+[[7. Отсеки и их QR, запрос персонажу (движок 48)|Т19 Отсеки]]
+[[8. Финальное меню и решение (движок 47)|Т18 Финал]]
+[[9. Решение: вопросы персонажам, три исхода, голосование на телефонах (движок 47)|Т18а Решение]]
+[[10. Конец дня, интерлюдия, экран главы (движок 46)|Т17 Ход главы]]
+[[11. Каскад поломок (движок 45)|Т16 Каскад]]
+[[12. Мостик: разделы файлов плитками, плакаты; сводка главы по щелчку на цикл; системы, находки с кодом (движок 44)|Т15 Мостик]]
+[[13. Строка событий: кого ждём и «Благодарность» (движок 42)|Т14 С телефонов]]
+[[14. Раскрытие по разделам файлов, имя на экранах, плеер записи (движок 39)|Т13 Разделы]]
+[[15. Команды «кому: №7» и «Глава 1» (исправлено)|Т11 Номер]]
 
 СБОРКА 40 (подтвердить):
-[[14. Личные переменные «у каждого своя» с терминала|Т1 Личные]]
-[[15. Код терминала «+1 у того, кто ввёл» (личный код)|Т2 Код]]
-[[16. Условия sgPersonal и «за N минут» (окно «События»)|Т3 Условия]]
-[[17. Прибавка без связи|Т4 Без связи]]
-[[18. Бегущая строка с терминала (галочка «в бегущую строку»)|Т5 Строка]]
-[[19. Формы Twine (проверить в программе)|Т6 Формы]]
+[[16. Личные переменные «у каждого своя» с терминала|Т1 Личные]]
+[[17. Код терминала «+1 у того, кто ввёл» (личный код)|Т2 Код]]
+[[18. Условия sgPersonal и «за N минут» (окно «События»)|Т3 Условия]]
+[[19. Прибавка без связи|Т4 Без связи]]
+[[20. Бегущая строка с терминала (галочка «в бегущую строку»)|Т5 Строка]]
+[[21. Формы Twine (проверить в программе)|Т6 Формы]]
 
 РАНЬШЕ (подтвердить):
-[[20. Связь с центром и уведомления|Т7 Уведомления]]
-[[21. Общие переменные (терминал и телефоны)|Т8 Общие]]
-[[22. Сбой, глава, авария, событие правил|Т9 Команды]]
-[[23. С телефона на терминал|Т10 С телефона]]
+[[22. Связь с центром и уведомления|Т7 Уведомления]]
+[[23. Общие переменные (терминал и телефоны)|Т8 Общие]]
+[[24. Сбой, глава, авария, событие правил|Т9 Команды]]
+[[25. С телефона на терминал|Т10 С телефона]]
 
 
 :: Приложение [app-settings] {"position":"0,400","size":"100,100"}
@@ -15915,7 +16370,41 @@ body { background: #000; display: block; }
 **Памятка.** Не открывайте её 10 минут — придёт «У вас непрочитанный файл», через 20 — второе (голосом), потом окно — каждые 15 минут, пока не откроете.
 
 
-:: Т22 Очередь {"position":"200,200","size":"100,100"}
+:: Т23 Письма {"position":"200,200","size":"100,100"}
+ПИСЬМА ИГРОКОВ, «ЦВЕТА», ФИНАЛ НА ТЕЛЕФОНАХ (ДВИЖОК 61)
+
+Экспресс Т27 (06, 203, 204, 541, 793). «Пробные» — вместо телефонов.
+
+<<link "Пробные письма">><<run SgTermNet.set('letter:aA', {text: 'Проба: первое письмо. Оно печатается буква за буквой.', at: SgTermNet.now(), acc: 'aA', name: 'Проба 1', num: '1'})>><<run SgTermNet.set('letter:aT', {text: 'Проба: второе письмо.\nВторая строка.', at: SgTermNet.now(), acc: 'aT', name: 'Проба 7', num: '7'})>><</link>> · <<link "Сначала">><<run SgTermNet.set('letter:aA', null)>><<run SgTermNet.set('letter:aT', null)>><<run SgTermNet.set('letterback', null)>><<run delete State.variables.sgLetters, Engine.show()>><</link>>
+
+<<sg-letters title "ВХОДЯЩИЕ" date "Дата: проба" pause 3 sound "data:audio/wav;base64,UklGRkQcAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSAcAACAgICBgYGCgoKBgH9+fXx8e3x8fn+Bg4WGh4iHhoSCf3x5d3Z1dnd6fYGEiIuNjo2MiYWAe3dzcG9wcXV5f4SKjpKUlJKOiYN8dnBsamlrb3R7g4qRlpmamJSOh392b2hkY2RobnaAiZKZnqCfm5WMg3huZmBdXWFncHuGkZuipqajnJOIfHBlXVhXWWBpdYKPm6SqrKqkm4+Bc2ZbVFFSV2FufIuZpa6ysq2jl4d4aFtRS0tPWGV1hpalsLe5tayfj35sXFBHREdPXGx+kaGvuLy6s6eXhXNiU0lERUtWZXeJm6q1u7y2rJ6NemlZTUZESFFfcIKUpLG5vLmxpJSCcF9RSERGTVlpeo2erLa8u7Wqm4l3ZVZLRURJU2JzhZens7q8uK+hkX5sXE9HREdPXGx+kKGuuLy6s6eYhnRiVEpFRUtWZXaJmqm1u7y3rZ+Ne2lZTUZESFFeb4GTpLG5vLmxpZWDcGBSSERGTVhoeoydrLa7u7WqnIp4ZldMRURJU2FyhZamsrq8uK+ikX9tXVBHREZOW2t9j6CuuLy6tKiZh3RjVUpFRUtVZHWImqm0u7y3rZ+OfGpaTkZESFBeboCTo7C5vLqypZWDcWBSSURFTFhneYudq7a7u7arnIt4Z1dMRURJUmBxhJamsrq8ubCjkoBuXVBHREZOWmp8j6Cut7y7tKmZiHVkVUpFRUpVY3WHmai0u7y3rqCPfWtbTkZER1BdbYCSorC4vLqyppaEcmFTSURFTFdmeIucq7W7u7arnYx5Z1hMRkRIUmBxg5Wlsrq8ubCjk4FvXlFIREZOWmp7jp+tt7y7tKmaiHZkVktFRUpUY3SGmKizury4rqCQfWtbT0dER09cbX+Roq+4vLqzp5eFc2FTSURFS1dmd4qbqrW7u7asnox6aFlNRkRIUl9wgpSksbm8ubGklIJvX1FIREZNWWl7jZ6tt7y7taqbiXdlVktFREpUYnOGl6ezury4r6GQfmxcT0dER09cbH6Qoa+4vLqzp5eGc2JUSkRFS1Zld4mbqrW7vLetno17aVlNRkRIUV9vgpSksbm8ubGklIJwX1JIREZNWWh6jJ6stru7taqbindmV0tFRElTYXOFl6ezury4r6KRf21cT0dER09ba32QoK64vLqzqJiGdGNUSkVFS1ZkdoiaqbS7vLetn457alpORkRIUV5vgZOjsLm8urKllYNxYFJIREZMWGd5jJ2rtru7tauci3hmV0xFRElTYXKElqayury4sKKSgG1dUEdERk5ba32PoK63vLu0qJmHdWNVSkVFSlVkdYiZqbS7vLeuoI98alpORkRHUF1ugJKjsLm8urKmloRxYFJJREVMV2d4i5yrtru7tqudi3lnWExFRElSYHGDlaWyury5sKOTgG5eUEhERk5aanyOn623vLu0qZqIdWRVS0VFSlVjdIeZqLS6vLiuoI99a1tORkRHUF1tf5Gir7i8urKmloVyYVNJREVMV2Z4ipyqtbu7tqydjHpoWE1GREhSYHCDlaWxuby5saSTgW9eUUhERk1ZaXuNn623vLu1qZqJdmVWS0VFSlRidIaYp7O6vLiuoZB+bFxPR0RHT1xsfpGhr7i8urOnl4VzYlNJREVLVmV3iZuqtbu8tqyejXppWU1GREhRX3CClKSxuby5saSUgnBfUUhERk1ZaXqNnqy2vLu1qpuJd2VWS0VESVNic4WXp7O6vLivoZF+bFxPR0RHT1xsfpChrri8urOnmIZ0YlRKRUVLVmV2iZqptbu8t62fjXtpWU1GREhRXm+Bk6Sxuby5saWVg3BgUkhERk1YaHqMnay2u7u1qpyKeGZXTEVESVNhcoWWprK6vLivopF/bV1QSEVIUFxsfY+fq7S4trClloZ1ZllQS0xRW2h3h5airLGyraWZi31uYlhTUVRbZnKAjpqkqqyqpJuPgnZqYFpXWF1lcHuHkpyipaWhmpGHe3FoYl5eYWZueIKMlJufn52ZkomAd29pZWRlaW92foaOlJiZmZaRioN8dW9sampscHZ8goiNkZOTkY6KhH96dXJwcHFzd3uAhIiLjY2Mi4iEgX16eHZ2dnh6fH+BhIaHh4eGhYOBf359fHx8fX1+f4CBgYGBgYGAgICAgYGBgYGAf359fH1+f4GDhYaGhYKAfXp5eHl7foKFiIqKiYWBfHh1c3R3e4GGi46PjYmDfXdyb29yeH+GjZKTko6Hf3Zva2ptc3yFjpSYl5OLgXduaGZobneDjZacnJiQhXluZWFiaHJ/jJefoZ6WinxvZF1dYm16iZehpqSckIBxY1pYXGZ1hpaiqaqjloZ0ZFhTVl9ugZOjrK+qnYx4ZldQUFhne4+hrrSwpZN+aVhNSlFfdIqfr7e3rZuFbllLRkpXbISbrrq7s6OMdF1NRUZSZXyVqbe8t6iTe2RRRkVNXnWOpLS8ua2agmpWSERKWW6GnrC6u7KginFbS0RHU2d/l6u4vLamkXhhT0VFT2F4kKa1vLismIBoVEdES1txiaCyu7uwnoduWUpESFVqgpqtuby0pI52X05FRlFjepOot7y3qpV9ZVJGRExdc4yis7u6r5yEbFdJRElXbIWcr7q7s6KLc11MREdSZn2Vqri8tqiSemNQRkVOX3aOpLS8ua2ZgWlVSERKWW+HnrG7u7GgiXBaS0RHVGiAmKy5vLWmkHdgT0VFT2F5kae2vLirl39nU0dES1txiqGyu7qwnYZuWEpESFZrg5quuby0o411Xk1FRlFke5Spt7y3qZR8ZFFGRU1edI2jtLy6rpuDa1ZJRElYbYWdr7q7sqGLclxMREdTZn6Wq7i8tqeSeWJQRkVOYHePpbW8uayYgWlUSERLWnCIn7G7u7GfiG9aSkRIVWmBma25vLWlj3dgTkVGUGJ6kqe2vLiqln5mU0dETFxyi6Gzu7qvnYVtWElESVdrhJuuuruzo4x0XU1FRlJlfJWpt7y3qJN7ZFFGRU1edY6ktLy5rpqCalZIREpZboaesLq7sqCKcVtLREdTZ3+Xq7i8tqaReGFPRUVPYXiQprW8uKyYgGhUR0RLW3GJoLK7u7Ceh29ZSkRIVWqCmq25vLSkjnZfTkVGUGN6k6i3vLeqlX1lUkZETF1zjKKzu7qvnIRsV0lESVdshJyvuruzootzXUxER1JlfZWquLy2qJJ6Y1BGRU5fdo6ktLy5rZmBaVVIREpZb4eesbu7saCJcFpLREdUaICYrLm8taaQd2BPRUVPYXmRp7a8uKuXf2dTR0RLW3GKobK7urCdhm5YSkRIVmqDmq65vLSjjXVeTUVGUWR7lKm3vLeplHxkUUZFTV50jaO0vLqum4NrVklESVhthZ2vuruyoYtyXExER1NmfparuLy2p5J5YlBGRU5gd4+ltby5rJiBaVRIREtacIifsbu7sZ+Ib1pKREhVaYGZrLm8taWPd2BORUZQYnqSp7a8uKqWfmZTR0RMXHKLobO7uq+dhW1YSURJV2uEm666u7OjjHRdTUVGUmV8lKm3vLeok3tkUUZFTV51jaS0vLmumoJqVkhESlluhp6wuruyoYpxW0tER1Nnf5eruLy2ppF4YU9FRU9heJCmtby4rJiAaFRHREtbcYmgsru7sJ6Hb1lKREhVaoKarbm8tKSOdl9ORUZQY3qTqLa8uKqVfWVSRkRMXXOMorO7uq+chGxXSURJV2yEnK+6u7Oii3NdTERHUmV9laq4vLaok3pjUEZFTl92jqS0vLmtmYJpVUhESllvh56wu7uxoIlwW0tER1RogJisuby1ppB3YE9FRU9heZGntry4q5d/Z1NHREtbcYqhsru6sJ2GblhKREhWaoOarrm8tKSNdV5NRUZRZHuUqbe8t6mUfGRRRkVNXnSNo7S8uq6bg2tWSURJWG2Fna+6u7Khi3JcTERHU2Z+lqu4vLanknliUEZFTmB3j6W1vLmsmYFpVEhES1pwiJ+xu7uxn4hvWktESFVpgZmsuby1pY93YE9GR1FjepGls7m1qJR+aFdMSlFgdImdrLSyqZiEcF5STlJeb4OWpa6vqJuKd2ZZU1VdbH2Pnqirp52OfWxgWVheanmJl6KmpJ2QgnNmXlxgaXWEkZuhoZyShXhsZGFiaXN/i5WcnZqSiHxyamZmanJ8h5CWmZeRiYB3b2tqbXN6g4uRlJOQioJ7dHBucHR6gIeMj4+NiYN+eHVzc3Z6f4SIiouKh4OAfHl4eHl7foGEhoaGhIOAfn18fH1+f4CBgoKBgYGAgICAgYGBgYB/fn19foCCg4SEg4F+e3p6fH+DhoiIhoJ9eXZ2eX6DiIuMiYN9d3NzdnyDio+PjIV9dXBvcnqDjJKTj4h+dG1rb3eCjZSXk4t/c2tna3SAjZeal46Bc2hkZ3B+jZmem5KDc2dgYmx8jJqhoJaGdGVdXmh5i5ukpJqJdmRaWmR1ipynqJ+Nd2RYVl9xh5yprKORemRWUlpthZursKiWfWVUTlVogZqttK2bgWZSSlBjfZmut7KghWhSR0tdeZevu7eliWtSRUdZdJOtu7mpjm9VRkZWcI+qurqsknNYR0VTbIunuLuvlndbSURQaIajt7yxmnxfSkROZIKgtby0noBiTERLYH6csry2oYRmT0RJXXmYsLy3pYlqUUVIWXWUrbu5qI1uVEZGVnGQqrq6q5FyV0dFU22Lp7i7rpV3W0hFUGmHpLe8sZl7XkpETmWDoLW8s51/YkxETGF+nLO8taGEZk5ESl16mLC8t6SIalFFSFp2lK67uaiMblRFR1dykKu6uquQcldHRVRtjKi5u66VdlpIRVFpiKS3vLCZel1KRE5lhKG1vLOcf2FMRExif52zvLWgg2VOREpee5mxvLekh2lRRUhad5Wuu7mnjG1TRUdXcpGrurqqkHFWRkZUbo2oubutlHVaSEVRaomlt7ywmHpdSURPZoShtryznH5hS0RMYoCetLy1oIJkTkRKX3yasby3o4doUERIW3eWr7u4p4tsU0VHWHOSrLq6qo9wVkZGVW+Oqbm7rZN1WUhFUmuJpbi7sJd5XElET2eFora8spt9YEtETWOBnrS8tJ+CZE1ES198mrK8tqOGaFBESVx4lq+7uKaKbFJFR1h0kqy6uamOcFVGRlVvjqm5u6yTdFhHRVJriqa4u6+XeFxJRFBnhqK2vLKbfV9LRE1jgZ+0vLSegWNNREtgfZuyvLaihWdPRElceZevu7imiWtSRUdZdJOtu7mpjm9VRkZWcI+qurqsknNYR0VTbIumuLuvlndbSURQaIajt7yxmnxfSkRNZIKftby0noBiTERLYH6csry2oYRmT0RJXXmYsLy4pYlqUUVIWXWUrbu5qI1uVEZGVnGQqrq6q5FzV0dFU22Lp7i7rpV3W0hFUGmHpLe8sZl7XkpETmWDoLW8s51/YkxETGF+nLO8taGEZk5ESl16mLC8t6SIalFFSFp2lK67uaiMblRGR1dykKu6uquRcldHRVRtjKi5u66VdlpIRVFpiKS3vLGZel5KRE5lg6G1vLOdf2FMRExif52zvLWgg2VOREpee5mxvLekh2lRRUhadpWuu7mnjG1TRUdXcpGrurqqkHFWRkZUbo2oubutlHVaSEVRaoilt7ywmHpdSURPZoShtryznH5hS0RMYoCetLy1oIJkTkRKXnuasby3o4doUEVIW3eWr7u4p4tsU0VHWHOSrLq6qo9wVkZGVW+Nqbm7rZN1WUhFUmuJpbi7sJd5XElET2eFora8spt9YEtETWOBnrS8tJ+CZE1ES198mrK8tqOGaFBESVx4lq+7uKaKbFJFR1h0kqy6uamPcFVGRlVvjqm5u6yTdFhHRVJriqa4u6+XeFxJRE9nhqK2vLKbfV9LRE1jgZ+0vLSfgWNNREtgfZuyvLaihWdPRElceZevu7imimtSRUdZdJOtu7mpjm9VRkZWcI+qurqsknNYR0VTbIumuLuvlnhbSURQaIajt7yxmnxfSkRNZIKftby0noBjTURLYH6csry2ooVmT0RJXXmYsLu4pYlqUkVIWXWUrbu5qI1uVEZGVnGPqrq6q5FzV0dFU22Lp7i7rpV3W0hFUGmHpLe8sZl7XkpETmWDoLW8s52AYkxETGF+nLO8taGEZk5ESl16mLC8t6WIalFFSFp2lK67uaiMblRGR1dxkKu6uquRcldHRVRtjKe5u66VdlpIRVFpiKS3vLGZel5KRE5lg6G1vLOdf2FMRExhf52zvLWgg2VOREpee5mxvLekh2lRRUhadpWuu7mnjG1TRUdXcpGrurqqkHFWRkZUbo2oubutlHVaSEVRaoilt7ywmHpdSkRPZoShtryznH5hS0RMYoCds7y1oIJkTkRKXnuasby3o4doUEVIW3eWrru4p4tsU0VHWHOSrLq6qo9xVkZGVG+Nqbm7rZN1WUhFUmuJpbi7sJd5XUlET2eFora8spt9YEtETWOAnrS8tJ+CZE1ES198mrG8tqOGaFBESVt4lq+7uKaKbFJFR1h0kqy6uamPcFVGRlVvjqm5u62TdFlHRVJriqa4u6+XeFxJRE9nhaK2vLKbfV9LRE1jgZ+0vLSfgWNNREtgfZuyvLaihWdPRElceJevu7imimtSRUdZdJOtu7mpjm9VRkZVcI+qurqsknNYR0VTbIqmuLuvlnhbSURQaIajtryxmnxfSkRNZIKftby0noBjTURLYH6bsry2ooVmT0RJXXmYsLu4pYlqUkVIWXWUrbu5qI1vVEZGVnGPqrq6rJFzWEdFU22Lp7i7rpZ3W0hFUGiHo7e8sZp7XkpETmWDoLW8s52AYkxETGF+nLO8tqGEZk9ESl16mLC8t6WIalFFSFp2lK67uaiNblRGRlZxkKu6uquRcldHRVNtjKe5u66VdlpIRVFpiKS3vLGZe15KRE5lg6C1vLOdf2FMRExhf52zvLWgg2VOREpee5mxvLekiGlRRUhadpWuu7mnjG1TRUdXcpGrurqrkHFWRkZUbo2oubuulHZaSEVRaoilt7ywmHpdSkRPZoShtryznH5hTERMYoCds7y1oINlTkRKXnuasby3o4doUEVIW3eWrru4p4ttU0VHWHORrLq6qo9xVkZGVG+NqLm7rZR1WUhFUmqJpbi7sJh5XUlET2aFora8spt+YEtETWOAnrS8tZ+CZE1ESl98mrG8tqOGaFBESVt4lq+7uKaKbFNFR1hzkqy6uqqPcFVGRlVvjqm5u62TdFlHRVJriqa4u6+XeFxJRE9nhaK2vLKbfWBLRE1jgZ+0vLSfgWNNREtffZuyvLaihWdPRElceJevu7imimtSRUdZdJOtu7mpjm9VRkZVcI+pubqsknRYR0VSbIqmuLuvlnhbSURQaIajtryxmnxfS0RNZIKftLy0noBjTURLYH2bsry2ooVnT0RJXXmXsLu4pYlrUkVIWXWTrbu5qY1vVEZGVnGPqrq6rJJzWEdFU2yLp7i7rpZ3W0hFUGiHo7e8sZp7XkpETmSCoLW8s52AYkxES2F+nLO8tqGEZk9ESl16mLC8t6WIalFFSFp1lK27uaiNblRGRlZxkKq6uquRcldHRVNtjKe5u66VdlpIRVFph6S3vLGZe15KRE5lg6C1vLOdf2FMRExhf52zvLWhg2VOREpeepmxvLekiGlRRUhadpWuu7mnjG1URUdXcpGrurqrkHFXR0ZUboyoubuulHZaSEVRaoilt7ywmHpdSkROZoShtbyznH5hTERMYoCds7y1oINlTkRKXnuZsby3pIdpUEVIW3eVrru4p4ttU0VHV3ORq7q6qo9xVkZGVG6NqLm7rZR1WUhFUmqJpbi7sJh5XUlET2aFora8spx+YEtETWOAnrS8tZ+CZE1ESl98mrG8t6OGaFBESVt4lq+7uKaLbFNFR1hzkqy6uqqPcFZGRlVvjqm5u62TdFlHRVJriqa4u6+XeVxJRE9nhaK2vLKbfWBLRE1jgZ+0vLSfgWNNREtffZuyvLaihmdPRElceJevu7imimtSRUdYdJOsu7mpjm9VRkZVcI+pubqsknRYR0VSbIqmuLuvlnhcSURQaIajtryymnxfS0RNZIKftLy0noFjTURLYH2bsry2ooVnT0RJXHmXsLu4pYlrUkVIWXWTrbu5qY1vVUZGVnCPqrq6rJJzWEdFU2yLp7i7r5Z3W0hFUGiHo7e8sZp7XkpETmSCoLW8tJ6AYkxES2F+nLO8tqGEZk9ESV16mLC8t6WIalFFSFp1lK27uaiNblRGRlZxkKq6uquRcldHRVNtjKe5u66VdlpIRVFph6S3vLGZe15KRE5lg6C1vLOdf2JMRExhf52zvLWhg2VOREpeepmxvLekiGlRRUhadpWuu7mojG1URUdXcpGrurqrkHJXR0ZUboyoubuulHZaSEVRaoikt7ywmHpdSkROZoShtbyznH5hTERMYn+ds7y1oINlTkRKXnuZsby3pIdpUEVIW3eVrru4p4ttU0VHV3ORq7q6qpBxVkZGVG6NqLm7rZR1WUhFUWqJpbi8sJh5XUlET2aEoba8spx+YEtETGKAnrS8tZ+CZE1ESl98mrG8t6OGaFBESVt3lq+7uKaLbFNFR1hzkqy6uqqPcFZGRlVvjqm5u62TdFlHRVJriaa4u6+XeVxJRE9nhaK2vLKbfWBLRE1jgZ60vLSfgWNNREtffZuyvLaihmdQRElceJevu7imimtSRUdYdJOsu7mpjm9VRkZVcI6pubqsknRYR0VSbIqmuLuvlnhcSURQaIajtryymnxfS0RNZIKftLy0noFjTURLYH2bsry2ooVnT0RJXHmXsLu4pYlrUkVIWXWTrbu5qY5vVUZGVnCPqrq6rJJzWEdFU2yLp7i7r5Z3W0hEUGiHo7e8sZp8X0pETmSCoLW8tJ6AYkxES2F+nLO8tqGEZk9ESV16mLC8t6WJalFFSFp1lK27uaiNblRGRlZxkKq6uquRcldHRVNtjKe5u66Vd1pIRVFph6S3vLGZe15KRE5lg6C1vLOdf2JMRExhf5yzvLWhhGVOREpdepmwvLekiGlRRUhadpWuu7mojG1URUdXcpCrurqrkHJXR0VUboyoubuulHZaSEVRaoikt7ywmHpdSkROZoShtbyznH5hTERMYn+ds7y1oINlTkRKXnuZsby3pIdpUEVIW3eVrru4p4ttU0VHV3KRq7q6qpBxVkZGVG6NqLm7rZR1WUhFUWqJpbe8sJh5XUlET2aEoba8spx+YEtETGKAnrS8taCCZE5ESl98mrG8t6OGaFBESVt3lq+7uKeLbFNFR1hzkqy6uqqPcFZGRlVvjqm5u62TdFlHRVJriaW3u6+XeV1LR1JohaCyt66ZfWNQSlJmgZuttK2agWhVTlRlfZaosKubhW1aUlZkepGjrKmch3FfVlhkd42fqKecinVkWlpkdomapKSbi3loXl1ldIaWoKGajHxsYmBnc4OSm56ZjX5wZ2Roc4GOl5qXjYB0a2drc3+Lk5eUjYJ3b2ttdH6Ij5OSjIN6cm9wdX2FjI+PioN8dnNzd32DiYyLiIN+eXZ2eX2ChoiIhoN/fHp6e36Bg4SEg4KAfn19fn+AgYGBgYA=" volume 10 back end>>
+
+<<link "Ожидание решения">><<sg-net final wait>><</link>> · <<link "Личное «после»">><<sg-net final after>><</link>> · <<link "Убрать">><<sg-net final off>><</link>>
+
+Должно быть: письма — по номерам, внизу каждого «НЕ ДОСТАВЛЕНО»; показаны все — у отправивших на телефоне окно с их письмом, здесь — листать. «Ожидание» — чёрный экран на всех телефонах, кроме телефона мастера.
+
+[[Цвета->Т23а Цвета]]
+
+[[← К списку проверок|Начало]]
+
+
+:: Т23а Цвета {"position":"325,200","size":"100,100"}
+«ЦВЕТА»: СЛОВО НА ЭКРАНЕ, ОТВЕТЫ НА ТЕЛЕФОНАХ (ДВИЖОК 61)
+
+<<sg-ink title "ПРОБА: КАКИМ ЦВЕТОМ НАПИСАНО?" seconds 15 pause 4>>
+<<sg-ink-row "Жёлтый" ok "Зелёный" color "#22cc44">>
+<<sg-ink-row "Красный" ok "Синий" color "#3366ff">>
+<<sg-ink-row "Синий" ok "Красный" color "#ff3322">>
+<</sg-ink>>
+
+<<link "Сначала">><<run delete State.variables.sgInk, Engine.show()>><</link>>
+
+Должно быть: на телефонах — названия цветов серым; верно — зелёный экран, неверно — красный. Ответили все или прошло 15 секунд — здесь верный цвет и сколько ответили верно, потом следующее слово. Ушли с экрана — телефоны свободны.
+
+[[← К списку проверок|Начало]]
+
+
+:: Т22 Очередь {"position":"450,200","size":"100,100"}
 ТЕРМИНАЛ ЗАНЯТ, ГОЛОСОВАНИЕ ЗА МУЗЫКУ, БЛОКИРОВКА ПРИЛОЖЕНИЙ, «СБОЙ НЕ УСТРАНЁН» (ДВИЖОК 54)
 
 Экспресс Т25 (06, 352, 525, 865, 867, 885, 886). Кнопки ставят то же, что телефоны.
@@ -15935,7 +16424,7 @@ body { background: #000; display: block; }
 [[← К списку проверок|Начало]]
 
 
-:: Т22а Красный {"position":"325,200","size":"100,100"}
+:: Т22а Красный {"position":"575,200","size":"100,100"}
 ЭКРАН «УСТРАНИТЕ ПОЛОМКУ»
 
 Проба: УСТРАНИТЕ ПОЛОМКУ.
@@ -15945,7 +16434,7 @@ body { background: #000; display: block; }
 [[← К списку проверок|Начало]]
 
 
-:: Т21 Объявления {"position":"450,200","size":"100,100"}
+:: Т21 Объявления {"position":"700,200","size":"100,100"}
 ОБЪЯВЛЕНИЯ ТЕРМИНАЛА И ТАЙМЕР (ДВИЖОК 52)
 
 Экспресс Т23 (06, 192, 249, 367, 372, 884).
@@ -15958,7 +16447,7 @@ body { background: #000; display: block; }
 [[← К списку проверок|Начало]]
 
 
-:: Т20 Сцены {"position":"575,200","size":"100,100"}
+:: Т20 Сцены {"position":"825,200","size":"100,100"}
 СЦЕНЫ: ПОРИЦАНИЕ, МУЗЫКА, СИНТЕЗ (ДВИЖОК 51)
 
 Экспресс Т22 (06, 418, 527, 591, 863). Кнопки ставят то же, что телефоны.
@@ -15973,7 +16462,7 @@ body { background: #000; display: block; }
 [[← К списку проверок|Начало]]
 
 
-:: Т19 Отсеки {"position":"700,200","size":"100,100"}
+:: Т19 Отсеки {"position":"950,200","size":"100,100"}
 ОТСЕКИ И ИХ QR, ЗАПРОС ПЕРСОНАЖУ (ДВИЖОК 48)
 
 Экспресс Т18 (06, 176, 411, 529, 874, 886). Кнопки ставят то же, что телефоны.
@@ -15988,7 +16477,7 @@ body { background: #000; display: block; }
 [[← К списку проверок|Начало]]
 
 
-:: Т18 Финал {"position":"825,200","size":"100,100"}
+:: Т18 Финал {"position":"1075,200","size":"100,100"}
 ФИНАЛЬНОЕ МЕНЮ И РЕШЕНИЕ (ДВИЖОК 47)
 
 Экспресс Т20 (06, 433, 597, 598, 603). Код 0000000020 в любом поле кода открывает этот экран.
@@ -16005,7 +16494,7 @@ body { background: #000; display: block; }
 [[← К списку проверок|Начало]]
 
 
-:: Т18а Решение {"position":"950,200","size":"100,100"}
+:: Т18а Решение {"position":"1200,200","size":"100,100"}
 РЕШЕНИЕ: ВОПРОСЫ ПЕРСОНАЖАМ, ТРИ ИСХОДА, ГОЛОСОВАНИЕ НА ТЕЛЕФОНАХ (ДВИЖОК 47)
 
 <<sg-decision title "ПРОБНОЕ ГОЛОСОВАНИЕ" minutes 1 o1 "Исход 1" t1 "Описание первого." o2 "Исход 2" t2 "Описание второго." o3 "Исход 3" t3 "Описание третьего.">>
@@ -16021,7 +16510,7 @@ body { background: #000; display: block; }
 [[← К списку проверок|Начало]]
 
 
-:: Т17 Ход главы {"position":"1075,200","size":"100,100"}
+:: Т17 Ход главы {"position":"1325,200","size":"100,100"}
 КОНЕЦ ДНЯ, ИНТЕРЛЮДИЯ, ЭКРАН ГЛАВЫ (ДВИЖОК 46)
 
 Экспресс Т16 (06, 632, 687, 859, 887). Кнопки ставят то же, что телефоны и пульт.
@@ -16033,7 +16522,7 @@ body { background: #000; display: block; }
 [[← К списку проверок|Начало]]
 
 
-:: Т16 Каскад {"position":"1200,200","size":"100,100"}
+:: Т16 Каскад {"position":"1450,200","size":"100,100"}
 КАСКАД ПОЛОМОК (ДВИЖОК 45)
 
 Экспресс Т17 (06, 241, 286, 886, 893).
@@ -16057,7 +16546,7 @@ body { background: #000; display: block; }
 [[← К списку проверок|Начало]]
 
 
-:: Т15 Мостик {"position":"1325,200","size":"100,100"}
+:: Т15 Мостик {"position":"1575,200","size":"100,100"}
 МОСТИК: РАЗДЕЛЫ ФАЙЛОВ ПЛИТКАМИ, ПЛАКАТЫ; СВОДКА ГЛАВЫ ПО ЩЕЛЧКУ НА ЦИКЛ; СИСТЕМЫ, НАХОДКИ С КОДОМ (ДВИЖОК 44)
 
 Экспресс Т14, Т15 (06, 860, 423, 886, 890…892, 901, 916…918).
@@ -16081,7 +16570,7 @@ body { background: #000; display: block; }
 [[← К списку проверок|Начало]]
 
 
-:: Т14 С телефонов {"position":"1450,200","size":"100,100"}
+:: Т14 С телефонов {"position":"1700,200","size":"100,100"}
 СТРОКА СОБЫТИЙ: КОГО ЖДЁМ И «БЛАГОДАРНОСТЬ» (ДВИЖОК 42)
 
 Терминал-11…13 (06, 748, 927; Т83-14 б, Т85-18…22, Т87-4…6): строка вверху — только на этом экране. Кнопки ниже ставят то же, что телефоны, — можно проверить и без них.
@@ -16094,7 +16583,7 @@ body { background: #000; display: block; }
 [[← К списку проверок|Начало]]
 
 
-:: Т13 Разделы {"position":"1575,200","size":"100,100"}
+:: Т13 Разделы {"position":"1825,200","size":"100,100"}
 РАСКРЫТИЕ ПО РАЗДЕЛАМ ФАЙЛОВ, ИМЯ НА ЭКРАНАХ, ПЛЕЕР ЗАПИСИ (ДВИЖОК 39)
 
 Терминал-08 (06, 860 — меняет 838; 836; Т70-6): опубликованные файлы — по разделам файлов (как в телефоне), без имён и номеров персонажей; имя — «Имя на экранах» сюжетного файла (пусто — название блока), в разделе — по дате в мире игры. Ниже — все разделы, потом только «Записи экипажа».
@@ -16112,7 +16601,7 @@ body { background: #000; display: block; }
 [[← К списку проверок|Начало]]
 
 
-:: Т11 Номер {"position":"1700,200","size":"100,100"}
+:: Т11 Номер {"position":"1950,200","size":"100,100"}
 КОМАНДЫ «КОМУ: №7» И «ГЛАВА 1» (ИСПРАВЛЕНО)
 
 Замечания к build-44: всё, что адресовано номеру сотрудника («to "7"»), до телефона не доходило — телефон узнаёт только свой id персонажа, а не номер. Теперь терминал добавляет к номеру id (персонажей знает центр). «Глава 1» после «Глава 2» телефоны пропускали — теперь глава с терминала, как с пульта, меняется и назад.
@@ -16126,7 +16615,7 @@ body { background: #000; display: block; }
 [[← К списку проверок|Начало]]
 
 
-:: Т1 Личные {"position":"1825,200","size":"100,100"}
+:: Т1 Личные {"position":"2075,200","size":"100,100"}
 ЛИЧНЫЕ ПЕРЕМЕННЫЕ «У КАЖДОГО СВОЯ» С ТЕРМИНАЛА
 
 Личная $hacks («Взломы»): у каждого персонажа своё значение (центр — «var:hacks@id»). Начальное у №7 — 1, максимум у №7 — 5 (окно «Переменные»).
@@ -16144,7 +16633,7 @@ body { background: #000; display: block; }
 [[← К списку проверок|Начало]]
 
 
-:: Т2 Код {"position":"1950,200","size":"100,100"}
+:: Т2 Код {"position":"2200,200","size":"100,100"}
 КОД ТЕРМИНАЛА «+1 У ТОГО, КТО ВВЁЛ» (ЛИЧНЫЙ КОД)
 
 Введите код T1 — терминал спросит личный код (№7 — 777, №1 — 111). +1 взлом у того, чей личный код. T0 — записать 0 у вводящего, T5 — +5 у №7 без личного кода.
@@ -16159,7 +16648,7 @@ body { background: #000; display: block; }
 [[← К списку проверок|Начало]]
 
 
-:: Т3 Условия {"position":"2075,200","size":"100,100"}
+:: Т3 Условия {"position":"2325,200","size":"100,100"}
 УСЛОВИЯ SGPERSONAL И «ЗА N МИНУТ» (ОКНО «СОБЫТИЯ»)
 
 Два события терминала (окно «События», условие «Личная переменная сотрудника»):
@@ -16175,7 +16664,7 @@ body { background: #000; display: block; }
 [[← К списку проверок|Начало]]
 
 
-:: Т4 Без связи {"position":"2200,200","size":"100,100"}
+:: Т4 Без связи {"position":"2450,200","size":"100,100"}
 ПРИБАВКА БЕЗ СВЯЗИ
 
 Ctrl+Shift+N → «ОТКЛЮЧИТЬ» (огонёк в углу станет серым/красным). Нажмите «+1 у №7» два раза — число здесь растёт сразу, в окне «Сеть» — «ждут отправки: 2». Подключите снова (адрес центра) — на телефоне 555555 «ВЗЛОМЫ» +2.
@@ -16187,7 +16676,7 @@ Ctrl+Shift+N → «ОТКЛЮЧИТЬ» (огонёк в углу станет �
 [[← К списку проверок|Начало]]
 
 
-:: Т5 Строка {"position":"2325,200","size":"100,100"}
+:: Т5 Строка {"position":"2575,200","size":"100,100"}
 БЕГУЩАЯ СТРОКА С ТЕРМИНАЛА (ГАЛОЧКА «В БЕГУЩУЮ СТРОКУ»)
 
 <<link "Всем — в строку">><<sg-net notify "ТЕРМИНАЛ" "Тест бегущей строки — всем" ticker>><</link>>
@@ -16199,7 +16688,7 @@ Ctrl+Shift+N → «ОТКЛЮЧИТЬ» (огонёк в углу станет �
 [[← К списку проверок|Начало]]
 
 
-:: Т6 Формы {"position":"2450,200","size":"100,100"}
+:: Т6 Формы {"position":"2700,200","size":"100,100"}
 ФОРМЫ TWINE (ПРОВЕРИТЬ В ПРОГРАММЕ)
 
 В программе «Twine СИГНАЛЫ» с этой историей (импорт test-terminal.twee):
@@ -16213,7 +16702,7 @@ Ctrl+Shift+N → «ОТКЛЮЧИТЬ» (огонёк в углу станет �
 [[← К списку проверок|Начало]]
 
 
-:: Т7 Уведомления {"position":"2575,200","size":"100,100"}
+:: Т7 Уведомления {"position":"2825,200","size":"100,100"}
 СВЯЗЬ С ЦЕНТРОМ И УВЕДОМЛЕНИЯ
 
 Связь: <span class="sg-value"><<= window.SgTermNet && SgTermNet.on ? "есть — " + SgTermNet.url : "нет (Ctrl+Shift+N)">></span>
@@ -16225,7 +16714,7 @@ Ctrl+Shift+N → «ОТКЛЮЧИТЬ» (огонёк в углу станет �
 [[← К списку проверок|Начало]]
 
 
-:: Т8 Общие {"position":"2700,200","size":"100,100"}
+:: Т8 Общие {"position":"2950,200","size":"100,100"}
 ОБЩИЕ ПЕРЕМЕННЫЕ (ТЕРМИНАЛ И ТЕЛЕФОНЫ)
 
 Энергия $power: <span class="sg-value"><<= $power>></span> · Шлюз $open: <span class="sg-value"><<= $open>></span> · Нагрев $heat: <span class="sg-value"><<= $heat>></span>
@@ -16237,7 +16726,7 @@ Ctrl+Shift+N → «ОТКЛЮЧИТЬ» (огонёк в углу станет �
 [[← К списку проверок|Начало]]
 
 
-:: Т9 Команды {"position":"2825,200","size":"100,100"}
+:: Т9 Команды {"position":"3075,200","size":"100,100"}
 СБОЙ, ГЛАВА, АВАРИЯ, СОБЫТИЕ ПРАВИЛ
 
 <<link "Сбой экрана у №7">><<sg-net glitch "Сбой экрана" to "7">><</link>> · <<link "Снять сбои">><<sg-net fix "">><</link>>
@@ -16250,7 +16739,7 @@ Ctrl+Shift+N → «ОТКЛЮЧИТЬ» (огонёк в углу станет �
 [[← К списку проверок|Начало]]
 
 
-:: Т10 С телефона {"position":"2950,200","size":"100,100"}
+:: Т10 С телефона {"position":"3200,200","size":"100,100"}
 С ТЕЛЕФОНА НА ТЕРМИНАЛ
 
 Код HACK с телефонов: <span class="sg-value"><<= setup.phone("code", "HACK")>></span> раз · с №7: <span class="sg-value"><<= setup.phone("code", "HACK", "7")>></span> · фраза «сигнал терминалу»: <span class="sg-value"><<= setup.phone("code", "сигнал терминалу")>></span>

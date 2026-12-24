@@ -196,7 +196,7 @@ check('образец окна — в предпросмотре, со свои�
 await win.screenshot({path: shot('strip')});
 await strip().getByRole('button', {name: 'Сохранить', exact: true}).click();
 await win.waitForTimeout(2500);
-check('«Сохранить»: команда sg-phones, движок 60', /<<sg-phones wait "ОСТАЛИСЬ:" title "СЛАВА">>/.test(storyFile()) && storyFile().includes('Версия движка: 60'));
+check('«Сохранить»: команда sg-phones, движок 61', /<<sg-phones wait "ОСТАЛИСЬ:" title "СЛАВА">>/.test(storyFile()) && storyFile().includes('Версия движка: 61'));
 await strip().getByRole('button', {name: 'Закрыть', exact: true}).click();
 await win.waitForTimeout(500);
 

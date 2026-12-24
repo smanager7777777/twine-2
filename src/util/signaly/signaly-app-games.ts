@@ -13,8 +13,10 @@ function uid(prefix: string) {
 	return prefix + Math.random().toString(36).slice(2, 8);
 }
 
-/** Виды мини-игр (П25, П29). */
-export const gameKinds = ['voice2', 'slider', 'code', 'wires', 'circle', 'qr', 'qr2'];
+/** Виды мини-игр (П25, П29; Экспресс Т27: quiz — П72, qrall — П73). */
+export const gameKinds = ['voice2', 'quiz', 'slider', 'code', 'wires', 'circle', 'qr', 'qr2', 'qrall'];
+/** Мини-игры на двоих и больше: участники, у каждого свой QR (SG.gameCo). */
+export const gameCo = (x: AppGame | undefined) => !!x && (x.kind === 'qr2' || x.kind === 'qrall');
 /** Повтор игры. */
 export const gameRepeats = ['any', 'once', 'pause'];
 /** Виды перехвата (П28, П-104). */
@@ -55,7 +57,7 @@ export function normWhen(list: unknown): AppGame[] {
 /* ----- мини-игры (П25 — конструктор, П29 — камера на QR, П30 — развилки) ----- */
 
 export function gameQr(x: AppGame | undefined) {
-	return !!x && (x.kind === 'qr' || x.kind === 'qr2' || !!x.qrHold);
+	return !!x && (x.kind === 'qr' || gameCo(x) || !!x.qrHold);
 }
 
 export function normBranch(input: AppGame | undefined): AppGame {
@@ -170,12 +172,23 @@ export function normGame(input: AppGame | undefined): AppGame {
 	x.qrBy = qrBy;
 	x.coopOpts = int(x.coopOpts, 2, 2, 4);
 	x.qrTime = x.qrTime === 'run' ? 'run' : 'stop';
+	// камеры вместе (Экспресс Т27; П73): цвет группы; у других видов поля нет — приложение допишет само
+	x.crewColor = /^#[0-9a-f]{6}$/i.test(String(x.crewColor || '')) ? x.crewColor : '';
+	if (x.kind !== 'qrall' && !x.crewColor) {
+		delete x.crewColor;
+	}
 	// развилки и наблюдение
 	x.watch = !!x.watch;
 	x.forks = arr(x.forks).map(normFork);
 	x.name = String(x.name || 'Мини-игра');
 	x.title = String(x.title || '');
-	x.pairs = arr(x.pairs).map(p => ({q: String(p?.q || ''), ok: String(p?.ok || ''), no: String(p?.no || '')}));
+	// no2, no3 — ещё неверные ответы вида «вопрос и четыре варианта» (П72)
+	x.pairs = arr(x.pairs).map(p => ({
+		q: String(p?.q || ''),
+		ok: String(p?.ok || ''),
+		no: String(p?.no || ''),
+		...(x.kind === 'quiz' || p?.no2 || p?.no3 ? {no2: String(p?.no2 || ''), no3: String(p?.no3 || '')} : {})
+	}));
 	x.stages = int(x.stages, 3, 1, 50);
 	x.random = x.random !== false;
 	x.stageSec = int(x.stageSec, 20, 0, 3600);

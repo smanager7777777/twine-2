@@ -9,6 +9,7 @@ import type {AppGame} from '../../util/signaly/signaly-app';
 import {taskLabel} from '../../util/signaly/signaly-app-tasks';
 import {PickOption, ScreenBlock, Value} from '../../util/signaly/signaly-screen-blocks';
 import {CheckField, ChoiceField, RangeField, TextField} from '../signaly-appearance/signaly-appearance-fields';
+import {ColorInput} from '../signaly-app/signaly-app-fields';
 import {EventField} from '../signaly-app/signaly-event-field';
 import {CondListsContext} from './signaly-logic-form';
 
@@ -293,6 +294,10 @@ export const EndingForm: React.FC<CascadeFormProps> = ({audio, block, fileChoice
 					<RangeField label={l('show')} max={60} min={0} onChange={x => set('show', x === 6 ? undefined : x)} unit={l('s')} value={Number(v.show ?? 6)} />
 					{text('var', true)}
 					{text('event', true)}
+					{/* Экспресс Т27 (06, 204): экран финала на телефонах. */}
+					<CheckField hint={l('waitHint')} label={l('wait')} onChange={on => set('wait', on || undefined)} value={v.wait === true} />
+					<CheckField hint={l('afterOnHint')} label={l('afterOn')} onChange={on => set('after', on ? 0 : undefined)} value={v.after !== undefined} />
+					{v.after !== undefined && <RangeField label={l('after')} max={600} min={0} onChange={x => set('after', x)} unit={l('s')} value={Number(v.after)} />}
 				</>
 			)}
 			<h4 className="signaly-block-subtitle">{l('rows')}</h4>
@@ -317,6 +322,85 @@ export const EndingForm: React.FC<CascadeFormProps> = ({audio, block, fileChoice
 			))}
 			<div className="signaly-block-buttons">
 				<button className="signaly-button" onClick={() => setRows([...rows, {values: {label: l('newRow', {n: rows.length + 1})}, extra: []}])} type="button">
+					{l('add')}
+				</button>
+			</div>
+		</>
+	);
+};
+
+/** Письма игроков и «цвета» (экспресс Т27; 06, 203, 541, 793). */
+export const PhonesForm: React.FC<CascadeFormProps> = ({audio, block, fileChoice, passages, write}) => {
+	const {t} = useTranslation();
+	const l = (key: string, options?: Record<string, unknown>) => t(`signaly.blocks.${block.type}.${key}`, options);
+	const v = block.values;
+	const rows = block.options ?? [];
+	const set = (key: string, value: Value | undefined) => write({...block, values: {...v, [key]: value}});
+	const setRows = (next: PickOption[]) => write({...block, options: next});
+	const setRow = (index: number, key: string, value: Value | undefined) =>
+		setRows(rows.map((o, i) => (i === index ? {...o, values: {...o.values, [key]: value}} : o)));
+	const text = (key: string, hint = false) => (
+		<TextField hint={hint ? l(`${key}Hint`) : undefined} label={l(key)} onChange={x => set(key, x.trim() === '' ? undefined : x)} value={String(v[key] ?? '')} />
+	);
+	const num = (key: string, min: number, max: number, def: number, unit = 's') => (
+		<RangeField label={l(key)} max={max} min={min} onChange={x => set(key, x === def ? undefined : x)} unit={l(unit)} value={Number(v[key] ?? def)} />
+	);
+	const goto = (
+		<ChoiceField
+			label={l('goto')}
+			onChange={x => set('goto', x || undefined)}
+			options={[{label: l('stay'), value: ''}, ...[...new Set([...(v.goto ? [String(v.goto)] : []), ...passages])].map(p => ({label: p, value: p}))]}
+			value={String(v.goto ?? '')}
+		/>
+	);
+
+	if (block.type === 'letters') {
+		return (
+			<>
+				<p className="signaly-field-hint">{l('hint')}</p>
+				{text('title')}
+				{text('from', true)}
+				{text('date', true)}
+				{text('why')}
+				{num('speed', 5, 100, 25, 'cps')}
+				{num('pause', 0, 60, 8)}
+				{fileChoice(l('sound'), String(v.sound ?? ''), audio, x => set('sound', x || undefined), l('noSound'))}
+				{!!v.sound && <RangeField label={l('volume')} max={100} min={0} onChange={x => set('volume', x === 40 ? undefined : x)} unit="%" value={Number(v.volume ?? 40)} />}
+				<ChoiceField hint={l('backHint')} label={l('back')} onChange={x => set('back', x || undefined)} options={['', 'start', 'end'].map(value => ({label: l(`backN.${value || 'none'}`), value}))} value={['start', 'end'].includes(String(v.back)) ? String(v.back) : ''} />
+				{text('empty')}
+				{text('event')}
+				{goto}
+			</>
+		);
+	}
+	return (
+		<>
+			<p className="signaly-field-hint">{l('hint')}</p>
+			{text('title')}
+			{text('button')}
+			{num('seconds', 3, 120, 20)}
+			{num('pause', 0, 30, 4)}
+			{text('opts', true)}
+			{text('end')}
+			{text('event')}
+			{goto}
+			<h4 className="signaly-block-subtitle">{l('rows')}</h4>
+			{rows.map((o, i) => (
+				<fieldset className="signaly-block-row" key={i}>
+					<legend>
+						{l('round', {n: i + 1})}
+						<IconButton disabled={i === 0} icon={<IconArrowUp />} iconOnly label={t('signaly.blocks.pick.up')} onClick={() => setRows(move(rows, i, -1))} />
+						<IconButton disabled={i === rows.length - 1} icon={<IconArrowDown />} iconOnly label={t('signaly.blocks.pick.down')} onClick={() => setRows(move(rows, i, 1))} />
+						<IconButton disabled={rows.length === 1} icon={<IconTrash />} iconOnly label={t('signaly.blocks.pick.remove')} onClick={() => setRows(rows.filter((_, k) => k !== i))} />
+					</legend>
+					<TextField label={l('word')} onChange={x => setRow(i, 'label', x)} value={String(o.values.label ?? '')} />
+					<TextField hint={l('okHint')} label={l('ok')} onChange={x => setRow(i, 'ok', x)} value={String(o.values.ok ?? '')} />
+					<ColorInput label={l('color')} onChange={color => setRow(i, 'color', color)} value={String(o.values.color ?? '#22cc44')} />
+					{fileChoice(l('audio'), String(o.values.audio ?? ''), audio, x => setRow(i, 'audio', x || undefined), l('noSound'))}
+				</fieldset>
+			))}
+			<div className="signaly-block-buttons">
+				<button className="signaly-button" onClick={() => setRows([...rows, {values: {label: '', ok: '', color: '#22cc44'}, extra: []}])} type="button">
 					{l('add')}
 				</button>
 			</div>

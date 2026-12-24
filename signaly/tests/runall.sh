@@ -54,6 +54,8 @@ game bridge-play $T $M $PW /tmp/run/shots
 game cascade-play $T $M $PW /tmp/run/shots
 # Экспресс Т20 (движок 47): финальное меню и решение
 game finale-play $T $M $PW /tmp/run/shots
+# Экспресс Т27 (движок 61): письма игроков, «цвета», финал на телефонах
+game letters-play $T $M $PW /tmp/run/shots
 # Экспресс Т18 (движок 48): отсеки на терминале, запрос персонажу
 game rooms-play $T $M $PW /tmp/run/shots
 # Экспресс Т22 (движок 51): порицание, музыка сцены, синтез
@@ -153,6 +155,8 @@ el electron-app-t13 $T
 el electron-app-t19 $T
 # Экспресс Т25: планшеты, каскад, предмет на бейдж, ознакомительный пакет, голосование в «Музыке»
 el electron-app-t25 $T
+# Экспресс Т27: письмо, «вопрос и четыре варианта», «камеры вместе», {роль}, финал
+el electron-app-t27 $T
 # Экспресс Т24: путь автора с нуля, «Карта занятости»
 el electron-path $T
 if [ -n "$BUDGET" ]; then

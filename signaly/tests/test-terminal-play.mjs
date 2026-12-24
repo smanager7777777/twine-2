@@ -85,7 +85,7 @@ try {
 	await page.waitForSelector('.passage');
 	await page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
 	await page.waitForFunction(() => window.SgTermNet && window.SgTermNet.on, null, {timeout: 6000});
-	check('«Тест терминала»: движок 60, связь с центром', await page.evaluate(() => SugarCube.setup.signaly.engine === 60 && SgTermNet.on));
+	check('«Тест терминала»: движок 61, связь с центром', await page.evaluate(() => SugarCube.setup.signaly.engine === 61 && SgTermNet.on));
 	const list = await page.evaluate(() => document.querySelector('.passage').innerText);
 	// Терминал-07: наверху — «1. Раскрытие» (Т12), потом Т11; старое сдвинулось на один номер. Терминал-08: Т12 заменён Т13
 	// («Раскрытие по разделам», 860 — меняет 838), номера те же.
@@ -99,7 +99,7 @@ try {
 		await page.waitForTimeout(250);
 		if (await page.evaluate(() => !!document.querySelector('.passage .error, .passage .error-view'))) bad.push(s);
 	}
-	check(`все ${screens.length} экранов проверок — без ошибок SugarCube`, screens.length === 23 && bad.length === 0, bad.join(', '));
+	check(`все ${screens.length} экранов проверок — без ошибок SugarCube`, screens.length === 25 && bad.length === 0, bad.join(', '));
 
 	// Терминал-11 (движок 40; 06, 748, 927): «кого ждём» и «Благодарность» — ключи центра с телефонов.
 	const strip = () => page.evaluate(() => (document.querySelector('#sg-ticker .sg-tk-line')?.innerText || '').trim());
@@ -378,6 +378,28 @@ try {
 		check('музыка: играет выбранный телефонами', await stripIs(x => { const s = SugarCube.State.variables.sgMusic; return s.playing && s.cur.startsWith(x + '/'); }, mv.value.options[2]));
 	}
 	await click('Стоп');
+
+	// Экспресс Т27 (движок 61; app/05, П-170, П-171): письма, финал, «цвета» — ключи через настоящий центр.
+	await page.evaluate(() => SugarCube.Engine.play('Т23 Письма'));
+	await page.waitForTimeout(400);
+	put(p7, 'letter:aT', {text: 'Проба с телефона', at: Date.now(), acc: 'aT', name: 'Проба 7', num: '7'});
+	check('письмо телефона — на экране, буква за буквой до конца', await stripIs(() => document.querySelector('.passage .sg-letters-text')?.textContent === 'Проба с телефона', null));
+	check('письма: показаны все — телефонам «вернулись»', !!(await key(p7, 'letterback', v => v && v.at > 0)));
+	await click('Ожидание решения');
+	check('финал: ожидание — ключ final', !!(await key(p7, 'final', v => v && v.st === 'wait')));
+	await click('Личное «после»');
+	check('финал: личное «после»', !!(await key(p7, 'final', v => v && v.st === 'after' && v.end === 0)));
+	await click('Убрать');
+	check('финал: убрано', !!(await key(p7, 'final', v => v === null)));
+	await page.evaluate(() => SugarCube.Engine.play('Т23а Цвета'));
+	await page.waitForTimeout(400);
+	await page.click('.passage .sg-ink-go');
+	const word = await key(p7, 'ink', v => v && v.n === 1 && v.of === 3 && v.opts.length === 4 && v.opts[v.ok] === 'Зелёный');
+	check('«цвета»: раунд — телефонам', !!word, JSON.stringify(word));
+	put(p7, 'inka:aT', {id: word?.value.id, n: 1, pick: word?.value.ok, ok: true, at: Date.now()});
+	check('«цвета»: ответ телефона — в счёте', await stripIs(() => /ОТВЕТИЛИ 1 \/ \d/.test(document.querySelector('.passage .sg-ink-info')?.textContent || ''), null));
+	await page.evaluate(() => SugarCube.Engine.play('Т23 Письма'));
+	check('«цвета»: ушли с экрана — телефоны свободны', !!(await key(p7, 'ink', v => v === null)));
 	check('ошибок на странице нет', errors.length === 0, errors.join('; '));
 } finally {
 	await browser.close();

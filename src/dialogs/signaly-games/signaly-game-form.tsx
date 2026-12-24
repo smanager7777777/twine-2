@@ -4,7 +4,7 @@
 
 import * as React from 'react';
 import {AppGame} from '../../util/signaly/signaly-app';
-import {gameKinds, gameQr, gameRepeats, newBranch, newFork, normGame} from '../../util/signaly/signaly-app-games';
+import {gameCo, gameKinds, gameQr, gameRepeats, newBranch, newFork, normGame} from '../../util/signaly/signaly-app-games';
 import {CheckField, ChoiceField, TextField} from '../signaly-appearance/signaly-appearance-fields';
 import {
 	AccountsField,
@@ -12,6 +12,7 @@ import {
 	AppRefsContext,
 	AreaInput,
 	ChapterField,
+	ColorInput,
 	NumField,
 	usePhoneL,
 	WhenList
@@ -75,7 +76,7 @@ const Forks: React.FC<{x: AppGame; set: (patch: AppGame) => void}> = ({set, x}) 
 	const l = usePhoneL();
 	const forks = arr(x.forks);
 	const stages = Number(x.stages) || 1;
-	const coop = x.kind === 'qr2';
+	const coop = gameCo(x);
 	const where = [
 		...Array.from({length: Math.max(0, stages - 1)}, (_, i) => ({label: l('games.forkAfterStage', {n: i + 1}), value: String(i + 1)})),
 		{label: l('games.forkAfterWin'), value: '99'}
@@ -144,8 +145,8 @@ export const GameForm: React.FC<{x: AppGame; set: (patch: AppGame) => void}> = (
 	const pairs = arr(x.pairs);
 	const partners: string[] = Array.isArray(x.partners) ? x.partners : [];
 	const qrBy: AppGame = x.qrBy && typeof x.qrBy === 'object' ? x.qrBy : {};
-	const own = x.kind === 'qr' || x.kind === 'qr2';
-	const coop = x.kind === 'qr2';
+	const own = x.kind === 'qr' || gameCo(x);
+	const coop = gameCo(x);
 	const setPair = (i: number, patch: AppGame) => set({pairs: pairs.map((p, k) => (k === i ? {...p, ...patch} : p))});
 	// Строки QR — как набраны (пустые строки не пропадают при наборе); форма пересоздаётся на каждую игру (key).
 	const [qrText, setQrText] = React.useState(() => arr(x.qrList).join('\n'));
@@ -155,7 +156,7 @@ export const GameForm: React.FC<{x: AppGame; set: (patch: AppGame) => void}> = (
 			<h5 className="signaly-block-subtitle">{l('games.game')}</h5>
 			<ChoiceField
 				label={l('games.kind')}
-				onChange={kind => set(kind === 'circle' ? normGame({...x, kind}) : {kind})}
+				onChange={kind => set(kind === 'circle' || kind === 'quiz' || kind === 'qrall' ? normGame({...x, kind}) : {kind})}
 				options={gameKinds.map(v => ({label: l(`games.kinds.${v}`), value: v}))}
 				value={String(x.kind || 'voice2')}
 			/>
@@ -170,7 +171,7 @@ export const GameForm: React.FC<{x: AppGame; set: (patch: AppGame) => void}> = (
 				value={String(x.repeat || 'any')}
 			/>
 			{x.repeat === 'pause' && <Int label={l('games.pauseMin')} max={1440} min={0} onChange={pauseMin => set({pauseMin})} value={x.pauseMin} />}
-			{x.kind === 'voice2' && <CheckField label={l('games.random')} onChange={random => set({random})} value={x.random !== false} />}
+			{(x.kind === 'voice2' || x.kind === 'quiz') && <CheckField label={l(x.kind === 'quiz' ? 'games.randomQuiz' : 'games.random')} onChange={random => set({random})} value={x.random !== false} />}
 			<ChoiceField
 				label={l('games.failFrom')}
 				onChange={failFrom => set({failFrom})}
@@ -197,6 +198,32 @@ export const GameForm: React.FC<{x: AppGame; set: (patch: AppGame) => void}> = (
 					))}
 					<button className="signaly-button" onClick={() => set({pairs: [...pairs, {q: '', ok: '', no: ''}]})} type="button">
 						{l('games.pairAdd')}
+					</button>
+				</>
+			)}
+
+			{/* Экспресс Т27 (П-170; 06, 615): вопрос и четыре варианта. */}
+			{x.kind === 'quiz' && (
+				<>
+					<h5 className="signaly-block-subtitle">{l('games.quiz')}</h5>
+					<div className="signaly-field-hint">{l('games.quizHint')}</div>
+					{pairs.map((p, i) => (
+						<fieldset className="signaly-block-row signaly-game-pair" key={i}>
+							<legend>
+								{l('games.quizN', {n: i + 1})}{' '}
+								<button className="signaly-button" onClick={() => set({pairs: pairs.filter((_, k) => k !== i)})} type="button">
+									{l('games.delete')}
+								</button>
+							</legend>
+							<TextField label={l('games.quizQ')} onChange={q => setPair(i, {q})} value={String(p.q ?? '')} />
+							<TextField label={l('games.quizOk')} onChange={ok => setPair(i, {ok})} value={String(p.ok ?? '')} />
+							{['no', 'no2', 'no3'].map((key, n) => (
+								<TextField key={key} label={l('games.quizNo', {n: n + 1})} onChange={v => setPair(i, {[key]: v})} value={String(p[key] ?? '')} />
+							))}
+						</fieldset>
+					))}
+					<button className="signaly-button" onClick={() => set({pairs: [...pairs, {q: '', ok: '', no: '', no2: '', no3: ''}]})} type="button">
+						{l('games.quizAdd')}
 					</button>
 				</>
 			)}
@@ -235,7 +262,7 @@ export const GameForm: React.FC<{x: AppGame; set: (patch: AppGame) => void}> = (
 				</>
 			)}
 
-			{x.kind === 'qr' && (
+			{(x.kind === 'qr' || x.kind === 'qrall') && (
 				<>
 					<h5 className="signaly-block-subtitle">{l('games.load')}</h5>
 					<div className="signaly-field-hint">{l('games.loadHint')}</div>
@@ -245,8 +272,14 @@ export const GameForm: React.FC<{x: AppGame; set: (patch: AppGame) => void}> = (
 
 			{coop && (
 				<>
-					<h5 className="signaly-block-subtitle">{l('games.coop')}</h5>
-					<div className="signaly-field-hint">{l('games.coopHint')}</div>
+					<h5 className="signaly-block-subtitle">{l(x.kind === 'qrall' ? 'games.crew' : 'games.coop')}</h5>
+					<div className="signaly-field-hint">{l(x.kind === 'qrall' ? 'games.crewHint' : 'games.coopHint')}</div>
+					{x.kind === 'qrall' && (
+						<>
+							<CheckField label={l('games.crewOn')} onChange={on => set({crewColor: on ? '#22aa44' : ''})} value={!!x.crewColor} />
+							{!!x.crewColor && <ColorInput label={l('games.crewColor')} onChange={crewColor => set({crewColor})} value={x.crewColor} />}
+						</>
+					)}
 					<AccountsField hint={l('games.partnersHint')} label={l('games.partners')} onChange={p => set({partners: p})} value={partners} />
 					{partners.map(id => {
 						const a = refs.accounts.find(x => x.id === id);
@@ -270,12 +303,14 @@ export const GameForm: React.FC<{x: AppGame; set: (patch: AppGame) => void}> = (
 							/>
 						) : null;
 					})}
-					<ChoiceField
-						label={l('games.coopOpts')}
-						onChange={v => set({coopOpts: Number(v)})}
-						options={[2, 3, 4].map(n => ({label: l(`games.coopOptsN.${n}`), value: String(n)}))}
-						value={String(Number(x.coopOpts) || 2)}
-					/>
+					{x.kind === 'qr2' && (
+						<ChoiceField
+							label={l('games.coopOpts')}
+							onChange={v => set({coopOpts: Number(v)})}
+							options={[2, 3, 4].map(n => ({label: l(`games.coopOptsN.${n}`), value: String(n)}))}
+							value={String(Number(x.coopOpts) || 2)}
+						/>
+					)}
 				</>
 			)}
 

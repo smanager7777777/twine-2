@@ -4,7 +4,7 @@
 import * as React from 'react';
 import type {Story} from '../../store/stories';
 import type {AppGame} from '../../util/signaly/signaly-app';
-import {normCascade, normFlowers, normProtect, normTablet, normTablets, tabletWays} from '../../util/signaly/signaly-app-late';
+import {finalEnds, normCascade, normFinal, normFlowers, normProtect, normTablet, normTablets, tabletWays} from '../../util/signaly/signaly-app-late';
 import {uid} from '../../util/signaly/signaly-app-model';
 import {CheckField, ChoiceField, TextField} from '../signaly-appearance/signaly-appearance-fields';
 import {accountLabel, AccountsField, AppActions, AppRefsContext, AreaInput, ColorInput, NumField, usePhoneL} from './signaly-app-fields';
@@ -188,6 +188,48 @@ export const FlowersSub: React.FC<SubProps> = ({game, setGame, story}) => {
 					<AppMediaPick label={k('music')} onChange={music => set({music})} story={story} type="audio" value={f.music} />
 				</>
 			)}
+		</>
+	);
+};
+
+/** П72 (06, 204): финал — личное «после». */
+export const FinalSub: React.FC<SubProps> = ({game, setGame}) => {
+	const l = usePhoneL();
+	const k = (key: string) => l(`scenes.final.${key}`);
+	const refs = React.useContext(AppRefsContext);
+	const f = normFinal(game.final);
+	const set = (patch: AppGame) => setGame({...game, final: {...(game.final ?? {}), ...patch}});
+	const setText = (id: string, key: string, value: string) => {
+		const next = {...f.after, [id]: {...normFinal({after: {[id]: f.after[id] ?? {}}}).after[id], [key]: value}};
+
+		if (!Object.values(next[id]).some(Boolean)) {
+			delete next[id];
+		}
+		set({after: next});
+	};
+
+	return (
+		<>
+			<div className="signaly-field-hint">{k('intro')}</div>
+			<CheckField label={k('close')} onChange={close => set({close})} value={f.close} />
+			{refs.accounts.map(a => (
+				<fieldset className="signaly-block-row" key={a.id}>
+					<legend>{accountLabel(a)}</legend>
+					{finalEnds.map(key => (
+						<AreaInput key={key} label={k(key)} onChange={v => setText(a.id, key, v)} rows={2} value={f.after[a.id]?.[key] ?? ''} />
+					))}
+				</fieldset>
+			))}
+			{/* персонажа удалили, а тексты остались */}
+			{Object.keys(f.after)
+				.filter(id => !refs.accounts.some(a => a.id === id))
+				.map(id => (
+					<div className="signaly-notice" key={id}>
+						{l('res.gone', {id})}{' '}
+						<Remove onClick={() => set({after: Object.fromEntries(Object.entries(f.after).filter(([key]) => key !== id))})} />
+					</div>
+				))}
+			{!refs.accounts.length && <div className="signaly-notice">{l('noAccounts')}</div>}
 		</>
 	);
 };

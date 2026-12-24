@@ -163,6 +163,14 @@ export const TaskForm: React.FC<TaskFormProps> = ({chapterMin, problems, set, ta
 						]}
 						value={p.perfSys}
 					/>
+				) : p.perf === 'letter' ? (
+					// Экспресс Т27 (П-170; 06, 203, 793): письмо.
+					<>
+						{x.mode !== 'each' && <div className="signaly-notice">{l('tasks.letterEach')}</div>}
+						<AreaInput hint={l('tasks.letterTextHint')} label={l('tasks.letterText')} onChange={perfText => set({perfText})} rows={3} value={p.perfText} />
+						<NumField hint={l('tasks.letterMinHint')} label={l('tasks.letterMin')} max={120} onChange={letterMin => set({letterMin})} value={p.letterMin} />
+						<NumField hint={l('tasks.letterMaxHint')} label={l('tasks.letterMax')} max={5000} onChange={v => set({letterMax: Math.round(v)})} value={p.letterMax} />
+					</>
 				) : (
 					!!p.perf && (
 						<>

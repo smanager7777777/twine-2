@@ -51,7 +51,8 @@ it('умолчания и пределы — как у приложения', ()
 		expect(same(normTablets(same(tablets)))).toEqual(same(SG.normTablets(same(tablets))));
 		expect(same(normCascade(same(cascade)))).toEqual(same(SG.normCascade(same(cascade))));
 		expect(same(normFlowers(same(flowers)))).toEqual(same(SG.normFlowers(same(flowers))));
-		expect(same(normGame(same(ring)))).toEqual(same(SG.normGame(same(ring))));
+		// crewColor — только у «камер вместе» (Т27)
+		expect({...same(normGame(same(ring))), crewColor: ''}).toEqual(same(SG.normGame(same(ring))));
 		expect(same(normTablet({at: v, steps: [{file: 'f', task: 't', min: v}, {task: 't'}]}))).toEqual(same(SG.normTablet({at: v, steps: [{file: 'f', task: 't', min: v}, {task: 't'}]})));
 	});
 	expect(normTablet(null)).toBeNull();

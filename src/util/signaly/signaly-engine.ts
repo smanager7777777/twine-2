@@ -94,7 +94,7 @@ import {tipBase} from './signaly-tip';
 const glitchBase = [...glitchRules(defaultGlitch, ':where(.glitchy)'), glitchKeyframes].join('\n');
 
 /** Версия движка. Увеличивать при каждом изменении кода ниже. */
-export const signalyEngineVersion = 60;
+export const signalyEngineVersion = 61;
 
 export const signalyEngineStart =
 	'/* ===== СИГНАЛЫ: движок терминала — не редактировать вручную ===== */';
@@ -2895,6 +2895,17 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		}, 0);
 	}
 
+	// Экран финала на телефонах — ключ центра final = {st, end, at}: wait — «ожидание решения» (и голосование на нём), after — личное «после»
+	// итога end (0 — любой); иначе — убрать. Телефон мастера не закрывается.
+	function finalSet(st, end) {
+		var N = window.SgTermNet;
+
+		if (preview || !N) {
+			return;
+		}
+		N.set('final', st === 'wait' || st === 'after' ? {st: st, end: st === 'after' ? Math.max(0, Math.min(3, Math.round(Number(end)) || 0)) : 0, at: N.now()} : null);
+	}
+
 	// Действие «Телефонам: …» — <<sg-net notify "Заголовок" "Текст" [to self | to "3, 5"]>> и др.
 	function netRun(args) {
 		var N = window.SgTermNet;
@@ -2955,6 +2966,13 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			// Экспресс Т25 (06, 867): после игры — блокировка приложений; ask — сначала спросить на терминале.
 			case 'lock':
 				netLock(a[1] !== 'off', a.indexOf('ask') === 2);
+				break;
+			// Экспресс Т27 (06, 203, 204; app/05, П-170): финал на телефонах — wait, after [итог], off; письма вернулись.
+			case 'final':
+				finalSet(String(a[1]), a[2]);
+				break;
+			case 'letterback':
+				N.set('letterback', {at: N.now()});
 				break;
 			// Экспресс Т19: фильтр цензуры — снять, вернуть, не слушать N секунд.
 			case 'censor':
@@ -6044,6 +6062,8 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 	// <<sg-decision-row "Капитан" text "Вопрос" a "…" b "…" c "…">>: вопросы персонажам по одному; ответ a, b, c — балл исходу 1, 2, 3. Потом —
 	// три исхода с описанием, ведущий подсвечен, голосование на телефонах minutes минут: все проголосовали — их вариант, часть — по
 	// большинству, поровну — тот, что выше в списке, никто — подсвеченный. Всё — в $sgDecision: переживает перезагрузку.
+	// Экспресс Т27 (06, 204): wait — на телефонах «ожидание решения», как только решение открыли (голосуют на этом же экране); after N —
+	// личное «после» выбранного итога через N секунд после того, как открылся экран исхода.
 	var decisionBoxes = [];
 
 	function decisionOf() {
@@ -6134,6 +6154,9 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		store.count = count;
 		store.stage = 'done';
 		store.at = Date.now();
+		if (a.after !== undefined) {
+			store.after = store.at + (Math.max(0, Number(a.show === undefined ? 6 : a.show)) + Math.max(0, Number(a.after) || 0)) * 1000;
+		}
 		if (name) {
 			State.setVar(/^[$_]/.test(name) ? name : '$' + name, store.result + 1);
 		}
@@ -6188,6 +6211,17 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			if (go && Story.has(go)) {
 				Engine.play(go);
 			}
+		}
+	}
+
+	// Личное «после» — и когда экран решения уже закрыт, и после перезагрузки.
+	function finalTick() {
+		var store = State.variables.sgDecision;
+
+		if (!preview && started && !restoring && store && store.stage === 'done' && store.after && Date.now() >= store.after) {
+			store.after = 0;
+			saveVars();
+			finalSet('after', store.result + 1);
 		}
 	}
 
@@ -6248,16 +6282,27 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			var box = document.createElement('div');
 
 			box.className = 'sg-decision';
-			box.sgArgs = blockArgs(this, [], ['title', 'minutes', 'var', 'event', 'show', 'o1', 't1', 'goto1', 'o2', 't2', 'goto2', 'o3', 't3', 'goto3'], []);
+			box.sgArgs = blockArgs(this, [], ['title', 'minutes', 'var', 'event', 'show', 'after', 'o1', 't1', 'goto1', 'o2', 't2', 'goto2', 'o3', 't3', 'goto3'], ['wait']);
 			box.sgRows = this.payload.slice(1).map(function (part) {
 				return blockArgs({args: part.args}, ['label'], ['text', 'a', 'b', 'c'], []);
 			});
 			decisionBoxes.push(box);
 			decisionDraw(box);
 			this.output.appendChild(box);
+			if (box.sgArgs.wait && !preview) {
+				var store = decisionOf();
+
+				if (!store.wait && store.stage !== 'done') {
+					store.wait = 1;
+					saveVars();
+					finalSet('wait');
+				}
+			}
 		}
 	});
 	setInterval(decisionTick, 500);
+	setInterval(finalTick, 500);
+	setup.signaly.finalTick = finalTick;
 	engineStyle.textContent +=
 		'.sg-finale, .sg-decision { display: flex; flex-direction: column; gap: 0.7em; }\n' +
 		'.sg-finale-ask { font-size: 1.4em; font-weight: bold; margin-bottom: 0.5em; }\n' +
@@ -6272,6 +6317,414 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		'.sg-decision-off { opacity: 0.2; }\n' +
 		'.sg-decision-left { font-size: 1.6em; text-align: center; white-space: pre; }\n' +
 		'.sg-decision-step { opacity: 0.6; }\n';
+
+	/* ----- Письма на экране (Экспресс Т27, движок 61; 06, 203, 517, 633, 793; app/05, П-170) ----- */
+
+	// <<sg-letters title "ВХОДЯЩИЕ" from "{номер} · {имя}" date "…" why "НЕ ДОСТАВЛЕНО" speed 25 pause 8 sound "…" volume 40 back end event "…"
+	// goto "Экран" empty "…">>: письма, которые игроки отправили с телефонов (ключи центра letter:<персонаж>), — по очереди, буква за буквой;
+	// внизу — why. back start | end — когда на телефонах «письма вернулись». Всё — в $sgLetters: после перезагрузки — с того же письма.
+	// Показаны все — листаются кнопками. Текст писем — только текст: разметка и команды в нём не действуют.
+	var letterBoxes = [];
+
+	function letterAll() {
+		var st = netState();
+
+		return Object.keys(st).filter(function (k) {
+			return k.indexOf('letter:') === 0 && st[k] && String(st[k].text || '').trim();
+		}).map(function (k) {
+			return {id: k.slice(7), num: String(st[k].num || ''), name: String(st[k].name || ''), text: String(st[k].text).trim(), at: Number(st[k].at) || 0};
+		}).sort(function (a, b) {
+			return (Number(a.num) || 1e9) - (Number(b.num) || 1e9) || a.at - b.at;
+		});
+	}
+
+	function letterOf(id) {
+		return letterAll().filter(function (x) {
+			return x.id === id;
+		})[0];
+	}
+
+	function letterSay(box, on) {
+		var a = box.sgArgs;
+
+		if (box.sgSound && !on) {
+			box.sgSound.pause();
+			box.sgSound = null;
+		} else if (on && !box.sgSound && a.sound) {
+			box.sgSound = new Audio(String(a.sound));
+			box.sgSound.loop = true;
+			box.sgSound.volume = a.volume === undefined ? 0.4 : Math.max(0, Math.min(1, Number(a.volume) / 100));
+			box.sgSound.play().catch(function () {});
+		}
+	}
+
+	function letterBack(a, when) {
+		var N = window.SgTermNet;
+		var store = varObject('sgLetters');
+
+		if (N && !preview && !store.back && String(a.back || '') === when) {
+			store.back = 1;
+			N.set('letterback', {at: N.now()});
+		}
+	}
+
+	// Письмо x; full — сразу целиком.
+	function letterShow(box, x, full) {
+		var a = box.sgArgs;
+		var fill = function (s) {
+			return String(s).split('{номер}').join(x.num).split('{имя}').join(x.name);
+		};
+
+		box.innerHTML = '';
+		if (a.title !== '') {
+			$('<div class="sg-finale-ask"></div>').text(String(a.title === undefined ? 'ВХОДЯЩИЕ' : a.title)).appendTo(box);
+		}
+		$('<div class="sg-letters-from"></div>').text(fill(a.from === undefined ? '{номер} · {имя}' : a.from)).appendTo(box);
+		if (a.date) {
+			$('<div class="sg-letters-date"></div>').text(fill(a.date)).appendTo(box);
+		}
+		$('<div class="sg-letters-text"></div>').text(full ? x.text : '').appendTo(box);
+		$('<div class="sg-letters-why"></div>').text(fill(a.why === undefined ? 'НЕ ДОСТАВЛЕНО' : a.why)).toggleClass('sg-letters-hide', !full).appendTo(box);
+		box.sgLetter = {x: x, at: Date.now(), n: 0, full: !!full};
+	}
+
+	// Всё показано: листать.
+	function letterNav(box, store) {
+		var at = box.sgAt === undefined ? store.ids.length - 1 : box.sgAt;
+		var x = letterOf(store.ids[at]);
+
+		if (x) {
+			letterShow(box, x, true);
+		}
+		if (store.ids.length > 1) {
+			var nav = $('<div class="sg-letters-nav"></div>').appendTo(box);
+
+			[['‹', -1], [null, 0], ['›', 1]].forEach(function (b) {
+				if (b[0] === null) {
+					$('<span></span>').text(at + 1 + ' / ' + store.ids.length).appendTo(nav);
+					return;
+				}
+				$('<button type="button"></button>').text(b[0]).appendTo(nav).on('click', function () {
+					box.sgAt = (at + b[1] + store.ids.length) % store.ids.length;
+					letterNav(box, store);
+				});
+			});
+		}
+	}
+
+	function letterTick() {
+		letterBoxes = letterBoxes.filter(function (box) {
+			if (document.body.contains(box)) {
+				return true;
+			}
+			letterSay(box, false);
+			return false;
+		});
+
+		var box = letterBoxes[0];
+
+		if (!box || preview || !started || restoring || box.sgDone) {
+			return;
+		}
+
+		var a = box.sgArgs;
+		var store = varObject('sgLetters');
+		var cur = box.sgLetter;
+
+		if (store.done) {
+			box.sgDone = true;
+			box.classList.remove('sg-letters-run');
+			letterNav(box, store);
+			return;
+		}
+		if (!store.ids) {
+			var all = letterAll();
+
+			// связи нет или писем нет — ждём здесь же
+			if (!all.length) {
+				if (!box.firstChild) {
+					$('<div class="sg-letters-empty"></div>').text(String(a.empty === undefined ? 'Сообщений нет.' : a.empty)).appendTo(box);
+				}
+				return;
+			}
+			store.ids = all.map(function (x) {
+				return x.id;
+			});
+			store.n = 0;
+			letterBack(a, 'start');
+			saveVars();
+		}
+		if (!cur || cur.full && Date.now() - cur.at >= Math.max(0, a.pause === undefined ? 8 : Number(a.pause) || 0) * 1000) {
+			if (cur) {
+				store.n++;
+				saveVars();
+			}
+
+			var x = null;
+
+			while (store.n < store.ids.length && !(x = letterOf(store.ids[store.n]))) {
+				// после перезагрузки письма приходят от центра не сразу
+				if (!letterAll().length) {
+					if (!box.firstChild) {
+						$('<div class="sg-letters-empty"></div>').text('…').appendTo(box);
+					}
+					return;
+				}
+				store.n++;
+			}
+			if (x) {
+				box.classList.add('sg-letters-run');
+				letterShow(box, x);
+				letterSay(box, true);
+				return;
+			}
+			store.done = 1;
+			letterBack(a, 'end');
+			if (a.event && window.SgTermNet) {
+				window.SgTermNet.event(String(a.event));
+			}
+			saveVars();
+			if (a['goto'] && Story.has(String(a['goto']))) {
+				Engine.play(String(a['goto']));
+			}
+			return;
+		}
+		if (!cur.full) {
+			var chars = Array.from(cur.x.text);
+			var n = Math.min(chars.length, Math.floor(((Date.now() - cur.at) / 1000) * Math.max(1, Number(a.speed) || 25)));
+			var body = box.querySelector('.sg-letters-text');
+
+			if (n > cur.n) {
+				cur.n = n;
+				body.textContent = chars.slice(0, n).join('');
+				body.scrollTop = body.scrollHeight;
+			}
+			if (n >= chars.length) {
+				cur.full = true;
+				cur.at = Date.now();
+				letterSay(box, false);
+				$(box).find('.sg-letters-why').removeClass('sg-letters-hide');
+			}
+		}
+	}
+
+	Macro.add('sg-letters', {
+		handler: function () {
+			var box = document.createElement('div');
+
+			box.className = 'sg-letters';
+			box.sgArgs = blockArgs(this, [], ['title', 'from', 'date', 'why', 'speed', 'pause', 'sound', 'volume', 'back', 'event', 'goto', 'empty'], []);
+			if (preview) {
+				letterShow(box, {num: '1', name: 'Персонаж', text: 'Письмо с телефона персонажа — буква за буквой.'}, true);
+			} else {
+				letterBoxes.push(box);
+			}
+			this.output.appendChild(box);
+		}
+	});
+	setInterval(letterTick, 40);
+	setup.signaly.letterTick = letterTick;
+
+	/* ----- «Цвета»: слово на экране, ответы на телефонах (Экспресс Т27, движок 61; 06, 541 (6); app/05, П-171) ----- */
+
+	// <<sg-ink title "…" button "НАЧАТЬ" seconds 20 pause 4 opts "Красный, Синий" event "…" goto "Экран">> со строками
+	// <<sg-ink-row "Жёлтый" ok "Зелёный" color "#22cc44" audio "…" volume 100>>: слово, каким цветом оно написано и сам цвет; запись — голос,
+	// который произносит слово. Раунд = строка. Телефонам — ключ центра ink = {id, n, of, opts, ok, at}, ответы — inka:<персонаж>; ответили все,
+	// кроме авторежима, или вышло время — итог на pause секунд и следующее слово. Кончили или ушли с экрана — ключ убран.
+	var inkBoxes = [];
+
+	function inkRows(box) {
+		return box.sgRows.filter(function (r) {
+			return String(r.ok || '').trim();
+		});
+	}
+
+	// Варианты на телефонах: свой список или все цвета и слова строк.
+	function inkOpts(box) {
+		var own = String(box.sgArgs.opts || '').split(',');
+		var out = [];
+
+		inkRows(box).forEach(function (r) {
+			own.push(String(r.ok));
+			if (!box.sgArgs.opts) {
+				own.push(String(r.label || ''));
+			}
+		});
+		own.forEach(function (x) {
+			x = x.trim();
+			if (x && !out.some(function (y) {
+				return netNorm(y) === netNorm(x);
+			})) {
+				out.push(x);
+			}
+		});
+		return out.sort();
+	}
+
+	function inkSay(box, row) {
+		if (box.sgSound) {
+			box.sgSound.pause();
+			box.sgSound = null;
+		}
+		if (row && row.audio && !preview) {
+			box.sgSound = speakHold(new Audio(String(row.audio)));
+			box.sgSound.volume = row.volume === undefined ? 1 : Math.max(0, Math.min(1, Number(row.volume) / 100));
+			box.sgSound.play().catch(function () {});
+		}
+	}
+
+	function inkRound(box, store, n) {
+		var N = window.SgTermNet;
+		var rows = inkRows(box);
+		var row = rows[n - 1];
+		var now = N ? N.now() : Date.now();
+		var opts = inkOpts(box);
+
+		store.n = n;
+		store.st = 'ask';
+		store.until = now + Math.max(3, Number(box.sgArgs.seconds) || 20) * 1000;
+		if (N) {
+			N.set('ink', {id: store.id, n: n, of: rows.length, opts: opts, ok: opts.map(netNorm).indexOf(netNorm(row.ok)), at: now});
+		}
+		saveVars();
+		inkDraw(box, store);
+		inkSay(box, row);
+	}
+
+	function inkClear(store) {
+		if (window.SgTermNet) {
+			window.SgTermNet.set('ink', null);
+		}
+		store.id = '';
+		saveVars();
+	}
+
+	function inkAnswers(store) {
+		var st = netState();
+
+		return decisionVoters().map(function (x) {
+			return st['inka:' + x.id];
+		}).filter(function (v) {
+			return v && v.id === store.id && Number(v.n) === store.n;
+		});
+	}
+
+	function inkDraw(box, store) {
+		var a = box.sgArgs;
+		var rows = inkRows(box);
+		var row = rows[(store.n || 1) - 1];
+		var run = !!store.id && !!row;
+
+		box.innerHTML = '';
+		box.classList.toggle('sg-ink-run', run);
+		if (a.title) {
+			$('<div class="sg-finale-ask"></div>').text(String(a.title)).appendTo(box);
+		}
+		if (run || preview) {
+			$('<div class="sg-ink-word"></div>').text(row ? String(row.label || '') : '').css('color', row && row.color ? String(row.color) : '').appendTo(box);
+			$('<div class="sg-ink-info"></div>').text(preview ? 'РАУНД 1 / ' + rows.length : '').appendTo(box);
+		} else if (!store.done && rows.length) {
+			$('<button type="button" class="sg-ink-go"></button>').text(String(a.button || 'НАЧАТЬ')).appendTo(box).on('click', function () {
+				store.id = 'ink-' + (window.SgTermNet ? window.SgTermNet.now() : Date.now());
+				inkRound(box, store, 1);
+			});
+		} else if (store.done) {
+			$('<div class="sg-ink-info"></div>').text(String(a.end === undefined ? 'ГОТОВО' : a.end)).appendTo(box);
+		}
+	}
+
+	function inkTick() {
+		inkBoxes = inkBoxes.filter(function (box) {
+			if (document.body.contains(box)) {
+				return true;
+			}
+			inkSay(box, null);
+			return false;
+		});
+
+		var store = State.variables.sgInk;
+		var box = inkBoxes[0];
+
+		if (preview || !started || restoring || !store || !store.id) {
+			return;
+		}
+		// ушли с экрана посреди игры — телефоны отпустить
+		if (!box) {
+			inkClear(store);
+			return;
+		}
+
+		var rows = inkRows(box);
+		var now = window.SgTermNet ? window.SgTermNet.now() : Date.now();
+		var got = inkAnswers(store);
+		var all = decisionVoters().length;
+		var row = rows[store.n - 1];
+
+		if (!row) {
+			inkClear(store);
+			inkDraw(box, store);
+			return;
+		}
+		if (store.st === 'ask' && ((all && got.length >= all) || now >= store.until)) {
+			store.st = 'show';
+			store.until = now + Math.max(0, box.sgArgs.pause === undefined ? 4 : Number(box.sgArgs.pause) || 0) * 1000;
+			saveVars();
+		}
+		if (store.st === 'ask') {
+			$(box).find('.sg-ink-info').text('РАУНД ' + store.n + ' / ' + rows.length + ' · ' + Math.max(0, Math.ceil((store.until - now) / 1000)) + ' с' + (all ? ' · ОТВЕТИЛИ ' + got.length + ' / ' + all : ''));
+			return;
+		}
+		$(box).find('.sg-ink-info').text(String(row.ok).toUpperCase() + ' · ВЕРНО: ' + got.filter(function (v) {
+			return v.ok;
+		}).length + (all ? ' / ' + all : ''));
+		if (now < store.until) {
+			return;
+		}
+		if (store.n < rows.length) {
+			inkRound(box, store, store.n + 1);
+			return;
+		}
+		store.done = 1;
+		inkClear(store);
+		inkSay(box, null);
+		inkDraw(box, store);
+		if (box.sgArgs.event && window.SgTermNet) {
+			window.SgTermNet.event(String(box.sgArgs.event));
+		}
+		if (box.sgArgs['goto'] && Story.has(String(box.sgArgs['goto']))) {
+			Engine.play(String(box.sgArgs['goto']));
+		}
+	}
+
+	Macro.add('sg-ink', {
+		tags: ['sg-ink-row'],
+		handler: function () {
+			var box = document.createElement('div');
+
+			box.className = 'sg-ink';
+			box.sgArgs = blockArgs(this, [], ['title', 'button', 'seconds', 'pause', 'opts', 'end', 'event', 'goto'], []);
+			box.sgRows = this.payload.slice(1).map(function (part) {
+				return blockArgs({args: part.args}, ['label'], ['ok', 'color', 'audio', 'volume'], []);
+			});
+			inkBoxes.push(box);
+			inkDraw(box, preview ? {} : varObject('sgInk'));
+			this.output.appendChild(box);
+		}
+	});
+	setInterval(inkTick, 250);
+	setup.signaly.inkTick = inkTick;
+	engineStyle.textContent +=
+		'.sg-letters, .sg-ink { display: flex; flex-direction: column; gap: 0.7em; }\n' +
+		'.sg-letters-from { font-size: 1.25em; font-weight: bold; overflow-wrap: anywhere; }\n' +
+		'.sg-letters-date { opacity: 0.75; }\n' +
+		'.sg-letters-text { border-left: 2px solid currentColor; font-size: 1.15em; line-height: 1.5; max-height: 55vh; min-height: 9em; overflow: auto; overflow-wrap: anywhere; padding-left: 1em; white-space: pre-wrap; }\n' +
+		'.sg-letters-why { color: #ff3322; font-weight: bold; }\n' +
+		'.sg-letters-hide { visibility: hidden; }\n' +
+		'.sg-letters-nav { align-items: center; display: flex; gap: 1em; justify-content: center; }\n' +
+		'.sg-ink { align-items: center; text-align: center; }\n' +
+		'.sg-ink-word { font-size: 5em; font-weight: bold; line-height: 1.2; overflow-wrap: anywhere; text-transform: uppercase; }\n' +
+		'.sg-ink-info { font-size: 1.4em; min-height: 1.4em; white-space: pre-wrap; }\n' +
+		'button.sg-ink-go { font-size: 1.4em; }\n';
 
 	/* ----- Список состояний (шаг 5.1) ----- */
 
@@ -13068,7 +13521,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 	var homeTouch = 0;
 	var homeOwn = false;
 	var homeMouse = '';
-	var homeKeep = '.sg-hack, .sg-cascade, .sg-finale, .sg-decision, .sg-synth, .sg-radio, .sg-camera, .sg-chain, .sg-timer[data-sg-timer], ' +
+	var homeKeep = '.sg-hack, .sg-cascade, .sg-finale, .sg-decision, .sg-letters-run, .sg-ink, .sg-synth, .sg-radio, .sg-camera, .sg-chain, .sg-timer[data-sg-timer], ' +
 		'video, iframe, textarea, input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="button"]), ' +
 		'svg[shape-rendering="crispEdges"], img[src*="qr" i]';
 

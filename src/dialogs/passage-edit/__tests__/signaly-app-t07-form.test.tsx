@@ -238,4 +238,34 @@ describe('<SignalyBlockPanel> — блок «Раскрытие» (<<sg-publishe
 		fireEvent.change(screen.getByLabelText(D('row.b')), {target: {value: 'О'}});
 		expect(decision.mock.calls[1][0]).toContain('<<sg-decision-row "П" b "О">>');
 	});
+
+	it('Т27: «ожидание решения» и личное «после»; письма; «цвета»', () => {
+		const D = (key: string) => `signaly.blocks.decision.${key}`;
+		const decision = renderPanel('<<sg-decision o1 "А">>\n<<sg-decision-row "П">>\n<</sg-decision>>');
+
+		fireEvent.click(screen.getByLabelText(D('wait')));
+		expect(decision.mock.calls[0][0]).toContain('<<sg-decision o1 "А" wait>>');
+		fireEvent.click(screen.getByLabelText(D('afterOn')));
+		expect(decision.mock.calls[1][0]).toMatch(/<<sg-decision (o1 "А" after 0|after 0 o1 "А")>>/);
+		cleanup();
+
+		const letters = renderPanel('<<sg-letters title "В" back end>>');
+		const W = (key: string) => `signaly.blocks.letters.${key}`;
+
+		expect(screen.getByText(W('head'))).toBeTruthy();
+		expect((screen.getByLabelText(W('back')) as HTMLSelectElement).value).toBe('end');
+		fireEvent.change(screen.getByLabelText(W('back')), {target: {value: ''}});
+		expect(letters.mock.calls[0][0]).toBe('<<sg-letters title "В">>');
+		fireEvent.change(screen.getByLabelText(W('date')), {target: {value: 'Д'}});
+		expect(letters.mock.calls[1][0]).toContain('date "Д"');
+		cleanup();
+
+		const ink = renderPanel('<<sg-ink>>\n<<sg-ink-row "А" ok "Б" color "#112233">>\n<</sg-ink>>');
+		const I = (key: string) => `signaly.blocks.ink.${key}`;
+
+		fireEvent.change(screen.getByLabelText(I('ok')), {target: {value: 'В'}});
+		expect(ink.mock.calls[0][0]).toContain('<<sg-ink-row "А" ok "В" color "#112233">>');
+		fireEvent.click(screen.getByText(I('add')));
+		expect(ink.mock.calls[1][0].match(/<<sg-ink-row /g)).toHaveLength(2);
+	});
 });

@@ -37,7 +37,7 @@ import {scanArgs} from './signaly-screen-blocks';
 import {normBtn, normGame} from './signaly-app-games';
 import {awayOf, normFlow} from './signaly-app-flow';
 import {normBox, normCabinet, normCensor, normDep, normRes, voiceStrict} from './signaly-app-needs';
-import {normCascade, normFlowers, normProtect, normTablet, normTablets} from './signaly-app-late';
+import {normCascade, normFinal, normFlowers, normProtect, normTablet, normTablets} from './signaly-app-late';
 import {normBag, normDuel, normPsy, normRest, normSpeech, normTheft, normTrip, sirenSecOf} from './signaly-app-scenes';
 import {codeRoomDefaults, normItem, normRoom, toolsOf} from './signaly-app-rooms';
 import {fileMinsOf, infCfg, normIdeo, normTask, normTaskMins, taskMinsOf, withoutTaskMins, withTaskMins} from './signaly-app-tasks';
@@ -1255,13 +1255,15 @@ function diffDefaults(game: AppGame): AppGame {
 		cascade: normCascade(g.cascade),
 		flowers: normFlowers(g.flowers),
 		protect: normProtect(g.protect),
+		// Экспресс Т27 (П-170): личное «после».
+		final: normFinal(g.final),
 		duel: normDuel(g.duel),
 		theft: normTheft(g.theft),
 		rest: normRest(g.rest),
 		censor: normCensor(g.censor),
 		depFade: String(g.depFade || ''),
 		voice: {...defaultVoice, ...(isObject(g.voice) ? g.voice : {}), strict: voiceStrict(g)},
-		glitches: (Array.isArray(g.glitches) ? g.glitches : []).map((x: AppGame) => ({say: '', ...x})),
+		glitches: (Array.isArray(g.glitches) ? g.glitches : []).map((x: AppGame) => ({say: '', fixActions: [], ...x})),
 		// Терминал-01 (К0, П-104): поля шпионажа персонажа по умолчанию — не отличие.
 		accounts: (Array.isArray(g.accounts) ? g.accounts : []).map((a: AppGame) => ({
 			notes: [],

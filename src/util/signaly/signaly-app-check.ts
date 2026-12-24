@@ -4,11 +4,11 @@
 // и приборы, которые ничего не открывает, главы без кода, файлы профиля и блоков.
 
 import {AppGame, StoryPassage, storyToGame} from './signaly-app';
-import {gameQr, normBtn, normGame, spyKindKeys, spyKindsOf} from './signaly-app-games';
+import {gameCo, gameQr, normBtn, normGame, spyKindKeys, spyKindsOf} from './signaly-app-games';
 import {normFlow} from './signaly-app-flow';
 import {needFiles, needProblems} from './signaly-app-needs';
 import {roomProblems} from './signaly-app-rooms';
-import {cascadeMismatch, cascadeRowsOf, lateFiles, lateProblems} from './signaly-app-late';
+import {cascadeMismatch, cascadeRowsOf, lateFiles, lateProblems, lateScreens} from './signaly-app-late';
 import {sceneFiles, sceneProblems} from './signaly-app-scenes';
 import {badgeCode, blockEntries, toolOf, voiceNorm} from './signaly-app-model';
 import {hasModule, moduleOwners, normHack, normSpy, normWave} from './signaly-app-spyhack';
@@ -375,7 +375,11 @@ export function appProblems(game: AppGame, files?: Set<string>, blockPassage: (i
 		if (gameQr(x) && !x.qrList.length && !Object.keys(x.qrBy).length) {
 			warn(`${name} (камера на QR): годится любой QR — лучше указать свои`, 'settings');
 		}
-		if (x.kind === 'qr2' && !x.partners.length) {
+		// Экспресс Т27 (П-171): «камеры вместе».
+		if (x.kind === 'qrall' && Object.keys(x.qrBy).length && arr(x.partners).some(a => !x.qrBy[String(a)])) {
+			warn(`${name}: свой QR указан не у всех участников`, 'settings');
+		}
+		if (gameCo(x) && !x.partners.length) {
 			err(`${name} (вдвоём и больше): не отмечен ни один участник`, 'settings');
 		}
 		arr(x.forks).forEach((f, i) => {
@@ -392,10 +396,29 @@ export function appProblems(game: AppGame, files?: Set<string>, blockPassage: (i
 			if (f.var && !shared.some(v => String(v.name).replace(/^\$/, '') === f.var)) {
 				warn(`${fn}: переменной «${f.var}» нет в общих — выбор получит только терминал`, 'settings');
 			}
-			if (f.by === 'each' && x.kind !== 'qr2') {
+			if (f.by === 'each' && !gameCo(x)) {
 				warn(`${fn}: «каждый сам себе» действует только вдвоём и больше`, 'settings');
 			}
 		});
+		// Экспресс Т27 (П-170; 06, 615): вопрос и четыре варианта.
+		if (x.kind === 'quiz') {
+			const asked = arr(x.pairs).filter(p => p.q && p.ok && p.no);
+
+			if (!asked.length) {
+				err(`${name}: нет ни одного вопроса с верным и неверным ответом`, 'settings');
+			} else if (asked.length < x.stages) {
+				warn(`${name}: этапов ${x.stages}, а вопросов ${asked.length} — вопросы будут повторяться`, 'settings');
+			}
+			arr(x.pairs).forEach((p, i) => {
+				const answers = [p.ok, p.no, p.no2, p.no3].filter(Boolean).map(t => String(t).trim().toUpperCase());
+
+				if (new Set(answers).size < answers.length) {
+					err(`${name}, вопрос ${i + 1}: одинаковые ответы`, 'settings');
+				} else if (p.q && answers.length < 4) {
+					warn(`${name}, вопрос ${i + 1}: ответов ${answers.length}, а не четыре`, 'settings');
+				}
+			});
+		}
 		if (x.kind !== 'voice2') {
 			if (x.kind === 'wires' && !x.partners.length) {
 				warn(`${name} (провода): нет напарника — схема будет на том же экране`, 'settings');
@@ -558,6 +581,9 @@ export function storyAppProblems(passages: StoryPassage[], appFiles?: string[], 
 			cascadeMismatch(built.game, cascadeRowsOf(p.text)).forEach(text => list.push({level: 'warn' as const, text: `Каскад поломок: ${text}.`, passage: p.name}));
 		}
 	});
+
+	// Экспресс Т27: письма, «цвета» и личное «после» — экраны терминала рядом с пакетом телефонов.
+	lateScreens(built.game, passages).forEach(p => list.push({level: 'warn' as const, text: p.text, passage: p.passage || settings}));
 
 	const music = passages.find(p => p.tags.includes('sg-music'))?.name ?? 'Музыка';
 	// Терминал-11 (06, 417, 927): «Благодарность» терминал показывает на строке событий.

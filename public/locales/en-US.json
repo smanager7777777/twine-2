@@ -758,7 +758,9 @@
 				"decision": "Decision (questions and voting)",
 				"rooms": "Compartments",
 				"roomcode": "Compartment QR button",
-				"synth": "Synthesis in the scene"
+				"synth": "Synthesis in the scene",
+				"letters": "Письма игроков (печатаются на экране)",
+				"ink": "«Цвета» (ответы на телефонах)"
 			},
 			"image": {
 				"title": "Image",
@@ -1309,7 +1311,12 @@
 					"c": "Answer → outcome 3"
 				},
 				"newRow": "Character {{n}}",
-				"add": "+ Question"
+				"add": "+ Question",
+				"wait": "Телефоны ждут решения",
+				"waitHint": "Как только экран с решением открыли, на телефонах — чёрный экран «Ожидание решения»; голосуют на нём же (204). Телефон мастера не закрывается.",
+				"afterOn": "Потом — личное «после» на телефонах",
+				"afterOnHint": "Свой текст у каждого персонажа и итога: окно «Приложение» → «Сцены» → «Финал». Снято — экран ожидания уберёт действие «Телефонам» → «Финал».",
+				"after": "Через сколько после экрана исхода"
 			},
 			"cascade": {
 				"title": "Cascade of failures",
@@ -1447,6 +1454,58 @@
 				"event": "Event for phones at 90 %",
 				"exit": "Back opens the screen",
 				"stay": "— stay —"
+			},
+			"letters": {
+				"head": "Письма игроков",
+				"hint": "Письма, которые игроки отправили с телефонов (задание «письмо»), — по очереди, буква за буквой (203, 633). Порядок — по номерам. После перезагрузки терминала — с того же письма; показаны все — листаются.",
+				"title": "Заголовок",
+				"from": "От кого",
+				"fromHint": "{номер} и {имя} — из письма. Пусто — «{номер} · {имя}».",
+				"date": "Строка с датой",
+				"dateHint": "Например: Доставлено: 12.04. Пусто — строки нет.",
+				"why": "Под письмом",
+				"speed": "Скорость",
+				"cps": " зн./с",
+				"pause": "Пауза после письма",
+				"s": " с",
+				"sound": "Звук печати (по кругу)",
+				"noSound": "Без звука",
+				"volume": "Громкость",
+				"back": "На телефоны — «письма вернулись»",
+				"backHint": "У каждого, кто отправил, — окно «не доставлено» и его письмо, один раз.",
+				"backN": {
+					"none": "не отправлять",
+					"start": "когда началась печать",
+					"end": "когда показаны все"
+				},
+				"empty": "Если писем нет",
+				"event": "Событие телефонам, когда показаны все",
+				"goto": "Потом открыть экран",
+				"stay": "— остаться —"
+			},
+			"ink": {
+				"head": "«Цвета»",
+				"hint": "На экране — слово, написанное другим цветом; на телефонах — названия цветов, выбирают цвет надписи (541). Раунд — строка; ответили все или вышло время — следующий. Верно — зелёный экран телефона, неверно — красный.",
+				"title": "Заголовок",
+				"button": "Кнопка (пусто — НАЧАТЬ)",
+				"seconds": "На ответ",
+				"pause": "Показ итога",
+				"s": " с",
+				"opts": "Варианты на телефонах",
+				"optsHint": "Через запятую. Пусто — все цвета и слова из строк.",
+				"end": "Надпись в конце (пусто — ГОТОВО)",
+				"event": "Событие телефонам в конце",
+				"goto": "Потом открыть экран",
+				"stay": "— остаться —",
+				"rows": "Раунды",
+				"round": "Раунд {{n}}",
+				"word": "Слово",
+				"ok": "Каким цветом написано",
+				"okHint": "Верный ответ — название цвета.",
+				"color": "Цвет",
+				"audio": "Голос произносит слово",
+				"noSound": "Без голоса",
+				"add": "+ Раунд"
 			}
 		},
 		"drag": {
@@ -1983,7 +2042,9 @@
 					"room": "Compartment: status",
 					"ask": "Confirm / decline request",
 					"censor": "Censorship filter",
-					"lock": "Блокировка приложений (после игры)"
+					"lock": "Блокировка приложений (после игры)",
+					"final": "Финал: ожидание, личное «после»",
+					"letterback": "Письма вернулись"
 				},
 				"title": "Title",
 				"text": "Text",
@@ -2033,7 +2094,9 @@
 					"countdownoff": "Remove the countdown.",
 					"module": "Turn an app feature on, broken or hidden.",
 					"event": "The terminal tells the center about an event; app editor rules decide what it does.",
-					"lock": "Приложение закроется на всех телефонах, кроме телефонов мастера, — и после перезапуска, и без сети."
+					"lock": "Приложение закроется на всех телефонах, кроме телефонов мастера, — и после перезапуска, и без сети.",
+					"final": "Экран финала на всех телефонах, кроме телефона мастера.",
+					"letterback": "У каждого, кто отправил письмо, — окно «не доставлено» и его текст."
 				},
 				"blocksFromApp": "Comma-separated. App blocks in the story: {{list}}.",
 				"allGlitches": "all glitches",
@@ -2068,7 +2131,22 @@
 					"on": "заблокировать",
 					"off": "снять"
 				},
-				"lockAsk": "Сначала спросить на терминале"
+				"lockAsk": "Сначала спросить на терминале",
+				"final": "Что на телефонах",
+				"finalHint": "Тексты «после» — «Приложение» → «Сцены» → «Финал». Блок «Решение» умеет это сам.",
+				"finalN": {
+					"wait": "чёрный экран «Ожидание решения»",
+					"after": "личное «после»",
+					"off": "убрать"
+				},
+				"finalEnd": "Чей итог",
+				"finalEnds": {
+					"0": "любой",
+					"1": "итог 1",
+					"2": "итог 2",
+					"3": "итог 3"
+				},
+				"letterbackHint": "Один раз; у кого письма нет — ничего."
 			},
 			"personal": {
 				"name": "Variable",
@@ -3217,7 +3295,9 @@
 					"duel": "Scuffle",
 					"speech": "Speech from phones",
 					"topline": "Line at the top",
-					"lock": "Блокировка приложений (после игры)"
+					"lock": "Блокировка приложений (после игры)",
+					"final": "Финал: ожидание и личное «после»",
+					"letterback": "Письма вернулись"
 				},
 				"to": "To whom",
 				"toSelf": "whoever entered the code",
@@ -3375,7 +3455,22 @@
 				"lockOp": {
 					"on": "заблокировать",
 					"off": "снять"
-				}
+				},
+				"final": "Что на телефонах",
+				"finalHint": "На всех телефонах, кроме телефонов мастера. Тексты — «Сцены» → «Финал».",
+				"finalSt": {
+					"wait": "чёрный экран «Ожидание решения» (и голосование на нём)",
+					"after": "личное «после»",
+					"off": "убрать"
+				},
+				"finalEnd": "Чей итог",
+				"finalEnds": {
+					"0": "любой",
+					"1": "итог 1",
+					"2": "итог 2",
+					"3": "итог 3"
+				},
+				"letterbackHint": "У каждого, кто выполнил задание «письмо», — окно «не доставлено» и его письмо."
 			},
 			"block": {
 				"button": "App block",
@@ -3920,7 +4015,21 @@
 					"cascNo": "Каскад: чинит другой",
 					"cascWhole": "Каскад: система цела",
 					"cascLook": "Каскад: осмотр сломанной системы",
-					"cascEnd": "Каскад: кончился во время ремонта"
+					"cascEnd": "Каскад: кончился во время ремонта",
+					"letterSend": "Письмо: кнопка",
+					"letterSure": "Письмо: второе нажатие",
+					"letterHold": "Письмо: отложить",
+					"letterLate": "Письмо: время вышло",
+					"letterYour": "Письмо: в выполненном задании",
+					"letterBack": "Письмо вернулось: заголовок",
+					"letterBackWhy": "Письмо вернулось: почему",
+					"sayRole": "Сбой: что произнести (вместо {роль})",
+					"inkAsk": "Цвета: вопрос",
+					"inkOk": "Цвета: верно",
+					"inkNo": "Цвета: неверно",
+					"crewYour": "Камеры вместе: группа",
+					"finalWait": "Финал: ожидание",
+					"finalVote": "Финал: голос"
 				},
 				"autoNet": "The phone finds the center itself after login (no NETWORK QR)",
 				"autoNetHint": "First the Wi-Fi gateway (the hotspot on the game master's phone), then the whole Wi-Fi network. The phone remembers the address it found. The NETWORK QR stays as a fallback."
@@ -4152,7 +4261,8 @@
 				"addFix": "+ Repair code",
 				"fixNote": "repair: {{name}}",
 				"say": "The phrase that removes the glitch",
-				"sayHint": "The phone shows this phrase to say."
+				"sayHint": "Телефон покажет «ПРОИЗНЕСИТЕ» и эту фразу. {роль} — у каждого имя его персонажа; в подсказке оно не названо.",
+				"fixActions": "Игрок снял сам — действия"
 			},
 			"rules": {
 				"shortInterend": "interlude over",
@@ -4629,7 +4739,9 @@
 					"wires": "wires (scheme — at the partner)",
 					"qr": "camera on QR (loading while the camera sees the QR)",
 					"qr2": "cameras on QR for two or more (colour — option — choice)",
-					"circle": "круг (остановить стрелку в зоне)"
+					"circle": "круг (остановить стрелку в зоне)",
+					"quiz": "вопрос и четыре варианта (нажать верный)",
+					"qrall": "камеры на QR вместе (каждый держит свой)"
 				},
 				"name": "Name (for the master and actions)",
 				"title": "Title on the screen",
@@ -4762,7 +4874,19 @@
 				"ease": "После провалов подряд — легче",
 				"easeHint": "1 — стрелка медленнее, 2 — зона в полкруга, 3 — весь круг. В каскаде не действует.",
 				"errCircle": "Действия при промахе на нулевом этапе",
-				"maxErrCircle": "0 — без предела."
+				"maxErrCircle": "0 — без предела.",
+				"randomQuiz": "Вопросы — случайно (иначе по порядку)",
+				"quiz": "Вопросы",
+				"quizHint": "Ответы на экране — в случайном порядке, нажимают верный. Ошибся — тот же вопрос, ответы перемешаны. Подсказки может держать напарник: положите их в ответ кода или QR.",
+				"quizN": "Вопрос {{n}}",
+				"quizQ": "Текст вопроса",
+				"quizOk": "Верный ответ",
+				"quizNo": "Неверный ответ {{n}}",
+				"quizAdd": "+ Вопрос",
+				"crew": "Группа",
+				"crewHint": "Каждый держит камеру на своём QR; загрузка идёт, пока держат все. На экране — группа и у кого камера на коде. Игру запускает один из участников — у остальных она открывается сама. Кто в авторежиме — не участвует.",
+				"crewOn": "У группы свой цвет",
+				"crewColor": "Цвет группы"
 			},
 			"storyFile": {
 				"title": "Story file",
@@ -5185,7 +5309,8 @@
 					"route": "systems and characters: scan and slogan",
 					"slogan": "a slogan: show and ask later",
 					"dark": "say it unheard by other phones",
-					"visit": "enter a cabin with permission"
+					"visit": "enter a cabin with permission",
+					"letter": "письмо: набрать или надиктовать"
 				},
 				"perfHint": {
 					"speech": "Long texts go in parts.",
@@ -5194,7 +5319,8 @@
 					"route": "Systems in order, then other badges; a slogan after each.",
 					"slogan": "Shown for a minute, asked again in 40–60 minutes.",
 					"dark": "Heard by another phone — a failure and a retry in 10 minutes.",
-					"visit": "Done when the owner allows."
+					"visit": "Done when the owner allows.",
+					"letter": "Поле на весь экран; отправленное письмо печатает терминал — блок «Письма игроков»."
 				},
 				"perfText": "Text to say",
 				"perfTextHint": "A phrase per line.",
@@ -5208,7 +5334,14 @@
 				"takes": "Takes, minutes (0: same as others)",
 				"takesHint": "Only for the workload map; phones do not see it.",
 				"needTerm": "Нужен терминал",
-				"needTermHint": "Пока задание открыто и назначено, у остальных телефонов — строка «ТЕРМИНАЛ ЗАНЯТ: №». Сколько минут и кого пускать вперёд — «Строка событий» → «С телефонов»."
+				"needTermHint": "Пока задание открыто и назначено, у остальных телефонов — строка «ТЕРМИНАЛ ЗАНЯТ: №». Сколько минут и кого пускать вперёд — «Строка событий» → «С телефонов».",
+				"letterEach": "Режим не «каждому своё» — письмо отправит только один.",
+				"letterText": "Подсказка над полем",
+				"letterTextHint": "Пусто — подсказки нет.",
+				"letterMin": "Минут на письмо",
+				"letterMinHint": "0 — без счёта. Время вышло — только напоминание, текст цел.",
+				"letterMax": "Не больше знаков",
+				"letterMaxHint": "0 — без предела. Чем длиннее письма, тем дольше их печатает терминал."
 			},
 			"rooms": {
 				"intro": "Ship compartments: the QR on the door (the terminal shows the same one), the status and the QRs inside.",
@@ -5447,7 +5580,8 @@
 					"speech": "Speech from phones",
 					"tablets": "Планшеты",
 					"cascade": "Каскад поломок",
-					"flowers": "Предмет на бейдж"
+					"flowers": "Предмет на бейдж",
+					"final": "Финал"
 				},
 				"remove": "Remove",
 				"try": "Try the scene",
@@ -5673,6 +5807,14 @@
 					"min": "Сколько минут",
 					"color": "Цвет экранов",
 					"music": "Музыка"
+				},
+				"final": {
+					"intro": "Личное «после» — одна-две фразы на чёрном экране (204). Показывает блок «Решение» терминала, действие «Финал» или пульт. Пусто для итога — берётся «любой итог»; пусто всё — экран у персонажа просто закроется.",
+					"close": "Кнопка «ЗАКРЫТЬ» под текстом",
+					"any": "Любой итог",
+					"e1": "Итог 1",
+					"e2": "Итог 2",
+					"e3": "Итог 3"
 				}
 			},
 			"eventHints": {

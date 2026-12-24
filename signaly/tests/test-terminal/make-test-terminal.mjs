@@ -17,7 +17,7 @@ const {readSgpack, gameToStory} = require(path.join(tools, 'signaly-app.js'));
 const {readCodes, writeCodes} = require(path.join(tools, 'signaly-codes.js'));
 const {signalyEngineVersion} = require(path.join(tools, 'signaly-engine.js'));
 
-const BUILD = 'Т26 (движок ' + signalyEngineVersion + ')';
+const BUILD = 'Экспресс Т27 (движок ' + signalyEngineVersion + ')';
 const packPath = process.argv[2] || path.join(root, 'src/util/signaly/__tests__/fixtures/app-test-net-pack-p20.sgpack');
 const out = path.join(here, 'test-terminal.twee');
 const pack = readSgpack(new Uint8Array(fs.readFileSync(packPath)));
@@ -92,6 +92,17 @@ const withRooms = text =>
 	].join('\n');
 const CHECKS = [
 	['new'],
+	['Т23 Письма', 'Письма игроков, «цвета», финал на телефонах (движок 61)',
+		'Экспресс Т27 (06, 203, 204, 541, 793). «Пробные» — вместо телефонов.\n\n' +
+		'<<link "Пробные письма">>' + netSet('letter:aA', "{text: 'Проба: первое письмо. Оно печатается буква за буквой.', at: SgTermNet.now(), acc: 'aA', name: 'Проба 1', num: '1'}") + netSet('letter:aT', "{text: 'Проба: второе письмо.\\nВторая строка.', at: SgTermNet.now(), acc: 'aT', name: 'Проба 7', num: '7'}") +
+		'<</link>> · <<link "Сначала">>' + ['letter:aA', 'letter:aT', 'letterback'].map(k => netSet(k, 'null')).join('') + '<<run delete State.variables.sgLetters, Engine.show()>><</link>>\n\n' +
+		`<<sg-letters title "ВХОДЯЩИЕ" date "Дата: проба" pause 3 sound "${signalSound}" volume 10 back end>>\n\n` +
+		'<<link "Ожидание решения">><<sg-net final wait>><</link>> · <<link "Личное «после»">><<sg-net final after>><</link>> · <<link "Убрать">><<sg-net final off>><</link>>\n\n' +
+		'Должно быть: письма — по номерам, внизу каждого «НЕ ДОСТАВЛЕНО»; показаны все — у отправивших на телефоне окно с их письмом, здесь — листать. «Ожидание» — чёрный экран на всех телефонах, кроме телефона мастера.\n\n[[Цвета->Т23а Цвета]]'],
+	['Т23а Цвета', '«Цвета»: слово на экране, ответы на телефонах (движок 61)',
+		'<<sg-ink title "ПРОБА: КАКИМ ЦВЕТОМ НАПИСАНО?" seconds 15 pause 4>>\n<<sg-ink-row "Жёлтый" ok "Зелёный" color "#22cc44">>\n<<sg-ink-row "Красный" ok "Синий" color "#3366ff">>\n<<sg-ink-row "Синий" ok "Красный" color "#ff3322">>\n<</sg-ink>>\n\n' +
+		'<<link "Сначала">><<run delete State.variables.sgInk, Engine.show()>><</link>>\n\n' +
+		'Должно быть: на телефонах — названия цветов серым; верно — зелёный экран, неверно — красный. Ответили все или прошло 15 секунд — здесь верный цвет и сколько ответили верно, потом следующее слово. Ушли с экрана — телефоны свободны.'],
 	['Т22 Очередь', 'Терминал занят, голосование за музыку, блокировка приложений, «сбой не устранён» (движок 54)',
 		'Экспресс Т25 (06, 352, 525, 865, 867, 885, 886). Кнопки ставят то же, что телефоны.\n\n' +
 		'ОЧЕРЕДЬ. <<link "№1 — задание у терминала">>' + netSet('taskopen:tt-q1', '{at: SgTermNet.now()}') + '<</link>> · <<link "№7 — тоже">>' + netSet('taskopen:tt-q2', '{at: SgTermNet.now()}') +

@@ -886,6 +886,13 @@ export const EventsTab: React.FC<TabProps & {sub: EventsSub; setSub: (s: EventsS
 								/>
 								{/* Экспресс Т19 (П-154, П-155): «от проверки линии», «от фразы». */}
 								{str('fix') === 'say' && <TextField hint={l('glitches.sayHint')} label={l('glitches.say')} onChange={say => set({say})} value={str('say')} />}
+								{/* Экспресс Т27 (П-171; 06, 541): встряхнул или произнёс сам. */}
+								{(str('fix') === 'shake' || str('fix') === 'say') && (
+									<>
+										<div className="signaly-field-label">{l('glitches.fixActions')}</div>
+										<AppActions actions={x.fixActions} onChange={fixActions => set({fixActions})} self />
+									</>
+								)}
 							</>
 						)}
 						<h3>{l('glitches.random')}</h3>

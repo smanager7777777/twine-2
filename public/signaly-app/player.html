@@ -718,7 +718,12 @@ mark.spy-hit{background:var(--accent);color:var(--bg);padding:0 2px}
 .mg-cam{display:none}
 #mg.qr .mg-cam{display:block;position:relative;z-index:6;margin:0 auto 8px;width:100%;max-width:420px;height:30vh;border:1px solid var(--dim);background:#000;overflow:hidden}
 #mg.qrhold .mg-cam{height:18vh}
-#mg.kind-qr .mg-cam{height:38vh}
+#mg.kind-qr .mg-cam,#mg.kind-qrall .mg-cam{height:38vh}
+.mg-crew{border:1px solid var(--dim);padding:8px;margin:0 0 10px;text-align:center}
+.mg-crew[hidden]{display:none}
+.mg-crew b{display:block;padding:6px;margin:0 0 6px;letter-spacing:.15em;color:var(--bg);background:var(--text)}
+.mg-crew span{display:inline-block;margin:3px 8px;color:var(--dim)}
+.mg-crew span.ok{color:var(--text)}
 .mg-cam video{width:100%;height:100%;object-fit:cover;display:block}
 .mg-qrst{position:absolute;left:0;right:0;bottom:0;margin:0;padding:3px 6px;font-size:12px;letter-spacing:.08em;background:rgba(0,0,0,.65);color:var(--accent)}
 .mg-qrst.warn{color:var(--warn)}
@@ -969,6 +974,34 @@ body.vox-on #app{animation:vox-jit .2s steps(2) infinite}
 #dlg.rest-win .dlg-box{background:#0c2a18;border-color:#9fe8b8;color:#c8f5d6}
 body.rest-on #dayline{background:#0c2a18;color:#9fe8b8}
 /* П71: блокировка, запрет выделения, ознакомительная */
+/* П72: письмо и финал */
+#letw{position:fixed;top:0;right:0;bottom:0;left:0;z-index:36;background:var(--bg);color:var(--text);display:flex;flex-direction:column;align-items:center;gap:10px;padding:16px;overflow:auto}
+#letw[hidden],#finw[hidden]{display:none}
+#letw>*{flex:none}
+#letw .let-ask{margin:0;text-align:center;white-space:pre-wrap}
+#letw .let-row{width:100%;display:flex;justify-content:space-between;color:var(--dim);font-size:14px}
+#letw .let-time.late{color:var(--accent)}
+#letw .let-in{width:100%;background:var(--panel);color:var(--text);border:1px solid var(--dim);font:inherit;font-size:17px;line-height:1.35;padding:10px;resize:none;user-select:text;-webkit-user-select:text}
+#letw .kbd{width:100%}
+#letw .btn{width:100%;margin:0}
+.let-text{white-space:pre-wrap}
+#finw{position:fixed;top:0;right:0;bottom:0;left:0;z-index:94;background:#000;color:var(--text);display:flex;flex-direction:column;align-items:center;gap:14px;padding:24px;text-align:center;overflow:auto}
+#finw:before,#finw:after{content:"";margin:auto}
+#finw .fin-t{font-size:24px;letter-spacing:.2em;margin:0;line-height:1.5}
+#finw .fin-text{font-size:22px;line-height:1.5;max-width:520px}
+#finw .btn{width:100%;max-width:420px;flex:none}
+#finw .fin-v{padding:16px 10px}
+.quiz-q{font-size:20px;line-height:1.35;margin:0 0 16px;text-align:center}
+.quiz-a{display:block;width:100%;margin:0 0 10px;padding:14px 10px;font:inherit;font-size:17px;line-height:1.3;background:var(--panel);color:var(--text);border:1px solid var(--text);cursor:pointer}
+#inkw{position:fixed;top:0;right:0;bottom:0;left:0;z-index:91;background:#000;color:#aaa;display:flex;flex-direction:column;align-items:center;gap:12px;padding:20px;text-align:center;overflow:auto}
+#inkw:before,#inkw:after{content:"";margin:auto}
+#inkw[hidden]{display:none}
+#inkw p{margin:0;font-size:18px;line-height:1.4;letter-spacing:.08em;text-shadow:none;color:#bbb}
+#inkw .ink-n{font-size:14px;color:#777}
+#inkw .ink-o{flex:none;width:100%;max-width:420px;padding:16px;font:inherit;font-size:20px;letter-spacing:.12em;text-transform:uppercase;background:#1a1a1a;color:#999;border:1px solid #666;cursor:pointer}
+#inkw.ok{background:#0a8a2a}
+#inkw.no{background:#a00000}
+#inkw.ok p,#inkw.no p{font-size:34px;color:#fff}
 #lockw{position:fixed;top:0;right:0;bottom:0;left:0;z-index:200;background:#000;color:var(--text);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;letter-spacing:.12em}
 #lockw[hidden],#lockw input[hidden]{display:none}
 #lockw .lock-t{font-size:26px;letter-spacing:.25em;margin:0 0 14px}
@@ -11516,6 +11549,22 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     docIntro: 'ЗАГРУЗ',
     introTitle: 'ЗАКРЫТО',
     introShut: 'ДОСТУПНО ПОСЛЕ НАЧАЛА ИГРЫ',
+    // П72 (06, 203, 204, 793): письмо и экран финала
+    letterSend: 'ОТПРАВИТЬ',
+    letterSure: 'ТОЧНО ОТПРАВИТЬ?',
+    letterHold: 'ОТЛОЖИТЬ',
+    letterLate: 'Время вышло. Отправьте письмо.',
+    letterYour: 'ВАШЕ ПИСЬМО',
+    letterBack: 'НЕ ДОСТАВЛЕНО',
+    letterBackWhy: 'Почтовый ящик отсутствует.',
+    // П73 (06, 541): пролог
+    sayRole: 'НАЗВАНИЕ СВОЕЙ РОЛИ',
+    inkAsk: 'КАКИМ ЦВЕТОМ НАПИСАНО СЛОВО НА ЭКРАНЕ?',
+    inkOk: 'ВЕРНО',
+    inkNo: 'НЕВЕРНО',
+    crewYour: 'ВАША ГРУППА',
+    finalWait: 'ОЖИДАНИЕ РЕШЕНИЯ',
+    finalVote: 'ВАШ ГОЛОС',
     lockTitle: 'ИГРА ОКОНЧЕНА',
     lockText: 'Приложение заблокировано.',
     // П70 (860, 886): разделы ДОК, терминал занят
@@ -11953,6 +12002,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       x.text = x.text || '';
       x.seconds = x.seconds == null ? 20 : +x.seconds || 0;
       x.fix = x.fix || 'time';
+      x.fixActions = Array.isArray(x.fixActions) ? x.fixActions : [];   // П73: игрок снял сам — встряхнул или произнёс
       x.say = String(x.say || '');   // П60 (864): fix 'say' — снять фразой
       x.state = !!x.state;
       x.chapters = Array.isArray(x.chapters) ? x.chapters : [];
@@ -12025,6 +12075,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     g.tablets = normTablets(g.tablets);   // П68 (К12-г)
     g.cascade = normCascade(g.cascade);   // П69
     g.flowers = normFlowers(g.flowers);   // П70
+    g.final = normFinal(g.final);   // П72
     g.rest = normRest(g.rest);   // П66 (К12-в)
     g.speeches = (Array.isArray(g.speeches) ? g.speeches : []).map(normSpeech);   // П67 (К13)
     g.psy = (Array.isArray(g.psy) ? g.psy : []).map(normPsy);
@@ -12188,13 +12239,14 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   }
   function sayOk(text, heard, strict) { var n = voiceNorm(text).split(' ').filter(Boolean).length; return n > 0 && sayMatch(text, heard).length >= Math.ceil(n * (strict || 70) / 100 - 1e-9); }
   /* П60: особые задания, которые ведёт приложение — tasks[].perf */
-  var TASK_PERF = [['', '— нет —'], ['speech', 'прочесть вслух'], ['anthem', 'спеть (засчитывается по последним словам)'], ['debate', 'двое по очереди: фразы и ходы'], ['route', 'сканировать и произносить: системы, потом персонажи'], ['slogan', 'лозунг: показать и спросить позже'], ['dark', 'произнести незаметно от других телефонов'], ['visit', 'войти в чужой отсек: владелец даёт доступ']];
+  var TASK_PERF = [['', '— нет —'], ['speech', 'прочесть вслух'], ['anthem', 'спеть (засчитывается по последним словам)'], ['debate', 'двое по очереди: фразы и ходы'], ['route', 'сканировать и произносить: системы, потом персонажи'], ['slogan', 'лозунг: показать и спросить позже'], ['dark', 'произнести незаметно от других телефонов'], ['visit', 'войти в чужой отсек: владелец даёт доступ'], ['letter', 'письмо: набрать или надиктовать']];
   function normPerf(t) {
     t.perf = TASK_PERF.some(function (x) { return x[0] === t.perf; }) ? t.perf : '';
     ['perfText', 'perfText2', 'perfSys'].forEach(function (k) { t[k] = String(t[k] || ''); });
     t.perfTail = Math.max(1, parseInt(t.perfTail, 10) || 5);
     t.perfMin = Math.max(0.1, +t.perfMin || 2);
     t.perfStrict = Math.max(0, Math.min(100, parseInt(t.perfStrict, 10) || 0));
+    t.letterMin = numOr(t.letterMin, 5, 0, 120); t.letterMax = Math.round(numOr(t.letterMax, 600, 0, 5000));   // П72: минут на письмо, знаков (0 — без счёта)
   }
   function rowsOf(s) { return String(s || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean); }
   /* П59 (К9, часть 2; 06, 185, 302, 303, 355–360, 422): зависимости game.deps — ход и смысл полей — src/player/dep.js.
@@ -12240,6 +12292,16 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     c.from = Math.round(numOr(c.from, 5, 0, 50)); c.minVol = numOr(c.minVol, 20, 1, 100); c.delay = numOr(c.delay, 2, 0, 30); c.cut = numOr(c.cut, 0, 0, 10);
     return c;
   }
+  /* П72 (06, 204): финал — src/player/final.js. after — личное «после»: {персонаж: {any, e1, e2, e3}} — для любого итога и для итогов 1–3
+     (пусто — any); close — кнопка «ЗАКРЫТЬ» под текстом */
+  function normFinal(f) {
+    f = f && typeof f === 'object' ? f : {};
+    var o = f.after && typeof f.after === 'object' && !Array.isArray(f.after) ? f.after : {}, r = {};
+    Object.keys(o).forEach(function (id) { var x = {}; ['any', 'e1', 'e2', 'e3'].forEach(function (k) { x[k] = String((o[id] || {})[k] || ''); }); r[id] = x; });
+    f.after = r; f.close = f.close !== false;
+    return f;
+  }
+  function finalText(game, acc, end) { var x = ((game.final || {}).after || {})[acc] || {}; return String(x['e' + (+end || 0)] || x.any || ''); }
   /* П70 (06, 177): предмет на бейдж другого — src/player/flowers.js; app — предмет ('' — нет), min — минут, music, color */
   function normFlowers(f) {
     f = f && typeof f === 'object' ? f : {};
@@ -12578,6 +12640,8 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     return out;
   }
   /* голосовая команда предмета: «<имя> <команда>» */
+  /* П73 (06, 541 (10)): фраза, которая снимает сбой; {роль} — имя персонажа */
+  function glitchSay(g, acc) { return voiceNorm(String(g.say || '').replace(/\{роль\}/gi, (acc && (acc.call || acc.name0 || acc.name)) || '')); }
   function toolPhrase(game, acc, voice) { voice = String(voice || '').trim(); return voice && acc ? voiceNorm((acc.call || acc.name0 || acc.name || '') + ' ' + voice) : ''; }
   /* ---------- П54 (К7; 06, 199, 206, 244, 351, 859, 868, 887, 933, 938): ход главы ----------
      Глава: limit — минут до конца дня (0 — без предела): центр сам пишет daylimit:<глава> = {at} и daydone:<глава> = true (мастер
@@ -13707,15 +13771,16 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   }
   var GAME_REPEAT = [['any', 'без ограничений'], ['once', 'один раз'], ['pause', 'снова — через паузу']];
   /* П25 (06, 151): виды мини-игр (конструктор М7) */
-  var GAME_KINDS = [['voice2', 'два выбора голосом'], ['slider', 'ползунок (держать в коридоре)'], ['code', 'код под таймером (запомнить и ввести)'], ['wires', 'провода (схема — у напарника)'],
-    ['circle', 'круг (остановить стрелку в зоне)'], ['qr', 'камера на QR (загрузка, пока камера видит QR)'], ['qr2', 'камеры на QR вдвоём и больше (цвет — вариант — выбор)']];
+  var GAME_KINDS = [['voice2', 'два выбора голосом'], ['quiz', 'вопрос и четыре варианта (нажать верный)'], ['slider', 'ползунок (держать в коридоре)'], ['code', 'код под таймером (запомнить и ввести)'], ['wires', 'провода (схема — у напарника)'],
+    ['circle', 'круг (остановить стрелку в зоне)'], ['qr', 'камера на QR (загрузка, пока камера видит QR)'], ['qr2', 'камеры на QR вдвоём и больше (цвет — вариант — выбор)'], ['qrall', 'камеры на QR вместе (каждый держит свой)']];
+  function gameCo(x) { return !!x && (x.kind === 'qr2' || x.kind === 'qrall'); }
   /* П29 (06, 164, 167): «удерживай камеру на QR». Вид 'qr' — загрузка этапа идёт, пока камера видит QR; 'qr2' — у каждого участника
      свой QR, у ведущего «НУЖНЫЙ ВАРИАНТ» на цветном фоне и серые варианты, у отвечающего — те же варианты в цветах; роли — по кругу
      парами; qrHold — у других видов «держать камеру на QR во время игры». Проверка раз в qrEvery с; срыв — помехи, игра стоит
      (qrTime: 'stop' — и время этапа стоит, 'run' — время идёт); нет QR дольше qrLost с — провал; всего без QR за игру больше qrLostMax с (0 — без предела) — провал (против «паузы»
      срывом); joinSec — ждать, пока все наведут камеры; qrList — какие QR годятся (пусто — любой); qrBy — свой QR у участника
      {аккаунт: текст}; coopOpts — вариантов (2–4, уровень +1). */
-  function gameQr(x) { return !!x && (x.kind === 'qr' || x.kind === 'qr2' || !!x.qrHold); }
+  function gameQr(x) { return !!x && (x.kind === 'qr' || gameCo(x) || !!x.qrHold); }
   function qrNorm(t) { return String(t == null ? '' : t).trim().replace(/^SG:/i, '').toUpperCase(); }
   function qrFits(x, acc, text) {
     var t = qrNorm(text);
@@ -13756,13 +13821,14 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     if (x.qrBy && typeof x.qrBy === 'object') Object.keys(x.qrBy).forEach(function (k) { var v = String(x.qrBy[k] == null ? '' : x.qrBy[k]).trim(); if (v) qb[k] = v; });
     x.qrBy = qb;
     x.coopOpts = n(x.coopOpts, 2, 2, 4);
+    x.crewColor = /^#[0-9a-f]{6}$/i.test(x.crewColor || '') ? x.crewColor : '';   // П73: 'qrall' — цвет группы
     x.qrTime = x.qrTime === 'run' ? 'run' : 'stop';
     // П30 (06, 165, 168): развилки — этап выбора исхода после этапа after (after >= stages — после успеха); watch — другие видят ход игры
     x.watch = !!x.watch;
     x.forks = (Array.isArray(x.forks) ? x.forks : []).map(normFork);
     x.name = String(x.name || 'Мини-игра');
     x.title = String(x.title || '');
-    x.pairs = (Array.isArray(x.pairs) ? x.pairs : []).map(function (p) { p = p || {}; return { q: String(p.q || ''), ok: String(p.ok || ''), no: String(p.no || '') }; });
+    x.pairs = (Array.isArray(x.pairs) ? x.pairs : []).map(function (p) { p = p || {}; return { q: String(p.q || ''), ok: String(p.ok || ''), no: String(p.no || ''), no2: String(p.no2 || ''), no3: String(p.no3 || '') }; });   // no2, no3 — П72: ещё неверные у вида 'quiz'
     function n(v, d, lo, hi) { v = +v; return isFinite(v) && v >= lo ? Math.min(hi, Math.round(v)) : d; }
     x.stages = n(x.stages, 3, 1, 50);
     x.random = x.random !== false;
@@ -14342,7 +14408,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
 
   /* ---------- действия (у кодов, правил, на пульте мастера) ---------- */
   var ACTIONS = {
-    open: 'Открыть блоки', notify: 'Уведомление', alarm: 'Аварийный режим', dep: 'Зависимость', censor: 'Фильтр цензуры', lock: 'Блокировка приложений', duel: 'Потасовка', speech: 'Речь с телефонов', topline: 'Строка вверху экрана', temp: 'Временный перехват', glitch: 'Сбой / состояние', fix: 'Убрать сбой',
+    open: 'Открыть блоки', notify: 'Уведомление', alarm: 'Аварийный режим', dep: 'Зависимость', censor: 'Фильтр цензуры', lock: 'Блокировка приложений', final: 'Финал: ожидание и личное «после»', letterback: 'Письма вернулись', duel: 'Потасовка', speech: 'Речь с телефонов', topline: 'Строка вверху экрана', temp: 'Временный перехват', glitch: 'Сбой / состояние', fix: 'Убрать сбой',
     ask: 'Запрос «подтвердить / отклонить»', room: 'Отсек (открыть, закрыть, улучшить)', module: 'Функция приложения', app: 'Открыть прибор', chapter: 'Глава для всех', term: 'Переменная терминала',
     event: 'Событие (для правил и терминала)', countdown: 'Обратный отсчёт', vote: 'Голосование', color: 'Цвет интерфейса',
     torch: 'Вспышка (фонарик)', beep: 'Короткий сигнал', game: 'Мини-игра', spykind: 'Вид перехвата (шпионаж)', task: 'Задание (выполнено / открыть / снять)'
@@ -14430,6 +14496,8 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         ct.forEach(function (id) { out.net.push({ t: 'set', key: 'censor:' + id, value: a.op === 'hold' ? { until: plus(Math.max(1, +a.sec || 60) * 1000), at: now } : { off: a.op !== 'on', at: now }, local: id === ctx.self || id === 'all' }); });
       }
       else if (a.type === 'lock') out.net.push({ t: 'set', key: 'lock', value: { on: a.on !== false, at: now }, local: true });   // П71 (867)
+      else if (a.type === 'final') out.net.push({ t: 'set', key: 'final', value: a.st === 'off' ? null : { st: a.st === 'after' ? 'after' : 'wait', end: Math.max(0, Math.min(3, +a.end || 0)), at: now }, local: true });   // П72 (204)
+      else if (a.type === 'letterback') out.net.push({ t: 'set', key: 'letterback', value: { at: now }, local: true });   // П72 (203)
       else if (a.type === 'dep') route(a, 'depset', { dep: a.dep || '', op: a.op || 'calm' });   // П59
       // П56 (К4-г; 06, 176): запрос персонажу — ответ уходит событием (терминалу и правилам)
       else if (a.type === 'ask') route(a, 'ask', { id: a.id || String(a.title || '') + '|' + String(a.text || ''), title: a.title || '', text: a.text || '', yes: a.yes || '', no: a.no || '', evYes: a.evYes || '', evNo: a.evNo || '' });
@@ -15026,15 +15094,26 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     (game.games || []).forEach(function (x) {
       var pr = (x.pairs || []).filter(function (p) { return p.ok && p.no; });
       if (gameQr(x) && !(x.qrList || []).length && !Object.keys(x.qrBy || {}).length) warn('Мини-игра «' + x.name + '» (камера на QR): годится любой QR — лучше указать свои');
-      if (x.kind === 'qr2' && !(x.partners || []).length) err('Мини-игра «' + x.name + '» (вдвоём и больше): не отмечен ни один участник');
+      if (x.kind === 'qrall' && Object.keys(x.qrBy || {}).length && (x.partners || []).some(function (a) { return !(x.qrBy || {})[a]; })) warn('Мини-игра «' + x.name + '»: свой QR указан не у всех участников');
+      if (gameCo(x) && !(x.partners || []).length) err('Мини-игра «' + x.name + '» (вдвоём и больше): не отмечен ни один участник');
       // П30: развилки
       (x.forks || []).forEach(function (f, i) {   // П33: игры из Twine и проверок — без normalize (14, ошибка 24)
         var fn = 'Мини-игра «' + x.name + '», развилка ' + (i + 1);
         if ((f.branches || []).length < 2) warn(fn + ': меньше двух исходов — выбора не будет');
         (f.branches || []).forEach(function (b, j) { if (!String(b.name || '').trim()) err(fn + ', исход ' + (j + 1) + ': нет названия (кнопки)'); });
         if (f.var && !sharedVar(game, f.var)) warn(fn + ': переменной «' + f.var + '» нет в общих — выбор получит только терминал');
-        if (f.by === 'each' && x.kind !== 'qr2') warn(fn + ': «каждый сам себе» действует только вдвоём и больше');
+        if (f.by === 'each' && !gameCo(x)) warn(fn + ': «каждый сам себе» действует только вдвоём и больше');
       });
+      if (x.kind === 'quiz') {   // П72 (06, 615)
+        var qz = (x.pairs || []).filter(function (p) { return p.q && p.ok && p.no; });
+        if (!qz.length) err('Мини-игра «' + x.name + '»: нет ни одного вопроса с верным и неверным ответом');
+        else if (qz.length < x.stages) warn('Мини-игра «' + x.name + '»: этапов ' + x.stages + ', а вопросов ' + qz.length + ' — вопросы будут повторяться');
+        (x.pairs || []).forEach(function (p, i) {
+          var a = [p.ok, p.no, p.no2, p.no3].filter(Boolean).map(function (t) { return t.trim().toUpperCase(); });
+          if (a.some(function (t, j) { return a.indexOf(t) !== j; })) err('Мини-игра «' + x.name + '», вопрос ' + (i + 1) + ': одинаковые ответы');
+          else if (p.q && a.length < 4) warn('Мини-игра «' + x.name + '», вопрос ' + (i + 1) + ': ответов ' + a.length + ', а не четыре');
+        });
+      }
       if (x.kind !== 'voice2') { if (x.kind === 'wires' && !(x.partners || []).length) warn('Мини-игра «' + x.name + '» (провода): нет напарника — схема будет на том же экране'); return; }
       if (!pr.length) err('Мини-игра «' + x.name + '»: нет ни одной пары вариантов');
       else if (pr.length < x.stages) warn('Мини-игра «' + x.name + '»: этапов ' + x.stages + ', а пар ' + pr.length + ' — пары будут повторяться');
@@ -15085,6 +15164,11 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     // П70: предмет на бейдж другого
     if (game.flowers && game.flowers.app && !byId(game.apps || [], game.flowers.app)) err('«Предмет на бейдж другого»: предмет удалён.');
     if (game.flowers && game.flowers.music && files && !files[game.flowers.music]) err('«Предмет на бейдж другого»: нет файла ' + game.flowers.music);
+    // П72: финал
+    var fa = (game.final || {}).after || {}, fu = JSON.stringify(game.codes.concat(game.rules, game.tasks || [], game.games || []));
+    Object.keys(fa).forEach(function (id) { if (accIds(game).indexOf(id) < 0) err('Финал: личное «после» у удалённого персонажа.'); });
+    if (fu.indexOf('"type":"final"') >= 0 && fu.indexOf('"st":"after"') >= 0) (game.accounts || []).forEach(function (a) { if (!a.tester && !finalText(game, a.id, 0) && ![1, 2, 3].every(function (n) { return finalText(game, a.id, n); })) warn('Финал: у «' + (a.name || '?') + '» нет личного «после» — экран просто закроется.'); });
+    if (fu.indexOf('"type":"letterback"') >= 0 && !(game.tasks || []).some(function (t) { return t.perf === 'letter'; })) warn('«Письма вернулись»: в игре нет задания «письмо».');
     // П69: каскад поломок
     var csc = game.cascade || normCascade(null), csSeen = {};
     if (csc.rows.length) {
@@ -15158,6 +15242,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       if (!t.perf) return;
       var nm = 'Задание «' + (t.title || '?') + '»';
       if (t.perf === 'visit') { if (!byId(game.rooms || [], t.perfSys)) err(nm + ': не выбран отсек.'); return; }
+      if (t.perf === 'letter') { if (t.mode !== 'each' && (t.who || []).length !== 1) warn(nm + ' (письмо): не «каждому своё» — письмо отправит только один.'); return; }   // П72
       if (!rowsOf(t.perfText).length) err(nm + ': нет текста, который надо произнести.');
       if (t.perf === 'debate' && !rowsOf(t.perfText2).length) err(nm + ': нет фраз второго участника.');
       if (t.perf === 'route' && !rowsOf(t.perfSys).length) warn(nm + ': нет списка систем.');
@@ -15683,7 +15768,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     normEvent: normEvent, EVENT_KEYS: EVENT_KEYS, accRef: accRef, varValue: varValue, winValue: winValue, initOf: initOf, maxOf: maxOf, accIds: accIds, pvKey: pvKey, whenValue: whenValue, WIN_MAX: WIN_MAX,
     MENU_TABS: MENU_TABS,
     MENU_GROUPS: MENU_GROUPS, DOC_NAMES: DOC_NAMES, DOC_TABS: DOC_TABS, DOC_ORDER: DOC_ORDER, docSecs: docSecs, docSecNames: docSecNames, docSecNum: docSecNum, worldDays: worldDays, docSort: docSort, sharedBlocks: sharedBlocks, posterPub: posterPub,
-    BASE_TOOLS: BASE_TOOLS, baseTool: baseTool, baseInfo: baseInfo, normItem: normItem, fitFor: fitFor, normSpeech: normSpeech, speechPlan: speechPlan, gameLog: gameLog, normRest: normRest, normPsy: normPsy, psyScore: psyScore, normTheft: normTheft, introPack: introPack, normFlowers: normFlowers, termBusy: termBusy, normCascade: normCascade, cascadeRow: cascadeRow, cascadeEvent: cascadeEvent, cascadeLevel: cascadeLevel, cascadeVol: cascadeVol, circleStages: circleStages, circleRing: circleRing, normTablets: normTablets, normTablet: normTablet, TABLET_WAYS: TABLET_WAYS, tabletKey: tabletKey, tabletCode: tabletCode, tabletByCode: tabletByCode, tabletUsed: tabletUsed, tabletFixers: tabletFixers, tabletSteps: tabletSteps, tabletStat: tabletStat, tabletText: tabletText, tabletOf: tabletOf, normBag: normBag, normTrip: normTrip, normDuel: normDuel, duelPairs: duelPairs, duelTurn: duelTurn, duelVictim: duelVictim, doseReset: doseReset, normLine: normLine, lineHit: lineHit, normAir: normAir, airPool: airPool, normTemp: normTemp, tempWho: tempWho, tempKind: tempKind, tempTargets: tempTargets, normCensor: normCensor, censorFind: censorFind, censorWords: censorWords, sayMatch: sayMatch, sayOk: sayOk, TASK_PERF: TASK_PERF, rowsOf: rowsOf, normDep: normDep, depLines: depLines, depWords: depWords, normRes: normRes, normBox: normBox, normCabinet: normCabinet, cabinetOf: cabinetOf, boxOf: boxOf, ROOM_ST: ROOM_ST, roomRank: roomRank, normRoom: normRoom, roomStatus: roomStatus, roomMap: roomMap, roomOfCode: roomOfCode, toolPhrase: toolPhrase, toolTag: toolTag, qrTag: qrTag, qrTable: qrTable, toolOf: toolOf, tabletOf: tabletOf, tabletBlocks: tabletBlocks,
+    BASE_TOOLS: BASE_TOOLS, baseTool: baseTool, baseInfo: baseInfo, normItem: normItem, fitFor: fitFor, glitchSay: glitchSay, gameCo: gameCo, normSpeech: normSpeech, normFinal: normFinal, finalText: finalText, speechPlan: speechPlan, gameLog: gameLog, normRest: normRest, normPsy: normPsy, psyScore: psyScore, normTheft: normTheft, introPack: introPack, normFlowers: normFlowers, termBusy: termBusy, normCascade: normCascade, cascadeRow: cascadeRow, cascadeEvent: cascadeEvent, cascadeLevel: cascadeLevel, cascadeVol: cascadeVol, circleStages: circleStages, circleRing: circleRing, normTablets: normTablets, normTablet: normTablet, TABLET_WAYS: TABLET_WAYS, tabletKey: tabletKey, tabletCode: tabletCode, tabletByCode: tabletByCode, tabletUsed: tabletUsed, tabletFixers: tabletFixers, tabletSteps: tabletSteps, tabletStat: tabletStat, tabletText: tabletText, tabletOf: tabletOf, normBag: normBag, normTrip: normTrip, normDuel: normDuel, duelPairs: duelPairs, duelTurn: duelTurn, duelVictim: duelVictim, doseReset: doseReset, normLine: normLine, lineHit: lineHit, normAir: normAir, airPool: airPool, normTemp: normTemp, tempWho: tempWho, tempKind: tempKind, tempTargets: tempTargets, normCensor: normCensor, censorFind: censorFind, censorWords: censorWords, sayMatch: sayMatch, sayOk: sayOk, TASK_PERF: TASK_PERF, rowsOf: rowsOf, normDep: normDep, depLines: depLines, depWords: depWords, normRes: normRes, normBox: normBox, normCabinet: normCabinet, cabinetOf: cabinetOf, boxOf: boxOf, ROOM_ST: ROOM_ST, roomRank: roomRank, normRoom: normRoom, roomStatus: roomStatus, roomMap: roomMap, roomOfCode: roomOfCode, toolPhrase: toolPhrase, toolTag: toolTag, qrTag: qrTag, qrTable: qrTable, toolOf: toolOf, tabletOf: tabletOf, tabletBlocks: tabletBlocks,
     MENU_ICONS: MENU_ICONS,
     menuGroupOf: menuGroupOf,
     menuIcon: menuIcon, SEC_ICONS: SEC_ICONS, docSecOf: docSecOf, MENU_PROGS: MENU_PROGS, funcsFor: funcsFor, settingsCodeOn: settingsCodeOn,
@@ -22396,6 +22481,8 @@ var qrcode = function() {
     paint();
     return before !== m.glitches.length;
   };
+  /* П73: игрок снял сбой сам — действия сбоя (fixActions) */
+  P.glitchFixed = function (g) { var l = (g && g.fixActions) || []; if (l.length) setTimeout(function () { P.doActions(l); }, 60); };
   var FX = ['noise', 'shift', 'blur', 'invert', 'dark', 'bright', 'tunnel', 'shake', 'tint', 'scramble', 'jam'];
   function paint() {
     var app = $('app');
@@ -22405,7 +22492,7 @@ var qrcode = function() {
     var heavy = act.filter(function (a) { return a.g.fix !== 'time' || !a.x.until; });
     bar.classList.toggle('on', !!heavy.length);
     bar.textContent = heavy.map(function (a) {
-      return (a.g.state ? '◆ ' : '⚠ ') + a.g.name.toUpperCase() + (a.g.fix === 'shake' ? ' — ВСТРЯХНИТЕ ТЕЛЕФОН' : a.g.fix === 'code' ? ' — НУЖЕН КОД РЕМОНТА' : a.g.fix === 'say' && a.g.say ? ' — ' + (P.game.texts.sayTitle || 'ПРОИЗНЕСИТЕ') + ': «' + a.g.say + '»' : '');
+      return (a.g.state ? '◆ ' : '⚠ ') + a.g.name.toUpperCase() + (a.g.fix === 'shake' ? ' — ВСТРЯХНИТЕ ТЕЛЕФОН' : a.g.fix === 'code' ? ' — НУЖЕН КОД РЕМОНТА' : a.g.fix === 'say' && a.g.say ? ' — ' + (P.game.texts.sayTitle || 'ПРОИЗНЕСИТЕ') + ': ' + (/\{роль\}/i.test(a.g.say) ? P.game.texts.sayRole || SG.DEFAULT_TEXTS.sayRole : '«' + a.g.say + '»') : '');
     }).join(' · ');
   }
   P.paintGlitches = paint;
@@ -22426,6 +22513,7 @@ var qrcode = function() {
     paint();
     P.sound('ok');
     if (navigator.vibrate) navigator.vibrate(60);
+    fixed.forEach(function (a) { P.glitchFixed(a.g); });
   };
   window.addEventListener('devicemotion', function (e) {
     var a = e.accelerationIncludingGravity || e.acceleration;
@@ -22526,13 +22614,13 @@ var qrcode = function() {
   function voteState(v) {
     var prev = vote;
     vote = v && v.on ? v : null;
-    if (!vote && prev && v && v.id === prev.id && !v.quiet && P.acc() && (!v.to || !v.to.length || v.to.indexOf(P.state.account) >= 0)) {
+    if (!vote && prev && v && v.id === prev.id && !v.quiet && !(P.finalOn && P.finalOn()) && P.acc() && (!v.to || !v.to.length || v.to.indexOf(P.state.account) >= 0)) {
       var n = tally(v), best = Math.max.apply(null, n.concat([0]));
       var win = v.options.filter(function (o, i) { return n[i] === best && best > 0; });
       P.dialog({ title: 'ИТОГ ГОЛОСОВАНИЯ', text: '**' + (v.title || '') + '**\n\n' + v.options.map(function (o, i) { return o + ': ' + n[i]; }).join('\n') +
         (win.length ? '\n\nВыбрано: **' + win.join(', ') + '**' : '') });
     }
-    if (vote && voteForMe() && (!prev || prev.id !== vote.id)) { P.sound('note'); if (navigator.vibrate) navigator.vibrate([100, 50, 100]); if (vote.win) P.later(function () { if (vote && myVote() == null) voteDialog(); }); }
+    if (vote && voteForMe() && (!prev || prev.id !== vote.id)) { P.sound('note'); if (navigator.vibrate) navigator.vibrate([100, 50, 100]); if (vote.win && !(P.finalOn && P.finalOn())) P.later(function () { if (vote && myVote() == null) voteDialog(); }); }
     banners();
   }
   function voteDialog() {
@@ -22677,9 +22765,9 @@ var qrcode = function() {
   /* В2 (06, 875): микрофон — и записи, и фильтру, и шпиону (в APK шпиону шлёт служба) */
   function spoken(d, t) { d.fn(t); if (P.spyRelay) P.spyRelay(t, false); if (P.censorHeard) setTimeout(function () { P.censorHeard(t); }, 60); }
   P.dictateOn = function () { return !!(dict && !dict.wait); };
-  P.dictateBtn = function (b, fn) {
+  P.dictateBtn = function (b, fn, free) {   // free — П72: письмо; и без функции «Голосовой ввод»
     function down(e) {
-      if (P.modState('dictate') !== 'on' || dict) return;
+      if ((!free && P.modState('dictate') !== 'on') || dict) return;
       e.preventDefault();
       dict = { fn: fn, b: b };
       b.classList.add('on');
@@ -22708,7 +22796,7 @@ var qrcode = function() {
     b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     b.addEventListener('click', function () {
       var st = P.modState('dictate');
-      if (st === 'on') return;
+      if (free || st === 'on') return;
       P.sound('err');
       P.dialog({ title: st === 'broken' ? P.game.texts.broken : P.game.texts.denied, warn: true });
     });
@@ -24116,7 +24204,7 @@ var qrcode = function() {
     var out = SG.BASE_TOOLS.map(function (t) { return { id: t.id, name: t.name, text: SG.toolPhrase(P.game, P.acc(), SG.baseInfo(P.game, t.id).voice) }; })
       .concat(list().map(function (a) { return { id: 'app-' + a.id, name: a.name, text: SG.toolPhrase(P.game, P.acc(), a.voice) }; }))
       .concat((P.game.res || []).filter(function (r) { return P.doseCount(r.id) > 0; }).map(function (r) { return { id: 'res-' + r.id, name: r.name, text: SG.toolPhrase(P.game, P.acc(), r.voice) }; }));
-    if (P.activeGlitches) P.activeGlitches().forEach(function (a) { if (a.g.fix === 'say' && a.g.say) out.push({ id: 'gl-' + a.g.id, name: '', text: SG.voiceNorm(a.g.say), hid: true }); });   // П60 (864): сбой снимает фраза
+    if (P.activeGlitches) P.activeGlitches().forEach(function (a) { if (a.g.fix === 'say' && a.g.say) out.push({ id: 'gl-' + a.g.id, name: '', text: SG.glitchSay(a.g, P.acc()), hid: true }); });   // П60 (864): сбой снимает фраза
     if (P.depPhrase && P.depPhrase()) out.push({ id: 'dep-say', name: '', text: P.depPhrase(), hid: true });   // П59: конец фразы тяги
     return out.filter(function (x) { return x.text; });
   };
@@ -24124,7 +24212,7 @@ var qrcode = function() {
     var x = P.toolPhrases().filter(function (y) { return y.id === key; })[0];
     if (!x) return false;
     if (key === 'dep-say') return P.depSaid();
-    if (/^gl-/.test(key)) { P.fixGlitch(key.slice(3)); P.sound('ok'); return true; }
+    if (/^gl-/.test(key)) { P.fixGlitch(key.slice(3)); P.sound('ok'); P.glitchFixed(SG.byId(P.game.glitches, key.slice(3))); return true; }
     if ($('scanlay').classList.contains('on')) closeLay();
     setTimeout(function () { if (/^app-/.test(key)) { var a = own(key.slice(4)); if (a) openApp(a, true); } else if (/^res-/.test(key)) P.resOpen(key.slice(4)); else P.useTool(key, true); }, 60);
     return true;
@@ -25015,6 +25103,8 @@ var qrcode = function() {
     if ((g.rooms || []).length && P.roomsCard) box.appendChild(P.roomsCard({ h: h, card: card, btn: btn, need: need, done: done }));   // П57 (К5)
     if (P.logCard) box.appendChild(P.logCard({ h: h, card: card, btn: btn, need: need, done: done, stamp: stamp, save: function (n, t) { saveState(t, n); } }));   // П67 (888)
     if ((g.trips || []).length && P.tripCard) box.appendChild(P.tripCard({ h: h, card: card, btn: btn, need: need, done: done }));   // П65
+    if (g.tasks.some(function (t) { return t.perf === 'letter'; })) box.appendChild(P.letterCard({ h: h, card: card, btn: btn, need: need, done: done }));   // П72
+    box.appendChild(P.finalCard({ h: h, card: card, btn: btn, need: need, done: done }));
     if (P.lockCard) box.appendChild(P.lockCard({ h: h, card: card, btn: btn, need: need, done: done }, ask));   // П71
     if (P.cascadeCard && ((g.cascade && g.cascade.rows.length) || (Net.state || {}).cascade)) box.appendChild(P.cascadeCard({ h: h, card: card, btn: btn, need: need, done: done }));   // П69
     if (P.tabletCard && g.blocks.some(function (b) { return b.tablet; })) box.appendChild(P.tabletCard({ h: h, card: card, btn: btn, need: need, done: done }));   // П68
@@ -25291,7 +25381,7 @@ var qrcode = function() {
     if (P.mgActive && P.mgActive()) { c.phrases = P.mgPhrases().concat(c.phrases); c.digits = false; c.preload = true; }
     else if (P.game && P.game.games && P.game.games.length) c.preload = true;
     if (P.hearOn && P.hearOn()) { c.fwd = true; c.words = P.hearWords(); c.free = P.hearFree(); }   // П60: услышанное целиком — censor.js
-    if (P.modState('dictate') === 'on') c.preload = true;   // П40: голосовой ввод — модель загружена заранее
+    if (P.modState('dictate') === 'on' || (P.letterNeed && P.letterNeed())) c.preload = true;   // П40: голосовой ввод — модель загружена заранее
     return c;
   }
   function realMode() {
@@ -25317,7 +25407,7 @@ var qrcode = function() {
     mode = modeNow();
     if (mode !== 'button') on = false;
     if (plugin) {
-      var c = realMode() === 'off' ? { phrases: [], digits: false, spyable: !!(P.game && SG.spyInGame(P.game)), preload: !!(P.game && P.game.games && P.game.games.length) || P.modState('dictate') === 'on' } : cfg();   // П25: «Перехват» — микрофон и без голоса
+      var c = realMode() === 'off' ? { phrases: [], digits: false, spyable: !!(P.game && SG.spyInGame(P.game)), preload: !!(P.game && P.game.games && P.game.games.length) || P.modState('dictate') === 'on' || !!(P.letterNeed && P.letterNeed()) } : cfg();   // П25: «Перехват» — микрофон и без голоса
       var key = JSON.stringify([realMode(), c, P.game ? P.game.voice.sens : 1]);
       if (key !== sent) {
         sent = key;
@@ -27014,6 +27104,8 @@ var qrcode = function() {
    П29 (06, 164, 167): камера на QR — вид 'qr' (загрузка, пока камера видит QR), 'qr2' (у каждого участника свой QR: ведущий видит
    «НУЖНЫЙ ВАРИАНТ» на цветном фоне и серые варианты, отвечающий — варианты в цветах; ведущий называет цвет, отвечающий — вариант
    этого цвета, ведущий выбирает; роли по кругу парами) и галочка qrHold у других видов. Ведущий (кто запустил) считает игру и шлёт
+   П73 (06, 541, 882): 'qrall' — все держат камеру каждый на своём QR (qrBy; пусто — на разных), загрузка идёт, пока держат все; список, у кого
+   камера на коде, цвет группы (crewColor); кто в авторежиме — не участвует.
    участникам живым потоком {k:'mg-co'}; участники — что видит их камера {k:'mg-cq'}, выбор {k:'mg-cp'}, выход {k:'mg-cl'}. */
 (function () {
   'use strict';
@@ -27026,7 +27118,7 @@ var qrcode = function() {
   lay.className = 'overlay';
   lay.innerHTML = '<header class="view-bar"><button class="back" id="mg-back">‹ ВЫЙТИ</button><span id="mg-stage"></span></header>' +
     '<div class="mg-body"><p class="mg-title" id="mg-title"></p><div class="mg-time"><div class="mg-bar" id="mg-bar"></div></div>' +
-    '<p class="mg-timetxt" id="mg-timetxt"></p><div class="mg-cam" id="mg-cam"><video id="mg-video" playsinline muted></video><p class="mg-qrst" id="mg-qrst"></p></div><p class="mg-q" id="mg-q"></p><div class="mg-opts"><button class="mg-opt" data-k="0"></button>' +
+    '<p class="mg-timetxt" id="mg-timetxt"></p><div class="mg-cam" id="mg-cam"><video id="mg-video" playsinline muted></video><p class="mg-qrst" id="mg-qrst"></p></div><div class="mg-crew" id="mg-crew" hidden></div><p class="mg-q" id="mg-q"></p><div class="mg-opts"><button class="mg-opt" data-k="0"></button>' +
     '<button class="mg-opt" data-k="1"></button></div><div class="mg-play" id="mg-play"></div><div class="mg-fork" id="mg-fork" hidden><p class="mg-fork-t" id="mg-fork-t"></p><p class="mg-fork-x" id="mg-fork-x"></p><div class="mg-fork-b" id="mg-fork-b"></div><div class="mg-fork-time" id="mg-fork-time"><div id="mg-fork-bar"></div></div></div><p class="mg-hint" id="mg-hint"></p><p class="mg-err" id="mg-err"></p>' +
     '<div class="mg-end" id="mg-end" hidden><div class="big" id="mg-end-t"></div><p id="mg-end-x"></p><button class="btn" id="mg-ok">OK</button></div><div class="mg-static" id="mg-static"></div></div>';
   $('dlg').parentNode.insertBefore(lay, $('dlg'));   // в #app, под окнами (#dlg — выше игры)
@@ -27054,13 +27146,14 @@ var qrcode = function() {
       return false;
     }
     var pairs = x.pairs.filter(function (p) { return p.ok && p.no && SG.voiceNorm(p.ok) && SG.voiceNorm(p.no); });
-    if (x.kind === 'voice2' && !pairs.length) return false;
+    if (x.kind === 'quiz') pairs = x.pairs.filter(function (p) { return p.q && p.ok && p.no; });   // П72
+    if ((x.kind === 'voice2' || x.kind === 'quiz') && !pairs.length) return false;
     var parts = null;
-    if (x.kind === 'qr2') {   // П29: вдвоём и больше — участники: кто запустил + отмеченные в игре
-      parts = [me()].concat(x.partners.filter(function (a) { return a !== me() && SG.byId(G.accounts, a); }));
-      if (parts.length < 2 || !Net.up) {
+    if (SG.gameCo(x)) {   // П29: вдвоём и больше — участники: кто запустил + отмеченные в игре
+      parts = [me()].concat(x.partners.filter(function (a) { return a !== me() && SG.byId(G.accounts, a) && !(x.kind === 'qrall' && (Net.state || {})['auto:' + a]); }));
+      if ((parts.length < 2 && !(x.kind === 'qrall' && x.partners.length)) || !Net.up) {
         P.sound('err');
-        P.dialog({ title: x.title || x.name, text: parts.length < 2 ? 'Нужен напарник: в игре не отмечен ни один участник.' : 'Нет связи — вдвоём не сыграть.' });
+        P.dialog({ title: x.title || x.name, text: parts.length < 2 && Net.up ? 'Нужен напарник: в игре не отмечен ни один участник.' : 'Нет связи — вдвоём не сыграть.' });
         return false;
       }
       if (P.resting && parts.some(function (a) { return a !== me() && P.resting(a); })) {   // В3 (689): напарник отдыхает
@@ -27079,7 +27172,8 @@ var qrcode = function() {
     run.qs = SG.gameQr(x) ? qrNew() : null;   // П29: камера на QR
     if (parts) run.co = { sid: SG.uid('co'), host: me(), parts: parts, rep: {}, combo: null, seq: 0, beat: 0, flash: '', fb: {} };
     run.sid = run.co ? run.co.sid : SG.uid('mgs');
-    lay.className = 'overlay kind-' + x.kind + (run.qs ? ' qr' : '') + (run.qs && x.kind !== 'qr' && x.kind !== 'qr2' ? ' qrhold' : '');
+    lay.className = 'overlay kind-' + x.kind + (run.qs ? ' qr' : '') + (run.qs && x.kind !== 'qr' && !SG.gameCo(x) ? ' qrhold' : '');
+    crew(null);
     $('mg-play').innerHTML = ''; $('mg-play').dataset.seq = '';
     $('mg-end').hidden = true;
     lay.classList.remove('won', 'lost', 'forking', 'fork-alarm');
@@ -27329,6 +27423,21 @@ var qrcode = function() {
   };
   var KINDS = {
     voice2: {},
+    /* П72 (06, 615): вопрос и до четырёх ответов — нажать верный; ответы в случайном порядке, ошибка — тот же вопрос, ответы перемешаны */
+    quiz: {
+      stage: function (r, box) {
+        if (!r.qz || r.qz.stage !== r.stage) r.qz = { stage: r.stage, p: r.x.random ? pick() : r.pairs[r.stage % r.pairs.length] };
+        var p = r.qz.p, seq = r.seq, l = [p.ok, p.no, p.no2, p.no3].filter(Boolean).map(function (t, i) { return { t: t, ok: !i, r: Math.random() }; }).sort(function (a, b) { return a.r - b.r; });
+        if (seq === 1) $('mg-hint').textContent = 'НАЖМИТЕ ВЕРНЫЙ ОТВЕТ';
+        box.innerHTML = '';
+        var q = document.createElement('p'); q.className = 'quiz-q'; q.textContent = p.q; box.appendChild(q);
+        l.forEach(function (o) {
+          var b = document.createElement('button'); b.className = 'quiz-a'; b.textContent = o.t;
+          b.addEventListener('click', function () { if (run === r && !r.done && !r.fork && r.seq === seq && !qrBlocked()) { if (o.ok) stageOk(); else stageErr(); } });
+          box.appendChild(b);
+        });
+      }
+    },
     slider: {
       stage: function (r, box) {
         var x = r.x, k = 1 + 0.25 * (r.level - 1);
@@ -27430,11 +27539,14 @@ var qrcode = function() {
         var t = now(), dt = Math.max(0, Math.min(1000, t - r.pt));
         r.pt = t;
         if (!r.qs.lost) r.prog += dt / 1000;
-        var k = Math.min(1, r.prog / r.need), b = $('mg-load-bar'), tt = $('mg-load-t');
-        if (b) b.style.width = (100 * k) + '%';
-        if (tt) tt.textContent = 'ЗАГРУЗКА ' + Math.floor(100 * k) + ' %';
+        loadBar(Math.min(1, r.prog / r.need));
         if (r.prog >= r.need) stageOk();
       }
+    },
+    /* П73: вместе — загрузка идёт, пока каждый держит камеру на своём QR; участникам — доля prog */
+    qrall: {
+      stage: function (r, box) { KINDS.qr.stage(r, box); $('mg-hint').textContent = 'ДЕРЖИТЕ КАМЕРЫ ВСЕ ВМЕСТЕ'; },
+      tick: function (r) { KINDS.qr.tick(r); }
     },
     /* П29: вдвоём и больше — цвет (ведущий) → вариант (отвечающий) → выбор (ведущий); роли по кругу парами */
     qr2: {
@@ -27504,7 +27616,8 @@ var qrcode = function() {
     clearInterval(qrT);
     qrT = setInterval(function () {
       if (!run || run.done || !run.qs) return;
-      if (run.fork || SG.qrFits(run.x, me(), qrSee())) run.qs.seen = now();   // П30: пока развилка — QR не нужен
+      var see = qrSee();
+      if (run.fork || SG.qrFits(run.x, me(), see)) { run.qs.seen = now(); run.qs.q = SG.qrNorm(see); }   // П30: пока развилка — QR не нужен
       if (run.guest) coReport();
     }, 250);
   }
@@ -27577,7 +27690,22 @@ var qrcode = function() {
     P.sound('ok');
     next();
   }
+  function loadBar(k) {
+    var b = $('mg-load-bar'), tt = $('mg-load-t');
+    if (b) b.style.width = (100 * k) + '%';
+    if (tt) tt.textContent = 'ЗАГРУЗКА ' + Math.floor(100 * k) + ' %';
+  }
+  /* П73 (541, 882): группа, её цвет и у кого камера на коде */
+  function crew(v) {
+    var e = $('mg-crew'), on = !!(v && run && run.kind === 'qrall' && v.parts), c = on ? run.x.crewColor : '';
+    e.hidden = !on;
+    if (!on) { e.innerHTML = ''; return; }
+    e.style.borderColor = c || ''; e.style.boxShadow = c ? 'inset 0 0 0 3px ' + c : '';
+    e.innerHTML = '<b' + (c ? ' style="background:' + c + '"' : '') + '>' + esc((P.game.texts && P.game.texts.crewYour) || SG.DEFAULT_TEXTS.crewYour) + '</b>' +
+      v.parts.map(function (a) { var ok = (v.ready || []).indexOf(a) >= 0; return '<span class="' + (ok ? 'ok' : 'no') + '">' + (ok ? '● ' : '○ ') + esc(accName(a)) + '</span>'; }).join('');
+  }
   function qrPaint(v) {
+    crew(v);
     var s = $('mg-qrst'), many = v.parts && v.parts.length > 1;
     if (v.aim) {
       s.textContent = many ? 'ЖДЁМ: ' + v.parts.filter(function (a) { return v.ready.indexOf(a) < 0; }).map(accName).join(', ') : 'НАВЕДИТЕ КАМЕРУ НА QR';
@@ -27591,7 +27719,7 @@ var qrcode = function() {
   function coBody(extra) {
     var r = run, co = r.co, t = now(), w = qrWorst(t), v = qrView(t, w);
     return Object.assign({ k: 'mg-co', sid: co.sid, gid: r.x.id, host: co.host, level: r.level, phase: r.qs.aim ? 'join' : 'play', stage: r.stage, err: r.err,
-      startAt: r.startAt, stageAt: r.stageAt, lost: !!r.qs.lost, who: r.qs.who || '', left: v.left, ready: v.ready, parts: co.parts, combo: r.fork ? null : co.combo, flash: co.flash || '',
+      startAt: r.startAt, stageAt: r.stageAt, lost: !!r.qs.lost, who: r.qs.who || '', left: v.left, ready: v.ready, parts: co.parts, combo: r.fork ? null : co.combo, prog: r.need ? Math.min(1, r.prog / r.need) : 0, flash: co.flash || '',
       fork: r.fork ? { id: r.fork.f.id, seq: r.fork.seq, by: r.fork.by, sec: r.fork.f.sec } : null }, extra || {});
   }
   function coSend(extra) {
@@ -27600,7 +27728,13 @@ var qrcode = function() {
     co.beat = now();
     co.flash = '';
   }
-  function coBeat(t) { if (t - run.co.beat > 1500) coSend(); }   // раз в 1,5 с — состояние участникам (и «ведущий на связи»)
+  /* что видит камера участника; П73: у 'qrall' без своих QR — один код на двоих не годится: засчитан тому, кто раньше по списку */
+  function coGot(from, ago, q) {
+    var co = run.co, t = now(), old = co.rep[from], i = co.parts.indexOf(from), good = old && old.ago >= 0 ? old.ago + (t - old.at) : -1;
+    var dup = run.kind === 'qrall' && q && !run.x.qrBy[from] && co.parts.slice(0, i).some(function (a) { return qrAgo(a, t) <= run.x.qrEvery * 1000 && (a === me() ? run.qs.q : (co.rep[a] || {}).q) === q; });
+    co.rep[from] = { ago: dup ? good : ago, at: t, q: dup ? '' : q };
+  }
+  function coBeat(t) { if (t - run.co.beat > (run.kind === 'qrall' ? 500 : 1500)) coSend(); }   // раз в 1,5 с — состояние участникам (и «ведущий на связи»)
   function coPick(from, seq, l) {
     if (!run || run.done || !run.co || run.guest || qrBlocked()) return;
     var c = run.co.combo;
@@ -27650,9 +27784,10 @@ var qrcode = function() {
   function coJoin(b, from) {
     var x = P.game && SG.byId(P.game.games || [], b.gid);
     if (!x || !P.acc()) return;
-    run = { x: x, kind: 'qr2', guest: true, sid: b.sid, host: from || b.host, level: b.level || 1, stage: b.stage || 0, err: 0, startAt: now(), stageAt: now(), done: false,
+    run = { x: x, kind: x.kind, guest: true, sid: b.sid, host: from || b.host, level: b.level || 1, stage: b.stage || 0, err: 0, startAt: now(), stageAt: now(), done: false,
       opts: null, qs: qrNew(), cs: b, heard: now(), rep: 0, br: {}, fdone: {} };
-    lay.className = 'overlay kind-qr2 qr guest';
+    lay.className = 'overlay kind-' + x.kind + ' qr guest';
+    crew(null);
     $('mg-fork').hidden = true;
     $('mg-end').hidden = true;
     $('mg-play').innerHTML = ''; $('mg-play').dataset.seq = '';
@@ -27689,8 +27824,12 @@ var qrcode = function() {
     if (r.qs.lost && !was) { P.sound('glitch'); if (navigator.vibrate) navigator.vibrate([60, 40, 60]); }
     if (b.flash) { flash(b.flash); P.sound(b.flash === 'ОШИБКА' ? 'err' : 'ok'); }
     paint();
-    coDraw($('mg-play'), b.combo);
-    qrPaint(b.phase === 'join' ? { aim: true, parts: b.parts, ready: b.ready || [] } : { lost: r.qs.lost, who: b.who, left: b.left, parts: b.parts });
+    if (r.kind !== 'qrall') coDraw($('mg-play'), b.combo);
+    else if (b.phase !== 'join') {
+      if (!$('mg-load-bar')) KINDS.qrall.stage(r, $('mg-play'));
+      loadBar(+b.prog || 0);
+    }
+    qrPaint(b.phase === 'join' ? { aim: true, parts: b.parts, ready: b.ready || [] } : { ready: b.ready || [], lost: r.qs.lost, who: b.who, left: b.left, parts: b.parts });
   }
   function guestTick(t) {
     var r = run;
@@ -27719,13 +27858,13 @@ var qrcode = function() {
     var r = run, t = now();
     if (t - r.rep < 500 || !Net.up) return;
     r.rep = t;
-    Net.send({ t: 'live', to: ['acc:' + r.host], body: { k: 'mg-cq', sid: r.sid, ago: r.qs.seen ? t - r.qs.seen : -1 } });
+    Net.send({ t: 'live', to: ['acc:' + r.host], body: { k: 'mg-cq', sid: r.sid, q: r.qs.q || '', ago: r.qs.seen ? t - r.qs.seen : -1 } });
   }
   Net.on('live', function (o) {
     var b = o.body || {}, from = o.from && o.from.acc;
     if (b.k === 'mg-cq' || b.k === 'mg-cp' || b.k === 'mg-cl' || b.k === 'mg-cf') {
       if (!run || run.guest || !run.co || b.sid !== run.co.sid || run.co.parts.indexOf(from) < 0) return;
-      if (b.k === 'mg-cq') run.co.rep[from] = { ago: +b.ago, at: now() };
+      if (b.k === 'mg-cq') coGot(from, +b.ago, String(b.q || ''));
       else if (b.k === 'mg-cp') coPick(from, b.seq, b.l);
       else if (b.k === 'mg-cf') forkGot(from, b.seq, b.br);
       else if (!run.done) finish('fail', 'НАПАРНИК ВЫШЕЛ ИЗ ИГРЫ');
@@ -29431,6 +29570,7 @@ var qrcode = function() {
     if (t.reward) parts.push('**' + txt('taskReward') + ':** ' + (sh.reward ? t.reward : GREY));
     if (sh.text && (k === 'now' || k === 'done')) parts.push(examText(t));   // П59
     if (sh.text && k === 'now' && P.perfInfo) parts.push(P.perfInfo(t));   // П60
+    if (k === 'done' && P.letterInfo) parts.push(P.letterInfo(t));   // П72
     var pb = k === 'now' && P.perfBtn ? P.perfBtn(t) : null;
     if (k === 'done') parts.push(ideoText(t).trim());
     P.dialog({ title: t.title || 'ЗАДАНИЕ', cls: 'task-win task-' + (k || 'none'), text: parts.filter(Boolean).join('\n\n'), buttons: pb ? [pb, { label: 'ЗАКРЫТЬ', cls: 'dim' }] : null });
@@ -31154,6 +31294,7 @@ var qrcode = function() {
     else if (t.perf === 'debate') debStart(t);
     else if (t.perf === 'route') route(t);
     else if (t.perf === 'dark') dark(t);
+    else if (t.perf === 'letter') P.letterOpen(t);   // П72 — letter.js; фильтр в это время слушает, как в чате (875)
   };
   function sayTask(t, o) {
     running = t;
@@ -32914,6 +33055,234 @@ var qrcode = function() {
         U.done('СОБИРАЮ…');
         collect(function (all) { var x = P.jrBuild(all), d = U.stamp(); P.lastLog = x; U.save('signaly-zhurnal-' + d + '.txt', x.text); setTimeout(function () { U.save('signaly-zhurnal-' + d + '.json', x.json); }, 1200); });
       }));
+  };
+})();
+
+</script>
+<script>
+/* СИГНАЛЫ — П72 (К6; 06, 203, 517, 793): письмо — особое задание, tasks[].perf = 'letter'. Окно на весь экран: подсказка (perfText), поле,
+   голосовой ввод (работает и без функции «Голосовой ввод»), счёт времени (letterMin, минут; вышло — только напоминание, текст не
+   пропадает) и знаков (letterMax). «ОТЛОЖИТЬ» — черновик остаётся на телефоне. Отправил (второе нажатие подтверждает) — ключ центра
+   letter:<персонаж> = {text, at, task, acc, name, num}: печатает терминал; задание выполнено. Без сети — уходит при подключении.
+   letterback = {at} (действие «Письма вернулись», терминал, пульт) — у каждого, кто отправил, один раз: окно «не доставлено» и письмо. */
+(function () {
+  'use strict';
+  var P = window.SGP, SG = window.SG, Net = window.SGNet, box = document.createElement('div'), cur = null, sentAt = 0;
+  box.id = 'letw'; box.hidden = true; document.getElementById('dlg').parentNode.appendChild(box);   // рядом с окнами: они — поверх письма
+  function T(k) { return (P.game.texts && P.game.texts[k]) || SG.DEFAULT_TEXTS[k]; }
+  function S() { return Net.state || {}; }
+  function me() { return P.state && P.state.account; }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function open() { return P.game && P.acc() && P.tasksOpen ? P.tasksOpen().filter(function (t) { return t.perf === 'letter'; }) : []; }
+  function drafts() { var m = P.mine(); if (!m.drafts || typeof m.drafts !== 'object') m.drafts = {}; return m.drafts; }
+  function mine() { return S()['letter:' + me()] || P.mine().letter || null; }
+  P.letterNeed = function () { return open().length > 0; };
+  P.letterOn = function () { return !!cur; };
+  /* окно выполненного задания (tasks.js) — своё письмо */
+  P.letterInfo = function (t) { var v = t.perf === 'letter' ? mine() : null; return v && v.task === t.id ? '**' + T('letterYour') + '**\n' + v.text : ''; };
+
+  P.letterOpen = function (t) {
+    if (cur) close();
+    var d = drafts()[t.id] || (drafts()[t.id] = { text: '', at: Date.now() }), ta = el('textarea', 'let-in'), time = el('span', 'let-time'), n = el('span', 'let-n'), row = el('div', 'let-row');
+    box.innerHTML = '';
+    box.appendChild(el('div', 'say-title', t.title));
+    if (t.perfText) box.appendChild(el('p', 'let-ask', P.fillVars(t.perfText)));
+    row.appendChild(time); row.appendChild(n); box.appendChild(row);
+    ta.rows = P.kbdMode() === 'sys' ? 10 : 7; ta.value = d.text;
+    box.appendChild(ta);
+    cur = { t: t, d: d, ta: ta, time: time, n: n, sure: 0 };
+    ta.addEventListener('input', function () { put(ta.value); });
+    var mic = el('button', 'btn dim dict-note', '🎤 ДЕРЖАТЬ И ГОВОРИТЬ');
+    P.dictateBtn(mic, function (s) { if (cur && cur.ta === ta) { put(ta.value + (ta.value && !/\s$/.test(ta.value) ? ' ' : '') + s); ta.scrollTop = ta.scrollHeight; } }, true);
+    box.appendChild(mic);
+    var go = el('button', 'btn let-go', T('letterSend')), no = el('button', 'btn dim let-no', T('letterHold'));
+    cur.go = go;
+    go.addEventListener('click', function () {
+      if (!ta.value.trim()) { P.sound('err'); ta.focus(); return; }
+      if (Date.now() > cur.sure) { P.sound('key'); cur.sure = Date.now() + 4000; go.textContent = T('letterSure'); return; }
+      send();
+    });
+    no.addEventListener('click', function () { P.sound('key'); close(); });
+    box.appendChild(go); box.appendChild(no);
+    box.hidden = false; box.scrollTop = 0;
+    P.attachKbd(ta, ta, { auto: true, open: true, newline: true });
+    if (P.voiceSync) P.voiceSync();
+    tick();
+  };
+  function put(s) {
+    var max = cur.t.letterMax;
+    if (max && s.length > max) { s = s.slice(0, max); P.sound('err'); }
+    if (cur.ta.value !== s) cur.ta.value = s;
+    cur.d.text = s; cur.sure = 0;
+    P.saveSoon(); tick();
+  }
+  function close() { cur = null; box.hidden = true; box.innerHTML = ''; if (P.game && P.state) P.save(); if (P.voiceSync) P.voiceSync(); }
+  function send() {
+    var t = cur.t, a = P.acc(), v = { text: cur.ta.value.trim(), at: Net.now(), task: t.id, acc: me(), name: a.name || '', num: a.num || '' };
+    delete drafts()[t.id];
+    P.mine().letter = v;
+    close();
+    push();
+    if (P.jr) P.jr('письмо', t.id);
+    P.taskDone(t.id);
+  }
+  /* отправить центру: без ответа — снова (ключ приходит только с ответом центра) */
+  function push() {
+    var v = P.game && P.acc() && !P.preview ? P.mine().letter : null, k = 'letter:' + me(), c = S()[k];
+    if (!v || !Net.up || (c && c.at >= v.at) || Date.now() - sentAt < 8000) return;
+    sentAt = Date.now();
+    Net.set(k, v);
+  }
+  function tick() {
+    if (!cur) return;
+    if (!open().some(function (t) { return t.id === cur.t.id; })) { close(); return; }   // закрыли не здесь; черновик остаётся
+    var x = cur.t, s = x.letterMin ? Math.ceil((cur.d.at + x.letterMin * (window.SG_LET_MIN || 60000) - Date.now()) / 1000) : -1;
+    cur.time.textContent = !x.letterMin ? '' : s > 0 ? Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2) : T('letterLate');
+    cur.time.classList.toggle('late', !!x.letterMin && s <= 0);
+    cur.n.textContent = x.letterMax ? cur.ta.value.length + ' / ' + x.letterMax : '';
+    if (cur.sure && Date.now() > cur.sure) cur.sure = 0;
+    if (!cur.sure) cur.go.textContent = T('letterSend');
+  }
+  /* письма вернулись */
+  function back() {
+    var b = P.game && P.acc() && !P.preview ? S().letterback : null, v = b && b.at ? mine() : null, m;
+    if (!v || (P.autoMe && P.autoMe())) return;
+    m = P.mine();
+    if (m.letBack === b.at) return;
+    m.letBack = b.at; P.save();
+    P.notice(T('letterBack'), T('letterBackWhy') + '\n\n' + v.text);
+  }
+  setInterval(function () { tick(); push(); back(); }, 1000);
+  P.on('login', function () { if (cur) close(); sentAt = 0; });
+
+  /* пульт */
+  P.letterCard = function (U) {
+    var l = P.game.accounts.map(function (a) { return S()['letter:' + a.id]; }).filter(Boolean);
+    return U.card('ПИСЬМА', U.h('p', { text: 'Отправлено: ' + l.length }),
+      l.map(function (v) { return U.h('details', {}, U.h('summary', { text: (v.num ? v.num + ' · ' : '') + v.name }), U.h('p', { class: 'let-text', text: v.text })); }),
+      U.btn('ПИСЬМА ВЕРНУЛИСЬ', function () { if (!U.need()) return; Net.set('letterback', { at: Net.now() }); U.done('ОТПРАВЛЕНО'); }, 'dim'),
+      U.h('p', { class: 'hint', text: 'У каждого, кто отправил, — окно «не доставлено» и его письмо.' }));
+  };
+})();
+
+</script>
+<script>
+/* СИГНАЛЫ — П73 (К12; 06, 541 (6)): «цвета» — слово показывает терминал, цвет надписи выбирают на телефонах. Ключ центра
+   ink = {id, n, of, opts, ok, at}: игра, раунд n из of, названия цветов (кнопки — серые), номер верного; пишет терминал, null — конец.
+   Один ответ за раунд: верно — зелёный экран, неверно — красный, до следующего раунда. Ответ — ключ центра inka:<персонаж> = {id, n, pick, ok, at}
+   (терминал видит, кто ответил). Не показывается на телефоне мастера, в авторежиме и на экране первого входа. */
+(function () {
+  'use strict';
+  var P = window.SGP, SG = window.SG, Net = window.SGNet, box = document.createElement('div'), key = '', hush0 = P.hushOn, pick = null;
+  box.id = 'inkw'; box.hidden = true; document.body.appendChild(box);
+  function T(k) { return (P.game.texts && P.game.texts[k]) || SG.DEFAULT_TEXTS[k]; }
+  function S() { return Net.state || {}; }
+  function me() { return P.state && P.state.account; }
+  function first() { var e = document.getElementById('first'); return (P.waitOn && P.waitOn()) || (e && e.classList.contains('on')); }
+  function now() {
+    var v = P.game && P.state && !P.preview && !P.state.masterDev && P.acc() && !(P.autoMe && P.autoMe()) && !first() ? S().ink : null;
+    return v && Array.isArray(v.opts) && v.opts.length ? v : null;
+  }
+  P.inkOn = function () { return !!now(); };
+  P.hushOn = function () { return !!(P.inkOn() || (hush0 && hush0())); };
+  /* свой ответ в этом раунде: у центра или только что нажатый (ключ придёт с ответом центра) */
+  function mine(v) { return [S()['inka:' + me()], pick].filter(function (a) { return a && a.id === v.id && a.n === v.n && a.at >= v.at; })[0] || null; }
+  function add(cls, text, fn) { var e = document.createElement(fn ? 'button' : 'p'); e.className = cls; e.textContent = text; if (fn) e.addEventListener('click', fn); box.appendChild(e); }
+  function draw() {
+    var v = now(), a = v && mine(v), k = v ? [v.id, v.n, v.at, me(), a ? a.ok : ''].join('|') : '';
+    if (k === key) return;
+    key = k;
+    box.innerHTML = ''; box.hidden = !v; box.className = a ? (a.ok ? 'ok' : 'no') : '';
+    if (!v) { if (P.flushLater) P.flushLater(); return; }
+    if (a) { add('', T(a.ok ? 'inkOk' : 'inkNo')); return; }
+    P.sound('note');
+    add('', T('inkAsk'));
+    if (v.of > 1) add('ink-n', v.n + ' / ' + v.of);
+    v.opts.forEach(function (o, i) {
+      add('ink-o', o, function () {
+        var ok = i === v.ok;
+        if (mine(v)) return;
+        pick = { id: v.id, n: v.n, pick: i, ok: ok, at: Math.max(Net.now(), v.at) };
+        Net.set('inka:' + me(), pick);
+        P.sound(ok ? 'ok' : 'err');
+        if (!ok && navigator.vibrate) navigator.vibrate(200);
+        draw();
+      });
+    });
+  }
+  setInterval(draw, 500);
+  P.on('state', function (k) { if (k === 'ink') setTimeout(draw, 30); });
+})();
+
+</script>
+<script>
+/* СИГНАЛЫ — П72 (К14; 06, 204, 598): финал на телефоне. Ключ центра final = {st, end, at} (действие «Финал», терминал, пульт):
+   wait — чёрный экран «ожидание решения»; идёт голосование (ключ vote) — варианты и время здесь же, крупно, голос можно изменить;
+   after — личное «после» персонажа (game.final.after; end — итог 1–3, 0 — любой); у кого текста нет — экран закрывается; кнопка
+   «ЗАКРЫТЬ» — game.final.close. null — убрать. Пока экран есть, уведомления ждут, тяга, сбои, фильтр и записи молчат. Не закрываются
+   телефоны мастера и тестировщика. Состояние — у центра: экран вернётся после перезапуска приложения и появления связи. */
+(function () {
+  'use strict';
+  var P = window.SGP, SG = window.SG, Net = window.SGNet, box = document.createElement('div'), hush0 = P.hushOn, rest0 = P.restOn, key = '', at = 0;
+  box.id = 'finw'; box.hidden = true; document.body.appendChild(box);
+  function T(k) { return (P.game.texts && P.game.texts[k]) || SG.DEFAULT_TEXTS[k]; }
+  function S() { return Net.state || {}; }
+  function me() { return P.state && P.state.account; }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function now() {
+    var v = P.game && P.state && !P.preview && !P.state.masterDev && P.acc() && !P.acc().tester ? S().final : null;
+    if (!v || (v.st !== 'wait' && v.st !== 'after')) return null;
+    if (v.st === 'after' && (P.mine().finalShut === v.at || !SG.finalText(P.game, me(), v.end))) return null;
+    return v;
+  }
+  P.finalOn = function () { return !!now(); };
+  P.hushOn = function () { return !!(P.finalOn() || (hush0 && hush0())); };
+  P.restOn = function () { return !!(P.finalOn() || (rest0 && rest0())); };
+  function vote() {
+    var v = S().vote;
+    return v && v.on && Array.isArray(v.options) && (!v.to || !v.to.length || v.to.indexOf(me()) >= 0) && (!v.until || v.until > Net.now() - 2000) ? v : null;
+  }
+  function draw() {
+    var f = now(), v = f && f.st === 'wait' ? vote() : null, my = v ? S()['v:' + v.id + ':' + me()] : null, k = f ? JSON.stringify([f, me(), v && [v.id, v.title, v.options], my]) : '';
+    if (k !== key) {
+      if (f && f.at !== at) {   // экран только что появился или сменился
+        document.querySelectorAll('audio,video').forEach(function (a) { a.pause(); });
+        if (navigator.vibrate) navigator.vibrate(f.st === 'after' ? [80, 60, 80] : 200);
+      } else if (v && !box.querySelector('.fin-v')) { P.sound('note'); if (navigator.vibrate) navigator.vibrate([100, 50, 100]); }
+      at = f ? f.at : 0; key = k;
+      box.innerHTML = '';
+      box.className = f ? f.st : '';
+      box.hidden = !f;
+      if (f && f.st === 'after') {
+        var t = el('div', 'fin-text'); t.innerHTML = SG.markup(P.fillVars(SG.finalText(P.game, me(), f.end))); box.appendChild(t);
+        if (P.game.final.close) { var c = el('button', 'btn dim', 'ЗАКРЫТЬ'); c.addEventListener('click', function () { P.sound('key'); P.mine().finalShut = f.at; P.save(); draw(); }); box.appendChild(c); }
+      } else if (v) {
+        box.appendChild(el('p', 'fin-t', v.title || T('finalVote')));
+        v.options.forEach(function (o, i) {
+          var b = el('button', 'btn fin-v' + (my === i ? ' got' : ' dim'), o);
+          b.addEventListener('click', function () { if (!Net.up) { P.sound('err'); return; } P.sound('ok'); Net.set('v:' + v.id + ':' + me(), i); setTimeout(draw, 300); });
+          box.appendChild(b);
+        });
+        if (my != null && v.options[my] != null) box.appendChild(el('p', 'dim', T('finalVote') + ': ' + v.options[my]));
+        if (v.until) box.appendChild(el('div', 'say-time'));
+      } else if (f) box.appendChild(el('p', 'fin-t', T('finalWait')));
+      if (P.voiceSync) P.voiceSync();
+      if (!f && P.flushLater) P.flushLater();
+    }
+    var e = v ? box.querySelector('.say-time') : null;
+    if (e) { var s = Math.max(0, Math.ceil((v.until - Net.now()) / 1000)); e.textContent = Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
+  }
+  setInterval(draw, 500);
+  P.on('state', function (k) { if (k === 'final' || k === 'vote' || /^v:/.test(k)) setTimeout(draw, 30); });
+
+  /* пульт */
+  P.finalCard = function (U) {
+    var v = S().final, on = v && v.st, names = ['ЛИЧНОЕ «ПОСЛЕ» — ЛЮБОЙ ИТОГ', 'ИТОГ 1', 'ИТОГ 2', 'ИТОГ 3'];
+    function put(x, d) { return function () { if (!U.need()) return; Net.set('final', x && Object.assign({ end: 0, at: Net.now() }, x)); U.done(d); }; }
+    return U.card('ФИНАЛ', U.h('p', { text: !on ? 'Телефоны обычные.' : on === 'wait' ? 'На телефонах — ожидание решения.' : 'На телефонах — личное «после»' + (v.end ? ' (итог ' + v.end + ')' : '') + '.' }),
+      U.btn('ОЖИДАНИЕ РЕШЕНИЯ', put({ st: 'wait' }, 'ВКЛЮЧЕНО')), names.map(function (n, i) { return U.btn(n, put({ st: 'after', end: i }, 'ПОКАЗАНО'), 'dim'); }),
+      on ? U.btn('УБРАТЬ', put(null, 'УБРАНО'), 'dim') : null,
+      U.h('p', { class: 'hint', text: 'Обычно это делает сам терминал. Голосование идёт прямо на экране ожидания.' }));
   };
 })();
 

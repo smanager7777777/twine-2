@@ -72,7 +72,7 @@ import {AppBlockForm} from './signaly-app-block-form';
 import {appBlockTag, appSettingsName, readSettings} from '../../util/signaly/signaly-app';
 import {storySheets} from '../../util/signaly/signaly-app-rooms';
 import {blockEntries} from '../../util/signaly/signaly-app-model';
-import {BoardForm, CascadeForm, EndingForm, RoomsForm, SynthForm} from './signaly-board-form';
+import {BoardForm, CascadeForm, EndingForm, PhonesForm, RoomsForm, SynthForm} from './signaly-board-form';
 import {docSecNames, docSecOrder} from '../../util/signaly/signaly-app-story';
 import {hasBlockHead, removeBlockHead} from '../../util/signaly/signaly-app-model';
 import {addPassageEditors, useDialogsContext} from '../context';
@@ -955,6 +955,13 @@ export const SignalyBlockPanel: React.FC<SignalyBlockPanelProps> = props => {
 						write={write}
 					/>
 				);
+				break;
+
+			case 'letters':
+			case 'ink':
+				// Экспресс Т27.
+				title = l(`${block.type}.head`);
+				body = <PhonesForm audio={media.audio} block={block} fileChoice={fileChoice} passages={passages} write={write} />;
 				break;
 
 			case 'finale':

@@ -82,7 +82,10 @@ const defaults = {
 	perfSys: '',
 	perfTail: 5,
 	perfMin: 2,
-	perfStrict: 0
+	perfStrict: 0,
+	// Экспресс Т27 (П-170)
+	letterMin: 5,
+	letterMax: 600
 };
 
 describe('normTask — как SG.normTask', () => {

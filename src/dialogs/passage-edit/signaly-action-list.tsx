@@ -139,6 +139,8 @@ const NetActionFields: React.FC<{action: NetAction; l: L; codes?: boolean; onCha
 								? 'chat'
 								: next === 'lock'
 								? 'on'
+								: next === 'final'
+								? 'wait'
 								: next === 'censor'
 								? '60'
 								: next === 'room'
@@ -220,6 +222,10 @@ const NetActionFields: React.FC<{action: NetAction; l: L; codes?: boolean; onCha
 			{/* Экспресс Т25 (06, 867): после эпилога — блокировка приложений. */}
 			{op === 'lock' && <ChoiceField label={l('net.lock')} onChange={a => onChange({a})} options={['on', 'off'].map(value => ({label: l(`net.lockN.${value}`), value}))} value={action.a === 'off' ? 'off' : 'on'} />}
 			{op === 'lock' && <CheckField label={l('net.lockAsk')} onChange={ask => onChange({b: ask ? 'ask' : ''})} value={action.b === 'ask'} />}
+			{/* Экспресс Т27 (06, 203, 204): финал на телефонах; письма вернулись. */}
+			{op === 'final' && <ChoiceField hint={l('net.finalHint')} label={l('net.final')} onChange={a => onChange({a, b: ''})} options={['wait', 'after', 'off'].map(value => ({label: l(`net.finalN.${value}`), value}))} value={/^(after|off)$/.test(action.a) ? action.a : 'wait'} />}
+			{op === 'final' && action.a === 'after' && <ChoiceField label={l('net.finalEnd')} onChange={b => onChange({b: b === '0' ? '' : b})} options={['0', '1', '2', '3'].map(value => ({label: l(`net.finalEnds.${value}`), value}))} value={action.b || '0'} />}
+			{op === 'letterback' && <div className="signaly-field-hint">{l('net.letterbackHint')}</div>}
 			{op === 'censor' && !/^(on|off)$/.test(action.a) && number(l('net.seconds'))}
 			{op === 'chapter' && number(l('net.chapter'))}
 			{op === 'countdown' && number(l('net.seconds'))}

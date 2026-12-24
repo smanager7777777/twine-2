@@ -121,6 +121,85 @@ export function normProtect(raw: unknown): AppGame {
 	return {...p, copy: p.copy !== false, shots: p.shots !== false};
 }
 
+/* ----- финал (П72; 06, 204) ----- */
+
+export const finalEnds = ['any', 'e1', 'e2', 'e3'];
+
+/** Личное «после»: {персонаж: {any, e1, e2, e3}} — для любого итога и для итогов 1–3; close — кнопка «ЗАКРЫТЬ». */
+export function normFinal(raw: unknown): AppGame {
+	const f = obj(raw);
+	const after = Array.isArray(f.after) ? {} : obj(f.after);
+
+	return {
+		...f,
+		after: Object.fromEntries(Object.keys(after).map(id => [id, Object.fromEntries(finalEnds.map(k => [k, String(obj(after[id])[k] || '')]))])),
+		close: f.close !== false
+	};
+}
+
+/** Текст персонажа для итога (0 — любой), как SG.finalText. */
+export function finalText(game: AppGame, acc: string, end: number) {
+	const x = obj(obj(obj(game.final).after)[acc]);
+
+	return String(x[`e${end}`] || x.any || '');
+}
+
+/** У кого нет личного «после» (ни общего, ни всех трёх). */
+export const finalMissing = (game: AppGame): AppGame[] =>
+	arr(game.accounts).filter(a => !a.tester && !finalText(game, String(a.id), 0) && ![1, 2, 3].every(n => finalText(game, String(a.id), n)));
+
+const finalNone = (a: AppGame) => `Финал: у «${a.name || '?'}» нет личного «после» — экран просто закроется.`;
+
+/** Действия пакета: есть ли такое (как поиск по тексту в problems приложения). */
+const actionsText = (game: AppGame) => JSON.stringify([...arr(game.codes), ...arr(game.rules), ...arr(game.tasks), ...arr(game.games)]);
+const phoneShowsAfter = (game: AppGame) => {
+	const t = actionsText(game);
+
+	return t.includes('"type":"final"') && t.includes('"st":"after"');
+};
+
+/** Экраны терминала, которые показывают личное «после»: действие «Телефонам» или блок «Решение». */
+export const finalAfterRe = /<<sg-net\s+final\s+after\b|<<sg-decision(?=\s)(?:"(?:[^"\\]|\\.)*"|[^>"])*\safter\s+\d/;
+const decisionWaitRe = /<<sg-decision(?=\s)(?:"(?:[^"\\]|\\.)*"|[^>"])*\swait\b/;
+export const letterBackRe = /<<sg-net\s+letterback\b|<<sg-letters(?=\s)(?:"(?:[^"\\]|\\.)*"|[^>"])*\sback\s+(?:start|end)\b/;
+
+/** «Проверка» письма, финала и «цветов»: экраны терминала рядом с пакетом телефонов (Экспресс Т27). */
+export function lateScreens(game: AppGame, screens: Array<{name: string; text: string}>): Array<{text: string; passage: string}> {
+	const out: Array<{text: string; passage: string}> = [];
+	const letters = arr(game.tasks).some(t => t.perf === 'letter');
+	const texts = Object.values(normFinal(game.final).after as Record<string, AppGame>).some(x => Object.values(x).some(Boolean));
+	const after = screens.filter(p => finalAfterRe.test(p.text));
+
+	screens.forEach(p => {
+		const add = (text: string) => out.push({text, passage: p.name});
+
+		if (/<<sg-letters[\s>]/.test(p.text) && !letters) {
+			add('«Письма»: в игре нет задания «письмо» («Задания» → «Особое задание») — печатать будет нечего.');
+		} else if (letterBackRe.test(p.text) && !letters) {
+			add('«Письма вернулись»: в игре нет задания «письмо».');
+		}
+		for (const m of p.text.matchAll(/<<sg-ink-row\s+(?:"((?:[^"\\]|\\.)*)"|([^\s>]+))((?:"(?:[^"\\]|\\.)*"|[^>"])*)>>/g)) {
+			const name = m[1] ?? m[2] ?? '';
+
+			if (!/\sok\s+(?:"[^"]*\S[^"]*"|[^\s">]+)/.test(m[3])) {
+				add(`«Цвета», слово «${name}»: не указано, каким цветом оно написано, — раунда не будет.`);
+			}
+		}
+	});
+	const waits = screens.filter(p => decisionWaitRe.test(p.text));
+
+	if (waits.length && !after.length && !phoneShowsAfter(game) && !screens.some(p => /<<sg-net\s+final\s+off\b/.test(p.text))) {
+		out.push({text: '«Решение»: телефоны ждут решения, а убрать этот экран нечему — включите личное «после» или поставьте действие «Телефонам» → «Финал» → «убрать».', passage: waits[0].name});
+	}
+	if (after.length && !phoneShowsAfter(game)) {
+		finalMissing(game).forEach(a => out.push({text: finalNone(a), passage: after[0].name}));
+	}
+	if (texts && !after.length && !phoneShowsAfter(game)) {
+		out.push({text: 'Финал: тексты личного «после» есть, а показать их некому — блок «Решение» («Личное «после» на телефонах») или действие «Телефонам» → «Финал».', passage: ''});
+	}
+	return out;
+}
+
 /* ----- «Проверка» — как problems приложения ----- */
 
 type Say = (text: string, where: string) => void;
@@ -137,6 +216,14 @@ export function lateProblems(game: AppGame, err: Say, warn: Say, blockPassage: (
 
 	if (f.app && !has(game.apps, f.app)) {
 		err('«Предмет на бейдж другого»: предмет удалён.', s);
+	}
+	// Экспресс Т27 (П-170): финал и письма.
+	Object.keys(normFinal(game.final).after).forEach(id => !has(game.accounts, id) && err('Финал: личное «после» у удалённого персонажа.', s));
+	if (phoneShowsAfter(game)) {
+		finalMissing(game).forEach(a => warn(finalNone(a), s));
+	}
+	if (actionsText(game).includes('"type":"letterback"') && !arr(game.tasks).some(x => x.perf === 'letter')) {
+		warn('«Письма вернулись»: в игре нет задания «письмо».', s);
 	}
 	if (c.rows.length) {
 		const seen = new Set<string>();
@@ -338,7 +425,7 @@ export function eventHints(game: AppGame): EventHint[] {
 		add(t.openEvent, 'taskOpen', String(t.title || ''));
 		add(t.doneEvent, 'taskDone', String(t.title || ''));
 	});
-	['codes', 'rules', 'blocks', 'apps', 'games', 'tasks', 'chapters', 'alarms', 'bags', 'trips', 'psy', 'notices', 'rooms'].forEach(k =>
+	['codes', 'rules', 'blocks', 'apps', 'games', 'tasks', 'chapters', 'alarms', 'bags', 'trips', 'psy', 'notices', 'rooms', 'glitches'].forEach(k =>
 		arr(game[k]).forEach(x => walk(x, String(x.comment || x.label || x.title || x.name || x.code || '')))
 	);
 	return [...out.values()];

@@ -132,6 +132,22 @@
     docIntro: 'ЗАГРУЗ',
     introTitle: 'ЗАКРЫТО',
     introShut: 'ДОСТУПНО ПОСЛЕ НАЧАЛА ИГРЫ',
+    // П72 (06, 203, 204, 793): письмо и экран финала
+    letterSend: 'ОТПРАВИТЬ',
+    letterSure: 'ТОЧНО ОТПРАВИТЬ?',
+    letterHold: 'ОТЛОЖИТЬ',
+    letterLate: 'Время вышло. Отправьте письмо.',
+    letterYour: 'ВАШЕ ПИСЬМО',
+    letterBack: 'НЕ ДОСТАВЛЕНО',
+    letterBackWhy: 'Почтовый ящик отсутствует.',
+    // П73 (06, 541): пролог
+    sayRole: 'НАЗВАНИЕ СВОЕЙ РОЛИ',
+    inkAsk: 'КАКИМ ЦВЕТОМ НАПИСАНО СЛОВО НА ЭКРАНЕ?',
+    inkOk: 'ВЕРНО',
+    inkNo: 'НЕВЕРНО',
+    crewYour: 'ВАША ГРУППА',
+    finalWait: 'ОЖИДАНИЕ РЕШЕНИЯ',
+    finalVote: 'ВАШ ГОЛОС',
     lockTitle: 'ИГРА ОКОНЧЕНА',
     lockText: 'Приложение заблокировано.',
     // П70 (860, 886): разделы ДОК, терминал занят
@@ -569,6 +585,7 @@
       x.text = x.text || '';
       x.seconds = x.seconds == null ? 20 : +x.seconds || 0;
       x.fix = x.fix || 'time';
+      x.fixActions = Array.isArray(x.fixActions) ? x.fixActions : [];   // П73: игрок снял сам — встряхнул или произнёс
       x.say = String(x.say || '');   // П60 (864): fix 'say' — снять фразой
       x.state = !!x.state;
       x.chapters = Array.isArray(x.chapters) ? x.chapters : [];
@@ -641,6 +658,7 @@
     g.tablets = normTablets(g.tablets);   // П68 (К12-г)
     g.cascade = normCascade(g.cascade);   // П69
     g.flowers = normFlowers(g.flowers);   // П70
+    g.final = normFinal(g.final);   // П72
     g.rest = normRest(g.rest);   // П66 (К12-в)
     g.speeches = (Array.isArray(g.speeches) ? g.speeches : []).map(normSpeech);   // П67 (К13)
     g.psy = (Array.isArray(g.psy) ? g.psy : []).map(normPsy);
@@ -804,13 +822,14 @@
   }
   function sayOk(text, heard, strict) { var n = voiceNorm(text).split(' ').filter(Boolean).length; return n > 0 && sayMatch(text, heard).length >= Math.ceil(n * (strict || 70) / 100 - 1e-9); }
   /* П60: особые задания, которые ведёт приложение — tasks[].perf */
-  var TASK_PERF = [['', '— нет —'], ['speech', 'прочесть вслух'], ['anthem', 'спеть (засчитывается по последним словам)'], ['debate', 'двое по очереди: фразы и ходы'], ['route', 'сканировать и произносить: системы, потом персонажи'], ['slogan', 'лозунг: показать и спросить позже'], ['dark', 'произнести незаметно от других телефонов'], ['visit', 'войти в чужой отсек: владелец даёт доступ']];
+  var TASK_PERF = [['', '— нет —'], ['speech', 'прочесть вслух'], ['anthem', 'спеть (засчитывается по последним словам)'], ['debate', 'двое по очереди: фразы и ходы'], ['route', 'сканировать и произносить: системы, потом персонажи'], ['slogan', 'лозунг: показать и спросить позже'], ['dark', 'произнести незаметно от других телефонов'], ['visit', 'войти в чужой отсек: владелец даёт доступ'], ['letter', 'письмо: набрать или надиктовать']];
   function normPerf(t) {
     t.perf = TASK_PERF.some(function (x) { return x[0] === t.perf; }) ? t.perf : '';
     ['perfText', 'perfText2', 'perfSys'].forEach(function (k) { t[k] = String(t[k] || ''); });
     t.perfTail = Math.max(1, parseInt(t.perfTail, 10) || 5);
     t.perfMin = Math.max(0.1, +t.perfMin || 2);
     t.perfStrict = Math.max(0, Math.min(100, parseInt(t.perfStrict, 10) || 0));
+    t.letterMin = numOr(t.letterMin, 5, 0, 120); t.letterMax = Math.round(numOr(t.letterMax, 600, 0, 5000));   // П72: минут на письмо, знаков (0 — без счёта)
   }
   function rowsOf(s) { return String(s || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean); }
   /* П59 (К9, часть 2; 06, 185, 302, 303, 355–360, 422): зависимости game.deps — ход и смысл полей — src/player/dep.js.
@@ -856,6 +875,16 @@
     c.from = Math.round(numOr(c.from, 5, 0, 50)); c.minVol = numOr(c.minVol, 20, 1, 100); c.delay = numOr(c.delay, 2, 0, 30); c.cut = numOr(c.cut, 0, 0, 10);
     return c;
   }
+  /* П72 (06, 204): финал — src/player/final.js. after — личное «после»: {персонаж: {any, e1, e2, e3}} — для любого итога и для итогов 1–3
+     (пусто — any); close — кнопка «ЗАКРЫТЬ» под текстом */
+  function normFinal(f) {
+    f = f && typeof f === 'object' ? f : {};
+    var o = f.after && typeof f.after === 'object' && !Array.isArray(f.after) ? f.after : {}, r = {};
+    Object.keys(o).forEach(function (id) { var x = {}; ['any', 'e1', 'e2', 'e3'].forEach(function (k) { x[k] = String((o[id] || {})[k] || ''); }); r[id] = x; });
+    f.after = r; f.close = f.close !== false;
+    return f;
+  }
+  function finalText(game, acc, end) { var x = ((game.final || {}).after || {})[acc] || {}; return String(x['e' + (+end || 0)] || x.any || ''); }
   /* П70 (06, 177): предмет на бейдж другого — src/player/flowers.js; app — предмет ('' — нет), min — минут, music, color */
   function normFlowers(f) {
     f = f && typeof f === 'object' ? f : {};
@@ -1194,6 +1223,8 @@
     return out;
   }
   /* голосовая команда предмета: «<имя> <команда>» */
+  /* П73 (06, 541 (10)): фраза, которая снимает сбой; {роль} — имя персонажа */
+  function glitchSay(g, acc) { return voiceNorm(String(g.say || '').replace(/\{роль\}/gi, (acc && (acc.call || acc.name0 || acc.name)) || '')); }
   function toolPhrase(game, acc, voice) { voice = String(voice || '').trim(); return voice && acc ? voiceNorm((acc.call || acc.name0 || acc.name || '') + ' ' + voice) : ''; }
   /* ---------- П54 (К7; 06, 199, 206, 244, 351, 859, 868, 887, 933, 938): ход главы ----------
      Глава: limit — минут до конца дня (0 — без предела): центр сам пишет daylimit:<глава> = {at} и daydone:<глава> = true (мастер
@@ -2323,15 +2354,16 @@
   }
   var GAME_REPEAT = [['any', 'без ограничений'], ['once', 'один раз'], ['pause', 'снова — через паузу']];
   /* П25 (06, 151): виды мини-игр (конструктор М7) */
-  var GAME_KINDS = [['voice2', 'два выбора голосом'], ['slider', 'ползунок (держать в коридоре)'], ['code', 'код под таймером (запомнить и ввести)'], ['wires', 'провода (схема — у напарника)'],
-    ['circle', 'круг (остановить стрелку в зоне)'], ['qr', 'камера на QR (загрузка, пока камера видит QR)'], ['qr2', 'камеры на QR вдвоём и больше (цвет — вариант — выбор)']];
+  var GAME_KINDS = [['voice2', 'два выбора голосом'], ['quiz', 'вопрос и четыре варианта (нажать верный)'], ['slider', 'ползунок (держать в коридоре)'], ['code', 'код под таймером (запомнить и ввести)'], ['wires', 'провода (схема — у напарника)'],
+    ['circle', 'круг (остановить стрелку в зоне)'], ['qr', 'камера на QR (загрузка, пока камера видит QR)'], ['qr2', 'камеры на QR вдвоём и больше (цвет — вариант — выбор)'], ['qrall', 'камеры на QR вместе (каждый держит свой)']];
+  function gameCo(x) { return !!x && (x.kind === 'qr2' || x.kind === 'qrall'); }
   /* П29 (06, 164, 167): «удерживай камеру на QR». Вид 'qr' — загрузка этапа идёт, пока камера видит QR; 'qr2' — у каждого участника
      свой QR, у ведущего «НУЖНЫЙ ВАРИАНТ» на цветном фоне и серые варианты, у отвечающего — те же варианты в цветах; роли — по кругу
      парами; qrHold — у других видов «держать камеру на QR во время игры». Проверка раз в qrEvery с; срыв — помехи, игра стоит
      (qrTime: 'stop' — и время этапа стоит, 'run' — время идёт); нет QR дольше qrLost с — провал; всего без QR за игру больше qrLostMax с (0 — без предела) — провал (против «паузы»
      срывом); joinSec — ждать, пока все наведут камеры; qrList — какие QR годятся (пусто — любой); qrBy — свой QR у участника
      {аккаунт: текст}; coopOpts — вариантов (2–4, уровень +1). */
-  function gameQr(x) { return !!x && (x.kind === 'qr' || x.kind === 'qr2' || !!x.qrHold); }
+  function gameQr(x) { return !!x && (x.kind === 'qr' || gameCo(x) || !!x.qrHold); }
   function qrNorm(t) { return String(t == null ? '' : t).trim().replace(/^SG:/i, '').toUpperCase(); }
   function qrFits(x, acc, text) {
     var t = qrNorm(text);
@@ -2372,13 +2404,14 @@
     if (x.qrBy && typeof x.qrBy === 'object') Object.keys(x.qrBy).forEach(function (k) { var v = String(x.qrBy[k] == null ? '' : x.qrBy[k]).trim(); if (v) qb[k] = v; });
     x.qrBy = qb;
     x.coopOpts = n(x.coopOpts, 2, 2, 4);
+    x.crewColor = /^#[0-9a-f]{6}$/i.test(x.crewColor || '') ? x.crewColor : '';   // П73: 'qrall' — цвет группы
     x.qrTime = x.qrTime === 'run' ? 'run' : 'stop';
     // П30 (06, 165, 168): развилки — этап выбора исхода после этапа after (after >= stages — после успеха); watch — другие видят ход игры
     x.watch = !!x.watch;
     x.forks = (Array.isArray(x.forks) ? x.forks : []).map(normFork);
     x.name = String(x.name || 'Мини-игра');
     x.title = String(x.title || '');
-    x.pairs = (Array.isArray(x.pairs) ? x.pairs : []).map(function (p) { p = p || {}; return { q: String(p.q || ''), ok: String(p.ok || ''), no: String(p.no || '') }; });
+    x.pairs = (Array.isArray(x.pairs) ? x.pairs : []).map(function (p) { p = p || {}; return { q: String(p.q || ''), ok: String(p.ok || ''), no: String(p.no || ''), no2: String(p.no2 || ''), no3: String(p.no3 || '') }; });   // no2, no3 — П72: ещё неверные у вида 'quiz'
     function n(v, d, lo, hi) { v = +v; return isFinite(v) && v >= lo ? Math.min(hi, Math.round(v)) : d; }
     x.stages = n(x.stages, 3, 1, 50);
     x.random = x.random !== false;
@@ -2958,7 +2991,7 @@
 
   /* ---------- действия (у кодов, правил, на пульте мастера) ---------- */
   var ACTIONS = {
-    open: 'Открыть блоки', notify: 'Уведомление', alarm: 'Аварийный режим', dep: 'Зависимость', censor: 'Фильтр цензуры', lock: 'Блокировка приложений', duel: 'Потасовка', speech: 'Речь с телефонов', topline: 'Строка вверху экрана', temp: 'Временный перехват', glitch: 'Сбой / состояние', fix: 'Убрать сбой',
+    open: 'Открыть блоки', notify: 'Уведомление', alarm: 'Аварийный режим', dep: 'Зависимость', censor: 'Фильтр цензуры', lock: 'Блокировка приложений', final: 'Финал: ожидание и личное «после»', letterback: 'Письма вернулись', duel: 'Потасовка', speech: 'Речь с телефонов', topline: 'Строка вверху экрана', temp: 'Временный перехват', glitch: 'Сбой / состояние', fix: 'Убрать сбой',
     ask: 'Запрос «подтвердить / отклонить»', room: 'Отсек (открыть, закрыть, улучшить)', module: 'Функция приложения', app: 'Открыть прибор', chapter: 'Глава для всех', term: 'Переменная терминала',
     event: 'Событие (для правил и терминала)', countdown: 'Обратный отсчёт', vote: 'Голосование', color: 'Цвет интерфейса',
     torch: 'Вспышка (фонарик)', beep: 'Короткий сигнал', game: 'Мини-игра', spykind: 'Вид перехвата (шпионаж)', task: 'Задание (выполнено / открыть / снять)'
@@ -3046,6 +3079,8 @@
         ct.forEach(function (id) { out.net.push({ t: 'set', key: 'censor:' + id, value: a.op === 'hold' ? { until: plus(Math.max(1, +a.sec || 60) * 1000), at: now } : { off: a.op !== 'on', at: now }, local: id === ctx.self || id === 'all' }); });
       }
       else if (a.type === 'lock') out.net.push({ t: 'set', key: 'lock', value: { on: a.on !== false, at: now }, local: true });   // П71 (867)
+      else if (a.type === 'final') out.net.push({ t: 'set', key: 'final', value: a.st === 'off' ? null : { st: a.st === 'after' ? 'after' : 'wait', end: Math.max(0, Math.min(3, +a.end || 0)), at: now }, local: true });   // П72 (204)
+      else if (a.type === 'letterback') out.net.push({ t: 'set', key: 'letterback', value: { at: now }, local: true });   // П72 (203)
       else if (a.type === 'dep') route(a, 'depset', { dep: a.dep || '', op: a.op || 'calm' });   // П59
       // П56 (К4-г; 06, 176): запрос персонажу — ответ уходит событием (терминалу и правилам)
       else if (a.type === 'ask') route(a, 'ask', { id: a.id || String(a.title || '') + '|' + String(a.text || ''), title: a.title || '', text: a.text || '', yes: a.yes || '', no: a.no || '', evYes: a.evYes || '', evNo: a.evNo || '' });
@@ -3642,15 +3677,26 @@
     (game.games || []).forEach(function (x) {
       var pr = (x.pairs || []).filter(function (p) { return p.ok && p.no; });
       if (gameQr(x) && !(x.qrList || []).length && !Object.keys(x.qrBy || {}).length) warn('Мини-игра «' + x.name + '» (камера на QR): годится любой QR — лучше указать свои');
-      if (x.kind === 'qr2' && !(x.partners || []).length) err('Мини-игра «' + x.name + '» (вдвоём и больше): не отмечен ни один участник');
+      if (x.kind === 'qrall' && Object.keys(x.qrBy || {}).length && (x.partners || []).some(function (a) { return !(x.qrBy || {})[a]; })) warn('Мини-игра «' + x.name + '»: свой QR указан не у всех участников');
+      if (gameCo(x) && !(x.partners || []).length) err('Мини-игра «' + x.name + '» (вдвоём и больше): не отмечен ни один участник');
       // П30: развилки
       (x.forks || []).forEach(function (f, i) {   // П33: игры из Twine и проверок — без normalize (14, ошибка 24)
         var fn = 'Мини-игра «' + x.name + '», развилка ' + (i + 1);
         if ((f.branches || []).length < 2) warn(fn + ': меньше двух исходов — выбора не будет');
         (f.branches || []).forEach(function (b, j) { if (!String(b.name || '').trim()) err(fn + ', исход ' + (j + 1) + ': нет названия (кнопки)'); });
         if (f.var && !sharedVar(game, f.var)) warn(fn + ': переменной «' + f.var + '» нет в общих — выбор получит только терминал');
-        if (f.by === 'each' && x.kind !== 'qr2') warn(fn + ': «каждый сам себе» действует только вдвоём и больше');
+        if (f.by === 'each' && !gameCo(x)) warn(fn + ': «каждый сам себе» действует только вдвоём и больше');
       });
+      if (x.kind === 'quiz') {   // П72 (06, 615)
+        var qz = (x.pairs || []).filter(function (p) { return p.q && p.ok && p.no; });
+        if (!qz.length) err('Мини-игра «' + x.name + '»: нет ни одного вопроса с верным и неверным ответом');
+        else if (qz.length < x.stages) warn('Мини-игра «' + x.name + '»: этапов ' + x.stages + ', а вопросов ' + qz.length + ' — вопросы будут повторяться');
+        (x.pairs || []).forEach(function (p, i) {
+          var a = [p.ok, p.no, p.no2, p.no3].filter(Boolean).map(function (t) { return t.trim().toUpperCase(); });
+          if (a.some(function (t, j) { return a.indexOf(t) !== j; })) err('Мини-игра «' + x.name + '», вопрос ' + (i + 1) + ': одинаковые ответы');
+          else if (p.q && a.length < 4) warn('Мини-игра «' + x.name + '», вопрос ' + (i + 1) + ': ответов ' + a.length + ', а не четыре');
+        });
+      }
       if (x.kind !== 'voice2') { if (x.kind === 'wires' && !(x.partners || []).length) warn('Мини-игра «' + x.name + '» (провода): нет напарника — схема будет на том же экране'); return; }
       if (!pr.length) err('Мини-игра «' + x.name + '»: нет ни одной пары вариантов');
       else if (pr.length < x.stages) warn('Мини-игра «' + x.name + '»: этапов ' + x.stages + ', а пар ' + pr.length + ' — пары будут повторяться');
@@ -3701,6 +3747,11 @@
     // П70: предмет на бейдж другого
     if (game.flowers && game.flowers.app && !byId(game.apps || [], game.flowers.app)) err('«Предмет на бейдж другого»: предмет удалён.');
     if (game.flowers && game.flowers.music && files && !files[game.flowers.music]) err('«Предмет на бейдж другого»: нет файла ' + game.flowers.music);
+    // П72: финал
+    var fa = (game.final || {}).after || {}, fu = JSON.stringify(game.codes.concat(game.rules, game.tasks || [], game.games || []));
+    Object.keys(fa).forEach(function (id) { if (accIds(game).indexOf(id) < 0) err('Финал: личное «после» у удалённого персонажа.'); });
+    if (fu.indexOf('"type":"final"') >= 0 && fu.indexOf('"st":"after"') >= 0) (game.accounts || []).forEach(function (a) { if (!a.tester && !finalText(game, a.id, 0) && ![1, 2, 3].every(function (n) { return finalText(game, a.id, n); })) warn('Финал: у «' + (a.name || '?') + '» нет личного «после» — экран просто закроется.'); });
+    if (fu.indexOf('"type":"letterback"') >= 0 && !(game.tasks || []).some(function (t) { return t.perf === 'letter'; })) warn('«Письма вернулись»: в игре нет задания «письмо».');
     // П69: каскад поломок
     var csc = game.cascade || normCascade(null), csSeen = {};
     if (csc.rows.length) {
@@ -3774,6 +3825,7 @@
       if (!t.perf) return;
       var nm = 'Задание «' + (t.title || '?') + '»';
       if (t.perf === 'visit') { if (!byId(game.rooms || [], t.perfSys)) err(nm + ': не выбран отсек.'); return; }
+      if (t.perf === 'letter') { if (t.mode !== 'each' && (t.who || []).length !== 1) warn(nm + ' (письмо): не «каждому своё» — письмо отправит только один.'); return; }   // П72
       if (!rowsOf(t.perfText).length) err(nm + ': нет текста, который надо произнести.');
       if (t.perf === 'debate' && !rowsOf(t.perfText2).length) err(nm + ': нет фраз второго участника.');
       if (t.perf === 'route' && !rowsOf(t.perfSys).length) warn(nm + ': нет списка систем.');
@@ -4299,7 +4351,7 @@
     normEvent: normEvent, EVENT_KEYS: EVENT_KEYS, accRef: accRef, varValue: varValue, winValue: winValue, initOf: initOf, maxOf: maxOf, accIds: accIds, pvKey: pvKey, whenValue: whenValue, WIN_MAX: WIN_MAX,
     MENU_TABS: MENU_TABS,
     MENU_GROUPS: MENU_GROUPS, DOC_NAMES: DOC_NAMES, DOC_TABS: DOC_TABS, DOC_ORDER: DOC_ORDER, docSecs: docSecs, docSecNames: docSecNames, docSecNum: docSecNum, worldDays: worldDays, docSort: docSort, sharedBlocks: sharedBlocks, posterPub: posterPub,
-    BASE_TOOLS: BASE_TOOLS, baseTool: baseTool, baseInfo: baseInfo, normItem: normItem, fitFor: fitFor, normSpeech: normSpeech, speechPlan: speechPlan, gameLog: gameLog, normRest: normRest, normPsy: normPsy, psyScore: psyScore, normTheft: normTheft, introPack: introPack, normFlowers: normFlowers, termBusy: termBusy, normCascade: normCascade, cascadeRow: cascadeRow, cascadeEvent: cascadeEvent, cascadeLevel: cascadeLevel, cascadeVol: cascadeVol, circleStages: circleStages, circleRing: circleRing, normTablets: normTablets, normTablet: normTablet, TABLET_WAYS: TABLET_WAYS, tabletKey: tabletKey, tabletCode: tabletCode, tabletByCode: tabletByCode, tabletUsed: tabletUsed, tabletFixers: tabletFixers, tabletSteps: tabletSteps, tabletStat: tabletStat, tabletText: tabletText, tabletOf: tabletOf, normBag: normBag, normTrip: normTrip, normDuel: normDuel, duelPairs: duelPairs, duelTurn: duelTurn, duelVictim: duelVictim, doseReset: doseReset, normLine: normLine, lineHit: lineHit, normAir: normAir, airPool: airPool, normTemp: normTemp, tempWho: tempWho, tempKind: tempKind, tempTargets: tempTargets, normCensor: normCensor, censorFind: censorFind, censorWords: censorWords, sayMatch: sayMatch, sayOk: sayOk, TASK_PERF: TASK_PERF, rowsOf: rowsOf, normDep: normDep, depLines: depLines, depWords: depWords, normRes: normRes, normBox: normBox, normCabinet: normCabinet, cabinetOf: cabinetOf, boxOf: boxOf, ROOM_ST: ROOM_ST, roomRank: roomRank, normRoom: normRoom, roomStatus: roomStatus, roomMap: roomMap, roomOfCode: roomOfCode, toolPhrase: toolPhrase, toolTag: toolTag, qrTag: qrTag, qrTable: qrTable, toolOf: toolOf, tabletOf: tabletOf, tabletBlocks: tabletBlocks,
+    BASE_TOOLS: BASE_TOOLS, baseTool: baseTool, baseInfo: baseInfo, normItem: normItem, fitFor: fitFor, glitchSay: glitchSay, gameCo: gameCo, normSpeech: normSpeech, normFinal: normFinal, finalText: finalText, speechPlan: speechPlan, gameLog: gameLog, normRest: normRest, normPsy: normPsy, psyScore: psyScore, normTheft: normTheft, introPack: introPack, normFlowers: normFlowers, termBusy: termBusy, normCascade: normCascade, cascadeRow: cascadeRow, cascadeEvent: cascadeEvent, cascadeLevel: cascadeLevel, cascadeVol: cascadeVol, circleStages: circleStages, circleRing: circleRing, normTablets: normTablets, normTablet: normTablet, TABLET_WAYS: TABLET_WAYS, tabletKey: tabletKey, tabletCode: tabletCode, tabletByCode: tabletByCode, tabletUsed: tabletUsed, tabletFixers: tabletFixers, tabletSteps: tabletSteps, tabletStat: tabletStat, tabletText: tabletText, tabletOf: tabletOf, normBag: normBag, normTrip: normTrip, normDuel: normDuel, duelPairs: duelPairs, duelTurn: duelTurn, duelVictim: duelVictim, doseReset: doseReset, normLine: normLine, lineHit: lineHit, normAir: normAir, airPool: airPool, normTemp: normTemp, tempWho: tempWho, tempKind: tempKind, tempTargets: tempTargets, normCensor: normCensor, censorFind: censorFind, censorWords: censorWords, sayMatch: sayMatch, sayOk: sayOk, TASK_PERF: TASK_PERF, rowsOf: rowsOf, normDep: normDep, depLines: depLines, depWords: depWords, normRes: normRes, normBox: normBox, normCabinet: normCabinet, cabinetOf: cabinetOf, boxOf: boxOf, ROOM_ST: ROOM_ST, roomRank: roomRank, normRoom: normRoom, roomStatus: roomStatus, roomMap: roomMap, roomOfCode: roomOfCode, toolPhrase: toolPhrase, toolTag: toolTag, qrTag: qrTag, qrTable: qrTable, toolOf: toolOf, tabletOf: tabletOf, tabletBlocks: tabletBlocks,
     MENU_ICONS: MENU_ICONS,
     menuGroupOf: menuGroupOf,
     menuIcon: menuIcon, SEC_ICONS: SEC_ICONS, docSecOf: docSecOf, MENU_PROGS: MENU_PROGS, funcsFor: funcsFor, settingsCodeOn: settingsCodeOn,
