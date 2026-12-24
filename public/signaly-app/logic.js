@@ -101,6 +101,7 @@
     restEnough: 'На сегодня вы отдыхали достаточно.',
     restLine: 'РЕКРЕАЦИЯ',
     restBusy: 'Данный сотрудник отдыхает. Дать задание?',
+    restMate: 'Ваш коллега отдыхает. Попробуйте позже или обратитесь за помощью лично.',   // В3 (689)
     psyName: 'ТЕСТЫ',
     psyWait: 'ОЖИДАНИЕ…',
     psyHints: 'ВКЛЮЧИТЬ ПОДСКАЗКИ?',
@@ -184,6 +185,8 @@
     duelFire: 'ОГОНЬ',
     sceneInfo: 'СВЕДЕНИЯ',
     sceneSynth: 'СИНТЕЗАТОР',
+    sceneScan: 'СКАНИРОВАТЬ',   // В3 (863)
+    sceneScanHint: 'Наведите камеру на код синтезатора.',
     sceneCut: 'СЦЕНА УДАЛЕНА',
     sceneLeave: 'ВЫЙДИТЕ В ДРУГУЮ КОМНАТУ',
     sceneBack: 'ПЕРЕЗАГРУЗКА ПРОФИЛЯ',
@@ -1066,6 +1069,7 @@
     d.on = !!d.on; d.scene = d.scene !== false;
     n('pickSec', 5, 1); n('restSec', 15, 1); n('lives', 2, 1); n('maxDraw', 10, 1); n('minPick', 2, 1); n('fallMin', 13, 0); n('goneSec', 60, 0); n('deadMin', 4, 0); n('backSec', 60, 0); n('doseLeft', 5, -1);
     ['cheat', 'goneImg', 'fallAudio', 'deadAudio', 'fallInfo', 'fallSynth', 'backColor'].forEach(function (k) { d[k] = String(d[k] || ''); });
+    d.fallBy = d.fallBy && typeof d.fallBy === 'object' && !Array.isArray(d.fallBy) ? d.fallBy : {};   // В3 (245, 679): своя запись у каждого — {персонаж: файл}
     return d;
   }
   function shuffle(l, rnd) { l = l.slice(); for (var i = l.length - 1; i > 0; i--) { var j = Math.floor((rnd || Math.random)() * (i + 1)), x = l[i]; l[i] = l[j]; l[j] = x; } return l; }
@@ -3748,6 +3752,11 @@
       if (!t.points.some(function (p) { return !p.opt; })) err('Экспедиция «' + t.name + '»: нет обязательных точек — кончится сразу.');
       t.points.forEach(function (p) { if (!p.code) err('Экспедиция «' + t.name + '»: у точки «' + (p.title || '?') + '» нет QR.'); });
     });
+    // В3 (418, 863): сцена после выстрела
+    if (game.duel && game.duel.on && game.duel.scene) {
+      if (!byId(game.blocks, game.duel.fallInfo)) warn('Потасовка: у сцены не выбран блок сведений — остальным нечего открыть.');
+      if (!(game.boxes || []).some(function (b) { return b.code && b.var && byId(game.res || [], b.res); })) warn('Потасовка: нет хранилища с QR, веществом и переменной — в сцене некуда отдавать дозы.');
+    }
     // П63 (К11): горячая линия
     if (game.line && game.line.on) {
       if (!game.line.code) err('Горячая линия: нет номера.');
@@ -4132,6 +4141,7 @@
     if (game.flowers && game.flowers.music) used[game.flowers.music] = true;   // П70
     if (game.cascade) (game.cascade.screams || []).concat(game.cascade.last || []).forEach(function (f) { used[f] = true; });   // П69
     if (game.duel) ['goneImg', 'fallAudio', 'deadAudio'].forEach(function (k) { if (game.duel[k]) used[game.duel[k]] = true; });   // П64
+    if (game.duel) Object.keys(game.duel.fallBy || {}).forEach(function (a) { if (game.duel.fallBy[a]) used[game.duel.fallBy[a]] = true; });
     var r = game.radio;
     if (r) { (r.views || []).forEach(function (v) { if (v.noise) used[v.noise] = true; }); (r.tx || []).concat(r.jams || []).forEach(function (t) { if (t.file) used[t.file] = true; }); }
     return used;

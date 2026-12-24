@@ -14,7 +14,8 @@ const here = path.dirname(new URL(import.meta.url).pathname);
 const drop = (text, tag) => text.replace(new RegExp(`(^|\\n):: [^\\n]*\\[[^\\]\\n]*\\b${tag}\\b[^\\]\\n]*\\][^\\n]*\\n[\\s\\S]*?(?=\\n:: |$)`, 'g'), '\n');
 const task = (id, x) => `<<app-task>>${JSON.stringify({id, title: 'Задание ' + id, chapter: 1, mode: 'one', picks: 1, open: 'manual', needTerm: true, ...x})}<</app-task>>`;
 const person = (n, name) => `<<sg-person "${n}" pin "${n}${n}${n}" phone '${JSON.stringify({id: 'a' + n, name})}'>>`;
-const list = n => `<<sg-folder "Папка/Плейлист ${n}" section ambient>>\n<<sg-track "А" "media/audio/q-${n}.wav">><</sg-track>>\n<<sg-track "Б" "media/audio/q-${n}.wav">><</sg-track>>`;
+// В3 (06, 525 (4)): третий плейлист — папка радио с отметкой; «Записи» — радио без отметки, в голосование не попадают
+const list = n => `<<sg-folder "${n === 3 ? 'Радио' : 'Папка'}/Плейлист ${n}" section ${n === 3 ? 'radio playlist' : 'ambient'}>>\n<<sg-track "А" "media/audio/q-${n}.wav">><</sg-track>>\n<<sg-track "Б" "media/audio/q-${n}.wav">><</sg-track>>`;
 let base = fs.readFileSync(storyPath, 'utf8').replace(/\r\n/g, '\n').replace(/\s*$/, '\n');
 for (const tag of ['sg-music', 'sg-codes', 'sg-event', 'sg-ticker', 'app-settings']) base = drop(base, tag);
 const test = base + `
@@ -44,6 +45,8 @@ ${[1, 2, 3, 4].map(n => person(n, 'Имя ' + n)).join('\n')}
 :: Музыка [sg-music] {"position":"600,0","size":"100,100"}
 <<sg-music volume 40 spin 0.8 auto vote 2 votesec 30 votetitle "ПРОБА" votech "1">>
 ${[1, 2, 3, 4].map(list).join('\n')}
+<<sg-folder "Радио/Записи" section radio>>
+<<sg-track "З" "media/audio/q-1.wav">><</sg-track>>
 
 :: С1 [sg-event] {"position":"100,200","size":"100,100"}
 <<sg-event repeat stay delay 1 $fault is 1>>
@@ -215,7 +218,7 @@ check('музыка: проголосовали все — играет выбр
 check('музыка: итог — на терминале, потом пропал', (await until(x => document.querySelector('.sg-mus-vote-win')?.textContent === x, m.vote.names[1])) && (await until(() => !document.querySelector('.sg-mus-vote'), null, 9000)));
 m = await mus();
 check('музыка: прослушан только доигравший', same(m.heard, ['Папка/Плейлист 1']) && m.voted === 1, m);
-const manual = ['Папка/Плейлист 2', 'Папка/Плейлист 3', 'Папка/Плейлист 4'].find(x => x !== won);
+const manual = ['Папка/Плейлист 2', 'Радио/Плейлист 3', 'Папка/Плейлист 4'].find(x => x !== won);
 await wiki(`<<sg-mus play folder "${manual}">>`);
 m = await mus();
 check('музыка: выбранный голосованием заменили вручную — он прослушан', same(m.heard, ['Папка/Плейлист 1', won].sort()) && m.voted === 0, m);
@@ -223,7 +226,7 @@ await ended();
 await ended();
 await until(() => { const s = SugarCube.State.variables.sgMusic; return s.playing && s.run && s.run.folder; });
 m = await mus();
-const last = ['Папка/Плейлист 2', 'Папка/Плейлист 3', 'Папка/Плейлист 4'].find(x => x !== won && x !== manual);
+const last = ['Папка/Плейлист 2', 'Радио/Плейлист 3', 'Папка/Плейлист 4'].find(x => x !== won && x !== manual);
 check('музыка: остался один — играет сразу, без голосования', m.cur.startsWith(last + '/') && (await vote()).id === v.id, [last, m]);
 await ended();
 await ended();
@@ -241,6 +244,17 @@ await put('vote', {on: false, id: 'other', until: 0});
 check('музыка: другое кончилось — началось своё', await until(() => /^music-/.test(window.SgTermNet.state.vote.id) && window.SgTermNet.state.vote.on));
 await page.evaluate(() => { SugarCube.State.variables.sgMusic.vote.until = Date.now() - 1; });
 check('музыка: никто не голосовал — случайный из предложенных', await until(() => { const s = SugarCube.State.variables.sgMusic; return s.playing && s.vote && s.vote.list.includes(s.run.folder); }), await mus());
+await wiki('<<sg-mus play folder "Радио/Записи">>');
+await ended();
+check('музыка: папка радио без отметки — без голосования', (await mus()).vote === null && !(await vote()).on);
+await wiki('<<sg-mus play folder "Радио/Плейлист 3">>');
+await page.evaluate(() => { SugarCube.State.variables.sgMusic.heard = {'Папка/Плейлист 1': 1}; });
+await ended();
+await ended();
+m = await mus();
+check('музыка: плейлист радио доиграл — голосование; в нём нет ни его, ни «Записей»', (await until(() => window.SgTermNet.state.vote.on)) && m.vote && m.vote.list.length === 2 && !m.vote.list.some(x => /Радио/.test(x)), m);
+await page.evaluate(() => { SugarCube.State.variables.sgMusic.vote.until = Date.now() - 1; });
+await until(() => SugarCube.State.variables.sgMusic.playing);
 await put('chapter', {n: 2});
 await ended();
 await ended();

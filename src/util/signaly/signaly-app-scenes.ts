@@ -35,7 +35,9 @@ export function normDuel(raw: unknown): AppGame {
 		on: !!d.on,
 		scene: d.scene !== false,
 		...Object.fromEntries(duelNums.map(([k, def, lo]) => [k, num(d[k], def, lo)])),
-		...texts(d, ['cheat', 'goneImg', 'fallAudio', 'deadAudio', 'fallInfo', 'fallSynth', 'backColor'])
+		...texts(d, ['cheat', 'goneImg', 'fallAudio', 'deadAudio', 'fallInfo', 'fallSynth', 'backColor']),
+		// В3 (06, 245, 679): своя запись у каждого — {персонаж: файл}
+		fallBy: plain(d.fallBy)
 	};
 }
 
@@ -171,6 +173,17 @@ export function sceneProblems(game: AppGame, err: (text: string, where: string) 
 			warn(`Тест «${t.title}»: нет вопросов.`, s);
 		}
 	});
+	// В3 (П-169): сцена после выстрела
+	const duel = normDuel(game.duel);
+
+	if (duel.on && duel.scene) {
+		if (!arr(game.blocks).some(b => String(b.id) === duel.fallInfo)) {
+			warn('Потасовка: у сцены не выбран блок сведений — остальным нечего открыть.', s);
+		}
+		if (!arr(game.boxes).some(b => b.code && b.var && arr(game.res).some(r => r.id === b.res))) {
+			warn('Потасовка: нет хранилища с QR, веществом и переменной — в сцене некуда отдавать дозы.', s);
+		}
+	}
 	if (obj(game.theft).on && !person(obj(game.theft).boss)) {
 		warn('Кражи: не выбран капитан — снять блок с нарушителя сможет только пульт.', s);
 	}
@@ -193,7 +206,7 @@ export function sceneFiles(game: AppGame): Array<{file: string; what: string}> {
 	const add = (file: unknown, what: string) => file && out.push({file: String(file), what});
 
 	if (d.on && d.scene) {
-		[d.goneImg, d.fallAudio, d.deadAudio].forEach(f => add(f, 'Потасовка, сцена'));
+		[d.goneImg, d.fallAudio, d.deadAudio, ...Object.values(d.fallBy)].forEach(f => add(f, 'Потасовка, сцена'));
 	}
 	normRest(game.rest).music.forEach((m: AppGame) => add(m.file, `Рекреация, музыка «${m.title || m.code}»`));
 	arr(game.speeches).map(normSpeech).forEach(x => x.files.forEach((f: unknown) => add(f, `Речь «${x.name}»`)));

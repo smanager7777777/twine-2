@@ -246,7 +246,7 @@ await win.waitForTimeout(1500);
 let file = passageIn(storyFile(), 'Процедуры').text;
 
 check('список в файле истории', (file.match(/<<sg-row /g) || []).length === 99 && file.includes('goto "Пароль"'), file.slice(0, 300));
-check('движок 56', storyFile().includes('Версия движка: 56'));
+check('движок 57', storyFile().includes('Версия движка: 57'));
 
 await app.close();
 const failed = results.filter(ok => !ok).length;

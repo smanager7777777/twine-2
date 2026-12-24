@@ -548,6 +548,9 @@ export const SignalyMusicWindow: React.FC<{onClose: () => void; story: Story}> =
 							{folder.section === 'ambient' && (
 								<TextField hint={l('tipHint')} label={l('tip')} onChange={tip => setFolder({tip})} value={folder.tip} />
 							)}
+							{folder.section === 'radio' && (
+								<CheckField hint={l('playlistHint')} label={l('playlist')} onChange={playlist => setFolder({playlist})} value={!!folder.playlist} />
+							)}
 							<div className="signaly-sound-actions" hidden={jamFolder && !orphan}>
 								<button
 									className="signaly-button"

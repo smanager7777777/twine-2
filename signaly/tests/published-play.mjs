@@ -167,7 +167,7 @@ const closeDialog = async () => {
 };
 
 check('модуль сети в игре есть', await page.evaluate(() => !!window.SgTermNet));
-check('движок 56', await page.evaluate(() => SugarCube.setup.signaly.engine === 56));
+check('движок 57', await page.evaluate(() => SugarCube.setup.signaly.engine === 57));
 
 /* 1. Пусто */
 await setState({});

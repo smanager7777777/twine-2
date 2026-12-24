@@ -39,7 +39,7 @@ it('умолчания', () => {
 	expect(normTrip({points: [{}]}).points[0]).toMatchObject({need: 1, opt: false, who: []});
 	expect(normRest({})).toMatchObject({min: 10, perCh: 2, gapMin: 60, music: []});
 	expect(normPsy({steps: [{}]}).steps[0].a).toHaveLength(2);
-	['restPick', 'blkTitle', 'tripWrong', 'duelFire', 'synthGive'].forEach(k => expect(defaultTexts[k]).toBeTruthy());
+	['restPick', 'blkTitle', 'tripWrong', 'duelFire', 'synthGive', 'sceneScan', 'sceneScanHint', 'restMate'].forEach(k => expect(defaultTexts[k]).toBeTruthy());
 });
 
 it('пакет туда и обратно; умолчания приложения — не отличие; QR сцен — в списке', () => {
@@ -56,10 +56,19 @@ it('«Проверка» — как у приложения; файлы сцен
 	const say = (x: AppGame, files?: string[]) => storyAppProblems(passagesOf(pack(x)), files).map(p => p.text).join('\n');
 
 	expect(say(full)).not.toMatch(/Рекреация|Тест «|Кражи|Багаж|Экспедиция/);
+	// В3 (П-169): сцене после выстрела нужны сведения и хранилище-синтезатор
+	expect(say(full)).toMatch(/не выбран блок сведений[^]*некуда отдавать дозы/);
+
+	const scene = pack({duel: {on: true, fallInfo: 'b'}, blocks: [{id: 'b', title: 'С'}], res: [{id: 'r', name: 'Р', var: 'r'}], boxes: [{id: 'x', name: 'Х', code: '99', var: 'v', res: 'r'}]});
+	const block = gameToStory([], scene, []).blocks[0];
+
+	expect(storyAppProblems([...passagesOf(scene), {name: block.name, tags: ['app-block'], text: block.text} as unknown as StoryPassage]).map(p => p.text).join()).not.toMatch(/Потасовка:/);
+	expect(say({duel: {on: true, scene: false}})).not.toMatch(/Потасовка:/);
 	expect(say({rest: {on: true}, theft: {on: true}, bags: [{name: 'Б'}], trips: [{name: 'Э'}], psy: [{title: 'П', steps: [{}]}]})).toMatch(
 		/Рекреация: нужны QR[\s\S]*не выбран ведущий[\s\S]*вопрос 1[\s\S]*не выбран капитан[\s\S]*Багаж «Б»: нет QR[\s\S]*нет QR входа[\s\S]*нет обязательных точек/
 	);
 	expect(say({duel: {on: true, fallAudio: 'з.mp3'}}, [])).toContain('нет файла з.mp3');
+	expect(say({duel: {on: true, fallBy: {a1: 'своя.mp3'}}}, [])).toContain('нет файла своя.mp3');
 });
 
 it('блок «Синтез» и слова сцен — туда и обратно', () => {

@@ -104,6 +104,19 @@ export const ScenesTab: React.FC<Props> = props => {
 								<RefField items={blocks} label={k('duel.fallInfo')} none={k('duel.none')} onChange={fallInfo => set({fallInfo})} value={d.fallInfo} />
 								<RefField items={blocks} label={k('duel.fallSynth')} none={k('duel.none')} onChange={fallSynth => set({fallSynth})} value={d.fallSynth} />
 								{[f.media('fallAudio', 'audio'), f.num('goneSec'), f.media('goneImg', 'image'), f.num('deadMin'), f.media('deadAudio', 'audio'), f.num('backSec'), f.num('doseLeft', -1, true)]}
+								<details className="signaly-fall-by">
+									<summary>{k('duel.fallBy')}</summary>
+									{refs.accounts.map(a => (
+										<AppMediaPick
+											key={a.id}
+											label={accountLabel(a)}
+											onChange={file => set({fallBy: Object.fromEntries(Object.entries({...d.fallBy, [a.id]: file}).filter(([, v]) => v))})}
+											story={story}
+											type="audio"
+											value={String(d.fallBy[a.id] ?? '')}
+										/>
+									))}
+								</details>
 								<RefField items={refs.palette.map(c => ({id: String(c.id), name: String(c.name || c.id)}))} label={k('duel.backColor')} none={k('duel.same')} onChange={backColor => set({backColor})} value={d.backColor} />
 							</>
 						)}

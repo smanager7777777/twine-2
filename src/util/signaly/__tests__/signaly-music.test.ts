@@ -92,6 +92,17 @@ describe('шаг 7.3: вложенные папки, громкость файл
 		expect(writeMusic(out, readMusic(out))).toBe(out);
 	});
 
+	it('В3: папка радио с отметкой «плейлист» — туда и обратно', () => {
+		const src = '<<sg-music volume 30 spin 0.8>>\n<<sg-folder "Утро" section radio playlist>>\n<<sg-track "А" "a.mp3">><</sg-track>>\n<<sg-folder "Записи" section radio>>\n';
+		const c = readMusic(src);
+
+		expect(c.folders.map(f => !!f.playlist)).toEqual([true, false]);
+		expect(writeMusic(src, c)).toContain('<<sg-folder "Утро" section radio playlist>>');
+		expect(readMusic(writeMusic(src, c)).folders[0].playlist).toBe(true);
+		c.folders[0].section = 'ambient';
+		expect(writeMusic(src, c)).not.toContain('playlist');
+	});
+
 	it('передача в папку, которой нет, и пустая часть пути не дают сохранить', () => {
 		const c = readMusic(text);
 

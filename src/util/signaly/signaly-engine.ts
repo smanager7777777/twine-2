@@ -94,7 +94,7 @@ import {tipBase} from './signaly-tip';
 const glitchBase = [...glitchRules(defaultGlitch, ':where(.glitchy)'), glitchKeyframes].join('\n');
 
 /** Версия движка. Увеличивать при каждом изменении кода ниже. */
-export const signalyEngineVersion = 56;
+export const signalyEngineVersion = 57;
 
 export const signalyEngineStart =
 	'/* ===== СИГНАЛЫ: движок терминала — не редактировать вручную ===== */';
@@ -6290,12 +6290,14 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 	Macro.add('sg-folder', {
 		handler: function () {
 			if (musCollect) {
-				var a = blockArgs(this, ['name'], ['section', 'tip'], []);
+				var a = blockArgs(this, ['name'], ['section', 'tip'], ['playlist']);
 
 				musCollect.folders.push({
 					name: String(a.name || ''),
 					section: a.section === 'radio' || a.section === 'air' || a.section === 'jam' ? a.section : 'ambient',
 					tip: a.tip ? String(a.tip) : '',
+					// В3 (движок 57; 06, 525 (4)): плейлисты встроены в радио — такая папка участвует в голосовании, как «Атмосфера»
+					playlist: !!a.playlist,
 					tracks: []
 				});
 			}
@@ -6963,7 +6965,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		return list[(list.indexOf(t) + 1) % list.length] || list[0];
 	}
 
-	/* Голосование за музыку (Экспресс Т25, движок 54; 06, 525, 885). Плейлист — папка «Атмосферы». Доиграл последний трек (при
+	/* Голосование за музыку (Экспресс Т25, движок 54; 06, 525, 885). Плейлист — папка «Атмосферы» или папка радио с отметкой playlist (В3). Доиграл последний трек (при
 	   «СЛУЧАЙНО» — прозвучали все) и включено «АВТО» — телефонам окно с несколькими ещё не прослушанными плейлистами (ключ vote, win,
 	   quiet: итог — на терминале); проголосовали все или вышло время — играет выбранный, поровну или никто — случайный из них.
 	   Включили музыку на терминале — голосования нет, оно будет после этого плейлиста; выбранный голосованием и заменённый вручную
@@ -6973,10 +6975,14 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 	var musVoteLayer = null;
 	var musVoting = false;
 
+	function musIsList(f) {
+		return f.section === 'ambient' || (f.section === 'radio' && !!f.playlist);
+	}
+
 	function musVoteOn(t) {
 		var m = music();
 
-		return m.vote > 0 && !!t && t.folder.section === 'ambient' && (!m.voteCh.length || m.voteCh.indexOf(revealChapter()) !== -1);
+		return m.vote > 0 && !!t && musIsList(t.folder) && (!m.voteCh.length || m.voteCh.indexOf(revealChapter()) !== -1);
 	}
 
 	// Включили трек: новый плейлист — счёт с начала; начатое голосование отменяется.
@@ -6986,7 +6992,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		if (st.vote && !musVoting) {
 			musVoteStop();
 		}
-		if (t.folder.section !== 'ambient') {
+		if (!musIsList(t.folder)) {
 			return;
 		}
 		if (!st.run || st.run.folder !== t.folder.name) {
@@ -7030,7 +7036,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 
 		st.run = st.run && st.run.folder === t.folder.name ? st.run : {folder: t.folder.name, played: {}, voted: 0};
 		st.run.played[t.id] = 1;
-		if (st.shuffle ? tracks.some(function (x) {
+		if ((t.folder.section === 'radio' ? st.rshuffle : st.shuffle) ? tracks.some(function (x) {
 			return !st.run.played[x.id];
 		}) : tracks.indexOf(t) < tracks.length - 1) {
 			return false;
@@ -7040,7 +7046,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 
 		var free = function () {
 			return m.folders.filter(function (f) {
-				return f.section === 'ambient' && !f.virtual && f !== t.folder && !st.heard[f.name] && f.tracks.some(musVisible);
+				return musIsList(f) && !f.virtual && f !== t.folder && !st.heard[f.name] && f.tracks.some(musVisible);
 			});
 		};
 		var list = free();

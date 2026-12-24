@@ -3,7 +3,7 @@
 // Каталог — пассаж «Музыка» с тегом sg-music (обычный текст, работает в обычном Twine):
 //   <<sg-music volume 30 spin 0.8 [auto] [vote 4 votesec 30 votetitle "МУЗЫКА" votech "1, 2"]>> — общие настройки; vote —
 //                                                          голосование телефонами по окончании плейлиста (Экспресс Т25; 06, 525)
-//   <<sg-folder "Классика" section ambient|radio|air [tip "Подсказка"]>> — папка (раздел «Атмосфера», «Радио»
+//   <<sg-folder "Классика" section ambient|radio|air [tip "Подсказка"] [playlist]>> — папка (раздел «Атмосфера», «Радио»
 //                                                          или «Эфир»); tip — подсказка альбома в «Каталоге Атмосферы» (шаг 7.2).
 //                                                          Шаг 7.3, ответ 1Б: вложенная папка — путь через «/»:
 //                                                          "Дневники/Глава 1" лежит в папке «Дневники», раздел — как у неё
@@ -67,6 +67,8 @@ export interface MusicFolder {
 	section: MusicSection;
 	/** Подсказка при наведении на альбом в «Каталоге Атмосферы» (шаг 7.2, ответ 6А). */
 	tip: string;
+	/** В3 (06, 525 (4)): папка радио — плейлист: участвует в голосовании за музыку («Атмосфера» — всегда). */
+	playlist?: boolean;
 	tracks: MusicTrack[];
 }
 
@@ -222,7 +224,7 @@ function words(tokens: string[], positional: number) {
 	for (let i = 0; i < tokens.length; i++) {
 		if (pos.length < positional) {
 			pos.push(unquote(tokens[i]));
-		} else if (i + 1 < tokens.length && !/^["']/.test(tokens[i]) && /^[a-z]+$/.test(tokens[i]) && tokens[i] !== 'auto') {
+		} else if (i + 1 < tokens.length && !/^["']/.test(tokens[i]) && /^[a-z]+$/.test(tokens[i]) && tokens[i] !== 'auto' && tokens[i] !== 'playlist') {
 			values[tokens[i]] = unquote(tokens[i + 1]);
 			i++;
 		} else {
@@ -271,6 +273,7 @@ export function readMusic(text: string): MusicCatalog {
 				name: w.pos[0] ?? '',
 				section: (['radio', 'air', 'jam'] as const).find(v => v === w.values.section) ?? 'ambient',
 				tip: w.values.tip ?? '',
+				...(w.flags.has('playlist') ? {playlist: true} : {}),
 				tracks: []
 			});
 			continue;
@@ -349,7 +352,7 @@ export function writeMusic(text: string, catalog: MusicCatalog) {
 			(s.voteCh?.trim() ? ` votech ${arg(s.voteCh.trim())}` : '') +
 			'>>',
 		...treeOrder(catalog.folders).flatMap(f => [
-			`<<sg-folder ${arg(f.name)} section ${f.section}${f.tip.trim() ? ` tip ${arg(f.tip.trim())}` : ''}>>`,
+			`<<sg-folder ${arg(f.name)} section ${f.section}${f.tip.trim() ? ` tip ${arg(f.tip.trim())}` : ''}${f.playlist && f.section === 'radio' ? ' playlist' : ''}>>`,
 			...f.tracks.map(tr => writeTrack(tr, f.section))
 		])
 	];
