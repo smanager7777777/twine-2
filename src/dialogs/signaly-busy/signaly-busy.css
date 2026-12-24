@@ -64,3 +64,40 @@
 .signaly-busy-report li {
 	margin: 2px 0;
 }
+
+/* Экспресс Т29: список «Терминал и общие сцены». */
+
+.signaly-busy-plan {
+	border: 1px solid var(--light-gray);
+	margin-bottom: var(--grid-size);
+	padding: calc(var(--grid-size) / 2) var(--grid-size);
+}
+
+.signaly-busy-plan summary {
+	cursor: pointer;
+	font-weight: bold;
+}
+
+.signaly-busy-plan table {
+	border-collapse: collapse;
+	width: 100%;
+}
+
+.signaly-busy-plan th {
+	font-size: 12px;
+	font-weight: normal;
+	text-align: left;
+}
+
+.signaly-busy-plan td {
+	padding: 2px 4px 2px 0;
+}
+
+.signaly-busy-plan td input,
+.signaly-busy-plan td select {
+	width: 100%;
+}
+
+.signaly-busy-plan td input[type='number'] {
+	width: 70px;
+}

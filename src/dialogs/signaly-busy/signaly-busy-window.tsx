@@ -1,15 +1,18 @@
 // «Twine СИГНАЛЫ 2»: окно «Карта занятости» (экспресс Т24; 06, 434, 888; Т74-24 а, Т74-30 а). «Прогнать главу»: виртуальные игроки
 // проходят её по минутам за секунду; ниже — что не дошло, где пусто, у кого накопилось, и таблица «персонаж × 15 минут».
-// История не меняется. Модель — util/signaly/signaly-app-run.ts, правила — логика самого приложения.
+// Прогон историю не меняет. Модель — util/signaly/signaly-app-run.ts, правила — логика самого приложения.
+// Экспресс Т29: список «Терминал и общие сцены» (signaly-busy-plan.tsx) — единственное, что окно сохраняет.
 
 import * as React from 'react';
 import {useTranslation} from 'react-i18next';
-import {Story} from '../../store/stories';
-import {AppGame, hasAppData, storyToGame} from '../../util/signaly/signaly-app';
-import {busyMap, ChapterRun, clock, runChapters, runDefaults, RunEvent, RunPerson} from '../../util/signaly/signaly-app-run';
+import {Story, useStoriesContext} from '../../store/stories';
+import {AppGame, hasAppData, readSettings, settingsPassageOf, storyToGame, writeSettings} from '../../util/signaly/signaly-app';
+import {eventHints} from '../../util/signaly/signaly-app-late';
+import {busyMap, ChapterRun, clock, planOf, PlanRow, runChapters, runDefaults, RunEvent, RunPerson} from '../../util/signaly/signaly-app-run';
 import {ChoiceField} from '../signaly-appearance/signaly-appearance-fields';
 import {NumField} from '../signaly-app/signaly-app-fields';
 import {loadAppLogic} from './signaly-app-logic';
+import {SignalyBusyPlan} from './signaly-busy-plan';
 import '../signaly-appearance/signaly-appearance.css';
 import '../signaly-kinds/signaly-kinds.css';
 import '../signaly-sounds/signaly-sounds.css';
@@ -47,6 +50,35 @@ export const SignalyBusyWindow: React.FC<SignalyBusyWindowProps> = ({onClose, st
 	const [error, setError] = React.useState('');
 	const [busy, setBusy] = React.useState(false);
 	const [copied, setCopied] = React.useState(false);
+	const {dispatch} = useStoriesContext();
+	const settings = settingsPassageOf(story.passages);
+	const [plan, setPlan] = React.useState<PlanRow[]>(() => planOf(game));
+	const [dirty, setDirty] = React.useState(false);
+	const events = React.useMemo(() => {
+		const own = [...(game.rules ?? []), ...(game.tasks ?? [])].flatMap((x: AppGame) => [x.on === 'event' ? x.event : '', x.openEvent]);
+
+		return [...new Set([...own, ...eventHints(game).map(h => h.name)].filter(Boolean).map(String))].sort();
+	}, [game]);
+
+	// Историю поменяли в другом окне — список берётся новый, если здесь его не правили.
+	React.useEffect(() => {
+		if (!dirty) {
+			setPlan(planOf(game));
+		}
+	}, [game]); // eslint-disable-line
+
+	function save() {
+		if (settings) {
+			dispatch({type: 'updatePassage', storyId: story.id, passageId: settings.id, props: {text: writeSettings({...readSettings(settings.text).game, termPlan: plan})}});
+			setDirty(false);
+		}
+	}
+
+	function close() {
+		if (!dirty || window.confirm(t('signaly.appearance.confirmClose'))) {
+			onClose();
+		}
+	}
 	const people = new Map<string, string>((game.accounts ?? []).map((a: AppGame) => [String(a.id), String(a.name || a.profession || a.num || a.id)]));
 	const name = (acc: string) => people.get(acc) ?? acc;
 	const names = (list: string[]) => list.map(name).join(', ');
@@ -58,7 +90,7 @@ export const SignalyBusyWindow: React.FC<SignalyBusyWindowProps> = ({onClose, st
 		try {
 			const logic = await loadAppLogic();
 
-			setRun(runChapters(logic, game, {...opts, chapter}).pop());
+			setRun(runChapters(logic, {...game, termPlan: plan}, {...opts, chapter}).pop());
 		} catch (e) {
 			setRun(undefined);
 			setError(String((e as Error).message ?? e));
@@ -70,6 +102,7 @@ export const SignalyBusyWindow: React.FC<SignalyBusyWindowProps> = ({onClose, st
 		<NumField hint={hint} label={l(key)} min={min} onChange={v => setOpts({...opts, [key]: Math.max(min, v)})} value={opts[key]} />
 	);
 	const map = run && busyMap(run);
+	const person = (acc: string) => run?.people.find(p => p.acc === acc);
 
 	return (
 		<div aria-label={l('title')} aria-modal="true" className="signaly-appearance-window signaly-busy-window" role="dialog">
@@ -86,7 +119,12 @@ export const SignalyBusyWindow: React.FC<SignalyBusyWindowProps> = ({onClose, st
 						{copied ? l('copied') : l('copy')}
 					</button>
 				)}
-				<button className="signaly-button" onClick={onClose} type="button">
+				{(dirty || plan.length > 0) && (
+					<button className="signaly-button primary" disabled={!dirty || !settings} onClick={save} type="button">
+						{t('signaly.appearance.save')}
+					</button>
+				)}
+				<button className="signaly-button" onClick={close} type="button">
 					{t('common.close')}
 				</button>
 			</header>
@@ -100,6 +138,7 @@ export const SignalyBusyWindow: React.FC<SignalyBusyWindowProps> = ({onClose, st
 						value={String(chapter)}
 					/>
 					{num('taskMin', 1, l('taskMinHint'))}
+					{num('slow', 1, l('slowHint'))}
 					{num('readSpeed', 100, l('readSpeedHint'))}
 					{num('findEvery', 0, l('findEveryHint'))}
 					{num('length', 15, l('lengthHint'))}
@@ -110,6 +149,19 @@ export const SignalyBusyWindow: React.FC<SignalyBusyWindowProps> = ({onClose, st
 					{error && <div className="signaly-notice">{l('error', {error})}</div>}
 				</div>
 				<div className="signaly-busy-main">
+					{!empty && (
+						<SignalyBusyPlan
+							chapter={chapter}
+							events={events}
+							missing={run?.chapter === chapter ? run.outer.filter(name => !plan.some(r => r.event === name)).map(name => ({name, at: run.outerAt[name]})) : []}
+							onChange={next => {
+								setPlan(next);
+								setDirty(true);
+							}}
+							people={(game.accounts ?? []).map((a: AppGame) => ({id: String(a.id), name: name(String(a.id))}))}
+							plan={plan}
+						/>
+					)}
 					{!run && !error && <p className="signaly-field-hint">{l('notYet')}</p>}
 					{run && map && (
 						<>
@@ -133,7 +185,13 @@ export const SignalyBusyWindow: React.FC<SignalyBusyWindowProps> = ({onClose, st
 												<th>
 													{name(r.acc)}
 													<br />
-													<small>{l('minutes', {n: run.people.find(p => p.acc === r.acc)?.busy ?? 0})}</small>
+													<small>{l('minutes', {n: person(r.acc)?.busy ?? 0})}</small>
+													{(person(r.acc)?.all ?? 0) > (person(r.acc)?.busy ?? 0) && (
+														<>
+															<br />
+															<small>{l('withScenes', {n: person(r.acc)!.all})}</small>
+														</>
+													)}
 												</th>
 												{r.cells.map((c, i) => (
 													<td className={c.busy >= 12 ? 'full' : c.busy > 0 ? 'part' : ''} key={i} title={c.items.map(x => x.title).join('\n')}>
@@ -177,7 +235,9 @@ const RunReport: React.FC<{name: (acc: string) => string; names: (list: string[]
 	];
 	const span = ([a, b]: [number, number]) => `${clock(a)}–${clock(b)}`;
 	const warns: string[] = [
-		...run.late.map(x => l(`late.${x.kind}`, {title: x.title, time: clock(x.at)})),
+		...(run.planned ? run.outer.map(event => l('outerPlan', {event})) : []),
+		...run.planLeft.map(row => l('planLeft', {row})),
+		...run.late.filter(x => !x.only).map(x => l(`late.${x.kind}`, {title: x.title, time: clock(x.at)})),
 		...run.stubs.map(title => l('stub', {title})),
 		...run.people.filter((p: RunPerson) => p.empty.length).map((p: RunPerson) => l('emptyWindows', {who: name(p.acc), list: p.empty.map(span).join(', ')})),
 		...run.people.filter((p: RunPerson) => p.queue.min > 30).map((p: RunPerson) => l('queue', {who: name(p.acc), min: p.queue.min, time: clock(p.queue.at)})),
@@ -190,9 +250,11 @@ const RunReport: React.FC<{name: (acc: string) => string; names: (list: string[]
 		l('even', {min: Math.min(...minutes), max: Math.max(...minutes)}),
 		...(free.length ? [l('free', {list: free.map(p => `${name(p.acc)} — ${clock(p.freeAt)}`).join(', ')})] : []),
 		...(idle.length ? [l('nothing', {list: names(idle.map(p => p.acc))})] : []),
-		...(run.outer.length ? [l('outer', {list: run.outer.join(', ')})] : []),
+		...(run.outer.length && !run.planned ? [l('outer', {list: run.outer.join(', ')})] : []),
+		...(run.late.some(x => x.only) ? [l('byTime', {list: run.late.filter(x => x.only).map(x => `${clock(x.at)} ${x.title}`).join('; ')})] : []),
+		...(run.optional.length ? [l('optional', {list: run.optional.join(', ')})] : []),
 		...(run.codesLeft.length ? [l('codesLeft', {list: run.codesLeft.join(', ')})] : []),
-		...(run.events.length ? [l('events', {list: run.events.map((e: RunEvent) => `${clock(e.at)} ${e.title}`).join('; ')})] : []),
+		...(run.events.length ? [l('events', {list: run.events.map((e: RunEvent) => `${clock(e.at)}${e.to === undefined ? '' : `–${clock(e.to)}`} ${e.title}`).join('; ')})] : []),
 		...(run.skipped.length ? [l('skipped', {list: run.skipped.join(', ')})] : [])
 	];
 	const part = (list: string[], className: string) => list.map((x, i) => <li className={className} key={`${className}${i}`}>{x}</li>);

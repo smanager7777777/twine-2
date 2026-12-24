@@ -62,8 +62,8 @@ it('не дошло: файл без кода, задание без событ�
 	expect(r.lost).toEqual([{title: 'Потерян', who: ['b', 'c']}]);
 	expect(r.undone).toEqual([{title: 'Ждёт мастера', why: 'closed'}]);
 	expect(r.late).toEqual([
-		{title: 'По сроку', at: 40, kind: 'task'},
-		{title: 'По сроку', at: 45, kind: 'file'}
+		{title: 'По сроку', at: 40, kind: 'task', only: true},
+		{title: 'По сроку', at: 45, kind: 'file', only: true}
 	]);
 	expect(r.people[0].empty).toEqual([[0, 40]]);
 	expect(r.people[1]).toMatchObject({freeAt: -1, left: ['Потерян', 'Ждёт мастера']});

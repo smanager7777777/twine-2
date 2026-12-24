@@ -11,6 +11,7 @@ import {roomProblems} from './signaly-app-rooms';
 import {cascadeMismatch, cascadeRowsOf, lateFiles, lateProblems, lateScreens} from './signaly-app-late';
 import {sceneFiles, sceneProblems} from './signaly-app-scenes';
 import {badgeCode, blockEntries, toolOf, voiceNorm} from './signaly-app-model';
+import {packWays} from './signaly-app-ways';
 import {hasModule, moduleOwners, normHack, normSpy, normWave} from './signaly-app-spyhack';
 import {dayProblems, normIdeo, taskProblems} from './signaly-app-tasks';
 import {readTicker} from './signaly-ticker';
@@ -30,7 +31,13 @@ const norm = (s: unknown) => String(s ?? '').replace(/\s+/g, '').toUpperCase();
  * Ошибки и предупреждения данных приложения. files — файлы пакета (имена как в game.json,
  * «plan.png»); undefined — папка игры не выбрана, файлы не проверяются.
  */
-export function appProblems(game: AppGame, files?: Set<string>, blockPassage: (id: string) => string = () => 'settings'): AppProblem[] {
+export function appProblems(
+	game: AppGame,
+	files?: Set<string>,
+	blockPassage: (id: string) => string = () => 'settings',
+	/** Т29: блоки, которые открывает экран терминала: редактор приложения истории не видит, а Twine — видит. */
+	opened: Set<string> = new Set()
+): AppProblem[] {
 	const out: AppProblem[] = [];
 	const seen = new Map<string, string>();
 	const err = (text: string, where = 'codes') => out.push({level: 'error', text, where});
@@ -158,20 +165,8 @@ export function appProblems(game: AppGame, files?: Set<string>, blockPassage: (i
 		}
 	});
 
-	const opensBlock = (id: string) =>
-		codes.some(
-			c =>
-				arr(c.opens).includes(id as never) ||
-				arr(c.deniedOpens).includes(id as never) ||
-				arr(c.variants).some(v => arr(v.opens).includes(id as never)) ||
-				arr(c.actions).some(a => a.type === 'open' && arr(a.blocks).includes(id as never)) ||
-				// Терминал-01 (П-107): блок открывает шаг кнопки кода.
-				arr(c.buttons).some(b =>
-					arr(b.steps).some(
-						st => arr(st.opens).includes(id as never) || arr(st.actions).some(a => a.type === 'open' && arr(a.blocks).includes(id as never))
-					)
-				)
-		) || rules.some(r => arr(r.actions).some(a => a.type === 'open' && arr(a.blocks).includes(id as never)));
+	// Экспресс Т29: выдать предмет, открыть файл, выполнить задание может что угодно в пакете — тот же обход, что у приложения (П75).
+	const ways = packWays(game);
 
 	// Сессия 35 (Т4-3): правило «общая переменная» без такой переменной (как SG.problems приложения).
 	const shared = arr(game.shared);
@@ -270,8 +265,8 @@ export function appProblems(game: AppGame, files?: Set<string>, blockPassage: (i
 		// Терминал-02 (К2): пара «М» — только по полю (06, 646); остальное — как SG.problems приложения (П32).
 		const mp = mPairOf(blocks, b);
 
-		if (!b.start && !b.share && !mp && !opensBlock(String(b.id))) {
-			warn(`Блок «${name}» закрыт, но ни один код его не открывает`, where);
+		if (!b.start && !b.share && !mp && !ways.block.has(String(b.id)) && !opened.has(String(b.id))) {
+			warn(`Блок «${name}» закрыт, но ни один код его не открывает — и ни задание, ни правило, ни другой файл, ни срок «не позже».`, where);
 		}
 		if (b.mOf && !mp) {
 			err(`Файл «${name}»: пары для «М» нет (блок удалён)`, where);
@@ -349,8 +344,8 @@ export function appProblems(game: AppGame, files?: Set<string>, blockPassage: (i
 		warn('Сюжетные файлы: общие записи голосового напоминания — голос звучит только из записей главы; «Раздать главам» во вкладке «Сюжетные файлы»', 'settings');
 	}
 	apps.forEach(a => {
-		if (!a.start && !codes.some(c => arr(c.actions).some(x => x.type === 'app' && x.app === a.id))) {
-			warn(`Прибор «${a.name}» закрыт, но ни один код его не открывает`, 'settings');
+		if (!a.start && !ways.app.has(String(a.id))) {
+			warn(`Прибор «${a.name}» закрыт, но ни один код его не открывает — и ни задание, ни правило, ни прочитанный файл не выдаёт.`, 'settings');
 		}
 	});
 
@@ -562,6 +557,19 @@ export function appProblems(game: AppGame, files?: Set<string>, blockPassage: (i
 }
 
 /** Проблемы данных приложения в истории: имя пассажа, где поправить, и текст. */
+/** Блоки из команд <<sg-net open "Блок 1, Блок 2" …>> всех экранов: по id или названию. */
+function terminalOpens(passages: StoryPassage[], blocks: AppGame[]): Set<string> {
+	const names = new Set(
+		passages
+			.filter(p => !p.tags.includes('app-settings') && !p.tags.includes('sg-codes'))
+			.flatMap(p => [...p.text.matchAll(/<<sg-net\s+"?open"?\s+"((?:[^"\\]|\\.)*)"/g)])
+			.flatMap(m => m[1].split(','))
+			.map(x => x.trim().toLowerCase())
+	);
+
+	return new Set(blocks.filter(b => names.has(String(b.id).toLowerCase()) || names.has(String(b.title ?? '').trim().toLowerCase())).map(b => String(b.id)));
+}
+
 export function storyAppProblems(passages: StoryPassage[], appFiles?: string[], gameFiles?: string[]) {
 	// Терминал-06: gameFiles — файлы папки игры; есть — звуки радио телефона без mp3 предупреждаются (П-128).
 	const built = storyToGame(passages, [], gameFiles);
@@ -569,7 +577,7 @@ export function storyAppProblems(passages: StoryPassage[], appFiles?: string[], 
 	const settings = passages.find(p => p.tags.includes('app-settings'))?.name ?? 'Приложение';
 	const codes = passages.find(p => p.tags.includes('sg-codes'))?.name ?? 'Коды';
 	const files = appFiles ? new Set(appFiles.filter(f => f.startsWith('media/app/')).map(f => f.slice('media/app/'.length))) : undefined;
-	const list = appProblems(built.game, files, id => names.get(id) ?? settings).map(p => ({
+	const list = appProblems(built.game, files, id => names.get(id) ?? settings, terminalOpens(passages, arr(built.game.blocks))).map(p => ({
 		level: p.level,
 		text: p.text,
 		passage: p.where === 'codes' ? codes : p.where === 'settings' ? settings : p.where

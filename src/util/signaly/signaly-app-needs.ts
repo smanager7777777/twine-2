@@ -287,7 +287,8 @@ export function needProblems(game: AppGame, err: (text: string, where: string) =
 		if (t.perf === 'route' && !textRows(t.perfSys).length) {
 			warn(`${nm}: нет списка систем.`, 'tasks');
 		}
-		if (obj(game.censor).on) {
+		// П75, Т29: «незаметно от других телефонов» — фраза и должна быть запретной
+		if (obj(game.censor).on && t.perf !== 'dark') {
 			[...textRows(t.perfText), ...textRows(t.perfText2)].forEach(x => {
 				const f = censorFind(game.censor, x);
 

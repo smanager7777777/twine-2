@@ -124,6 +124,28 @@ check('в отчёте — задание, которое нечем откры�
 await busyWin.getByRole('button', {name: 'Скопировать для Excel'}).click();
 await win.waitForTimeout(300);
 check('карта скопирована таблицей', ((await app.evaluate(({clipboard}) => clipboard.readText())).split('\n')[0] ?? '').startsWith('\t0:00\t0:15'));
+
+// 5а. Т29: список «Терминал и общие сцены», «дольше в N раз»; список сохраняется.
+await busyWin.locator('.signaly-busy-plan summary').click();
+await busyWin.getByRole('button', {name: '+ Строка'}).click();
+await busyWin.getByLabel('Через, минут').fill('40');
+await busyWin.getByLabel('Что это').fill('Общий сбор');
+await busyWin.getByLabel('Заняты, минут').fill('20');
+await busyWin.getByLabel('Во сколько раз задания дольше').fill('2');
+await busyWin.getByRole('button', {name: 'Прогнать главу 1'}).click();
+await win.waitForTimeout(1500);
+await win.screenshot({path: shot('plan')});
+
+const planned = await busyWin.locator('.signaly-busy-main').innerText();
+
+check('сцена списка — в общих событиях и в занятом времени каждого', /0:40–1:00 Общий сбор/.test(planned) && (await busyWin.locator('tbody th small', {hasText: 'со сценами'}).count()) === 8, planned);
+check('задания дольше в 2 раза', /от 0 до 50 мин/.test(planned), planned);
+await busyWin.getByRole('button', {name: 'Сохранить', exact: true}).click();
+await win.waitForTimeout(1200);
+await closeWin(busyWin);
+await tool('Карта занятости');
+await busyWin.locator('.signaly-busy-plan summary').click();
+check('список сохранён в истории', (await busyWin.getByLabel('Что это').inputValue().catch(() => '')) === 'Общий сбор');
 await closeWin(busyWin);
 
 // 6. Пакет: проверка истории, файл, логика приложения.
@@ -148,7 +170,7 @@ vm.runInNewContext(fs.readFileSync('public/signaly-app/logic.js', 'utf8'), box);
 const ready = pack ? box.SG.normalize(JSON.parse(JSON.stringify(built))) : {};
 const errors = pack ? box.SG.problems(ready).filter(p => p.level === 'error') : ['нет пакета'];
 
-check('пакет собран: 8 персонажей, 3 главы, файл, код, 2 задания', built.accounts?.length === 8 && built.chapters?.length === 3 && built.blocks?.length === 1 && built.codes?.length === 1 && built.tasks?.length === 2, JSON.stringify(built).slice(0, 600));
+check('пакет собран: 8 персонажей, 3 главы, файл, код, 2 задания, список сцен', built.accounts?.length === 8 && built.chapters?.length === 3 && built.blocks?.length === 1 && built.codes?.length === 1 && built.tasks?.length === 2 && built.termPlan?.[0]?.takes === 20, JSON.stringify(built).slice(0, 600));
 check('приложение ошибок в пакете не видит', errors.length === 0, JSON.stringify(errors));
 check('вход: код персонажа узнаётся', box.SG.resolveCode(ready, {account: ''}, built.accounts?.[0]?.login).kind === 'login');
 

@@ -6127,7 +6127,7 @@
 		"busy": {
 			"button": "Workload map",
 			"title": "Workload map",
-			"intro": "Virtual players go through the chapter minute by minute in a couple of seconds: they read files, do tasks, and find codes when free. The app itself decides what is open to whom. The story is not changed.",
+			"intro": "Virtual players go through the chapter minute by minute in a couple of seconds: they read files, do tasks (mini-games are won), and find codes when free. The app itself decides what is open to whom and what a task gives. The run does not change the story.",
 			"chapter": "Chapter",
 			"chapterN": "Chapter {{n}}",
 			"taskMin": "Minutes per task",
@@ -6135,7 +6135,7 @@
 			"readSpeed": "Reading speed, characters per minute",
 			"readSpeedHint": "About 680 is typical.",
 			"findEvery": "A new find every, minutes",
-			"findEveryHint": "A free player finds the next chapter code or terminal event. 0: never.",
+			"findEveryHint": "A free player finds the next chapter code and, if there is no \"Terminal and shared scenes\" list, a terminal event. 0: never.",
 			"length": "Chapter length, minutes",
 			"lengthHint": "If the chapter has no limit of its own.",
 			"run": "Run chapter {{n}}",
@@ -6146,7 +6146,7 @@
 			"copied": "Copied",
 			"reportHead": "{{name}} — {{time}}",
 			"mapHead": "Characters by 15 minutes",
-			"mapHint": "The number is how many of the 15 minutes are busy; below is what started.",
+			"mapHint": "The number is how many of the 15 minutes are busy with own tasks and shared scenes; below is what started.",
 			"minutes": "{{n}} min",
 			"kinds": {
 				"file": "F",
@@ -6176,7 +6176,29 @@
 			"outer": "The pack does not send these events, so in the run they came from the terminal: {{list}}.",
 			"codesLeft": "Chapter codes nobody found (no time or no access): {{list}}.",
 			"events": "Shared events: {{list}}.",
-			"skipped": "Not played (they depend on the phone in hand or on counting over time): {{list}}."
+			"skipped": "Not played (they depend on the phone in hand or on counting over time): {{list}}.",
+			"plan": {
+				"head": "Terminal and shared scenes: chapter {{n}} — {{count}} rows",
+				"intro": "What the terminal sends by itself and for how many minutes it gathers people at the screen. With at least one row the run invents no other terminal events in this chapter; with none it sends the missing ones one at a time, every \"New find every…\" minutes. Each row happens once.",
+				"after": "After event",
+				"start": "chapter start",
+				"min": "In, minutes",
+				"event": "Terminal sends event",
+				"title": "What it is",
+				"takes": "Busy, minutes",
+				"who": "Who is busy",
+				"all": "everyone",
+				"remove": "Remove row",
+				"add": "+ Row",
+				"addMissing": "Add the missing ones ({{n}})"
+			},
+			"slow": "Tasks take this many times longer",
+			"slowHint": "In real life tasks take about 1.5–2 times longer than stated.",
+			"withScenes": "with scenes {{n}}",
+			"outerPlan": "Nobody sends event \"{{event}}\": it is neither in the pack nor in the \"Terminal and shared scenes\" list.",
+			"planLeft": "List row \"{{row}}\" did not happen: its first event never occurred in the run.",
+			"byTime": "Opened by the \"no later than\" time, the pack has no other way: {{list}}.",
+			"optional": "Optional tasks nobody opened: {{list}}."
 		}
 	}
 }

@@ -3,6 +3,9 @@
 // тот же SG, что в телефоне); здесь — только маленький центр (правила, очередь, переменные) и поведение игрока: прочитать сюжетный
 // файл → сделать задание → когда свободен, найти следующий код или дождаться события терминала. Без случайностей: один и тот же пакет —
 // один и тот же прогон.
+// Экспресс Т29 (просьба Н10): сделанное задание даёт всё, что даёт его настоящее выполнение, — виртуальный игрок сканирует тот код,
+// выигрывает ту мини-игру или выполняет условие того правила, которым задание закрывается (закрыло правило — награда тоже приходит);
+// события терминала — по списку автора (game.termPlan), а не по одному раз в 10 минут; общие сцены списка — занятое время.
 
 import type {AppGame} from './signaly-app';
 
@@ -21,9 +24,37 @@ export interface RunOptions {
 	findEvery: number;
 	/** Сколько минут длится глава, у которой предела нет. */
 	length: number;
+	/** Во сколько раз задания в жизни дольше указанного (Т29; claude/27, раздел 0 — в 1,5–2 раза). */
+	slow: number;
 }
 
-export const runDefaults = {taskMin: 8, readSpeed: 680, findEvery: 10, length: 240};
+export const runDefaults = {taskMin: 8, slow: 1, readSpeed: 680, findEvery: 10, length: 240};
+
+/**
+ * Т29: строка списка «Терминал и общие сцены» (game.termPlan; телефоны не читают): в главе ch через min минут после after
+ * (событие; пусто — начало главы) терминал шлёт event; takes — сколько минут заняты who (пусто — все) у терминала.
+ */
+export interface PlanRow {
+	ch: number;
+	after: string;
+	min: number;
+	event: string;
+	title: string;
+	takes: number;
+	who: string[];
+}
+
+export const planRow = (x: AppGame): PlanRow => ({
+	ch: Math.max(1, Math.round(Number(x?.ch) || 1)),
+	after: String(x?.after ?? '').trim(),
+	min: Math.max(0, Number(x?.min) || 0),
+	event: String(x?.event ?? '').trim(),
+	title: String(x?.title ?? ''),
+	takes: Math.max(0, Number(x?.takes) || 0),
+	who: (Array.isArray(x?.who) ? x.who : []).map(String)
+});
+
+export const planOf = (game: AppGame): PlanRow[] => (Array.isArray(game.termPlan) ? game.termPlan : []).filter((x: unknown) => x && typeof x === 'object').map(planRow);
 
 export type RunKind = 'file' | 'task' | 'find';
 
@@ -41,12 +72,17 @@ export interface RunStep {
 export interface RunEvent {
 	at: number;
 	title: string;
+	/** Т29: общая сцена списка — до какой минуты и кто занят (пусто — все). */
+	to?: number;
+	who?: string[];
 }
 
 export interface RunPerson {
 	acc: string;
 	/** Занятых минут всего. */
 	busy: number;
+	/** Т29: занятых минут вместе с общими сценами. */
+	all: number;
 	files: number;
 	tasks: number;
 	/** Минута, с которой у персонажа больше нет дел главы; −1 — к концу главы дела остались. */
@@ -68,14 +104,22 @@ export interface ChapterRun {
 	people: RunPerson[];
 	/** Файлы главы, не дошедшие до тех, кому назначены: название и персонажи. */
 	lost: Array<{title: string; who: string[]}>;
-	/** Файлы и задания, которые открыл только срок «не позже». */
-	late: Array<{title: string; at: number; kind: 'file' | 'task'}>;
+	/** Файлы и задания, которые открыл только срок «не позже»; only — в пакете их ничто другое и не открывает (Т29: это план, а не сбой). */
+	late: Array<{title: string; at: number; kind: 'file' | 'task'; only?: boolean}>;
 	/** Задания, которые так и не открылись, не нашли исполнителя или не выполнены. */
 	undone: Array<{title: string; why: 'closed' | 'nobody' | 'time'}>;
 	/** Задания, закрытые заглушкой. */
 	stubs: string[];
 	/** События, которых никто в пакете не посылает: в прогоне их «присылает терминал». */
 	outer: string[];
+	/** Т29: по какой минуте прогон прислал их сам (списка у главы нет). */
+	outerAt: Record<string, number>;
+	/** Т29: у главы есть список автора — прогон сам событий не придумывает, outer — каких в списке не хватает. */
+	planned: boolean;
+	/** Т29: строки списка, которые не случились: события «после чего» в прогоне не было. */
+	planLeft: string[];
+	/** Т29: необязательные задания, которые никто не открыл (пролог). */
+	optional: string[];
 	/** Коды главы, до которых никто не дошёл. */
 	codesLeft: string[];
 	/** Правила, которых прогон не проигрывает. */
@@ -100,6 +144,7 @@ interface Phone {
 }
 
 const minute = 60000;
+const codeTitle = (c: AppGame) => String(c.where || c.note || c.comment || c.code);
 const list = (x: unknown): AppGame[] => (Array.isArray(x) ? x : []);
 
 /** События, которые посылает сам пакет (действия «событие», ответы на запрос, «выполнено по событию» — игрок его и вызывает). */
@@ -128,6 +173,86 @@ export function ownEvents(game: AppGame): Set<string> {
 	return out;
 }
 
+/**
+ * Т29: чем закрывают каждое задание — тем же обходом, что «Проверка» (SG.packWays), но с самими действиями: коды (мини-игра кода считается
+ * выигранной), списки действий мини-игр, сбоев и сцен, правила. «Открыть» и «снять» — не выполнение; правило «через N минут главы» —
+ * запасной срок, а не выполнение; прочитанный файл и награда другого задания закроют его сами.
+ */
+function closersOf(game: AppGame) {
+	type Ways = {codes: AppGame[]; lists: AppGame[][]; rules: AppGame[]};
+	const games = new Map(list(game.games).map(g => [String(g.id), g]));
+	/** Все действия внутри x, с призами запущенных мини-игр. */
+	const inside = (x: unknown, seen: string[] = []): AppGame[] => {
+		if (Array.isArray(x)) {
+			return x.flatMap(y => inside(y, seen));
+		}
+		if (!x || typeof x !== 'object') {
+			return [];
+		}
+
+		const a = x as AppGame;
+		const id = String(a.game ?? '');
+		const prize = id && !seen.includes(id) && games.has(id) ? inside(games.get(id)!.okActions, [...seen, id]) : [];
+
+		return [...(a.type ? [a] : []), ...prize, ...Object.values(a).flatMap(y => inside(y, seen))];
+	};
+	const all = new Map<string, Ways>();
+	const byCode = new Map<string, AppGame[]>();
+	const rules = list(game.rules).filter(r => !['chapter', 'every', 'dayend', 'interend'].includes(String(r.on)));
+	const codeActs = list(game.codes).map(c => ({c, acts: inside(c)}));
+	const others = [
+		...[...games.values()].map(g => list(g.okActions)),
+		...Object.keys(game)
+			.filter(k => !['codes', 'games', 'rules', 'blocks', 'tasks', 'accounts', 'chapters', 'termPlan'].includes(k))
+			.flatMap(k => {
+				const found: AppGame[][] = [];
+				const walk = (x: unknown) => {
+					if (Array.isArray(x)) {
+						if (x.some(a => a?.type === 'task')) {
+							found.push(x);
+						}
+						x.forEach(walk);
+					} else if (x && typeof x === 'object') {
+						Object.values(x).forEach(walk);
+					}
+				};
+
+				walk(game[k]);
+				return found;
+			})
+	].map(l => ({l, acts: inside(l)}));
+
+	list(game.tasks).forEach(t => {
+		const isDone = (a: AppGame) => a.type === 'task' && a.task === t.id && a.op !== 'open' && a.op !== 'drop';
+		const mine = rules
+			.map(r => ({r, done: inside(r.actions).filter(isDone)}))
+			.filter(x => x.done.length)
+			.map(x => ({...x.r, accs: x.done.map(a => list(a.accs).map(String))}) as AppGame);
+		const events = new Set([t.doneEvent, ...mine.filter(r => r.on === 'event').map(r => r.event)].filter(Boolean).map(String));
+		const closes = (acts: AppGame[]) => acts.some(isDone) || acts.some(a => a.type === 'event' && events.has(String(a.name)));
+		const feeds = (acts: AppGame[]) => acts.some(a => a.type === 'term' && mine.some(r => r.on === 'var' && r.var === a.name));
+		const codes = codeActs.filter(x => closes(x.acts)).map(x => x.c);
+
+		all.set(String(t.id), {codes, lists: others.filter(x => closes(x.acts)).map(x => x.l), rules: mine});
+		codeActs.filter(x => codes.includes(x.c) || feeds(x.acts)).forEach(({c}) => byCode.set(String(c.id), [...(byCode.get(String(c.id)) ?? []), t]));
+	});
+	return {
+		of: (t: AppGame): Ways => all.get(String(t.id)) ?? {codes: [], lists: [], rules: []},
+		tasksOf: (code: string): AppGame[] => byCode.get(String(code)) ?? []
+	};
+}
+
+/** Задания, которые открывает какое-нибудь действие «Задание → открыть». */
+function openTasksOf(x: unknown): string[] {
+	if (!x || typeof x !== 'object') {
+		return [];
+	}
+
+	const a = x as AppGame;
+
+	return [...(a.type === 'task' && a.op === 'open' ? [String(a.task)] : []), ...Object.values(a).flatMap(openTasksOf)];
+}
+
 const plainText = (x: unknown) =>
 	String(x ?? '')
 		.replace(/\[\[[^\]]*\]\]|<[^>]*>|\{\{[^}]*\}\}/g, ' ')
@@ -152,8 +277,16 @@ export function runChapters(SG: AppLogic, source: AppGame, options: Partial<RunO
 	const players = list(game.accounts).filter(a => !a.tester);
 	const accounts = players.length ? players : list(game.accounts);
 	const chapters = list(game.chapters);
+	const minutes = (t: AppGame) => Math.max(1, Math.round(taskMinutes(t, o.taskMin) * (o.slow > 0 ? o.slow : 1)));
 
 	game.accounts = accounts;
+	// Т29: ремонт планшетов не проигрывается — файл из планшета приходит к своему сроку «починится сам».
+	blocks.forEach(b => {
+		if (b.tablet) {
+			b.openMin = Math.max(Number(b.openMin) || 0, Number(b.tablet.at) || 0);
+			b.tablet = null;
+		}
+	});
 
 	const st: Record<string, any> = {}; // eslint-disable-line @typescript-eslint/no-explicit-any
 	const vars: Record<string, unknown> = {};
@@ -174,6 +307,15 @@ export function runChapters(SG: AppLogic, source: AppGame, options: Partial<RunO
 		queue: {at: 0, min: 0}
 	}));
 	const own = ownEvents(game);
+	const plan = planOf(game);
+	const planned = (n: number) => plan.some(r => r.ch === n);
+	const planDone = new Set<PlanRow>();
+	const heard = new Set<string>();
+	const closers = closersOf(game);
+	// Чем, кроме срока, открываются файлы и задания
+	const fileWays = SG.packWays({...game, blocks: blocks.map(b => ({...b, openMin: 0}))}).block;
+	const opened = new Set(openTasksOf(game));
+	const onlyTime = (t: AppGame) => t.open === 'manual' && !opened.has(String(t.id));
 	const used = new Set<string>();
 	const out: ChapterRun[] = [];
 	let queue: Array<{at: number; msg: AppGame; cause: string}> = [];
@@ -185,7 +327,7 @@ export function runChapters(SG: AppLogic, source: AppGame, options: Partial<RunO
 	let depth = 0;
 	const at = () => Math.round((now - start) / minute);
 	const title = (x: AppGame) => String(x.title || x.name || x.id);
-	const stateOf = (p: Phone) => ({account: p.id, chapter: ch, unlocked: p.unlocked, received: [], vars});
+	const stateOf = (p: Phone) => ({account: p.id, chapter: ch, unlocked: p.unlocked, received: [], vars, rooms: SG.roomMap(game, st, ch)});
 	const event = (text: unknown) => {
 		const name = plainText(text);
 
@@ -228,7 +370,17 @@ export function runChapters(SG: AppLogic, source: AppGame, options: Partial<RunO
 	}
 
 	function fireEvent(name: string) {
+		heard.add(name);
+		plan.filter(r => r.ch === ch && r.after === name).forEach(planLater);
 		rules.filter(r => r.on === 'event' && r.event === name && inChapter(r)).forEach(fire);
+	}
+
+	/** Т29: строка списка автора — в очередь; случается один раз. */
+	function planLater(r: PlanRow) {
+		if (!planDone.has(r)) {
+			planDone.add(r);
+			send({t: 'plan', row: r, delay: r.min * minute}, 'plan');
+		}
 	}
 
 	function setKey(key: string, value: unknown) {
@@ -275,10 +427,28 @@ export function runChapters(SG: AppLogic, source: AppGame, options: Partial<RunO
 			return; // круг из правил — его ищет «Проверка»
 		}
 		depth++;
-		if (msg.t === 'set') {
-			const key = String(msg.key);
+		if (msg.t === 'plan') {
+			const r = msg.row as PlanRow;
 
-			if (msg.add !== undefined) {
+			// не успело до конца своей главы — уже не случится
+			if (r.ch === ch) {
+				if (r.takes > 0) {
+					run.events.push({at: at(), title: r.title || r.event, to: at() + r.takes, who: r.who});
+				} else {
+					event(r.title);
+				}
+				if (r.event) {
+					fireEvent(r.event);
+				}
+			}
+		} else if (msg.t === 'set') {
+			const key = String(msg.key);
+			const t = key.startsWith('task:') && (msg.value as AppGame)?.st === 'done' ? taskOfKey(key) : undefined;
+
+			if (t) {
+				// Т29: закрыло правило центра — награду выдаёт телефон исполнителя, как в игре
+				complete(t, key, String(msg.value.acc || SG.taskRewarder(game, t, st, key)), String(msg.value.by || 'rule'));
+			} else if (msg.add !== undefined) {
 				const [name, acc = ''] = key.replace(/^var:/, '').split('@');
 				const sum = (Number(vars[key.slice(4)] ?? msg.base) || 0) + (Number(msg.add) || 0);
 
@@ -320,6 +490,11 @@ export function runChapters(SG: AppLogic, source: AppGame, options: Partial<RunO
 				});
 		} else if (kind === 'app' && body.id) {
 			p.apps.push(String(body.id));
+		} else if (kind === 'game' && depth < 40) {
+			// Т29: мини-игру виртуальный игрок выигрывает
+			depth++;
+			act(p, list(list(game.games).find(g => g.id === body.id)?.okActions), cause);
+			depth--;
 		} else if (kind === 'task') {
 			const t = tasks.find(x => x.id === body.id);
 
@@ -329,22 +504,27 @@ export function runChapters(SG: AppLogic, source: AppGame, options: Partial<RunO
 		}
 	}
 
-	function act(p: Phone, actions: AppGame[], cause = '') {
+	/** own — только своё, на этом телефоне (остальным участникам «вместе»: общее уже послал тот, кто закончил). */
+	function act(p: Phone, actions: AppGame[], cause = '', own = false) {
 		if (!actions.length) {
 			return;
 		}
 
-		const x = SG.expandActions(game, actions, {self: p.id, now, vars, hit: null, chapter: ch, rooms: {}});
+		const x = SG.expandActions(game, actions, {self: p.id, now, vars, hit: null, chapter: ch, rooms: SG.roomMap(game, st, ch)});
 
 		list(x.local).forEach(a => phone(p, String(a.kind), a.body ?? {}, cause));
-		list(x.net).forEach(m => send(m, cause));
+		if (!own) {
+			list(x.net).forEach(m => send(m, cause));
+		}
 	}
 
+	const taskOfKey = (key: string) => tasks.find(x => x.id === key.replace(/^task:/, '').replace(/@.*$/, ''));
+	const closed = (key: string) => st[key]?.st === 'done' || st[key]?.st === 'drop';
 	const phoneOf = (acc: string) => phones.find(p => p.id === acc);
 
 	/** Задание закрыто; награда — тому, кто выполнил, и «всем участникам». */
 	function complete(t: AppGame, key: string, acc: string, by: string, how = 'done') {
-		if (st[key]?.st === 'done' || st[key]?.st === 'drop') {
+		if (closed(key)) {
 			return;
 		}
 		setKey(key, {st: how, acc, at: now, by});
@@ -381,7 +561,54 @@ export function runChapters(SG: AppLogic, source: AppGame, options: Partial<RunO
 				}
 			});
 		}
-		if (t.doneEvent) {
+	}
+
+	/**
+	 * Т29: игрок закончил задание — случается всё, что даёт его выполнение в игре: код, который его закрывает (со всем, что открывает
+	 * и посылает), мини-игра, условие правила. Нечем — задание просто закрыто.
+	 */
+	function finishTask(p: Phone, t: AppGame, key: string) {
+		const mates = t.mode === 'team' ? list(SG.taskParts(game, t, st)).map(id => phoneOf(String(id))!).filter(x => x && x !== p) : [];
+		const ways = closers.of(t);
+		const can = (c: AppGame) => SG.allowed(list(c.who), p.id) && (Number(c.chapter) || 1) <= ch;
+		// Сначала — код, который сейчас сработает, не ждёт ещё и другого задания и никем не взят
+		const cost = (c: AppGame) => (tryCode(p, c) ? 0 : 4) + (waits(c, t) ? 2 : 0) + (used.has(c.id) ? 1 : 0);
+		const code = ways.codes
+			.filter(can)
+			.map(c => ({c, n: cost(c)}))
+			.sort((a, b) => a.n - b.n)[0]?.c;
+
+		heard.clear();
+		if (code) {
+			used.add(code.id);
+			(tryCode(p, code) ?? (() => {
+				phone(p, 'open', {blocks: list(code.opens)}, 'code');
+				act(p, list(code.actions));
+			}))();
+			mates.forEach(m => {
+				phone(m, 'open', {blocks: list(code.opens)}, 'code');
+				act(m, list(code.actions), '', true);
+			});
+		} else if (ways.lists.length) {
+			act(p, ways.lists[0]);
+			mates.forEach(m => act(m, ways.lists[0], '', true));
+		} else {
+			const r = ways.rules.find(x => inChapter(x) && (!x.acc || x.acc === p.id) && x.accs.every((l: string[]) => !l.length || l.includes(p.id)));
+
+			if (r?.on === 'event') {
+				fireEvent(String(r.event));
+			} else if (r?.on === 'var' && !r.win && ['', '=', '>=', '<=', '>', '<'].includes(String(r.op ?? ''))) {
+				const name = String(r.var).replace(/^\$/, '');
+				const personal = list(game.shared).find(v => v.name === name)?.personal;
+				const n = Number(r.value);
+
+				setKey(`var:${name}${personal ? `@${p.id}` : ''}`, r.op === '>' ? n + 1 : r.op === '<' ? n - 1 : isFinite(n) && r.value !== '' ? n : r.value);
+			} else if (r) {
+				act(p, list(r.actions));
+			}
+		}
+		complete(t, key, p.id, '');
+		if (t.doneEvent && !heard.has(String(t.doneEvent))) {
 			fireEvent(String(t.doneEvent));
 		}
 	}
@@ -391,7 +618,7 @@ export function runChapters(SG: AppLogic, source: AppGame, options: Partial<RunO
 
 		all.forEach(key => {
 			const v = keys[key];
-			const t = tasks.find(x => x.id === key.replace(/^task:/, '').replace(/@.*$/, ''));
+			const t = taskOfKey(key);
 
 			if (t) {
 				complete(t, key, String(v.acc || ''), String(v.by || ''), String(v.st));
@@ -441,23 +668,33 @@ export function runChapters(SG: AppLogic, source: AppGame, options: Partial<RunO
 		tasks.filter(t => {
 			const k = SG.taskStatus(game, t, p.id, st, ch);
 
-			return (k === 'now' || k === 'offer') && !(t.mode === 'team' && (p.spent[t.id] ?? 0) >= taskMinutes(t, o.taskMin));
+			return (k === 'now' || k === 'offer') && !(t.mode === 'team' && (p.spent[t.id] ?? 0) >= minutes(t));
 		});
 
 	/* ----- находки: коды главы и события терминала ----- */
+
+	const taskKeys = (t: AppGame): string[] => (t.mode === 'each' ? list(SG.taskCands(game, t)).map(id => SG.taskKey(t.id, String(id))) : [SG.taskKey(t.id)]);
+	/** Код закрывает ещё не сделанное задание (кроме except). */
+	const waits = (c: AppGame, except?: AppGame) => closers.tasksOf(c.id).some(t => t !== except && SG.taskIn(t, ch) && !taskKeys(t).every(closed));
+	/** События, которых пакет сам не посылает и которых нет в списке автора. */
+	const outerEvents = () =>
+		[
+			...list(game.rules).filter(r => r.on === 'event' && r.event && inChapter(r)).map(r => String(r.event)),
+			...tasks.filter(t => t.open === 'event' && t.openEvent && SG.taskIn(t, ch)).map(t => String(t.openEvent))
+		].filter((name, i, all) => !own.has(name) && all.indexOf(name) === i && !plan.some(r => r.event === name));
 
 	function findsOf(): Array<{id: string; code?: AppGame; event?: string}> {
 		const codes = list(game.codes).filter(
 			c =>
 				!used.has(c.id) &&
 				(Number(c.chapter) || 1) <= ch &&
+				// Т29: код, которым закрывают задание, ждёт этого задания — случайной находкой он не бывает
+				!waits(c) &&
 				String(c.code ?? '') &&
 				(list(c.opens).length || list(c.actions).length || list(c.buttons).length || list(c.variants).some(v => list(v.opens).length))
 		);
-		const events = [
-			...list(game.rules).filter(r => r.on === 'event' && r.event && inChapter(r)).map(r => String(r.event)),
-			...tasks.filter(t => t.open === 'event' && t.openEvent && SG.taskIn(t, ch)).map(t => String(t.openEvent))
-		].filter((name, i, all) => !own.has(name) && all.indexOf(name) === i && !used.has(`event:${name}`));
+		// Т29: у главы есть список автора — событий терминала прогон не придумывает
+		const events = planned(ch) ? [] : outerEvents().filter(name => !used.has(`event:${name}`));
 
 		// сначала то, от чего зависят задания и файлы этой главы
 		return [...events.map(name => ({id: `event:${name}`, event: name})), ...codes.map(code => ({id: String(code.id), code}))];
@@ -467,7 +704,8 @@ export function runChapters(SG: AppLogic, source: AppGame, options: Partial<RunO
 		const state = stateOf(p);
 		const tools = list(SG.appsFor(game, p.id, ch, p.apps)).map(a => a.id);
 
-		if (code.app && !tools.includes(code.app)) {
+		// Т29: «Осмотреть», «Использовать», «Особое» есть у всех — это не приборы пакета
+		if (code.app && !tools.includes(code.app) && !SG.baseTool(code.app)) {
 			return undefined;
 		}
 
@@ -481,7 +719,7 @@ export function runChapters(SG: AppLogic, source: AppGame, options: Partial<RunO
 			const steps = list(list(code.buttons)[0]?.steps).filter(s => SG.allowed(list(s.who), p.id) && (Number(s.chapter) || 1) <= ch);
 
 			phone(p, 'open', {blocks: [...list(done.blocks).map(b => b.id), ...steps.flatMap(s => list(s.opens))]}, 'code');
-			act(p, [...list(done.actions), ...steps.flatMap(s => list(s.actions))]);
+			act(p, [...list(done.actions), ...steps.flatMap(s => [...(s.game ? [{type: 'game', game: s.game, to: 'self'}] : []), ...list(s.actions)])]);
 		};
 	}
 
@@ -509,8 +747,8 @@ export function runChapters(SG: AppLogic, source: AppGame, options: Partial<RunO
 				const parts = t.mode === 'team' ? list(SG.taskParts(game, t, st)).map(String) : [p.id];
 
 				// «вместе» — когда своё сделали все участники
-				if (parts.every(id => (phoneOf(id)?.spent[t.id] ?? 0) >= taskMinutes(t, o.taskMin))) {
-					complete(t, done.key, p.id, '');
+				if (parts.every(id => (phoneOf(id)?.spent[t.id] ?? 0) >= minutes(t))) {
+					finishTask(p, t, done.key);
 				}
 			}
 			system();
@@ -529,7 +767,7 @@ export function runChapters(SG: AppLogic, source: AppGame, options: Partial<RunO
 			}
 		});
 
-		const wait = files.reduce((n, b) => n + readMinutes(b, o.readSpeed), 0) + todo.reduce((n, t) => n + Math.max(1, taskMinutes(t, o.taskMin) - (p.spent[t.id] ?? 0)), 0);
+		const wait = files.reduce((n, b) => n + readMinutes(b, o.readSpeed), 0) + todo.reduce((n, t) => n + Math.max(1, minutes(t) - (p.spent[t.id] ?? 0)), 0);
 
 		if (wait > p.queue.min) {
 			p.queue = {at: at(), min: wait};
@@ -556,7 +794,7 @@ export function runChapters(SG: AppLogic, source: AppGame, options: Partial<RunO
 			if (SG.taskStatus(game, t, p.id, st, ch) === 'offer') {
 				setKey(`taskans:${t.id}@${p.id}`, {ok: true, at: now});
 			}
-			begin('task', t, Math.max(1, taskMinutes(t, o.taskMin) - (p.spent[t.id] ?? 0)), SG.taskKey(t.id, t.mode === 'each' ? p.id : ''));
+			begin('task', t, Math.max(1, minutes(t) - (p.spent[t.id] ?? 0)), SG.taskKey(t.id, t.mode === 'each' ? p.id : ''));
 			return;
 		}
 		if (p.idleSince < 0) {
@@ -576,12 +814,11 @@ export function runChapters(SG: AppLogic, source: AppGame, options: Partial<RunO
 				if (go) {
 					used.add(f.id);
 					p.findAt = now + o.findEvery * minute;
-					run.steps.push({acc: p.id, from: at(), to: at() + 1, kind: 'find', id: f.id, title: f.event ?? String(f.code!.where || f.code!.comment || f.code!.code)});
+					run.steps.push({acc: p.id, from: at(), to: at() + 1, kind: 'find', id: f.id, title: f.event ?? codeTitle(f.code!)});
+					if (f.event) {
+						run.outerAt[f.event] = at();
+					}
 					go();
-					// событие терминала может открыть задание: его «открыть по событию» — ключом
-					tasks
-						.filter(t => f.event && t.open === 'event' && t.openEvent === f.event && !st[`taskopen:${t.id}`])
-						.forEach(t => setKey(`taskopen:${t.id}`, {at: now}));
 					system();
 					break;
 				}
@@ -612,12 +849,16 @@ export function runChapters(SG: AppLogic, source: AppGame, options: Partial<RunO
 			undone: [],
 			stubs: [],
 			outer: [],
+			outerAt: {},
+			planned: planned(ch),
+			planLeft: [],
+			optional: [],
 			codesLeft: [],
 			skipped: list(game.rules)
 				.filter(r => (r.win || !['event', 'chapter', 'every', 'var', 'skew', 'dayend', 'interend', 'limit'].includes(String(r.on))) && inChapter(r))
 				.map(title)
 		};
-		run.outer = findsOf().flatMap(f => (f.event ? [f.event] : []));
+		run.outer = outerEvents().filter(name => !used.has(`event:${name}`));
 		phones.forEach(p => {
 			p.now = null;
 			p.findAt = start + o.findEvery * minute;
@@ -628,6 +869,7 @@ export function runChapters(SG: AppLogic, source: AppGame, options: Partial<RunO
 		if (ch > 1) {
 			applyKeys(SG.taskEndKeys(game, st, ch));
 		}
+		plan.filter(r => r.ch === ch && !r.after).forEach(planLater);
 		for (let m = 0; m < length; m++) {
 			now = start + m * minute;
 
@@ -656,12 +898,18 @@ export function runChapters(SG: AppLogic, source: AppGame, options: Partial<RunO
 		run.steps.forEach(s => {
 			s.to = Math.min(s.to, length);
 		});
+		run.events.forEach(e => {
+			if (e.to !== undefined) {
+				e.to = Math.min(e.to, length);
+			}
+		});
+		run.planLeft = plan.filter(r => r.ch === ch && !planDone.has(r)).map(r => `${r.after} → ${r.event || r.title}`);
 		run.people = phones.map(p => {
 			const mine = run.steps.filter(s => s.acc === p.id && s.kind !== 'find');
 			const left = [...list(SG.dayFiles(game, stateOf(p), p.read)), ...list(SG.dayTasks(game, st, ch, p.id))].map(title);
 			const end = mine.reduce((n, s) => Math.max(n, s.to), 0);
 			const freeAt = left.length ? -1 : end;
-			const marks = [...mine.map(s => [s.from, s.to]), ...run.events.map(e => [e.at, e.at])].sort((a, b) => a[0] - b[0]);
+			const marks = [...mine.map(s => [s.from, s.to]), ...eventsOf(run, p.id).map(e => [e.at, e.to ?? e.at])].sort((a, b) => a[0] - b[0]);
 			const empty: Array<[number, number]> = [];
 			let from = 0;
 
@@ -674,6 +922,7 @@ export function runChapters(SG: AppLogic, source: AppGame, options: Partial<RunO
 			return {
 				acc: p.id,
 				busy: mine.reduce((n, s) => n + s.to - s.from, 0),
+				all: busyMinutes(run, p.id).filter(Boolean).length,
 				files: mine.filter(s => s.kind === 'file').length,
 				tasks: new Set(mine.filter(s => s.kind === 'task').map(s => s.id)).size,
 				freeAt,
@@ -695,27 +944,44 @@ export function runChapters(SG: AppLogic, source: AppGame, options: Partial<RunO
 					run.lost.push({title: title(b), who: who.length ? without : []});
 				}
 				if (lateFiles[b.id] !== undefined) {
-					run.late.push({title: title(b), at: lateFiles[b.id], kind: 'file'});
+					run.late.push({title: title(b), at: lateFiles[b.id], kind: 'file', ...(fileWays[b.id] ? {} : {only: true})});
 				}
 			});
 		tasks
 			.filter(t => SG.taskIn(t, ch))
 			.forEach(t => {
-				const opened = st[`taskopen:${t.id}`];
-				const keys: string[] = t.mode === 'each' ? list(SG.taskCands(game, t)).map(id => SG.taskKey(t.id, String(id))) : [SG.taskKey(t.id)];
+				const open = st[`taskopen:${t.id}`];
+				const keys = taskKeys(t);
 
-				if (opened?.late && opened.at >= start && (t.open || list(t.after).length)) {
-					run.late.push({title: title(t), at: Math.round((opened.at - start) / minute), kind: 'task'});
+				if (open?.late && open.at >= start && (t.open || list(t.after).length)) {
+					run.late.push({title: title(t), at: Math.round((open.at - start) / minute), kind: 'task', ...(onlyTime(t) ? {only: true} : {})});
 				}
 				if (keys.some(k => !st[k])) {
-					const open = phones.some(p => SG.taskIsOpen(game, t, st, p.id));
+					const could = phones.some(p => SG.taskIsOpen(game, t, st, p.id));
 
-					run.undone.push({title: title(t), why: !open ? 'closed' : t.mode === 'one' && !SG.taskAssignees(game, t, st).length ? 'nobody' : 'time'});
+					if (!could && t.opt) {
+						run.optional.push(title(t));
+						return;
+					}
+					run.undone.push({title: title(t), why: !could ? 'closed' : t.mode === 'one' && !SG.taskAssignees(game, t, st).length ? 'nobody' : 'time'});
 				}
 			});
 		run.late.sort((a, b) => a.at - b.at);
-		run.codesLeft = findsOf().flatMap(f => (f.code && (Number(f.code.chapter) || 1) === ch ? [String(f.code.where || f.code.comment || f.code.code)] : []));
+		run.codesLeft = findsOf().flatMap(f => (f.code && (Number(f.code.chapter) || 1) === ch ? [codeTitle(f.code)] : []));
 	}
+}
+
+/** Общие события, которые видит персонаж: сцена «только этим» остальных не занимает. */
+const eventsOf = (run: ChapterRun, acc: string) => run.events.filter(e => !e.who?.length || e.who.includes(acc));
+
+/** Минуты главы: занят ли персонаж — своим делом или общей сценой. */
+export function busyMinutes(run: ChapterRun, acc: string): boolean[] {
+	const use: boolean[] = Array(run.length).fill(false);
+	const mark = (from: number, to: number) => use.fill(true, Math.min(from, run.length), Math.min(to, run.length));
+
+	run.steps.filter(s => s.acc === acc && s.kind !== 'find').forEach(s => mark(s.from, s.to));
+	eventsOf(run, acc).forEach(e => e.to !== undefined && mark(e.at, e.to));
+	return use;
 }
 
 /** Клетка карты: что началось и сколько минут занято. */
@@ -733,17 +999,18 @@ export function busyMap(run: ChapterRun): {times: string[]; rows: Array<{acc: st
 
 	return {
 		times: cols.map(clock),
-		rows: run.people.map(p => ({
-			acc: p.acc,
-			cells: cols.map(from => {
-				const mine = run.steps.filter(s => s.acc === p.acc);
+		rows: run.people.map(p => {
+			const mine = run.steps.filter(s => s.acc === p.acc);
+			const use = busyMinutes(run, p.acc);
 
-				return {
-					busy: mine.filter(s => s.kind !== 'find').reduce((sum, s) => sum + Math.max(0, Math.min(s.to, from + mapStep) - Math.max(s.from, from)), 0),
+			return {
+				acc: p.acc,
+				cells: cols.map(from => ({
+					busy: use.slice(from, from + mapStep).filter(Boolean).length,
 					items: mine.filter(s => s.from >= from && s.from < from + mapStep).map(s => ({kind: s.kind, title: s.title}))
-				};
-			})
-		})),
+				}))
+			};
+		}),
 		events: cols.map(from => run.events.filter(e => e.at >= from && e.at < from + mapStep).map(e => e.title))
 	};
 }

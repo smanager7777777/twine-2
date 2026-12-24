@@ -18,6 +18,7 @@
 import type {AppGame} from './signaly-app';
 import {mPairOf} from './signaly-app-story';
 import {normPerf} from './signaly-app-needs';
+import {packWays} from './signaly-app-ways';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -380,7 +381,8 @@ export function taskProblems(
 	warn: (text: string, id?: string) => void
 ) {
 	const T = (Array.isArray(game.tasks) ? game.tasks : []).filter((t: unknown) => t && typeof t === 'object').map(normTask);
-	const used = JSON.stringify([game.codes, game.rules, game.games, game.apps, T]);
+	// Экспресс Т29: выполнить может что угодно в пакете, а «Как выполняется», осмотр и событие — и без действий (П75).
+	const ways = packWays({...game, tasks: T});
 	const byId = (id: string) => T.find((x: AppGame) => x.id === id);
 	const accIds = (Array.isArray(game.accounts) ? game.accounts : []).map((a: AppGame) => String(a.id));
 
@@ -416,8 +418,8 @@ export function taskProblems(
 				warn(`Задание ${nm}: назначить ${t.picks}, а кандидатов ${n}.`, t.id);
 			}
 		}
-		if (!t.doneEvent && !used.includes(`"task":"${t.id}"`)) {
-			warn(`Задание ${nm}: его нечем выполнить (нет действия «Задание → выполнено» у кода, правила, мини-игры и нет события) — только с пульта.`, t.id);
+		if (!ways.task.has(String(t.id))) {
+			warn(`Задание ${nm}: его нечем выполнить (нет действия «Задание → выполнено» у кода, правила, мини-игры, нет события и «Как выполняется») — только с пульта.`, t.id);
 		}
 
 		const seen: Record<string, boolean> = {};
