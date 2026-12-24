@@ -3,6 +3,7 @@
 // «Сдвинуть» (по кругу) и «Скопировать иконку…»; без SSTV (Т60-У19). game.menuIcons[ключ] — строки из 0 и 1; ключ — вкладка нижнего меню
 // (dok, zdn, svz, inv, kod) или раздел вкладки (data, notes, scan, apps, photo, spy, hack). Иконка, равная
 // иконке приложения по умолчанию, в пакет не пишется.
+// Сверка-2: разделы файлов ДОК (П70; s1, news, agit, video, s5…s10 — под своими названиями), паяльник и вещество.
 // Терминал-13 (К4-а; app/05, П-133): предметы ИНВ — look, use, spec, photo, apps (общая у приборов), tab, cfg и app-<id> прибора.
 
 import * as React from 'react';
@@ -15,6 +16,7 @@ import {
 	copyMenuIcon,
 	iconRowsOk,
 	invertMenuIcon,
+	menuIconDocs,
 	menuIconItems,
 	menuIconOf,
 	menuIconSections,
@@ -23,9 +25,14 @@ import {
 	toggleMenuIcon,
 	withMenuIcon
 } from '../../util/signaly/signaly-app-model';
+import {docSecNames, docSecOrder} from '../../util/signaly/signaly-app-story';
 import {usePhoneL} from './signaly-app-fields';
 
-const allIconKeys = [...menuIconTabs, ...menuIconSections, ...menuIconItems];
+const docKeys = docSecOrder.map(n => menuIconDocs[n - 1]);
+const allIconKeys = [...menuIconTabs, ...menuIconSections, ...docKeys, ...menuIconItems];
+/** Название раздела ДОК — своё из «Сюжетных файлов» или по умолчанию; у остальных — из строк интерфейса. */
+const iconName = (game: AppGame, k: string, l: (key: string) => string) =>
+	menuIconDocs.includes(k) ? docSecNames(game.story)[menuIconDocs.indexOf(k)] : l(`general.iconName.${k}`);
 const shifts: Array<[string, number, number, string]> = [
 	['up', -1, 0, '↑'],
 	['down', 1, 0, '↓'],
@@ -81,7 +88,7 @@ const IconGrid: React.FC<{game: AppGame; name: string; k: string; setGame: (game
 			<ChoiceField
 				label={l('general.iconCopy')}
 				onChange={from => from && setGame(copyMenuIcon(game, k, from))}
-				options={[{label: l('general.iconCopyPick'), value: ''}, ...allIconKeys.filter(x => x !== k).map(x => ({label: l(`general.iconName.${x}`), value: x}))]}
+				options={[{label: l('general.iconCopyPick'), value: ''}, ...allIconKeys.filter(x => x !== k).map(x => ({label: iconName(game, x, l), value: x}))]}
 				value=""
 			/>
 			<button className="signaly-small-button" disabled={!own} onClick={() => setGame(withMenuIcon(game, k, undefined))} type="button">
@@ -95,7 +102,7 @@ const IconGrid: React.FC<{game: AppGame; name: string; k: string; setGame: (game
 export const MenuIconFields: React.FC<{game: AppGame; setGame: (game: AppGame) => void}> = ({game, setGame}) => {
 	const l = usePhoneL();
 	const devices = (Array.isArray(game.apps) ? game.apps : []) as AppGame[];
-	const group = (title: string, keys: string[], nameOf = (k: string) => l(`general.iconName.${k}`)) => (
+	const group = (title: string, keys: string[], nameOf = (k: string) => iconName(game, k, l)) => (
 		<>
 			<h5 className="signaly-block-subtitle">{title}</h5>
 			<div className="signaly-app-icons">
@@ -112,6 +119,7 @@ export const MenuIconFields: React.FC<{game: AppGame; setGame: (game: AppGame) =
 			<div className="signaly-field-hint">{l('general.iconsHint')}</div>
 			{group(l('general.iconsTabs'), menuIconTabs)}
 			{group(l('general.iconsSections'), menuIconSections)}
+			{group(l('general.iconsDocs'), docKeys)}
 			{group(l('general.iconsItems'), menuIconItems)}
 			{devices.length > 0 &&
 				group(

@@ -1,14 +1,14 @@
 // «Twine СИГНАЛЫ 2»: окно «Карта занятости» (экспресс Т24; 06, 434, 888; Т74-24 а, Т74-30 а). «Прогнать главу»: виртуальные игроки
 // проходят её по минутам за секунду; ниже — что не дошло, где пусто, у кого накопилось, и таблица «персонаж × 15 минут».
 // Прогон историю не меняет. Модель — util/signaly/signaly-app-run.ts, правила — логика самого приложения.
-// Экспресс Т29: список «Терминал и общие сцены» (signaly-busy-plan.tsx) — единственное, что окно сохраняет.
+// Экспресс Т29: список «Терминал и общие сцены» (signaly-busy-plan.tsx) — единственное, что окно сохраняет; Сверка-2: и «Во сколько раз задания дольше».
 
 import * as React from 'react';
 import {useTranslation} from 'react-i18next';
 import {Story, useStoriesContext} from '../../store/stories';
 import {AppGame, hasAppData, readSettings, settingsPassageOf, storyToGame, writeSettings} from '../../util/signaly/signaly-app';
 import {eventHints} from '../../util/signaly/signaly-app-late';
-import {busyMap, ChapterRun, clock, planOf, PlanRow, runChapters, runDefaults, RunEvent, RunPerson} from '../../util/signaly/signaly-app-run';
+import {busyMap, ChapterRun, clock, planOf, PlanRow, runChapters, runDefaults, RunEvent, RunPerson, screenEvents, slowOf} from '../../util/signaly/signaly-app-run';
 import {ChoiceField} from '../signaly-appearance/signaly-appearance-fields';
 import {NumField} from '../signaly-app/signaly-app-fields';
 import {loadAppLogic} from './signaly-app-logic';
@@ -45,7 +45,7 @@ export const SignalyBusyWindow: React.FC<SignalyBusyWindowProps> = ({onClose, st
 	const empty = !hasAppData(story.passages) || !(game.accounts ?? []).length;
 	const chapters: AppGame[] = Array.isArray(game.chapters) && game.chapters.length ? game.chapters : [{name: ''}];
 	const [chapter, setChapter] = React.useState(1);
-	const [opts, setOpts] = React.useState(runDefaults);
+	const [opts, setOpts] = React.useState(() => ({...runDefaults, slow: slowOf(game)}));
 	const [run, setRun] = React.useState<ChapterRun>();
 	const [error, setError] = React.useState('');
 	const [busy, setBusy] = React.useState(false);
@@ -64,12 +64,13 @@ export const SignalyBusyWindow: React.FC<SignalyBusyWindowProps> = ({onClose, st
 	React.useEffect(() => {
 		if (!dirty) {
 			setPlan(planOf(game));
+			setOpts(o => ({...o, slow: slowOf(game)}));
 		}
 	}, [game]); // eslint-disable-line
 
 	function save() {
 		if (settings) {
-			dispatch({type: 'updatePassage', storyId: story.id, passageId: settings.id, props: {text: writeSettings({...readSettings(settings.text).game, termPlan: plan})}});
+			dispatch({type: 'updatePassage', storyId: story.id, passageId: settings.id, props: {text: writeSettings({...readSettings(settings.text).game, termPlan: plan, termSlow: opts.slow === runDefaults.slow ? undefined : opts.slow})}});
 			setDirty(false);
 		}
 	}
@@ -99,8 +100,14 @@ export const SignalyBusyWindow: React.FC<SignalyBusyWindowProps> = ({onClose, st
 	}
 
 	const num = (key: keyof typeof runDefaults, min: number, hint?: string) => (
-		<NumField hint={hint} label={l(key)} min={min} onChange={v => setOpts({...opts, [key]: Math.max(min, v)})} value={opts[key]} />
+		<NumField hint={hint} label={l(key)} min={min} onChange={v => {
+				setOpts({...opts, [key]: Math.max(min, v)});
+				if (key === 'slow') {
+					setDirty(true);
+				}
+			}} value={opts[key]} />
 	);
+	const screens = React.useMemo(() => screenEvents(story.passages), [story.passages]);
 	const map = run && busyMap(run);
 	const person = (acc: string) => run?.people.find(p => p.acc === acc);
 
@@ -166,7 +173,7 @@ export const SignalyBusyWindow: React.FC<SignalyBusyWindowProps> = ({onClose, st
 					{run && map && (
 						<>
 							<h3>{l('reportHead', {name: run.name || l('chapterN', {n: run.chapter}), time: clock(run.length)})}</h3>
-							<RunReport name={name} names={names} run={run} />
+							<RunReport name={name} names={names} run={run} screens={screens} />
 							<h3>{l('mapHead')}</h3>
 							<p className="signaly-field-hint">{l('mapHint')}</p>
 							<div className="signaly-busy-map">
@@ -226,7 +233,7 @@ export const SignalyBusyWindow: React.FC<SignalyBusyWindowProps> = ({onClose, st
 	);
 };
 
-const RunReport: React.FC<{name: (acc: string) => string; names: (list: string[]) => string; run: ChapterRun}> = ({name, names, run}) => {
+const RunReport: React.FC<{name: (acc: string) => string; names: (list: string[]) => string; run: ChapterRun; screens: Set<string>}> = ({name, names, run, screens}) => {
 	const {t} = useTranslation();
 	const l = (key: string, options?: Record<string, unknown>) => t(`signaly.busy.${key}`, options);
 	const errors: string[] = [
@@ -235,7 +242,7 @@ const RunReport: React.FC<{name: (acc: string) => string; names: (list: string[]
 	];
 	const span = ([a, b]: [number, number]) => `${clock(a)}–${clock(b)}`;
 	const warns: string[] = [
-		...(run.planned ? run.outer.map(event => l('outerPlan', {event})) : []),
+		...(run.planned ? run.outer.filter(event => !screens.has(event)).map(event => l('outerPlan', {event})) : []),
 		...run.planLeft.map(row => l('planLeft', {row})),
 		...run.late.filter(x => !x.only).map(x => l(`late.${x.kind}`, {title: x.title, time: clock(x.at)})),
 		...run.stubs.map(title => l('stub', {title})),
@@ -250,6 +257,7 @@ const RunReport: React.FC<{name: (acc: string) => string; names: (list: string[]
 		l('even', {min: Math.min(...minutes), max: Math.max(...minutes)}),
 		...(free.length ? [l('free', {list: free.map(p => `${name(p.acc)} — ${clock(p.freeAt)}`).join(', ')})] : []),
 		...(idle.length ? [l('nothing', {list: names(idle.map(p => p.acc))})] : []),
+		...(run.planned && run.outer.some(event => screens.has(event)) ? [l('outerScreens', {list: run.outer.filter(event => screens.has(event)).join(', ')})] : []),
 		...(run.outer.length && !run.planned ? [l('outer', {list: run.outer.join(', ')})] : []),
 		...(run.late.some(x => x.only) ? [l('byTime', {list: run.late.filter(x => x.only).map(x => `${clock(x.at)} ${x.title}`).join('; ')})] : []),
 		...(run.optional.length ? [l('optional', {list: run.optional.join(', ')})] : []),

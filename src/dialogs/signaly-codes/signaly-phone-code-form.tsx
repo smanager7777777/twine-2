@@ -119,6 +119,7 @@ export const PhoneCodeForm: React.FC<{
 						<>
 							<NumField hint={l('code.voiceMaxHint')} label={l('code.voiceMax')} onChange={voiceMax => set({voiceMax})} value={Number(data.voiceMax) || 0} />
 							<NumField hint={l('code.voiceEveryHint')} label={l('code.voiceEvery')} onChange={voiceEvery => set({voiceEvery})} value={Number(data.voiceEvery) || 0} />
+							<CheckField hint={l('code.voiceScreenHint')} label={l('code.voiceScreen')} onChange={voiceScreen => set({voiceScreen})} value={!!data.voiceScreen} />
 							<CheckField hint={l('code.termHint')} label={l('code.term')} onChange={term => set({term})} value={!!data.term} />
 						</>
 					)}

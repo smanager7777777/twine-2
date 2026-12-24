@@ -177,14 +177,20 @@ await win.screenshot({path: shot('events')});
 await appTab('Приборы');
 await appWin().locator('.signaly-kinds-item', {hasText: 'Градусник'}).click();
 await appWin().getByRole('button', {name: '+ Код прибора'}).click();
+// Сверка-2: «Держи ровно» — было только в редакторе приложения.
+await field('«Держи ровно»: измерение, секунд').fill('4');
+await field('Строгость').selectOption('3');
 await appSave();
-const devId = settingsOf().apps.find(a => a.name === 'Градусник').id;
+const dev = settingsOf().apps.find(a => a.name === 'Градусник');
+const devId = dev.id;
+check('Приборы: «Держи ровно» — секунды и строгость в пакете', dev.steady === 4 && dev.steadyLevel === 3, JSON.stringify(dev));
 const devCodes = [...passageText('Коды').matchAll(/<<sg-phone>>(.*)/g)].map(m => JSON.parse(m[1])).filter(d => d.app === devId);
 check('Приборы: новый код прибора в «Кодах» (только телефон)', devCodes.length >= 2, devCodes.length);
 
 // 7. Голос: режим микрофона персонажа.
 await appTab('Голос');
 await field('Связист Тест: микрофон').selectOption('always');
+await appWin().getByRole('checkbox', {name: 'Только при включённом экране в приложении'}).first().check();
 await appSave();
 check('Голос: у Связиста «всегда в фоне» и функция «Голос»', /"name":"Связист Тест"[^']*"voiceMode":"always"/.test(passageText('Коды')) || (() => {
 	const m = /<<sg-person "\d+" pin "" phone '(\{[^']*Связист Тест[^']*\})'>>/.exec(passageText('Коды'));
@@ -194,6 +200,8 @@ check('Голос: у Связиста «всегда в фоне» и функ�
 })(), passageText('Коды').slice(0, 800));
 await appWin().getByRole('button', {name: 'Закрыть'}).click();
 await win.waitForTimeout(800);
+
+check('Голос: у фразы — «Только при включённом экране»', /"voiceScreen":true/.test(passageText('Коды')));
 
 // 8. Окно «Коды»: телефонная часть кода и персонаж у нового сотрудника.
 await win.getByRole('tab', {name: 'История'}).click();

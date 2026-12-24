@@ -54,6 +54,9 @@ export const planRow = (x: AppGame): PlanRow => ({
 	who: (Array.isArray(x?.who) ? x.who : []).map(String)
 });
 
+/** Сверка-2: «Во сколько раз задания дольше» этой игры — хранится рядом со списком (game.termSlow; телефоны не читают); нет — 1. */
+export const slowOf = (game: AppGame): number => (Number(game.termSlow) >= 1 ? Math.min(10, Number(game.termSlow)) : runDefaults.slow);
+
 export const planOf = (game: AppGame): PlanRow[] => (Array.isArray(game.termPlan) ? game.termPlan : []).filter((x: unknown) => x && typeof x === 'object').map(planRow);
 
 export type RunKind = 'file' | 'task' | 'find';
@@ -170,6 +173,22 @@ export function ownEvents(game: AppGame): Set<string> {
 
 	['codes', 'tasks', 'rules', 'blocks', 'apps', 'games', 'rooms', 'deps', 'glitches', 'notices'].forEach(k => walk(game[k]));
 	list(game.tasks).forEach(t => t.doneEvent && out.add(String(t.doneEvent)));
+	return out;
+}
+
+/**
+ * Сверка-2: что шлют экраны терминала — всё в кавычках в командах обычных экранов (<<sg-net event "имя">>, winevent "имя" …). Событие
+ * отсюда, которого нет в списке автора, — не забытое: кнопка мастера, проигрыш, запасной ход.
+ */
+export function screenEvents(passages: Array<{tags: string[]; text: string}>): Set<string> {
+	const out = new Set<string>();
+
+	passages
+		.filter(p => !p.tags.some(t => /^(app-.*|sg-codes|script|stylesheet)$/.test(t)))
+		.forEach(p => {
+			// длина не ограничена: пропущенная длинная строка сбила бы пары кавычек до конца строки
+			[/"([^"\n]*)"/g, /'([^'\n]*)'/g].forEach(re => [...p.text.matchAll(re)].forEach(m => out.add(m[1].trim())));
+		});
 	return out;
 }
 

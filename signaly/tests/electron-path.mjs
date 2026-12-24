@@ -145,7 +145,7 @@ await win.waitForTimeout(1200);
 await closeWin(busyWin);
 await tool('Карта занятости');
 await busyWin.locator('.signaly-busy-plan summary').click();
-check('список сохранён в истории', (await busyWin.getByLabel('Что это').inputValue().catch(() => '')) === 'Общий сбор');
+check('список и «во сколько раз дольше» сохранены в истории', (await busyWin.getByLabel('Что это').inputValue().catch(() => '')) === 'Общий сбор' && (await busyWin.getByLabel('Во сколько раз задания дольше').inputValue()) === '2');
 await closeWin(busyWin);
 
 // 6. Пакет: проверка истории, файл, логика приложения.

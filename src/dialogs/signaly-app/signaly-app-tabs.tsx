@@ -484,6 +484,16 @@ export const DevicesTab: React.FC<TabProps> = ({game, sel, setGame, setSel, setT
 					<CheckField label={l('apps.hidden')} onChange={hidden => set({hidden})} value={!!a.hidden} />
 					<TextField label={l('apps.emptyText')} onChange={emptyText => set({emptyText})} value={String(a.emptyText ?? '')} />
 					<CheckField label={l('apps.gone')} onChange={gone => set({gone})} value={!!a.gone} />
+					{/* Сверка-2 (П25; 06, 149): «держи ровно» — было только в редакторе приложения. */}
+					<NumField hint={l('apps.steadyHint')} label={l('apps.steady')} onChange={v => set({steady: Math.min(60, v)})} value={Number(a.steady) || 0} />
+					{Number(a.steady) > 0 && (
+						<ChoiceField
+							label={l('apps.steadyLevel')}
+							onChange={v => set({steadyLevel: Number(v)})}
+							options={['1', '2', '3'].map(value => ({label: l(`apps.steadyLevels.${value}`), value}))}
+							value={String(Number(a.steadyLevel) || 2)}
+						/>
+					)}
 					<h3>{l('apps.giveTitle')}</h3>
 					<CheckField hint={l('apps.keyHint')} label={l('apps.key')} onChange={key => set(key ? {key, give: false} : {key})} value={!!a.key} />
 					{!a.key && <CheckField hint={l('apps.giveHint')} label={l('apps.give')} onChange={give => set({give})} value={!!a.give} />}
@@ -1141,6 +1151,7 @@ export const VoiceTab: React.FC<TabProps> = ({game, setGame, setTable, table}) =
 						</div>
 						<NumField label={l('code.voiceMax')} onChange={voiceMax => setPhone(index, {voiceMax: Math.round(voiceMax)})} value={Number(d!.voiceMax) || 0} />
 						<NumField label={l('code.voiceEvery')} onChange={voiceEvery => setPhone(index, {voiceEvery: Math.round(voiceEvery)})} value={Number(d!.voiceEvery) || 0} />
+						<CheckField label={l('code.voiceScreen')} onChange={voiceScreen => setPhone(index, {voiceScreen})} value={!!d!.voiceScreen} />
 					</fieldset>
 				);
 			})}
