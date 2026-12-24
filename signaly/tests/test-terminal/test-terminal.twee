@@ -18,7 +18,7 @@
 
 :: StoryScript [script]
 /* ===== СИГНАЛЫ: движок терминала — не редактировать вручную ===== */
-/* Версия движка: 59. Обновляется программой «Twine СИГНАЛЫ».
+/* Версия движка: 60. Обновляется программой «Twine СИГНАЛЫ».
    Настройки — в окне «Оформление терминала» (они лежат в таблице стилей).
    Свой код пишите ниже конца этого блока. */
 (function () {
@@ -63,7 +63,7 @@
 	// Предпросмотр в программе: без стартового экрана, автокопии и защиты.
 	var preview = window.SIGNALY_PREVIEW;
 
-	setup.signaly = {engine: 59, preview: !!preview};
+	setup.signaly = {engine: 60, preview: !!preview};
 
 	// Русские служебные надписи SugarCube (этап 6, ответ 4А). Код автора стоит
 	// ниже движка, поэтому его надписи главнее.
@@ -4526,7 +4526,7 @@
 	/* Полоса объявления (движок 59) — по рамке терминала, а не окна, и не поверх кнопок. Рамка на это время становится ниже,
 	   полоса — под ней: ничего не закрыто, остальное прокручивается. Кнопка при этом ушла бы за край (или закреплена внизу) —
 	   рамка прежняя, полоса — в ближайшем снизу промежутке без кнопок; промежутка нет — всё-таки под рамкой. */
-	var sayKeepOff = 'a, a img, button, button img, input, select, textarea, summary, label, [role="button"], canvas, video, iframe, svg[shape-rendering="crispEdges"]';
+	var sayKeepOff = 'a, a img, button, button img, input, select, textarea, summary, label, [role="button"], canvas, video, iframe, svg[shape-rendering="crispEdges"], #sg-ticker';
 	var sayDocked = null;
 
 	function sayFrame() {
@@ -4852,6 +4852,10 @@
 			// ширина — рамка терминала (движок 59); итог — на весь экран
 			var f = sayFrame();
 
+			// строка событий и цикл остаются видны: отсчёт — под ними (движок 60)
+			var strip = document.getElementById('sg-ticker');
+
+			sayTimerLayer.style.top = strip ? Math.max(0, strip.getBoundingClientRect().bottom) + 'px' : '';
 			sayTimerLayer.style.left = f.left + 'px';
 			sayTimerLayer.style.right = document.documentElement.clientWidth - f.right + 'px';
 			$(sayTimerLayer).find('.sg-say-timer-num').text(Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2));
@@ -4865,6 +4869,7 @@
 			}
 			sayEvent(a.timerevent);
 			if (sayTimerLayer) {
+				sayTimerLayer.style.top = '';
 				sayTimerLayer.style.left = '';
 				sayTimerLayer.style.right = '';
 				$(sayTimerLayer).addClass('sg-say-timer-end').find('.sg-say-timer-num').text('0:00');
@@ -15584,7 +15589,7 @@ body { background: #000; display: block; }
 
 
 :: Начало {"position":"0,200","size":"100,100"}
-ТЕСТ ТЕРМИНАЛА — сборка: Т26 (движок 59)
+ТЕСТ ТЕРМИНАЛА — сборка: Т26 (движок 60)
 Пакет телефонов: test-net-pack из релиза signaly-app (П20). Центр — мастерский телефон; терминал: Ctrl+Shift+N → адрес центра или «QR камерой».
 
 НОВОЕ В СБОРКЕ:

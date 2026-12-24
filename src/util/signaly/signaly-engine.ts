@@ -94,7 +94,7 @@ import {tipBase} from './signaly-tip';
 const glitchBase = [...glitchRules(defaultGlitch, ':where(.glitchy)'), glitchKeyframes].join('\n');
 
 /** Версия движка. Увеличивать при каждом изменении кода ниже. */
-export const signalyEngineVersion = 59;
+export const signalyEngineVersion = 60;
 
 export const signalyEngineStart =
 	'/* ===== СИГНАЛЫ: движок терминала — не редактировать вручную ===== */';
@@ -4609,7 +4609,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 	/* Полоса объявления (движок 59) — по рамке терминала, а не окна, и не поверх кнопок. Рамка на это время становится ниже,
 	   полоса — под ней: ничего не закрыто, остальное прокручивается. Кнопка при этом ушла бы за край (или закреплена внизу) —
 	   рамка прежняя, полоса — в ближайшем снизу промежутке без кнопок; промежутка нет — всё-таки под рамкой. */
-	var sayKeepOff = 'a, a img, button, button img, input, select, textarea, summary, label, [role="button"], canvas, video, iframe, svg[shape-rendering="crispEdges"]';
+	var sayKeepOff = 'a, a img, button, button img, input, select, textarea, summary, label, [role="button"], canvas, video, iframe, svg[shape-rendering="crispEdges"], #sg-ticker';
 	var sayDocked = null;
 
 	function sayFrame() {
@@ -4935,6 +4935,10 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			// ширина — рамка терминала (движок 59); итог — на весь экран
 			var f = sayFrame();
 
+			// строка событий и цикл остаются видны: отсчёт — под ними (движок 60)
+			var strip = document.getElementById('sg-ticker');
+
+			sayTimerLayer.style.top = strip ? Math.max(0, strip.getBoundingClientRect().bottom) + 'px' : '';
 			sayTimerLayer.style.left = f.left + 'px';
 			sayTimerLayer.style.right = document.documentElement.clientWidth - f.right + 'px';
 			$(sayTimerLayer).find('.sg-say-timer-num').text(Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2));
@@ -4948,6 +4952,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			}
 			sayEvent(a.timerevent);
 			if (sayTimerLayer) {
+				sayTimerLayer.style.top = '';
 				sayTimerLayer.style.left = '';
 				sayTimerLayer.style.right = '';
 				$(sayTimerLayer).addClass('sg-say-timer-end').find('.sg-say-timer-num').text('0:00');

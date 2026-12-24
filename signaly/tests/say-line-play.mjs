@@ -44,6 +44,22 @@ ${many(12, i => `Абзац ${i}. ` + 'Проверка длинного тек�
 <<sg-synth title "Синтез" ask "Запустить?" yes "Да" box "SAY-LINE-SYNTH" boxvar "$synth" stock "$stock" hand "doses" text "Извлечено: {x}.\\nНедостаточно для запуска. Требуется: {need}.\\nДобавьте и продолжите. Сейчас: {now}." always>>
 <<link "Запасы">><</link>>
 `;
+// строка событий и счётчик циклов — вверху рамки: ни полоса, ни отсчёт их не закрывают
+const top = `
+:: Строка событий [sg-ticker] {"position":"800,0","size":"100,100"}
+<<sg-ticker screen "Борт" height 48 size 22>>
+<<sg-ticker-also passage "Борт список">>
+<<sg-cycle var "$sayCycle" spin 0.5>>
+<<sg-cycle-at 1 "01000">>
+<<sg-news "Проба">><<sg-text>>Проба строки событий<</sg-news>>
+
+:: Борт {"position":"900,0","size":"100,100"}
+Главный экран.
+<<link "Журнал">><</link>>
+
+:: Борт список {"position":"1000,0","size":"100,100"}
+${many(60, row)}
+`;
 const frames = {square: [1050, 1050], wide: [1880, 1050]};
 
 const results = [];
@@ -58,7 +74,7 @@ for (const [kind, [w, h]] of Object.entries(frames)) {
 	const file = path.join(gameDir, `say-line-${kind}`);
 	const css = `\n:: Рамка пробы [stylesheet] {"position":"700,0","size":"100,100"}\n:root { --sg-win-width: ${w}px; --sg-win-height: ${h}px; }\n`;
 
-	fs.writeFileSync(file + '.twee', base + passages + css);
+	fs.writeFileSync(file + '.twee', base + passages + top + css);
 	execFileSync('node', [path.join(here, 'publish-twee.mjs'), file + '.twee', file + '.html']);
 
 	const page = await browser.newPage({viewport: {width: 1920, height: 1080}});
@@ -143,6 +159,31 @@ for (const [kind, [w, h]] of Object.entries(frames)) {
 	await start('Отсчёт');
 	check(`${kind}: отсчёт не шире рамки`, await until(([l, r]) => { const t = document.querySelector('.sg-say-timer'); const b = t && t.getBoundingClientRect(); return !!b && Math.abs(b.left - l) <= 1 && Math.abs(b.right - r) <= 1; }, [clean.frame.l, clean.frame.r]));
 	await shot('timer');
+	await page.evaluate(() => { delete SugarCube.State.variables.sgSay.timer; SugarCube.setup.signaly.sayTick(); });
+
+	// верхняя строка и цикл — вместе с полосой и с отсчётом
+	const topLook = () => page.evaluate(() => {
+		const at = q => { const e = document.querySelector(q); const b = e && e.getBoundingClientRect(); return b && {l: Math.round(b.left), t: Math.round(b.top), r: Math.round(b.right), b: Math.round(b.bottom)}; };
+		return {number: document.querySelector('.sg-tk-num')?.textContent, strip: at('#sg-ticker'), cycle: at('.sg-tk-cycle'), line: at('.sg-say-line'), timer: at('.sg-say-timer')};
+	});
+	const apart = (a, b) => !!a && !!b && (a.b <= b.t + 1 || b.b <= a.t + 1);
+	await page.evaluate(() => { SugarCube.State.variables.sayCycle = 1; });
+	for (const [name, id] of [['Борт', 'top'], ['Борт список', 'top-list']]) {
+		await go(name);
+		await start('Полоса');
+		await until(() => !!document.querySelector('.sg-say-line'));
+		await until(() => document.querySelector('.sg-tk-num')?.textContent === '01000');
+		await page.waitForTimeout(1500);
+		const x = await topLook();
+		check(`${kind}, «${name}»: строка событий и цикл на месте, полоса их не закрывает`, x.number === '01000' && !!x.cycle && apart(x.strip, x.line) && x.strip.t >= clean.frame.t && x.strip.t <= clean.frame.t + 10, x);
+		await shot(id);
+	}
+	await start('Отсчёт');
+	await page.evaluate(() => { SugarCube.State.variables.sgSay.timer = {name: 'Отсчёт', from: Date.now(), sec: 60}; SugarCube.setup.signaly.sayTick(); });
+	await page.waitForTimeout(700);
+	const both = await topLook();
+	check(`${kind}: отсчёт — под строкой событий и циклом`, apart(both.strip, both.timer), both);
+	await shot('top-timer');
 	await page.evaluate(() => { delete SugarCube.State.variables.sgSay.timer; SugarCube.setup.signaly.sayTick(); });
 
 	// синтез: текст и QR рядом, всё на экране без прокрутки
