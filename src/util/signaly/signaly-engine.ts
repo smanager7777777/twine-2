@@ -94,7 +94,7 @@ import {tipBase} from './signaly-tip';
 const glitchBase = [...glitchRules(defaultGlitch, ':where(.glitchy)'), glitchKeyframes].join('\n');
 
 /** Версия движка. Увеличивать при каждом изменении кода ниже. */
-export const signalyEngineVersion = 58;
+export const signalyEngineVersion = 59;
 
 export const signalyEngineStart =
 	'/* ===== СИГНАЛЫ: движок терминала — не редактировать вручную ===== */';
@@ -4422,9 +4422,13 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 
 		var text = word('text', 'Извлечено: {x}. Недостаточно для запуска. Требуется: {need}. Добавьте и продолжите. Сейчас: {now}.');
 
-		$('<div class="sg-synth-text"></div>').html(revMarkup(text.replace(/\{x\}/g, s.x).replace(/\{need\}/g, s.need).replace(/\{now\}/g, now).replace(/\\n/g, '\n'))).appendTo(box);
+		// движок 59: слева — текст и кнопки, справа — QR: блок помещается на экран целиком
+		var row = $('<div class="sg-synth-row"></div>').appendTo(box);
+		var side = $('<div class="sg-synth-side"></div>').appendTo(row);
+
+		$('<div class="sg-synth-text"></div>').html(revMarkup(text.replace(/\{x\}/g, s.x).replace(/\{need\}/g, s.need).replace(/\{now\}/g, now).replace(/\\n/g, '\n'))).appendTo(side);
 		if (a.box) {
-			$('<div class="sg-synth-qr"></div>').html(qrSvg(String(a.box))).appendTo(box);
+			$('<div class="sg-synth-qr"></div>').html(qrSvg(String(a.box))).appendTo(row);
 		}
 		button(word('go', 'ПРОДОЛЖИТЬ'), 'sg-synth-go', function () {
 			var least = a.least === undefined ? 10 : Math.max(1, Number(a.least) || 1);
@@ -4434,7 +4438,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			s.at = Date.now();
 			s.pct = 0;
 			save();
-		});
+		}).appendTo(side);
 		button(word('back', 'НАЗАД'), 'sg-synth-back', function () {
 			box.sgOpen = false;
 			if (a.exit && Story.has(String(a.exit))) {
@@ -4442,7 +4446,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			} else {
 				synthDraw(box);
 			}
-		});
+		}).appendTo(side);
 	}
 
 	var synthBoxes = [];
@@ -4506,7 +4510,10 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		'.sg-synth { display: flex; flex-direction: column; gap: 0.7em; }\n' +
 		'.sg-synth-bar { border: 2px solid currentColor; height: 2em; }\n' +
 		'.sg-synth-bar div { background: currentColor; height: 100%; transition: width 0.25s linear; }\n' +
-		'.sg-synth-qr svg { height: auto; max-height: 40vh; max-width: 40vh; }\n' +
+		'.sg-synth-row { align-items: flex-start; display: flex; gap: 1.2em; }\n' +
+		'.sg-synth-side { display: flex; flex: 1 1 0; flex-direction: column; gap: 0.7em; min-width: 0; overflow-wrap: anywhere; }\n' +
+		'.sg-synth-qr { flex: 0 1 32vh; min-width: 8em; }\n' +
+		'.sg-synth-qr svg { display: block; height: auto; width: 100%; }\n' +
 		'button.sg-synth-go, button.sg-synth-back { align-self: flex-start; }\n';
 
 	/* ----- Объявления (Экспресс Т23, движок 52; 06, 192, 249, 367, 372, 550, 629, 884; app/05, П-161) ----- */
@@ -4599,18 +4606,176 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		return !!sayNow || Dialog.isOpen() || !!thanksLayer || !!dayLayer || !!shameLayer || !!document.querySelector('.sg-qr-show, .sg-rec-overlay');
 	}
 
-	function sayShow(a) {
-		var view = String(a.view || 'big');
+	/* Полоса объявления (движок 59) — по рамке терминала, а не окна, и не поверх кнопок. Рамка на это время становится ниже,
+	   полоса — под ней: ничего не закрыто, остальное прокручивается. Кнопка при этом ушла бы за край (или закреплена внизу) —
+	   рамка прежняя, полоса — в ближайшем снизу промежутке без кнопок; промежутка нет — всё-таки под рамкой. */
+	var sayKeepOff = 'a, a img, button, button img, input, select, textarea, summary, label, [role="button"], canvas, video, iframe, svg[shape-rendering="crispEdges"]';
+	var sayDocked = null;
 
+	function sayFrame() {
+		var r = document.getElementById('passages').getBoundingClientRect();
+		var top = Math.max(0, r.top);
+		var left = Math.max(0, r.left);
+
+		return {left: left, top: top, right: Math.min(window.innerWidth, r.right), bottom: Math.min(window.innerHeight, r.bottom)};
+	}
+
+	// Видимые кнопки, поля, игры и QR экрана: место на экране после обрезки прокруткой.
+	function sayRects() {
+		return Array.prototype.map.call(document.querySelectorAll('#passages ' + sayKeepOff.split(', ').join(', #passages ')), function (el) {
+			var r = el.getBoundingClientRect();
+			var out = {el: el, left: r.left, top: r.top, right: r.right, bottom: r.bottom};
+			var look = getComputedStyle(el);
+
+			if (!r.width || !r.height || look.visibility === 'hidden' || look.pointerEvents === 'none') {
+				return null;
+			}
+			for (var p = el; p && p !== document.body; p = p.parentElement) {
+				look = getComputedStyle(p);
+				if (p !== el && look.overflow !== 'visible') {
+					var c = p.getBoundingClientRect();
+
+					out.left = Math.max(out.left, c.left);
+					out.top = Math.max(out.top, c.top);
+					out.right = Math.min(out.right, c.right);
+					out.bottom = Math.min(out.bottom, c.bottom);
+				}
+				if (look.position === 'fixed') {
+					break;
+				}
+			}
+			out.top = Math.max(0, out.top);
+			out.bottom = Math.min(window.innerHeight, out.bottom);
+			return out.right - out.left > 1 && out.bottom - out.top > 1 ? out : null;
+		}).filter(Boolean);
+	}
+
+	function sayOver(rects, f, top, h) {
+		return rects.reduce(function (sum, r) {
+			return sum + Math.max(0, Math.min(r.right, f.right) - Math.max(r.left, f.left)) * Math.max(0, Math.min(r.bottom, top + h) - Math.max(r.top, top));
+		}, 0);
+	}
+
+	function sayUndock() {
+		var el = document.getElementById('passages');
+
+		if (sayDocked && el) {
+			el.style.height = sayDocked.height;
+			el.style.marginBottom = sayDocked.margin;
+		}
+		sayDocked = null;
+	}
+
+	function sayPlace() {
+		var el = document.getElementById('passages');
+
+		if (!sayLayer || !el || !sayLayer.classList.contains('sg-say-line')) {
+			return;
+		}
+
+		var was = sayDocked;
+		var scroll = el.scrollTop;
+
+		sayUndock();
+
+		var f = sayFrame();
+
+		sayLayer.style.left = f.left + 'px';
+		sayLayer.style.width = f.right - f.left + 'px';
+
+		var h = Math.ceil(sayLayer.getBoundingClientRect().height);
+		var full = el.getBoundingClientRect();
+		// рамка выше окна — низ, который за краем, тоже убрать
+		var cut = h + Math.max(0, full.bottom - f.bottom);
+		var before = sayRects();
+		var low = !was && el.scrollTop > 0 && el.scrollTop + el.clientHeight >= el.scrollHeight - 2;
+		var dock = function () {
+			sayDocked = {height: el.style.height, margin: el.style.marginBottom};
+			el.style.marginBottom = (parseFloat(getComputedStyle(el).marginBottom) || 0) + cut + 'px';
+			el.style.height = full.height - cut + 'px';
+			el.scrollTop = low ? el.scrollHeight : scroll;
+		};
+		var set = function (top) {
+			sayLayer.style.top = top + 'px';
+			placeEffects();
+		};
+		var end = f.bottom - h;
+
+		dock();
+
+		var after = sayRects();
+		var lost = sayOver(after, f, end, h) > 0 || before.some(function (b) {
+			var now = after.filter(function (x) {
+				return x.el === b.el;
+			})[0];
+
+			return !now || now.bottom - now.top < b.bottom - b.top - 2;
+		});
+
+		if (!lost) {
+			set(end);
+			return;
+		}
+		sayUndock();
+		el.scrollTop = scroll;
+
+		var best = {top: end, over: sayOver(before, f, end, h)};
+
+		for (var y = end; y >= f.top && best.over > 0; y -= 4) {
+			var over = sayOver(before, f, y, h);
+
+			if (over < best.over) {
+				best = {top: y, over: over};
+			}
+		}
+		if (best.over > 0) {
+			dock();
+			if (sayOver(sayRects(), f, end, h) <= best.over) {
+				best.top = end;
+			} else {
+				sayUndock();
+				el.scrollTop = scroll;
+			}
+		}
+		set(best.top);
+	}
+
+	// Экран прокрутили или перерисовали — полоса снова не на кнопках.
+	function sayCheckPlace() {
+		var f;
+
+		if (sayLayer && sayLayer.classList.contains('sg-say-line')) {
+			f = sayLayer.getBoundingClientRect();
+			if (sayOver(sayRects(), f, f.top, f.height) > 0) {
+				sayPlace();
+			}
+		}
+	}
+
+	function sayHide() {
 		if (sayLayer) {
 			sayLayer.remove();
 			sayLayer = null;
 		}
+		if (sayDocked) {
+			sayUndock();
+			placeEffects();
+		}
+	}
+
+	$(document).on(':passagedisplay', sayPlace);
+	window.addEventListener('resize', sayPlace);
+
+	function sayShow(a) {
+		var view = String(a.view || 'big');
+
+		sayHide();
 		if (view === 'none' || !a.text) {
 			return;
 		}
 		sayLayer = $('<div class="sg-say" role="status"><div class="sg-say-text"></div></div>').addClass('sg-say-' + (view === 'line' ? 'line' : 'big')).appendTo(document.body)[0];
 		$(sayLayer).attr('data-name', String(a.name)).find('.sg-say-text').html(revMarkup(String(a.text).replace(/\\n/g, '\n')));
+		sayPlace();
 	}
 
 	function sayEvent(name) {
@@ -4628,10 +4793,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 				return;
 			}
 			run.over = Date.now();
-			if (sayLayer) {
-				sayLayer.remove();
-				sayLayer = null;
-			}
+			sayHide();
 			sayEvent(a.done);
 			// 884: после длинного — 10 секунд тишины, потом музыка с того же места
 			setTimeout(function () {
@@ -4770,6 +4932,11 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 
 			var s = Math.ceil(left / 1000);
 
+			// ширина — рамка терминала (движок 59); итог — на весь экран
+			var f = sayFrame();
+
+			sayTimerLayer.style.left = f.left + 'px';
+			sayTimerLayer.style.right = document.documentElement.clientWidth - f.right + 'px';
 			$(sayTimerLayer).find('.sg-say-timer-num').text(Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2));
 			return;
 		}
@@ -4781,6 +4948,8 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			}
 			sayEvent(a.timerevent);
 			if (sayTimerLayer) {
+				sayTimerLayer.style.left = '';
+				sayTimerLayer.style.right = '';
 				$(sayTimerLayer).addClass('sg-say-timer-end').find('.sg-say-timer-num').text('0:00');
 				$(sayTimerLayer).find('.sg-say-timer-text').text(String(a.timerend || a.timertext || ''));
 			}
@@ -4809,6 +4978,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		var changed = false;
 
 		store.done = store.done || {};
+		sayCheckPlace();
 		sayList().forEach(function (a) {
 			if (!store.done[a.name] && !due[a.name] && sayReady(a, store)) {
 				due[a.name] = Date.now() + (Number(a.delay) || 0) * 60000;
@@ -4873,8 +5043,8 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		'.sg-say { pointer-events: none; position: fixed; text-align: center; z-index: 2147481000; }\n' +
 		'.sg-say-big { align-items: center; background: rgba(0, 0, 0, 0.88); display: flex; inset: 0; justify-content: center; padding: 8vh 10vw; }\n' +
 		'.sg-say-big .sg-say-text { font-size: 6vh; font-weight: bold; line-height: 1.35; text-shadow: 0 0 2vh currentColor; }\n' +
-		'.sg-say-line { background: rgba(0, 0, 0, 0.9); border: 2px solid currentColor; bottom: 4vh; left: 10vw; padding: 1.2em 1.5em; right: 10vw; }\n' +
-		'.sg-say-line .sg-say-text { font-size: 1.4em; }\n' +
+		'.sg-say-line { background: rgba(0, 0, 0, 0.9); border: 2px solid currentColor; box-sizing: border-box; padding: 0.6em 1em; }\n' +
+		'.sg-say-line .sg-say-text { font-size: 1.1em; line-height: 1.3; overflow-wrap: anywhere; }\n' +
 		'.sg-say-timer { background: rgba(20, 0, 0, 0.92); border-bottom: 3px solid #ff2211; color: #ff2211; left: 0; padding: 1.5vh 0; pointer-events: none; position: fixed; right: 0; text-align: center; top: 0; z-index: 2147481500; }\n' +
 		'.sg-say-timer-text { font-size: 3.5vh; letter-spacing: 0.12em; }\n' +
 		'.sg-say-timer-num { font-size: 17vh; font-variant-numeric: tabular-nums; font-weight: bold; line-height: 1; text-shadow: 0 0 3vh currentColor; }\n' +

@@ -156,7 +156,7 @@ check('тег sg-radio', /tags="sg-radio"/.test(passageIn(file, 'Радио').ta
 check('перенос шаблона: пассаж «Музыка»', /<<sg-folder "Радио" section radio>>/.test(passageIn(file, 'Музыка').text));
 check('перенос шаблона: экран radio — блок', passageIn(file, 'radio').text.trim() === '<<sg-radio "Сломанное">>', passageIn(file, 'radio').text);
 check('перенос шаблона: РАД — действие «Музыка»', passageIn(file, 'audiobuttons').text.includes('<<link "РАД">><<sg-mus toggle radio>><</link>>'));
-check('движок 58', /Версия движка: 58/.test(file));
+check('движок 59', /Версия движка: 59/.test(file));
 await rw.getByRole('button', {name: 'Закрыть', exact: true}).click();
 await win.waitForTimeout(500);
 

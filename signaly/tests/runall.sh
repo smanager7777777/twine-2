@@ -58,6 +58,8 @@ game finale-play $T $M $PW /tmp/run/shots
 game rooms-play $T $M $PW /tmp/run/shots
 # Экспресс Т22 (движок 51): порицание, музыка сцены, синтез
 game scenes-play $T $M $PW /tmp/run/shots
+# Экспресс Т26 (движок 59): полоса объявления по рамке терминала и вне кнопок, синтез — текст и QR рядом
+game say-line-play $T $M $PW /tmp/run/shots
 # Экспресс Т23 (движок 52): объявления, речь с телефонов, таймер
 game announce-play $T $M $PW /tmp/run/shots
 # Экспресс Т25 (движок 54): очередь у терминала, голосование за музыку, блокировка приложений, «сбой не устранён»
