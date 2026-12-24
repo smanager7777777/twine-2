@@ -10,6 +10,7 @@ import {arg, plain} from './signaly-link-form';
 import {scanArgs} from './signaly-screen-blocks';
 import {sharedVariables} from './signaly-variables';
 import {EventHint, eventHints} from './signaly-app-late';
+import {moduleOwners} from './signaly-app-spyhack';
 import {headMore, missingStoryVars, withHeadMore} from './signaly-app-story';
 import {
 	AppGame,
@@ -141,6 +142,7 @@ export const defaultTexts: Record<string, string> = {
 	lineNo: 'ПОПРОБУЙТЕ ПОЗЖЕ',
 	lineDeny: 'ЛИНИЯ НЕДОСТУПНА',
 	airNew: 'НОВОЕ В ЭФИРЕ',
+	radioEar: 'ПОДКЛЮЧИТЕ НАУШНИК', // В2 (06, 880)
 	// Экспресс Т22 (П64–П66; app/05, П-158…П-160)
 	restPick: 'Выберите музыку.',
 	restStart: 'Запущена рекреация. {n} минут. Не советуем прерывать процесс.',
@@ -637,10 +639,19 @@ export function appRefs(passages: StoryPassage[], table: CodeTable, settings?: A
 	const game = settings ?? readSettings(settingsPassageOf(passages)?.text ?? '').game;
 	const chapters: AppGame[] = Array.isArray(game.chapters) && game.chapters.length ? game.chapters : [{name: 'Глава 1'}];
 	const list = (key: string) => (Array.isArray(game[key]) ? game[key] : []);
+	const people = accountsOf(table);
+	const whole = {
+		...game,
+		accounts: people,
+		codes: table.codes.map(c => parseObject(c.phone)).filter(Boolean),
+		blocks: passages.filter(p => p.tags.includes(appBlockTag)).map(p => readBlock(p.name, p.text, n => n)).filter(Boolean)
+	};
+	// В2: «Перехват» и «Взлом», которые выдаёт код, правило или задание, — тоже функции персонажа
+	const given = ['spy', 'hack'].map(m => ({m, who: moduleOwners(whole, m).who}));
 
 	return {
 		chapters: chapters.map((c, i) => ({n: i + 1, name: String(c.name ?? `Глава ${i + 1}`)})),
-		accounts: accountsOf(table),
+		accounts: people.map(a => ({...a, modules: [...(a.modules ?? []), ...given.filter(g => g.who.includes(a.id) && !(a.modules ?? []).includes(g.m)).map(g => g.m)]})),
 		blocks: passages
 			.filter(p => p.tags.includes(appBlockTag))
 			.map(p => readBlock(p.name, p.text, n => n))
@@ -671,11 +682,7 @@ export function appRefs(passages: StoryPassage[], table: CodeTable, settings?: A
 		rooms: list('rooms')
 			.filter((x: AppGame) => x && typeof x === 'object')
 			.map((x: AppGame) => ({id: String(x.id ?? ''), name: String(x.name || 'Отсек')})),
-		events: eventHints({
-			...game,
-			codes: table.codes.map(c => parseObject(c.phone)).filter(Boolean),
-			blocks: passages.filter(p => p.tags.includes(appBlockTag)).map(p => readBlock(p.name, p.text, n => n)).filter(Boolean)
-		}),
+		events: eventHints(whole),
 		spy: game.spy && typeof game.spy === 'object' ? game.spy : {},
 		shared: withStoryVars(passages, sharedVariables(passages.find(p => p.name === 'StoryInit')?.text ?? ''))
 	};

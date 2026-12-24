@@ -11,7 +11,7 @@ import {roomProblems} from './signaly-app-rooms';
 import {cascadeMismatch, cascadeRowsOf, lateFiles, lateProblems} from './signaly-app-late';
 import {sceneFiles, sceneProblems} from './signaly-app-scenes';
 import {badgeCode, blockEntries, toolOf, voiceNorm} from './signaly-app-model';
-import {hasModule, normHack, normSpy, normWave} from './signaly-app-spyhack';
+import {hasModule, moduleOwners, normHack, normSpy, normWave} from './signaly-app-spyhack';
 import {dayProblems, normIdeo, taskProblems} from './signaly-app-tasks';
 import {readTicker} from './signaly-ticker';
 import {chapterVoices, docSecDefaults, docSecNameless, docSecOf, looksLikeM, mPairOf, mTwin, remindVoices, storyDocSec} from './signaly-app-story';
@@ -438,7 +438,8 @@ export function appProblems(game: AppGame, files?: Set<string>, blockPassage: (i
 		}
 	}
 	// Терминал-01 (К0, П25, П28): коды прослушки и виды перехвата — как SG.problems приложения.
-	if (accounts.some(a => arr(a.modules).includes('spy' as never))) {
+	if (hasModule(game, 'spy')) {
+		const own = moduleOwners(game, 'spy').who;
 		const spykind = JSON.stringify([...codes, ...rules]).includes('"spykind"');
 
 		accounts.forEach(a => {
@@ -451,7 +452,7 @@ export function appProblems(game: AppGame, files?: Set<string>, blockPassage: (i
 					warn(`Шпионаж: у кода прослушки «${xc.code}» не отмечен ни один вид — подключиться можно, но ничего не будет`);
 				}
 			});
-			if (arr(a.modules).includes('spy' as never) && !spyKindKeys.some(k => spyKindsOf(a, game.spy)[k]) && !spykind) {
+			if (own.includes(String(a.id)) && !spyKindKeys.some(k => spyKindsOf(a, game.spy)[k]) && !spykind) {
 				warn(`Шпионаж: у «${a.name || '?'}» нет ни одного вида перехвата и нет действия «Вид перехвата» — слушать нечем`);
 			}
 		});

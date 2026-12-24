@@ -94,7 +94,7 @@ import {tipBase} from './signaly-tip';
 const glitchBase = [...glitchRules(defaultGlitch, ':where(.glitchy)'), glitchKeyframes].join('\n');
 
 /** Версия движка. Увеличивать при каждом изменении кода ниже. */
-export const signalyEngineVersion = 55;
+export const signalyEngineVersion = 56;
 
 export const signalyEngineStart =
 	'/* ===== СИГНАЛЫ: движок терминала — не редактировать вручную ===== */';
@@ -268,6 +268,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 
 	// Экспресс Т19 (06, 354; П-155): пока терминал говорит вслух, телефоны его не слушают — ключ censor:all = {until}. Фильтра в пакете
 	// нет или мастер снял его сам — ключ не трогаем. Замолчал раньше — слушают сразу.
+	// В2 (движок 56; 06, 405 (8)): и видео со звуком — в сюжетных передачах говорят (немое и по кругу — фон, не в счёт).
 	// Сверка-1 (движок 53): срок — самый поздний из звучащих голосов и чужого «не слушать N секунд» (мастер, правило, команда):
 	// короткая запись терминала их не обрывает.
 	var censorHas = null;
@@ -638,6 +639,9 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			source.type = videoType(a.src || '');
 			video.appendChild(source);
 			placeStyle(video, a);
+			if (!a.loop && !a.muted) {
+				speakHold(video);
+			}
 
 			if (!a.buttons) {
 				putPlaced(this, video, a, 'video');
@@ -1268,6 +1272,9 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 				source.type = videoType(step.src || '');
 				video.appendChild(source);
 				placeStyle(video, look);
+				if (!step.loop && !step.muted) {
+					speakHold(video);
+				}
 				video.addEventListener('click', function () {
 					if ((step.next || 'end') === 'click') {
 						advance(index);
@@ -3632,6 +3639,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 
 		v.addEventListener('ended', close);
 		over.on('click', close);
+		speakHold(v);
 		v.play().catch(function () {
 			v.muted = true;
 			v.play().catch(function () {});

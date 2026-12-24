@@ -1,9 +1,13 @@
 // Экспресс Т21 (К10, К11; app/05, П-156, П-157): временный перехват, подмена, заслонка, горячая линия, чужие записи — пакет туда и
 // обратно, «Проверка». Номер линии на терминале — finale-play.
+import fs from 'fs';
+import path from 'path';
+import vm from 'vm';
 import {AppGame, diffGames, gameToStory, StoryPassage, storyToGame} from '../signaly-app';
 import {storyAppProblems} from '../signaly-app-check';
-import {defaultTexts} from '../signaly-app-model';
-import {normAir, normHack, normLine, normSpy, normTemp, normWave} from '../signaly-app-spyhack';
+import {appRefs, defaultTexts} from '../signaly-app-model';
+import {readCodes} from '../signaly-codes';
+import {moduleOwners, normAir, normHack, normLine, normSpy, normTemp, normWave} from '../signaly-app-spyhack';
 import {normStoryBlock} from '../signaly-app-story';
 
 const passagesOf = (pack: AppGame) => {
@@ -55,4 +59,38 @@ it('«Проверка»: линия без номера, с чужим кодо
 	expect(say({line: {on: true}})).toMatch(/нет номера[\s\S]*нет ни одного повода/);
 	expect(say({line: {on: true, code: '5', triggers: 'а'}, codes: [{id: 'k', code: '5', answer: 'о'}]})).toContain('номер совпадает');
 	expect(say({line: {on: true, code: '6', triggers: 'а'}})).not.toContain('Горячая линия');
+});
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+/* В2: «Перехват» и «Взлом», выданные по ходу игры действием «Функция», — тоже в игре; у кого — как в приложении */
+it('функция из кода, правила и мини-игры: у кого она есть — как SG.moduleOwners приложения; «Проверка» и формы её видят', () => {
+	const box: Record<string, any> = {console, setTimeout, Date, Math, JSON};
+
+	box.window = box;
+	vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../../../public/signaly-app/logic.js'), 'utf8'), box);
+
+	const SG = box.SG;
+	const give = (module: string, to: unknown, on = 'on') => ({type: 'module', module, on, to});
+	const full = pack({
+		accounts: ['a1', 'a2', 'a3', 'a4'].map((id, i) => ({id, name: `Имя ${i}`, num: String(i + 1), login: String(i + 1), spyKinds: {text: 0, sound: 0, video: 0}, modules: id === 'a4' ? ['spy'] : []})),
+		codes: [{id: 'k', code: '5', answer: 'о', who: ['a2'], actions: [give('spy', 'self'), give('hack', 'self', 'broken')]}],
+		rules: [{id: 'r', name: 'П', on: 'chapter', chapter: 1, actions: [give('hack', ['a1'])]}],
+		games: [{id: 'g', name: 'И', kind: 'code', okActions: [give('hack', 'self')]}]
+	});
+	const game = storyToGame(passagesOf(full)).game;
+
+	['spy', 'hack'].forEach(m => {
+		const app = SG.moduleOwners(SG.normalize(JSON.parse(JSON.stringify(full))), m);
+
+		expect(moduleOwners(game, m)).toMatchObject({any: app.any});
+		expect(moduleOwners(game, m).who.sort()).toEqual(Object.keys(app.who).sort());
+	});
+	expect(moduleOwners(game, 'spy').who.sort()).toEqual(['a2', 'a4']);
+	expect(moduleOwners(game, 'hack')).toEqual({any: true, who: ['a1']});
+	expect(storyAppProblems(passagesOf(full)).filter(p => /слушать нечем/.test(p.text)).map(p => /«(.*?)»/.exec(p.text)![1])).toEqual(['Имя 1', 'Имя 3']);
+	expect(moduleOwners(pack({}), 'spy')).toEqual({any: false, who: []});
+
+	const people = appRefs(passagesOf(full), readCodes(passagesOf(full)[1].text)).accounts;
+
+	expect(people.map(a => (a.modules ?? []).join())).toEqual(['hack', 'spy', '', 'spy']);
 });

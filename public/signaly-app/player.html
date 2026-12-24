@@ -771,6 +771,8 @@ button.co-o{cursor:pointer}
 .spy-cam{position:relative;margin:6px 0;border:1px solid var(--c-dim,#3a6);background:#000;min-height:120px;text-align:center}
 .spy-cam img{display:block;width:100%;max-height:32vh;object-fit:contain}
 .spy-cam.none img{opacity:.15;filter:grayscale(1)}
+/* В2 (06, 894 (3)): экран цели заблокирован — в рамке видео помехи, звук идёт дальше */
+.spy-cam.none:before{content:"";position:absolute;top:0;right:0;bottom:0;left:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,.14) 0 1px,transparent 1px 3px),repeating-linear-gradient(90deg,#222 0 2px,#666 2px 3px,#111 3px 5px,#444 5px 6px);background-size:100% 7px,23px 100%;opacity:.75;animation:rdflk .18s steps(2) infinite}
 .spy-cam.nz img{filter:blur(2px) contrast(1.8) grayscale(.6)}
 .spy-cam-sw{position:absolute;right:4px;top:4px;margin:0;font:inherit;font-size:11px;letter-spacing:.06em;color:var(--text);background:rgba(0,0,0,.6);border:1px solid var(--dim);padding:4px 8px}
 .spy-cam-st{position:absolute;left:6px;top:4px;margin:0;font-size:12px;letter-spacing:.08em;background:rgba(0,0,0,.55);padding:1px 6px}
@@ -1045,6 +1047,9 @@ body.nocopy *:not(input):not(textarea){-webkit-user-select:none!important;user-s
 #fwlay .fw-sync{position:absolute;left:0;right:0;bottom:22%;text-align:center;background:#000;color:#fff;padding:10px;font-size:16px;animation:blink 1.4s steps(2) infinite}
 /* П60 (К8): «произнесите», фильтр, «Дебаты», экран поверх всего */
 #sayw,#debw,#coverw{position:fixed;top:0;right:0;bottom:0;left:0;z-index:62;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;text-align:center;overflow:auto}
+/* В2: длинный текст выше экрана — середина через поля, иначе верх уходит за край и до него не докрутить; строки — как в тексте */
+#sayw,#coverw{justify-content:flex-start}
+#sayw:before,#sayw:after,#coverw:before,#coverw:after{content:"";margin:auto}
 #debw{z-index:61;justify-content:flex-start}
 #coverw{z-index:93}
 #sayw[hidden],#debw[hidden],#coverw[hidden]{display:none}
@@ -1053,7 +1058,7 @@ body.nocopy *:not(input):not(textarea){-webkit-user-select:none!important;user-s
 .say-title{font-size:15px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
 .say-small{font-size:15px;opacity:.8}
 .say-text{font-size:32px;line-height:1.25;font-weight:700}
-.say-text.long{font-size:18px;font-weight:400;text-align:left}
+.say-text.long{font-size:18px;font-weight:400;text-align:left;white-space:pre-line}
 .say-text span.got{color:var(--accent);text-decoration:underline}
 #sayw.censor .say-text span.got{color:#ffd0d0}
 .say-hint{min-height:20px;font-size:14px;color:var(--warn)}
@@ -1082,8 +1087,8 @@ body.nocopy *:not(input):not(textarea){-webkit-user-select:none!important;user-s
   } catch (e) { /* не важно */ }
 })();
 </script>
-<meta name="generator" content="signaly-app 0.1.0 (2026-12-23)">
-<script>window.SG_APP_VERSION = "0.1.0 (2026-12-23)";</script>
+<meta name="generator" content="signaly-app 0.1.0 (2026-12-24)">
+<script>window.SG_APP_VERSION = "0.1.0 (2026-12-24)";</script>
 </head>
 <body class="fx-scan fx-glow">
 <div id="app">
@@ -11574,6 +11579,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     lineNo: 'ПОПРОБУЙТЕ ПОЗЖЕ',
     lineDeny: 'ЛИНИЯ НЕДОСТУПНА',
     airNew: 'НОВОЕ В ЭФИРЕ',
+    radioEar: 'ПОДКЛЮЧИТЕ НАУШНИК',   // В2 (06, 880): радио телефона — только в наушнике
     // П61, П62 (К10)
     tempNew: 'В инвентаре что-то новое.',
     spyDeny: 'ДОСТУП ЗАПРЕЩЁН',
@@ -13918,12 +13924,34 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     t.noticeMin = n(t.noticeMin, 10, 0); t.noticeText = String(t.noticeText || '');
     return t;
   }
-  function tempWho(game) { return game.accounts.filter(function (a) { var l = game.temp.who; return !a.tester && (l.length ? l.indexOf(a.id) >= 0 : a.modules.indexOf('spy') < 0 && a.modules.indexOf('hack') < 0); }).map(function (a) { return a.id; }); }
+  function tempWho(game) {
+    var l = game.temp.who, s = l.length ? null : moduleOwners(game, 'spy').who, h = l.length ? null : moduleOwners(game, 'hack').who;
+    return game.accounts.filter(function (a) { return !a.tester && (l.length ? l.indexOf(a.id) >= 0 : !s[a.id] && !h[a.id]); }).map(function (a) { return a.id; });
+  }
   /* вид в эту минуту главы: сдвиг — по месту персонажа в списке */
   function tempKind(game, acc, min) { var i = Math.max(0, tempWho(game).indexOf(acc)); return TEMP_KINDS[(Math.floor(Math.max(0, min) / game.temp.kindMin) + i) % 3]; }
   function tempTargets(game, acc) { var x = game.temp.except[acc] || []; return game.accounts.filter(function (a) { return a.id !== acc && !a.tester && x.indexOf(a.id) < 0; }).map(function (a) { return a.id; }); }
   function tempOn(game) { return !!(game.temp && game.temp.on); }
-  function hackInGame(game) { return tempOn(game) || (game.accounts || []).some(function (a) { return (a.modules || []).indexOf('hack') >= 0; }); }
+  /* В2: функция бывает не в списке персонажа, а выдаётся по ходу игры — действием «Функция» (код, правило, задание): {any — есть ли
+     она в пакете вообще, who: {персонаж: 1} — у кого (у «себе» — по «кому» самого кода, правила или задания; неясно — не указан)} */
+  function moduleOwners(game, id) {
+    var out = { any: false, who: {} };
+    (game.accounts || []).forEach(function (a) { if ((a.modules || []).indexOf(id) >= 0) { out.any = true; out.who[a.id] = 1; } });
+    function walk(x, who) {
+      if (!x || typeof x !== 'object') return;
+      if (Array.isArray(x)) { x.forEach(function (y) { walk(y, who); }); return; }
+      if (x.type === 'module' && x.module === id && (x.on || 'on') === 'on') {
+        out.any = true;
+        (Array.isArray(x.accs) && x.accs.length ? x.accs : Array.isArray(x.to) ? (x.to.length ? x.to : accIds(game)) : x.to === 'self' || x.to == null ? who || [] : []).forEach(function (k) { out.who[k] = 1; });
+        return;
+      }
+      var w = Array.isArray(x.who) && x.who.length ? x.who : who;
+      Object.keys(x).forEach(function (k) { if (x[k] && typeof x[k] === 'object') walk(x[k], w); });
+    }
+    ['codes', 'rules', 'tasks', 'apps', 'games', 'votes', 'rooms', 'blocks', 'psy', 'trips', 'bags', 'res', 'chapters', 'line', 'cabinet'].forEach(function (k) { walk(game[k], null); });
+    return out;
+  }
+  function hackInGame(game) { return tempOn(game) || moduleOwners(game, 'hack').any; }
   /* Подпись канала телефона на шкале: своя частота из пакета или постоянная по id. */
   function freqOf(acc) {
     if (!acc) return '';
@@ -13950,7 +13978,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     return o.length ? o[Math.floor((rnd == null ? Math.random() : rnd) * o.length)].id : target;
   }
   /* П25: кто из персонажей может стать жертвой (у кого-то в пакете есть «Перехват»): телефону жертвы нужен микрофон в фоне. */
-  function spyInGame(game) { return tempOn(game) || (game.accounts || []).some(function (a) { return (a.modules || []).indexOf('spy') >= 0; }); }
+  function spyInGame(game) { return tempOn(game) || moduleOwners(game, 'spy').any; }
   var LAYERS_MAX = 20;
   /* П16: эффекты слоёв шкалы: обычный (цвет интерфейса), свой цвет, сбой, свечение растёт, мигание. */
   var LAYER_FX = [['fill', 'обычный цвет'], ['color', 'свой цвет'], ['glitch', 'деления сбоят'], ['glow', 'растёт свечение'], ['blink', 'мигают']];
@@ -14159,7 +14187,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       if (game.spy.breakCode && norm(game.spy.breakCode) === c) return { kind: 'spybreak' };
       if (game.hack && game.hack.defendCode && norm(game.hack.defendCode) === c) return { kind: 'hackdef' };
       var me = byId(game.accounts, state.account);
-      if (me && me.modules.indexOf('spy') >= 0) {
+      if (me && (me.modules.indexOf('spy') >= 0 || (state.mods || {}).spy === 'on')) {   // В2: и выданный по ходу игры
         for (var q = 0; q < game.accounts.length; q++) {
           var ta = game.accounts[q];
           if (ta.id !== me.id && ta.spyCode && norm(ta.spyCode) === c) return { kind: 'spy', target: ta };
@@ -15033,8 +15061,9 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       });
       if (sp.checkCode) claim(sp.checkCode, 'проверка линии (шпионаж)');
       if (sp.breakCode) claim(sp.breakCode, 'прервать прослушку (шпионаж)');
+      var spOwn = moduleOwners(game, 'spy').who;
       game.accounts.forEach(function (a) {
-        if (a.modules.indexOf('spy') >= 0 && !SPY_KINDS.some(function (k) { return (a.spyKinds || {})[k[0]]; }) &&
+        if (spOwn[a.id] && !SPY_KINDS.some(function (k) { return (a.spyKinds || {})[k[0]]; }) &&
           JSON.stringify(game.codes.concat(game.rules)).indexOf('"spykind"') < 0) warn('Шпионаж: у «' + (a.name || '?') + '» нет ни одного вида перехвата и нет действия «Вид перехвата» — слушать нечем');
       });
       if (sp.mode === 'code' && !game.accounts.some(function (a) { return a.spyCode; })) warn('Шпионаж: режим «по коду», но ни у одного персонажа нет кода прослушки — слушать некого');
@@ -15541,7 +15570,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     });
     // П25: «код прослушки» словами — голосом у шпиона (цифрами — как обычный набранный код)
     var me = byId(game.accounts, state.account);
-    if (me && me.modules.indexOf('spy') >= 0) game.accounts.forEach(function (a) {
+    if (me && (me.modules.indexOf('spy') >= 0 || (state.mods || {}).spy === 'on')) game.accounts.forEach(function (a) {
       var t = voiceNorm(a.spyCode);
       if (a.id !== me.id && t && /[а-яa-z]/.test(t)) out.phrases.push({ id: 'spy:' + a.id, text: t, max: 0, every: 0, net: [], mine: true });
     });
@@ -15611,7 +15640,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
 
   root.SG = {
     MODULES: MODULES,
-    SPY_MODES: SPY_MODES, SPY_FX: SPY_FX, ulawEnc: ulawEnc, ulawDec: ulawDec, b64enc: b64enc, b64dec: b64dec, normSpy: normSpy, normSpyKinds: normSpyKinds, SPY_KINDS: SPY_KINDS, spyKindsOf: spyKindsOf, spyKindsText: spyKindsText, normHack: normHack, HACK_RESULT: HACK_RESULT, HACK_LOOK: HACK_LOOK, hackInGame: hackInGame, freqOf: freqOf, GAME_REPEAT: GAME_REPEAT, GAME_KINDS: GAME_KINDS, SOUND_EVENTS: SOUND_EVENTS, soundFor: soundFor, soundEntry: soundEntry, soundLoud: soundLoud, normGame: normGame, normFork: normFork, forkCan: forkCan, gameCan: gameCan, gameQr: gameQr, qrFits: qrFits, qrNorm: qrNorm, spyTargets: spyTargets, spySource: spySource, spyInGame: spyInGame,
+    SPY_MODES: SPY_MODES, SPY_FX: SPY_FX, ulawEnc: ulawEnc, ulawDec: ulawDec, b64enc: b64enc, b64dec: b64dec, normSpy: normSpy, normSpyKinds: normSpyKinds, SPY_KINDS: SPY_KINDS, spyKindsOf: spyKindsOf, spyKindsText: spyKindsText, normHack: normHack, HACK_RESULT: HACK_RESULT, HACK_LOOK: HACK_LOOK, hackInGame: hackInGame, freqOf: freqOf, GAME_REPEAT: GAME_REPEAT, GAME_KINDS: GAME_KINDS, SOUND_EVENTS: SOUND_EVENTS, soundFor: soundFor, soundEntry: soundEntry, soundLoud: soundLoud, normGame: normGame, normFork: normFork, forkCan: forkCan, gameCan: gameCan, gameQr: gameQr, qrFits: qrFits, qrNorm: qrNorm, spyTargets: spyTargets, spySource: spySource, spyInGame: spyInGame, moduleOwners: moduleOwners,
     MODULES_ON: MODULES.filter(function (m) { return !m.retired; }),
     DEFAULT_CHAT: DEFAULT_CHAT,
     DEFAULT_VOICE: DEFAULT_VOICE,
@@ -19061,7 +19090,7 @@ var qrcode = function() {
   }
   function flatState() {
     var m = state.account ? mine() : { unlocked: [], received: [] };
-    return { account: state.account, chapter: state.chapter, unlocked: m.unlocked, received: m.received, tabOpen: m.tabOpen || {}, vars: state.vars || {}, rooms: (game && (game.rooms || []).length) ? SG.roomMap(game, Object.assign({}, state.roomSt, { chapter: { n: state.chapter, at: state.chapterAt || 0 } }), state.chapter) : {} };
+    return { account: state.account, chapter: state.chapter, unlocked: m.unlocked, received: m.received, tabOpen: m.tabOpen || {}, mods: m.mods || {}, vars: state.vars || {}, rooms: (game && (game.rooms || []).length) ? SG.roomMap(game, Object.assign({}, state.roomSt, { chapter: { n: state.chapter, at: state.chapterAt || 0 } }), state.chapter) : {} };
   }
   function fresh() { return { account: null, chapter: 1, byAccount: {}, dev: SG.uid('d'), masterDev: false, net: null }; }
   /* «Сбросить прогресс этого телефона»: стираются аккаунт, глава и данные. Остаются номер телефона,
@@ -22305,6 +22334,7 @@ var qrcode = function() {
     }
     banners();
   }
+  P.alarmFull = function () { return !!(alarm && alarm.on && alarm.full !== false); };   // В2: идёт тревога на весь экран
   var hidden = false;
   $('alarm-hide').addEventListener('click', function () { hidden = true; $('alarm').classList.remove('on'); });
   function sirenStart() {
@@ -22634,6 +22664,8 @@ var qrcode = function() {
     setTimeout(function () { el.remove(); }, 1800);
   }
   function heardNothing() { P.sound('err'); toast('НИЧЕГО НЕ РАССЛЫШАНО'); }
+  /* В2 (06, 875): микрофон — и записи, и фильтру, и шпиону (в APK шпиону шлёт служба) */
+  function spoken(d, t) { d.fn(t); if (P.spyRelay) P.spyRelay(t, false); if (P.censorHeard) setTimeout(function () { P.censorHeard(t); }, 60); }
   P.dictateOn = function () { return !!(dict && !dict.wait); };
   P.dictateBtn = function (b, fn) {
     function down(e) {
@@ -22658,7 +22690,7 @@ var qrcode = function() {
       form.innerHTML = '<p class="dim">Распознавание есть только в приложении на телефоне. Здесь сказанное можно набрать.</p>' +
         '<label class="field">Что сказано<input id="dict-say" type="text" autocomplete="off"></label>';
       P.dialog({ title: 'ГОЛОСОВОЙ ВВОД (ПРОБА)', html: form, buttons: [
-        { label: 'Отправить', fn: function () { var v = form.querySelector('input').value.trim(); if (v) d.fn(v); else heardNothing(); } },
+        { label: 'Отправить', fn: function () { var v = form.querySelector('input').value.trim(); if (v) spoken(d, v); else heardNothing(); } },
         { label: 'Отмена', cls: 'dim' }] });
     }
     b.addEventListener('pointerdown', down);
@@ -22677,7 +22709,7 @@ var qrcode = function() {
     var d = dict;
     dict = null;
     var t = String(o.dictation || '').trim();
-    if (t) d.fn(t); else heardNothing();
+    if (t) spoken(d, t); else heardNothing();
   });
 })();
 
@@ -23594,7 +23626,8 @@ var qrcode = function() {
    Частот нет — телефон расставляет точки сам при каждом входе (06, 680): закрыл — замолкает, вошёл — новый набор (Т64-У1).
    Слышимость и белый шум — как у шкалы терминала (движок 37: airNear, airNoiseAt, airTick). Вид (Т64-3): шкала вверху на
    всю ширину, посередине ручка-крутилка (оборот — 1/10 шкалы, 2 МГц), внизу «−», «ВКЛ/ВЫКЛ», «+» (шаг 0,1 МГц).
-   Звук — ползунок «Текст» и выбранный наушник (Т64-У3). */
+   Звук — ползунок «Текст» и выбранный наушник (Т64-У3). В2 (06, 880): только в наушнике — без него (отвечает служба Android,
+   plugin.headset, раз в 2 с) радио молчит и просит подключить; браузер и старая сборка не знают — играют. */
 (function () {
   'use strict';
   var P = window.SGP, SG = window.SG, Net = window.SGNet, $ = P.$;
@@ -23623,7 +23656,7 @@ var qrcode = function() {
     return { level: Math.floor(+v.level), air: airList(), view: view, tx: pick(r.tx, v.tx), jams: pick(r.jams, v.jams) };
   }
   /* ---------- П63 (06, 432, 680, 829 (4), 880): чужие записи — только на телефоне ----------
-     Дошёл до конца, прослушав больше air.sec секунд, — больше не попадётся; выпавшие в прошлый раз — после остальных. */
+     Дошёл до конца, прослушав больше air.sec секунд, — больше не попадётся; выпадавшие — снова, только когда выпали все. */
   function airMine() { var m = P.mine(); return (m.received || []).concat(m.unlocked || []); }
   function heardMap() { var m = P.mine(); if (!m.airHeard || typeof m.airHeard !== 'object') m.airHeard = {}; return m.airHeard; }
   function airList() {
@@ -23631,11 +23664,22 @@ var qrcode = function() {
     var h = heardMap(), own = (P.dataList ? P.dataList() : []).map(function (b) { return b.id; }).concat(airMine());
     return SG.airPool(P.game, Net.state || {}, P.state.account, P.state.chapter || 1, own).filter(function (x) { return !h[x.id] && P.mediaUrl(x.file); });
   }
-  function airPick(l) {
-    var m = P.mine(), was = Array.isArray(m.airLast) ? m.airLast : [], fresh = l.filter(function (x) { return was.indexOf(x.id) < 0; }), old = l.filter(function (x) { return was.indexOf(x.id) >= 0; }), out = [];
+  /* В2 (06, 680): без повторов — пока не выпадут все доступные; кончились — пул начинается заново. was — что уже выпадало
+     (дополняется), l — доступные {id}, n — сколько нужно */
+  function rounds(l, was, n) {
+    var fresh = l.filter(function (x) { return was.indexOf(x.id) < 0; }), old = l.filter(function (x) { return was.indexOf(x.id) >= 0; }), out = [];
     function take(a) { return a.splice(Math.floor(Math.random() * a.length), 1)[0]; }
-    while (out.length < P.game.air.n && (fresh.length || old.length)) out.push(take(fresh.length ? fresh : old));
-    m.airLast = out.map(function (x) { return x.id; });
+    while (out.length < n && fresh.length) out.push(take(fresh));
+    var again = out.length < n && old.length > 0;
+    while (out.length < n && old.length) out.push(take(old));
+    if (again) was.length = 0;
+    out.forEach(function (x) { if (was.indexOf(x.id) < 0) was.push(x.id); });
+    return out;
+  }
+  P.radioRounds = rounds;   // проверки
+  function airPick(l) {
+    var m = P.mine(), was = Array.isArray(m.airLast) ? m.airLast : [], out = rounds(l, was, P.game.air.n);
+    m.airLast = was;
     m.airSeen = l.map(function (x) { return x.id; });
     return out.map(function (x) { return { id: 'air:' + x.id, bid: x.id, file: x.file, gain: 100, width: 1 }; });
   }
@@ -23681,6 +23725,14 @@ var qrcode = function() {
   }
 
   /* ---------- экран радио ---------- */
+  var ear = true, earAt = 0;   // ear: false — наушника точно нет
+  function earAsk() {
+    if (window.SG_EAR != null) { ear = !!window.SG_EAR; return; }   // проверки
+    var pl = Net.plugin;
+    if (!pl || !pl.headset || Date.now() - earAt < 2000) return;
+    earAt = Date.now();
+    pl.headset().then(function (r) { ear = !(r && r.on === false); }).catch(function () { ear = true; });
+  }
   var rd = null;   // {f, on, pts: [{id, kind, t, c, w, base, a, g}], noise: {a, g}, timer, lastJams}
   var lastJams = [];
   function st() { return P.mine(); }
@@ -23700,20 +23752,14 @@ var qrcode = function() {
     return best;
   }
   function point(kind, t) { return { id: t.id, kind: kind, t: t, c: spot(rd.taken), w: Math.max(1, (+t.width || 1) * 10), base: Math.max(0, Math.min(100, +t.gain || 100)) / 100 }; }
-  /* Вход: все передачи пула и от jamsMin до jamsMax помех — сначала те, что не выпадали в прошлый раз (06, 680). */
+  /* Вход: все передачи пула и от jamsMin до jamsMax помех — сначала те, что ещё не выпадали (06, 680). */
   function layout(n) {
     rd.taken = [];
     rd.pts = n.tx.map(function (t) { return point('tx', t); });
     airPick(n.air || []).forEach(function (t) { rd.pts.push(point('air', t)); });   // П63
     var v = n.view || {}, lo = Math.max(0, Math.min(+v.jamsMin || 0, +v.jamsMax || 0)), hi = Math.max(+v.jamsMin || 0, +v.jamsMax || 0);
     var want = lo + Math.floor(Math.random() * (hi - lo + 1));
-    var fresh = n.jams.filter(function (j) { return lastJams.indexOf(j.id) < 0; }), old = n.jams.filter(function (j) { return lastJams.indexOf(j.id) >= 0; });
-    var picked = [];
-    function take(l) { return l.splice(Math.floor(Math.random() * l.length), 1)[0]; }
-    while (picked.length < want && fresh.length) picked.push(take(fresh));
-    while (picked.length < want && old.length) picked.push(take(old));
-    picked.forEach(function (j) { rd.pts.push(point('jam', j)); });
-    lastJams = picked.map(function (j) { return j.id; });
+    rounds(n.jams, lastJams, want).forEach(function (j) { rd.pts.push(point('jam', j)); });
   }
   /* Пул поменялся (терминал поймал передачу или открылась новая): ушедшие замолкают, новые встают на свободное место. */
   function sync() {
@@ -23762,7 +23808,7 @@ var qrcode = function() {
      слышимости, остальные — с остатком; белый шум — в своих диапазонах, тише рядом с точкой, на точке — нет. */
   function mix() {
     if (!rd) return;
-    var f = rd.f, top = null, best = 0, exact = null;
+    var f = rd.f, top = null, best = 0, exact = null, play = rd.on && ear;
     rd.vols = {};
     rd.pts.forEach(function (p) {
       var k = near(p, f);
@@ -23770,7 +23816,7 @@ var qrcode = function() {
       if (Math.abs(f - p.c) <= 1 && (!exact || Math.abs(f - p.c) < Math.abs(f - exact.c))) exact = p;
     });
     rd.pts.forEach(function (p) {
-      var k = near(p, f), v = !rd.on ? 0 : exact ? (p === exact ? 1 : 0) : p === top ? k : k * (1 - best);
+      var k = near(p, f), v = !play ? 0 : exact ? (p === exact ? 1 : 0) : p === top ? k : k * (1 - best);
       v = Math.max(0, Math.min(1, p.base * v));
       rd.vols[p.id] = Math.round(v * 1000) / 1000;
       if (v > 0 && !p.gone) voice(p, p.t.file);
@@ -23781,7 +23827,7 @@ var qrcode = function() {
       }
       if (p.done && p.a && p.a.ended) { heardMap()[p.t.bid] = 1; P.saveSoon(); mute(p); p.gone = true; }
     });
-    var view = rd.view || {}, nv = !rd.on || exact || !view.noise ? 0 : Math.max(0, Math.min(1, (+view.noiseVolume || 0) / 100 * noiseAt(view, f) * (1 - best)));
+    var view = rd.view || {}, nv = !play || exact || !view.noise ? 0 : Math.max(0, Math.min(1, (+view.noiseVolume || 0) / 100 * noiseAt(view, f) * (1 - best)));
     rd.noiseVol = Math.round(nv * 1000) / 1000;
     if (nv > 0 && view.noise) voice(rd.noise, view.noise);
     if (rd.noise.g) rd.noise.g.gain.value = nv;
@@ -23792,6 +23838,7 @@ var qrcode = function() {
     if (!$('radioview').classList.contains('on')) { stop(); return; }
     sync();
     if (!rd) return;
+    earAsk();
     mix();
     draw();
   }
@@ -23830,7 +23877,7 @@ var qrcode = function() {
     var pw = $('rdo-power');
     pw.textContent = rd.on ? 'ВЫКЛ' : 'ВКЛ';
     pw.classList.toggle('on', rd.on);
-    var text = !rd.on ? 'ВЫКЛЮЧЕНО' : rd.text || '◉ ПОИСК';
+    var text = !rd.on ? 'ВЫКЛЮЧЕНО' : !ear ? P.game.texts.radioEar || SG.DEFAULT_TEXTS.radioEar : rd.text || '◉ ПОИСК';
     var mq = box.querySelector('.rdo-line');
     if (mq.textContent !== text) mq.textContent = text;
     var k = box.querySelector('.rdo-knob i');
@@ -23842,6 +23889,7 @@ var qrcode = function() {
     rd = { f: m.radioF >= LO && m.radioF <= HI ? m.radioF : 980, on: false, pts: [], taken: [], noise: {}, vols: {}, view: n.view, text: pendingText(n) };
     layout(n);
     ac();   // нажатие — разрешение звука
+    earAt = 0; earAsk();
     P.pushLayer('radioview', stop);
     mix();
     draw();
@@ -26144,7 +26192,7 @@ var qrcode = function() {
 
   function g() { return P.game; }
   function me() { return P.state && P.state.account; }
-  function spyOn() { var a = P.acc(); return !!(a && g() && (a.modules.indexOf('spy') >= 0 || (P.tempUse && P.tempUse()))); }
+  function spyOn() { var a = P.acc(); return !!(a && g() && (a.modules.indexOf('spy') >= 0 || P.modState('spy') === 'on' || (P.tempUse && P.tempUse()))); }   // В2: и выданный по ходу игры действием «Функция»
   function accName(id) { var a = g() && SG.byId(g().accounts, id); return a ? a.name || a.id : '?'; }
   function mm(ms) { var s = Math.max(0, Math.ceil(ms / 1000)); return ('0' + Math.floor(s / 60)).slice(-2) + ':' + ('0' + s % 60).slice(-2); }
   function dur(min) { return min >= 1 ? Math.round(min * 10) / 10 + ' мин' : Math.round(min * 60) + ' с'; }
@@ -26197,7 +26245,7 @@ var qrcode = function() {
   }
   function preStart(id) {
     var G = g();
-    if (pre || sess || !G || !spyOn() || P.modState('spy') !== 'on' || coolLeft() > 0 || !Net.up) return;
+    if (pre || sess || !G || !spyOn() || P.modState('spy') !== 'on' || coolLeft() > 0 || !Net.up || (P.spyDenied && P.spyDenied(id))) return;   // В2 (06, 429): закрытая пара — и обрывков нет
     var k = useNow(), src = SG.spySource(G, id, me()), now = Net.now();
     pre = { target: id, lines: [], text: !!k.text, snd: k.sound, vid: !!k.video, at: Date.now() };
     if (k.text || k.sound) {
@@ -26258,6 +26306,7 @@ var qrcode = function() {
     if (P.spyDenied && P.spyDenied(target)) { P.sound('err'); note = G.texts.spyDeny; openTab(); return; }   // П62 (429)
     var src = SG.spySource(G, target, me(), null, P.state.chapter);
     if (P.spyDenied && P.spyDenied(src)) src = target;
+    if (P.tempUse && P.tempUse() && P.tempTune().targets.indexOf(src) < 0) src = target;   // В2 (06, 513): подмена — не на того, кто этому персонажу не выпадает
     var now = Net.now(), sid = SG.uid('s');
     var until = G.spy.maxMin ? now + G.spy.maxMin * 60000 : 0;
     var snd = k.sound ? (k.text ? 'both' : 'sound') : '';   // П26 (06, 153): звук через центр; П28: по видам шпиона
@@ -26504,6 +26553,7 @@ var qrcode = function() {
   P.on('hidden', function () { /* в фоне сеанс идёт до конца времени */ });
   P.on('login', function () { stop(''); preStop(); note = ''; codeWin = false; known = null; setTimeout(kindsWatch, 500); });
   P.on('chapter', function () { setTimeout(kindsWatch, 300); });
+  P.on('modules', function () { if (!known && g() && P.acc() && P.acc().modules.indexOf('spy') < 0 && P.mine().mods.spy === 'on') kindsWatch(); });   // В2: функцию выдали по ходу игры — запомнить открытые виды
   setInterval(function () {
     if (sess && sess.until && Net.now() >= sess.until) stop('heat');
     failTick();
@@ -26705,7 +26755,10 @@ var qrcode = function() {
     if (plugin && plugin.camShots) camShots(true);
     else { vc.noneAt = Date.now(); vidSend('none'); }
   }
-  document.addEventListener('visibilitychange', function () { vidSync(); });
+  document.addEventListener('visibilitychange', function () {
+    vidSync();
+    if (document.hidden && plugin && vidSessions().length) vidSend('none');   // В2 (06, 894 (3)): экран заблокирован — у шпиона сразу помехи, остаётся звук
+  });
   /* шпион */
   function camText() {
     var s = sess;
@@ -26926,7 +26979,8 @@ var qrcode = function() {
         btn('Прервать', function () { if (need()) Net.set(k, null); }, 'dim'));
     });
     // П28 (Т40-10 А): виды перехвата у каждого шпиона — видеть, открыть, закрыть
-    var kr = G.accounts.filter(function (a) { return a.modules.indexOf('spy') >= 0 || (a.secret || []).indexOf('spy') >= 0; }).map(function (a) {
+    var own = SG.moduleOwners(G, 'spy').who;
+    var kr = G.accounts.filter(function (a) { return own[a.id] || (a.secret || []).indexOf('spy') >= 0; }).map(function (a) {
       var kn = SG.spyKindsOf(G, a, P.state.chapter, st);
       return h('div', { class: 'row2 spy-kr' }, h('span', { text: (a.name || a.id) + ': ' + SG.spyKindsText(kn).toLowerCase() }),
         SG.SPY_KINDS.map(function (x) {
@@ -29550,10 +29604,14 @@ var qrcode = function() {
         var k = pick.indexOf(id);
         if (k >= 0) pick.splice(k, 1); else { if (t.picks === 1) pick = []; if (pick.length < t.picks) pick.push(id); }
         Array.prototype.forEach.call(box.querySelectorAll('.ask-cand'), function (x) { x.classList.toggle('on', pick.indexOf(x.getAttribute('data-acc')) >= 0); });
+        count();
       });
       box.appendChild(b);
     });
-    if (t.picks > 1) { var n = document.createElement('p'); n.className = 'hint'; n.textContent = 'ОТМЕТЬТЕ: ' + t.picks; box.appendChild(n); }
+    var cnt = document.createElement('p');
+    function count() { cnt.textContent = 'ОТМЕЧЕНО: ' + pick.length + '/' + Math.min(t.picks, c.length); }   // В2 (06, 877): счётчик «0/3»
+    cnt.className = 'hint ask-count';
+    if (t.picks > 1) { count(); box.appendChild(cnt); }
     function tick() {
       var left = reqLeft(t, stateMap()), w = Math.max(0, Math.min(100, left / (cfg().wait * 600)));
       bar.firstChild.style.width = w + '%';
@@ -29597,7 +29655,7 @@ var qrcode = function() {
   function callAck() {
     if (!P.game || !P.acc() || P.game.taskBoss !== me() || document.visibilityState !== 'visible' || !Net.up) return;
     var N = Net.state || {}, pre = 'call:' + me() + ':';
-    Object.keys(N).forEach(function (k) { if (k.indexOf(pre) === 0 && N[k] && N[k].on) Net.set(k, { on: false, at: N[k].at, end: Net.now(), why: 'ack' }); });
+    Object.keys(N).forEach(function (k) { if (k.indexOf(pre) === 0 && N[k] && N[k].on && !(N[k].from > Net.now())) Net.set(k, { on: false, at: N[k].at, end: Net.now(), why: 'ack' }); });
   }
   P.taskCallAck = callAck;
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') setTimeout(callAck, 300); });
@@ -30533,7 +30591,7 @@ var qrcode = function() {
    60 / 45 / 10 с, смотря сколько до следующего. Не «say», а вещество у того, кто высказывается (any): сбои и случайный цвет sub минут.
    Счётчики стоят: пауза, интерлюдия, авторежим, первое чтение файла, P.restOn (Рекреация), действие «Зависимость → приостановить».
    Глава lateCh: один раз в случайную минуту lateFrom…lateTo — «…тягу» → «…но уже не хочется»; больше ничего (шёпот — без перерыва,
-   пока лист stopSheet не прочитан). Затухание: общая переменная game.depFade не пустая и подходящего вещества нет — промежутки растут,
+   пока лист stopSheet не прочитан). Затухание: общая переменная game.depFade не пустая и подходящего вещества нет (снимает любое — никакого нет) — промежутки растут,
    фразы fadeLines, после четвёртой — навсегда.
    Запись телефона — mine().dep[<id>] = {left, step, calm, n: {глава: число}, off, hold, late, gone, sub}; центру — dep:<id> = {acc, lv, at}
    (пульт), мастеру — сообщение deplog. */
@@ -30584,9 +30642,10 @@ var qrcode = function() {
     return (P.storyOpenNow && P.storyOpenNow()) || Net.now() - t < d.calmRead * K() * 1000;
   }
   function fading(d) {
-    if (!P.game.depFade || !d.res.length) return false;
+    if (!P.game.depFade) return false;
     var v = SG.varValue(P.game, P.state.vars || {}, P.game.depFade, me());
-    return !!v && v !== '0' && d.res.every(function (id) { return P.doseCount(id) < 1; });
+    // В2 (06, 185): затухает и тяга «высказаться» — у неё своего вещества нет; снимает любое — смотрим все
+    return !!v && v !== '0' && (d.any ? (P.game.res || []).map(function (r) { return r.id; }) : d.res).every(function (id) { return P.doseCount(id) < 1; });
   }
   function next(d, r) {
     var was = lvOf(d, r), n = r.n[ch()] || 0, f = fading(d);
@@ -30823,10 +30882,13 @@ var qrcode = function() {
    Услышанное целиком приходит сюда: в APK — от службы (voice: said — SgVoiceCore.fwd), в браузере — P.voiceHeard. Служба шлёт его, пока
    P.hearOn() (фильтр действует, идёт «произнесите» или рядом «тёмное» задание); слова — P.hearWords() — в грамматике распознавания.
    P.say(o) — окно на весь экран: {title, small, text, hide (текст не показывать), strict, tail (хватит последних N слов), kbd (после трёх
-   неудач — ввод текстом), secs (срок), cancel (можно закрыть), cls, onOk, onFail, onTry}. Длинный текст засчитывается по частям.
+   неудач — ввод текстом), secs (срок), cancel (можно закрыть), cls, onOk, onFail, onTry}. Длинный текст засчитывается по частям;
+   дочитал, а слов не хватает, — пропущенное (не подсвечено) можно прочесть ещё раз. С tail то, что поют до последних слов, — не неудача:
+   неудача — когда спето почти столько же слов, сколько в тексте, или последние слова разобраны не все; припев, которым кончается текст, в середине концом не считается (В2).
+   Голосовой ввод (feat.js) служба распознаёт отдельно и сюда не шлёт — P.censorHeard(текст) (06, 875: фильтр слушает и при записи).
    Фильтр: game.censor (SG.normCensor). Сработал — звук, красный экран: ответ крупно, над ним — что сработало; снять — произнести ответ.
    Молчит: пауза, интерлюдия, авторежим, своё «произнесите» и особое задание, censor:all / censor:<персонаж> = {off} или {until},
-   P.censorHold(мс) — горячая линия (879); речь с телефонов (P.speechOn) — её слышат все микрофоны рядом. */
+   P.censorHold(мс) — горячая линия (879); тревога на весь экран — в ней подтверждают лояльность голосом (06, 405 (8); В2); речь с телефонов (P.speechOn) — её слышат все микрофоны рядом. */
 (function () {
   'use strict';
   var P = window.SGP, SG = window.SG, Net = window.SGNet;
@@ -30841,7 +30903,7 @@ var qrcode = function() {
   box.id = 'sayw'; box.hidden = true;
   document.body.appendChild(box);
   P.sayOn = function () { return !!cur; };
-  P.sayCur = function () { return cur ? { text: cur.o.text, miss: cur.miss, got: Object.keys(cur.got).length } : null; };   // проверки
+  P.sayCur = function () { return cur ? { text: cur.o.text, cls: cur.o.cls || '', miss: cur.miss, got: Object.keys(cur.got).length, tail: cur.o.tail || 0 } : null; };
   P.say = function (o) {
     if (cur) stop();
     cur = { o: o, got: {}, miss: 0, till: o.secs ? Date.now() + o.secs * 1000 : 0, words: words(o.text) };
@@ -30859,6 +30921,7 @@ var qrcode = function() {
     if (o.cancel) { var c = el('button', 'btn dim', 'ОТМЕНА'); c.addEventListener('click', function () { stop(); if (o.onCancel) o.onCancel(); }); btns.appendChild(c); }
     box.appendChild(btns);
     box.hidden = false;
+    box.scrollTop = 0;
     if (P.voiceSync) P.voiceSync();
     if (o.kbd && P.micDead && P.micDead()) kbd();
     tick();
@@ -30879,21 +30942,41 @@ var qrcode = function() {
     box.insertBefore(f, box.lastChild);
     if (P.attachKbd) P.attachKbd(i, i, { start: 'ru' });
   }
+  /* сколько раз последние k слов встречаются в тексте */
+  function tails(w, k) {
+    var end = w.slice(-k), n = 0;
+    for (var i = 0; i + end.length <= w.length; i++) if (end.every(function (x, j) { return w[i + j] === x; })) n++;
+    return n;
+  }
   /* сказано или введено */
   function heard(text, typed) {
     var o = cur.o, n = cur.words.length;
     if (o.onTry && o.onTry(text)) return;
-    if (o.tail) { if (SG.sayOk(cur.words.slice(-o.tail).join(' '), text, strict())) { done(true); return; } }
+    if (o.tail) {
+      var last = cur.words.slice(-o.tail).join(' '), said = words(text).length;
+      cur.sung = (cur.sung || 0) + said; cur.all = (cur.all || 0) + said;
+      if (SG.sayOk(last, text, strict())) {
+        // те же слова есть и раньше (припев) — ждём конца: последние слова прозвучали столько раз, сколько их в тексте, или спето почти всё
+        cur.ends = (cur.ends || 0) + 1;
+        if (typed || cur.ends >= tails(cur.words, o.tail) || cur.all >= n * 0.7) { done(true); return; }
+        cur.sung = 0;
+        return;
+      }
+      if (!typed && cur.sung < n * 0.7 && SG.sayMatch(last, text).length < Math.max(2, Math.ceil(o.tail / 2))) return;   // ещё поют
+      cur.sung = 0;
+    }
     else {
-      if (n <= 14) cur.got = {};
-      var from = 0;
-      if (n > 14) Object.keys(cur.got).forEach(function (k) { from = Math.max(from, +k + 1); });
-      var l = SG.sayMatch(cur.words.slice(from, n > 14 ? from + 40 : n).join(' '), text);
-      if (n > 14 && l.length < 2) l = [];
-      l.forEach(function (k) { cur.got[k + from] = 1; });
+      var l = [], best = 0;
+      if (n <= 14) { cur.got = {}; l = SG.sayMatch(cur.words.join(' '), text); }
+      else for (var k0 = 0; k0 < n; k0++) {   // с каждого места, где слова ещё не засчитаны: продолжение или повтор пропущенного — где новых слов больше
+        if (cur.got[k0] || (k0 && !cur.got[k0 - 1])) continue;
+        var l2 = SG.sayMatch(cur.words.slice(k0, k0 + 40).join(' '), text).map(function (k) { return k + k0; }), fresh = l2.filter(function (k) { return !cur.got[k]; }).length;
+        if (l2.length > 1 && fresh >= Math.max(1, best)) { best = fresh; l = l2; }
+      }
+      l.forEach(function (k) { cur.got[k] = 1; });
       paint();
       if (Object.keys(cur.got).length >= Math.ceil(n * strict() / 100 - 1e-9)) { done(true); return; }
-      if (l.length && n > 14) return;
+      if (n > 14 && (l.length || SG.sayMatch(cur.words.join(' '), text).length * 2 > words(text).length)) return;   // прочёл ещё раз то, что уже засчитано, — не неудача
     }
     if (words(text).filter(function (x) { return x !== '[unk]'; }).length < 2 && !typed) return;   // одно слово — не попытка
     cur.miss++;
@@ -30902,8 +30985,9 @@ var qrcode = function() {
     if (cur.miss >= 3) { box.querySelector('.say-hint').textContent = T('sayHint'); if (o.kbd) kbd(); }
   }
   function paint() {
-    var i = 0;
-    box.querySelectorAll('.say-text span').forEach(function (s) { var k = words(s.textContent).length, all = k > 0; for (var j = 0; j < k; j++) if (!cur.got[i + j]) all = false; i += k; s.classList.toggle('got', all); });
+    var i = 0, last = null;
+    box.querySelectorAll('.say-text span').forEach(function (s) { var k = words(s.textContent).length, all = k > 0; for (var j = 0; j < k; j++) if (!cur.got[i + j]) all = false; i += k; s.classList.toggle('got', all); if (all) last = s; });
+    if (last && cur.words.length > 14 && last.scrollIntoView) last.scrollIntoView({ block: 'center' });   // читают вслух — экран идёт следом
   }
   function tick() {
     if (!cur || !cur.till) return;
@@ -30947,7 +31031,12 @@ var qrcode = function() {
   P.censorOn = function () {
     var c = P.game && P.game.censor;
     return !!(c && c.on && P.acc() && !P.preview && (P.state.chapter || 1) >= c.fromCh && !P.censorOff() && !(P.greyOn && P.greyOn()) && !(P.autoMe && P.autoMe()) &&
-      !(P.restOn && P.restOn()) && !(P.speechOn && P.speechOn()) && Date.now() > holdTo && !cur && !(P.perfOn && P.perfOn()));
+      !(P.restOn && P.restOn()) && !(P.alarmFull && P.alarmFull()) && !(P.speechOn && P.speechOn()) && Date.now() > holdTo && !cur && !(P.perfOn && P.perfOn()));
+  };
+  /* В2 (06, 875): фильтр слушает и голосовой ввод — его текст приходит отдельно (feat.js) */
+  P.censorHeard = function (text) {
+    var f = P.game && P.acc() && P.censorOn() ? SG.censorFind(P.game.censor, text) : null;
+    if (f) fire(f.hit, f.a[Math.floor(Math.random() * f.a.length)]);
   };
   function fire(hit, answer) {
     P.sound('censor');
@@ -30998,7 +31087,11 @@ var qrcode = function() {
    route — сканировать системы (perfSys: «название | QR», порядок задан), после каждой — лозунг (perfText, по строке), потом бейджи всех
    остальных; кого нет (авторежим, день завершён) — пропуск; slogan — показать на минуту, через 40–60 мин спросить (1 мин), провал —
    экран закрыт на 3 мин; dark — произнести незаметно: распознал соседний телефон — снова через 10 мин; удалось — фильтр
-   на этом телефоне снят. Центр: deb:<задание> = {a, b, turn, at, da, db}, route:<задание> = {sys, acc}, dark:<персонаж> = {at, task}. */
+   на этом телефоне снят. Центр: deb:<задание> = {a, b, turn, at, da, db}, route:<задание> = {sys, acc}, dark:<персонаж> = {at, task}.
+   В1–В2: задание закрыли не здесь (спел и засчитал другой телефон, пульт, конец главы) — окно убирается само; спор кончается, если
+   задание у первого уже не открыто или кто-то из двоих в авторежиме или завершил день, первый может его прервать; запрос лозунга ждёт
+   любую мини-игру, психотест, отдых и сцену, а на заблокированном телефоне — «вызов»: call:<персонаж>:slogan:<задание> = {on, at, from,
+   until: 0, title, text} — звонит с времени from (служба Android, SgCalls); показ лозунга — терминалу событием slogan (06, 619). */
 (function () {
   'use strict';
   var P = window.SGP, SG = window.SG, Net = window.SGNet, $ = P.$;
@@ -31013,6 +31106,20 @@ var qrcode = function() {
   function strict(t) { return t.perfStrict || P.game.voice.strict; }
   var running = null;   // задание, которое идёт на экране (фильтр молчит)
   P.perfOn = function () { return !!running || !!debMine(); };
+  /* задание, которое идёт на экране, закрыли не здесь — убрать его окно */
+  function stale() {
+    if (!running || open().some(function (t) { return t.id === running.id; })) return;
+    var r = running;
+    end();
+    if (P.sayOn() && P.sayCur().cls.indexOf('perf') === 0) P.sayStop();
+    if (r.perf === 'route' && P.stack.length && P.stack[P.stack.length - 1].id === 'scanlay') P.closeTop();
+    if (r.perf === 'dark') Net.set('dark:' + me(), null);
+  }
+  /* лозунг больше не спросят (задание закрыто) — вызова не будет */
+  function staleCalls() {
+    var s = S(), pre = 'call:' + me() + ':slogan:';
+    if (Net.up) Object.keys(s).forEach(function (k) { if (k.indexOf(pre) !== 0 || !s[k]) return; var id = k.slice(pre.length), x = slog()[id]; if (!open('slogan').some(function (t) { return t.id === id; }) || (x && x.end)) Net.set(k, null); });
+  }
 
   /* кнопка в окне задания (tasks.js) */
   P.perfBtn = function (t) { return t.perf && t.perf !== 'slogan' && t.perf !== 'visit' && open().some(function (x) { return x.id === t.id; }) ? { label: T('perfGo'), fn: function () { P.perfStart(t.id); } } : null; };
@@ -31020,7 +31127,7 @@ var qrcode = function() {
     var t = open().filter(function (x) { return x.id === id; })[0];
     if (!t) return;
     if (t.perf === 'speech') sayTask(t, { text: t.perfText, kbd: true });
-    else if (t.perf === 'anthem') sayTask(t, { text: t.perfText, tail: t.perfTail });
+    else if (t.perf === 'anthem') sayTask(t, { text: t.perfText, tail: t.perfTail, kbd: true });   // 877: после трёх неудач — ввод текстом
     else if (t.perf === 'debate') debStart(t);
     else if (t.perf === 'route') route(t);
     else if (t.perf === 'dark') dark(t);
@@ -31032,25 +31139,40 @@ var qrcode = function() {
   function end() { running = null; if (P.voiceSync) P.voiceSync(); }
 
   /* ---------- «Дебаты» ---------- */
-  var debBox = el('div'), debSeen = '', miss = 0;
+  var debBox = el('div'), debSeen = '', miss = 0, debGone = 0;
   debBox.id = 'debw'; debBox.hidden = true;
   document.body.appendChild(debBox);
   function debMine() {
     if (!P.game || !P.acc()) return null;
     var s = S(), r = null;
-    (P.game.tasks || []).forEach(function (t) { var d = t.perf === 'debate' && s['deb:' + t.id]; if (d && !d.end && (d.a === me() || d.b === me())) r = { t: t, d: d, side: d.a === me() ? 'a' : 'b' }; });
+    (P.game.tasks || []).forEach(function (t) { var d = t.perf === 'debate' && s['deb:' + t.id]; if (d && !d.end && (d.a === me() || (d.b === me() && !debFull(t, d))) && debLive(t, d)) r = { t: t, d: d, side: d.a === me() ? 'a' : 'b' }; });
     return r;
+  }
+  function debFull(t, d) { return d.da.length >= lines(t, 'a').length && d.db.length >= lines(t, 'b').length; }   // второму ждать больше нечего
+  function away(id) { return !!S()['auto:' + id] || SG.dayEnded(S(), id, P.state.chapter || 1); }
+  function debLive(t, d) { return SG.taskStatus(P.game, SG.taskNorm(t), d.a, P.taskState(), P.state.chapter || 1) === 'now' && !away(d.a) && !away(d.b); }
+  /* спор, которому не кончиться (задание закрыто, напарник выпал), — убрать из центра */
+  function debClean() {
+    var s = S();
+    if (P.game && P.acc() && Net.up) (P.game.tasks || []).forEach(function (t) {
+      var d = t.perf === 'debate' && s['deb:' + t.id];
+      if (!d || d.end || !(d.a === me() || (d.b === me() && away(d.a))) || debLive(t, d) || debGone === d.at) return;
+      debGone = d.at;
+      Net.set('deb:' + t.id, null);
+      if (d.a === me() && away(d.b)) P.dialog({ title: t.title, warn: true, cls: 'instr', text: T('perfNoMate') });
+    });
   }
   function lines(t, side) { return SG.rowsOf(side === 'a' ? t.perfText : t.perfText2); }
   function debStart(t) {
     var m = S()['taskmate:' + t.id];
-    if (!m || !m.acc) { P.sound('err'); P.dialog({ title: t.title, warn: true, cls: 'instr', text: T('perfNoMate') }); return; }
+    if (!m || !m.acc || away(m.acc)) { P.sound('err'); P.dialog({ title: t.title, warn: true, cls: 'instr', text: T('perfNoMate') }); return; }
     if (!online()) return;
     Net.set('deb:' + t.id, { a: me(), b: m.acc, turn: 'a', at: Net.now(), da: [], db: [] });
   }
   function debPut(x, ch) { Net.set('deb:' + x.t.id, Object.assign({}, x.d, ch)); }
   function debTick() {
     var x = debMine();
+    debClean();
     if (!x) { if (!debBox.hidden) { debBox.hidden = true; debSeen = ''; if (P.voiceSync) P.voiceSync(); } return; }
     var la = lines(x.t, 'a').length, lb = lines(x.t, 'b').length, d = x.d, my = d.turn === x.side, left = Math.ceil((d.at + ms('SG_DEB_MS', x.t.perfMin * 60000) - Net.now()) / 1000);
     if (d.da.length >= la && d.db.length >= lb) {
@@ -31076,6 +31198,7 @@ var qrcode = function() {
     debBox.appendChild(el('div', 'say-time'));
     var ok = x.side === 'a' ? x.d.da : x.d.db;
     lines(x.t, x.side).forEach(function (l, i) { debBox.appendChild(el('p', 'deb-line' + (ok.indexOf(i) >= 0 ? ' got' : ''), l)); });
+    if (x.side === 'a') { var c = el('button', 'btn dim deb-stop', 'ПРЕРВАТЬ'); c.addEventListener('click', function () { P.sound('key'); Net.set('deb:' + x.t.id, null); }); debBox.appendChild(c); }
     if (my && miss >= 3) {
       var i = el('input'); i.type = 'text'; i.placeholder = T('sayKbd'); i.className = 'deb-in';
       i.addEventListener('keydown', function (e) { if (e.key === 'Enter') { var v = i.value; i.value = ''; debHeard(debMine(), v); } });
@@ -31136,7 +31259,11 @@ var qrcode = function() {
 
   /* ---------- «Лозунг дня» ---------- */
   function slog() { var m = P.mine(); if (!m.slog || typeof m.slog !== 'object') m.slog = {}; return m.slog; }
-  function busy() { return !!((P.storyOpenNow && P.storyOpenNow()) || (P.mgActive && P.mgActive()) || P.sayOn() || running || debMine() || (P.greyOn && P.greyOn()) || (P.autoMe && P.autoMe())); }
+  function busy() {
+    return !!(P.sayOn() || running || debMine() || ['storyOpenNow', 'mgRunning', 'lineOn', 'psyOn', 'tabletTalk', 'restOn', 'hushOn', 'alarmFull', 'greyOn', 'autoMe'].some(function (k) { return P[k] && P[k](); }));
+  }
+  /* 876, 923 (Т81-14 а): экран заблокирован — звук и вибрация, пока не откроют: вызов ставится заранее, служба зазвонит в срок и сама */
+  function slogCall(t, ask) { if (Net.url && Net.up) Net.set('call:' + me() + ':slogan:' + t.id, ask ? { on: true, at: Net.now(), from: ask, until: 0, title: T('sloganAsk'), text: t.title } : null); }
   var bellAt = 0;
   function sloganTick() {
     open('slogan').forEach(function (t) {
@@ -31147,6 +31274,8 @@ var qrcode = function() {
         P.save();
         P.sound('note');
         cover('slogan', t.title, t.perfText, ms('SG_SHOW_MS', 60000));
+        slogCall(t, slog()[t.id].ask);
+        if (Net.url) Net.msg(['role:terminal'], 'event', { name: 'slogan', acc: me() });   // 619: лозунг — и на терминале (окно — событием в Twine)
         return;
       }
       if (x.end || Net.now() < x.ask || busy() || (cov && cov.kind === 'slogan')) return;
@@ -31155,6 +31284,7 @@ var qrcode = function() {
         return;
       }
       running = t;
+      slogCall(t, 0);
       P.sound('note');
       P.say({ cls: 'perf slogan', title: T('sloganAsk'), text: t.perfText, hide: true, strict: strict(t), kbd: true, secs: ms('SG_ASKS_MS', 60000) / 1000,
         onOk: function () { x.end = true; end(); P.taskDone(t.id); },
@@ -31204,19 +31334,29 @@ var qrcode = function() {
     Net.set('dark:' + me(), { at: at, task: t.id });
     P.mine().darkHit = 0;
     running = t;
+    darkSet = Date.now();
     P.say({ cls: 'perf dark', title: t.title, text: t.perfText, strict: strict(t), cancel: true, onCancel: function () { end(); Net.set('dark:' + me(), null); }, onOk: function () {
       P.dialog({ title: T('perfCheck'), cls: 'instr', text: '', buttons: [] });
       setTimeout(function () {
         if (P.stack.length && P.stack[P.stack.length - 1].id === 'dlg') P.closeTop();
         end();
         Net.set('dark:' + me(), null);
-        if (P.mine().darkHit) { P.mine().darkAt = Date.now() + 600000; P.save(); setTimeout(function () { P.redFlash(T('perfHeard'), 4000); }, 60); return; }
+        if (P.mine().darkHit) { darkFail(); return; }
         Net.set('censor:' + me(), { off: true, at: Net.now() });
         P.taskDone(t.id);
       }, ms('SG_DARK_MS', 6000));
     } });
   }
-  P.on('kind:darkheard', function (b) { if (b && b.acc === me()) P.mine().darkHit = Net.now(); });
+  var darkSet = 0;
+  function darkFail() { P.mine().darkAt = Date.now() + 600000; P.save(); setTimeout(function () { P.redFlash(T('perfHeard'), 4000); }, 60); }
+  /* 407: распознал другой — провал сразу, даже если свой телефон фразы не разобрал */
+  P.on('kind:darkheard', function (b) {
+    if (!b || b.acc !== me()) return;
+    P.mine().darkHit = Net.now();
+    if (running && running.perf === 'dark' && P.sayOn()) { P.sayStop(); end(); Net.set('dark:' + me(), null); darkFail(); }
+  });
+  /* окно открыто дольше минуты — телефоны рядом слушают две минуты от последней отметки: обновить, иначе можно дождаться тишины */
+  function darkKeep() { if (running && running.perf === 'dark' && Date.now() - darkSet > ms('SG_KEEP_MS', 60000) && Net.up) { darkSet = Date.now(); Net.set('dark:' + me(), { at: Net.now(), task: running.id }); } }
   P.perfHear = function () { return !!debMine() || darkNear().length > 0; };
   P.perfWords = function () { var x = debMine(); return (x ? lines(x.t, x.side).concat([P.game.censor.alertWord]) : []).concat(darkNear().map(function (t) { return t.perfText; })); };
   /* услышано (censor.js): true — дальше не разбирать */
@@ -31232,7 +31372,7 @@ var qrcode = function() {
     return false;
   };
 
-  setInterval(function () { if (!P.game || !P.state || P.preview) return; debTick(); if (P.acc()) sloganTick(); blockTick(); }, 1000);
+  setInterval(function () { if (!P.game || !P.state || P.preview) return; if (P.acc()) { stale(); staleCalls(); darkKeep(); } debTick(); if (P.acc()) sloganTick(); blockTick(); }, 1000);
   P.on('state', function (k) { if (/^deb:/.test(k)) setTimeout(debTick, 50); });
   P.on('login', function () { running = null; });
   P.perfTick = function () { debTick(); sloganTick(); blockTick(); };   // проверки
@@ -31256,6 +31396,7 @@ var qrcode = function() {
   P.tempNow = function () {
     if (!P.game || !P.acc()) return null;
     var t = P.game.temp, v = t && t.on ? S()['temp:' + me()] : null, st = S()['temp:stop'], ch = P.state.chapter || 1;
+    if (!t || !t.who.length && ['spy', 'hack'].some(function (k) { return (P.mine().mods || {})[k] === 'on'; })) return null;   // В2: свою программу выдали по ходу игры — временная не положена
     if (!v || !v.at || ch !== t.ch || (st && st.at && v.at >= st.at) || (P.greyOn && P.greyOn()) || (P.autoMe && P.autoMe())) return null;
     return { at: v.at, kind: SG.tempKind(P.game, me(), (Net.now() - (P.state.chapterAt || 0)) / 60000) };
   };

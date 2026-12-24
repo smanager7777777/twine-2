@@ -268,6 +268,7 @@ export function lateFiles(game: AppGame): Array<{file: string; what: string}> {
 export const phoneEventNames = [
 	'cabinet-break',
 	'line-ok',
+	'slogan',
 	'duel-start',
 	'duel-win',
 	'duel-got',

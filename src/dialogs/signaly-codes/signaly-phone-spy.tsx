@@ -29,7 +29,8 @@ export const PhoneSpy: React.FC<{
 		return null;
 	}
 
-	const isSpy = modules.includes('spy') || secret.includes('spy');
+	// В2: и тот, кому «Перехват» выдадут по ходу игры (код, правило, задание)
+	const isSpy = modules.includes('spy') || secret.includes('spy') || refs.accounts.some(a => a.id === data.id && (a.modules ?? []).includes('spy'));
 	const kinds = spyKindsOf(data, refs.spy);
 	const codes: AppGame[] = Array.isArray(data.spyCodes) ? data.spyCodes : [];
 	const setCode = (i: number, patch: AppGame) => set({spyCodes: codes.map((c, k) => (k === i ? {...c, ...patch} : c))});

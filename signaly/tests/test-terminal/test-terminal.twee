@@ -18,7 +18,7 @@
 
 :: StoryScript [script]
 /* ===== СИГНАЛЫ: движок терминала — не редактировать вручную ===== */
-/* Версия движка: 55. Обновляется программой «Twine СИГНАЛЫ».
+/* Версия движка: 56. Обновляется программой «Twine СИГНАЛЫ».
    Настройки — в окне «Оформление терминала» (они лежат в таблице стилей).
    Свой код пишите ниже конца этого блока. */
 (function () {
@@ -63,7 +63,7 @@
 	// Предпросмотр в программе: без стартового экрана, автокопии и защиты.
 	var preview = window.SIGNALY_PREVIEW;
 
-	setup.signaly = {engine: 55, preview: !!preview};
+	setup.signaly = {engine: 56, preview: !!preview};
 
 	// Русские служебные надписи SugarCube (этап 6, ответ 4А). Код автора стоит
 	// ниже движка, поэтому его надписи главнее.
@@ -185,6 +185,7 @@
 
 	// Экспресс Т19 (06, 354; П-155): пока терминал говорит вслух, телефоны его не слушают — ключ censor:all = {until}. Фильтра в пакете
 	// нет или мастер снял его сам — ключ не трогаем. Замолчал раньше — слушают сразу.
+	// В2 (движок 56; 06, 405 (8)): и видео со звуком — в сюжетных передачах говорят (немое и по кругу — фон, не в счёт).
 	// Сверка-1 (движок 53): срок — самый поздний из звучащих голосов и чужого «не слушать N секунд» (мастер, правило, команда):
 	// короткая запись терминала их не обрывает.
 	var censorHas = null;
@@ -555,6 +556,9 @@
 			source.type = videoType(a.src || '');
 			video.appendChild(source);
 			placeStyle(video, a);
+			if (!a.loop && !a.muted) {
+				speakHold(video);
+			}
 
 			if (!a.buttons) {
 				putPlaced(this, video, a, 'video');
@@ -1185,6 +1189,9 @@
 				source.type = videoType(step.src || '');
 				video.appendChild(source);
 				placeStyle(video, look);
+				if (!step.loop && !step.muted) {
+					speakHold(video);
+				}
 				video.addEventListener('click', function () {
 					if ((step.next || 'end') === 'click') {
 						advance(index);
@@ -3549,6 +3556,7 @@
 
 		v.addEventListener('ended', close);
 		over.on('click', close);
+		speakHold(v);
 		v.play().catch(function () {
 			v.muted = true;
 			v.play().catch(function () {});
@@ -15313,7 +15321,7 @@ body { background: #000; display: block; }
 
 
 :: Начало {"position":"0,200","size":"100,100"}
-ТЕСТ ТЕРМИНАЛА — сборка: В1 (движок 55)
+ТЕСТ ТЕРМИНАЛА — сборка: Экспресс В2 (движок 56)
 Пакет телефонов: test-net-pack из релиза signaly-app (П20). Центр — мастерский телефон; терминал: Ctrl+Shift+N → адрес центра или «QR камерой».
 
 НОВОЕ В СБОРКЕ:

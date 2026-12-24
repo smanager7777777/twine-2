@@ -23,6 +23,9 @@ const test =
 :: Фильтр {"position":"950,0","size":"100,100"}
 <<link "снять">><<sg-net censor off>><</link>> <<link "минута">><<sg-net censor 60>><</link>>
 
+:: Кино {"position":"970,0","size":"100,100"}
+<<sg-video "media/video/talk-test.webm" controls>><<sg-video "media/video/back-test.webm" loop muted>>
+
 :: Меню финала {"position":"200,0","size":"100,100"}
 <<sg-finale code "1234 567 890" last "Последняя строка" goto "Выбор" event "final-open">>
 <<sg-finale-row "Вопрос А" who "Отвечает А" text "Первая строка\\nвторая" audio "media/audio/answer-test.wav" volume 40>>
@@ -246,6 +249,16 @@ await page.waitForTimeout(700);
 await go('Фильтр');
 await page.waitForTimeout(300);
 check('фильтр вернули — срок снова только пока звучит голос', await page.evaluate(() => window.holds.length >= 2 && window.holds[0].until > window.holds[0].at && window.holds[window.holds.length - 1].until === window.holds[window.holds.length - 1].at && window.holds[0].until !== window.alien), await page.evaluate(() => window.holds));
+
+/* В2 (06, 405 (8)): видео со звуком — тоже голос терминала; немой фон по кругу — нет */
+await page.evaluate(() => { window.holds = []; window.SgTermNet.state['censor:all'] = {off: false, at: window.SgTermNet.now()}; });
+await go('Кино');
+await page.evaluate(() => document.querySelectorAll('.passage video')[1].dispatchEvent(new Event('playing')));
+check('немое видео по кругу — фильтр телефонов слушает', await page.evaluate(() => window.holds.length === 0), await page.evaluate(() => window.holds));
+await page.evaluate(() => document.querySelectorAll('.passage video')[0].dispatchEvent(new Event('playing')));
+check('видео со звуком играет — фильтр молчит', await page.evaluate(() => window.holds.length === 1 && window.holds[0].until - window.holds[0].at > 3000), await page.evaluate(() => window.holds));
+await page.evaluate(() => document.querySelectorAll('.passage video')[0].dispatchEvent(new Event('ended')));
+check('кончилось — снова слушает', await page.evaluate(() => window.holds.length === 2 && window.holds[1].until === window.holds[1].at), await page.evaluate(() => window.holds));
 
 check('ошибок в консоли нет', errors.length === 0, errors);
 await browser.close();

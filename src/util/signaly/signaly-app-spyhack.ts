@@ -267,9 +267,49 @@ export function normWave(raw: unknown): AppGame {
 	};
 }
 
-/** Есть ли у кого-то из персонажей программа (функция приложения). */
-export const hasModule = (game: AppGame, module: string) =>
-	(Array.isArray(game.accounts) ? game.accounts : []).some((a: AppGame) => Array.isArray(a.modules) && a.modules.includes(module));
+/**
+ * В2 (= SG.moduleOwners приложения): функция бывает не в списке персонажа, а выдаётся по ходу игры — действием «Функция» (код,
+ * правило, задание). any — есть ли она в игре вообще; who — у кого (у «себе» — по «кому» самого кода или задания; неясно — не указан).
+ */
+export function moduleOwners(game: AppGame, module: string): {any: boolean; who: string[]} {
+	const accounts: AppGame[] = Array.isArray(game.accounts) ? game.accounts : [];
+	const who = new Set<string>();
+	let any = false;
+	const walk = (x: any, list: string[]): void => {
+		if (!x || typeof x !== 'object') {
+			return;
+		}
+		if (Array.isArray(x)) {
+			x.forEach(y => walk(y, list));
+			return;
+		}
+		if (x.type === 'module' && x.module === module && (x.on || 'on') === 'on') {
+			const self = x.to === undefined || x.to === null || x.to === 'self';
+			const to: string[] =
+				Array.isArray(x.accs) && x.accs.length ? x.accs : Array.isArray(x.to) ? (x.to.length ? x.to : accounts.map(a => String(a.id))) : self ? list : [];
+
+			any = true;
+			to.forEach(id => who.add(String(id)));
+			return;
+		}
+
+		const next = Array.isArray(x.who) && x.who.length ? x.who.map(String) : list;
+
+		Object.values(x).forEach(y => walk(y, next));
+	};
+
+	accounts.forEach(a => {
+		if (Array.isArray(a.modules) && a.modules.includes(module)) {
+			any = true;
+			who.add(String(a.id));
+		}
+	});
+	['codes', 'rules', 'tasks', 'apps', 'games', 'votes', 'rooms', 'blocks', 'psy', 'trips', 'bags', 'res', 'chapters', 'line', 'cabinet'].forEach(k => walk(game[k], []));
+	return {any, who: [...who]};
+}
+
+/** Есть ли программа в игре (у временного инструмента — обе). */
+export const hasModule = (game: AppGame, module: string) => !!game.temp?.on || moduleOwners(game, module).any;
 
 /** Экспресс Т21 (П-156; 06, 403, 513, 894): временный инструмент перехвата — game.temp. */
 export function normTemp(raw: unknown): AppGame {
