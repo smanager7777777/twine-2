@@ -9,7 +9,12 @@
 	z-index: 2000;
 }
 
-/* СИГНАЛЫ: длинное меню в два столбца. */
+/* СИГНАЛЫ: длинное меню в два столбца. Экспресс Т28: выше 44 % окна — прокрутка, иначе верхний ряд уходил под панель истории. */
+.menu-button-menu.two-columns {
+	max-height: 44vh;
+	overflow-y: auto;
+}
+
 .menu-button-menu.two-columns .button-bar {
 	display: grid;
 	grid-template-columns: repeat(2, max-content);
