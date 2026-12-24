@@ -386,6 +386,21 @@ export const SignalyTickerWindow: React.FC<SignalyTickerWindowProps> = props => 
 					options={passages.map(p => ({label: p, value: p}))}
 					value={line.screen}
 				/>
+				<RangeField hint={l('line.homeHint')} label={l('line.home')} max={600} min={0} onChange={home => setLine({home})} step={10} unit={seconds} value={line.home} />
+				<CheckField label={l('line.articles')} onChange={articles => setLine({articles})} value={line.articles} />
+				<ChoiceField
+					hint={l('line.alsoHint')}
+					label={l('line.also')}
+					onChange={name => name && setLine({also: [...line.also, name]})}
+					options={[{label: l('line.alsoAdd'), value: ''}, ...passages.filter(p => p !== line.screen && !line.also.includes(p)).map(p => ({label: p, value: p}))]}
+					value=""
+				/>
+				{line.also.map(name => (
+					<div className="signaly-ticker-order" key={name}>
+						<span>{passages.includes(name) ? name : l('line.alsoLost', {name})}</span>
+						<IconButton icon={<IconTrash />} iconOnly label={l('line.alsoRemove', {name})} onClick={() => setLine({also: line.also.filter(x => x !== name)})} />
+					</div>
+				))}
 				<RangeField label={l('line.height')} max={120} min={24} onChange={height => setLine({height})} unit={px} value={line.height} />
 				<RangeField label={l('line.size')} max={60} min={10} onChange={size => setLine({size})} unit={px} value={line.size} />
 				<ChoiceField

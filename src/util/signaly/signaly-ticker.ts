@@ -2,7 +2,8 @@
 // автора 3 и 6 порции к этапу 4). Настройки — обычный пассаж «Строка событий» с
 // тегом sg-ticker (виден на карте, правится и в обычном Twine):
 //   <<sg-ticker screen "Start" height 48 size 22 font "Consolas" speed 60
-//     pause 2 hold 8 change 1.5 mode fade order "new,general,seen">>
+//     pause 2 hold 8 change 1.5 mode fade order "new,general,seen" home 120 articles>>
+//   <<sg-ticker-also passage "Экран">>       — строка и цикл ещё и на этом экране
 //   <<sg-cycle var "$progress" spin 10 gap 0.5 from "20,20,20,20,20"
 //     to "2,2,2,2,2" sound "media/audio/x.wav" volume 100>>
 //   <<sg-cycle-at 7 "00487">>                — прогресс 7 = цикл 00487
@@ -13,6 +14,7 @@
 //     движок 40): «кого ждём» и «Благодарность»; всё по умолчанию — команды нет.
 // Условие пустое — сообщение включено всегда. Движок (с версии 11) рисует
 // строку на экране screen, а условия и смену цикла проверяет на любом экране.
+// Движок 58 (06, 686): articles — и на статьях и их списках, home — секунд без мыши до возврата на screen.
 
 import {arg} from './signaly-link-form';
 import {Cond, parseExpr} from './signaly-logic';
@@ -46,6 +48,12 @@ export interface TickerLine {
 	change: number;
 	mode: 'fade' | 'scroll';
 	order: NewsRank[];
+	/** Строка и цикл — и на экранах-статьях и списках статей. */
+	articles: boolean;
+	/** Ещё экраны со строкой и циклом. */
+	also: string[];
+	/** Через сколько секунд без мыши терминал возвращается на screen (0 — не возвращается). */
+	home: number;
 }
 
 export interface CycleRow {
@@ -215,7 +223,10 @@ export const defaultLine = (screen: string): TickerLine => ({
 	hold: 8,
 	change: 1.5,
 	mode: 'fade',
-	order: defaultOrder
+	order: defaultOrder,
+	articles: true,
+	also: [],
+	home: 120
 });
 
 export const cycleDigits = 5;
@@ -371,7 +382,7 @@ export function readTicker(text: string, startScreen: string): TickerData {
 	const cycle: TickerCycle = {...defaultCycle, rows: []};
 
 	if (lineHead) {
-		const {values} = readWords(lineHead.tokens, ['screen', 'height', 'size', 'font', 'speed', 'pause', 'hold', 'change', 'mode', 'order']);
+		const {values, flags} = readWords(lineHead.tokens, ['screen', 'height', 'size', 'font', 'speed', 'pause', 'hold', 'change', 'mode', 'order', 'home']);
 
 		line.screen = values.screen ?? startScreen;
 		line.height = num(values.height, line.height);
@@ -383,6 +394,11 @@ export function readTicker(text: string, startScreen: string): TickerData {
 		line.change = num(values.change, line.change);
 		line.mode = values.mode === 'scroll' ? 'scroll' : 'fade';
 		line.order = readOrder(values.order);
+		line.articles = flags.has('articles');
+		line.also = findAll(text, 'sg-ticker-also', false)
+			.map(f => readWords(f.tokens, ['passage']).values.passage ?? '')
+			.filter(Boolean);
+		line.home = Math.max(0, num(values.home, 0));
 	}
 	if (cycleHead) {
 		const {values} = readWords(cycleHead.tokens, ['var', 'spin', 'gap', 'from', 'to', 'rate', 'sound', 'volume', 'font']);
@@ -559,7 +575,9 @@ function writeLine(l: TickerLine) {
 		`hold ${l.hold}`,
 		`change ${l.change}`,
 		`mode ${l.mode}`,
-		`order "${l.order.join(',')}"`
+		`order "${l.order.join(',')}"`,
+		...(l.home > 0 ? [`home ${l.home}`] : []),
+		...(l.articles ? ['articles'] : [])
 	];
 
 	return `<<sg-ticker ${words.join(' ')}>>`;
@@ -584,7 +602,7 @@ function writeCycle(c: TickerCycle) {
 
 /** Записывает настройки в текст пассажа; всё остальное в нём остаётся. */
 export function writeTicker(text: string, data: TickerData) {
-	const found = ['sg-ticker', 'sg-phones', 'sg-cycle', 'sg-cycle-at']
+	const found = ['sg-ticker', 'sg-ticker-also', 'sg-phones', 'sg-cycle', 'sg-cycle-at']
 		.flatMap(name => findAll(text, name, false))
 		.concat(findAll(text, 'sg-news', true))
 		.sort((a, b) => b.from - a.from);
@@ -596,6 +614,7 @@ export function writeTicker(text: string, data: TickerData) {
 
 	const lines = [
 		writeLine(data.line),
+		...data.line.also.map(name => `<<sg-ticker-also passage ${arg(name)}>>`),
 		// без phones — данные до Терминал-11 (проверки): по умолчанию
 		...[writePhones(data.phones ?? defaultPhones)].filter(Boolean),
 		...(data.cycle.variable ? writeCycle(data.cycle) : []),

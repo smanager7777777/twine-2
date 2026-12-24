@@ -17,7 +17,7 @@ import {
 
 const sample: TickerData = {
 	phones: {...defaultPhones, waitOn: false, title: 'СЛАВА "1"', music: 'media/audio/m.mp3', musicVolume: 60, voice: 'media/audio/v.mp3', font: 'Georgia'},
-	line: {...defaultLine('Start'), height: 60, font: 'media/fonts/a b.woff2', mode: 'scroll', order: ['general', 'new', 'seen']},
+	line: {...defaultLine('Start'), height: 60, font: 'media/fonts/a b.woff2', mode: 'scroll', order: ['general', 'new', 'seen'], also: ['Справка', 'Каталог "Б"'], home: 90},
 	cycle: {...defaultCycle, variable: 'progress', spin: 4, gap: 0.7, from: [30, 30, 25, 20, 10], to: [20, 20, 15, 5, 1], sound: 'media/audio/c.wav', volume: 70, rows: [{progress: 0, value: '00012'}, {progress: 7, value: '00487'}]},
 	news: [
 		{...newNews([]), name: 'Общее "1"', text: 'Текст <<= $x>> и "кавычки"', general: true},
@@ -45,10 +45,16 @@ describe('строка событий', () => {
 		expect(readTicker(text, 'Другой')).toEqual(sample);
 	});
 
+	it('В3 (686): прежняя запись — без возврата и без строки на статьях; новая строка — 120 секунд', () => {
+		expect(readTicker('<<sg-ticker screen "Start" height 48>>', 'Start').line).toMatchObject({home: 0, articles: false, also: []});
+		expect(defaultLine('Start')).toMatchObject({home: 120, articles: true, also: []});
+		expect(writeTicker('', readTicker('<<sg-ticker screen "Start">>', 'Start') as TickerData)).not.toMatch(/home|articles|also/);
+	});
+
 	it('пишет понятные движку команды', () => {
 		const text = writeTicker('', sample);
 
-		expect(text).toContain('<<sg-ticker screen "Start" height 60 size 22 font "media/fonts/a b.woff2" speed 60 pause 2 hold 8 change 1.5 mode scroll order "general,new,seen">>');
+		expect(text).toContain('<<sg-ticker screen "Start" height 60 size 22 font "media/fonts/a b.woff2" speed 60 pause 2 hold 8 change 1.5 mode scroll order "general,new,seen" home 90 articles>>\n<<sg-ticker-also passage "Справка">>\n<<sg-ticker-also passage \'Каталог "Б"\'>>');
 		expect(text).toContain('<<sg-cycle var "$progress" spin 4 gap 0.7 from "30,30,25,20,10" to "20,20,15,5,1" sound "media/audio/c.wav" volume 70>>');
 		expect(text).toContain('<<sg-cycle-at 7 "00487">>');
 		expect(writeNews(sample.news[1])).toBe(
@@ -70,7 +76,8 @@ describe('строка событий', () => {
 
 		expect(twice).toBe(once);
 		expect(once.startsWith('Заметка автора\n')).toBe(true);
-		expect(once.match(/<<sg-ticker/g)).toHaveLength(1);
+		expect(once.match(/<<sg-ticker /g)).toHaveLength(1);
+		expect(once.match(/<<sg-ticker-also /g)).toHaveLength(2);
 	});
 
 	it('без переменной цикл не записывается', () => {

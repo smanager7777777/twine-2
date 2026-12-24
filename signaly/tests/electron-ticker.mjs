@@ -126,6 +126,16 @@ await dlg.getByLabel('Как сменяются').selectOption('scroll');
 await dlg.getByRole('button', {name: 'Выше'}).nth(1).click();
 await win.waitForTimeout(200);
 check('порядок показа меняется', (await dlg.locator('.signaly-ticker-order').first().textContent()).includes('Общие'));
+/* В3 (686): возврат на главный и строка ещё на экранах */
+check('новая строка: возврат через 120 секунд, строка и на статьях', (await dlg.getByRole('textbox', {name: 'Возврат, если мышь не трогают'}).inputValue()) === '120' && (await dlg.getByLabel('Строка и цикл — и на статьях и их списках').isChecked()));
+const extra = await dlg.getByLabel('Строка и цикл — ещё на экранах').locator('option').nth(1).getAttribute('value');
+await dlg.getByLabel('Строка и цикл — ещё на экранах').selectOption(extra);
+await dlg.getByLabel('Строка и цикл — ещё на экранах').selectOption({index: 1});
+await win.waitForTimeout(200);
+check('экраны добавляются и убираются', (await dlg.getByRole('button', {name: /^Убрать экран/}).count()) === 2);
+await dlg.getByRole('button', {name: /^Убрать экран/}).nth(1).click();
+await win.waitForTimeout(200);
+await win.screenshot({path: shot('ticker-home')});
 
 /* Цикл */
 await dlg.getByRole('tab', {name: 'Цикл'}).click();
@@ -160,8 +170,8 @@ const file = storyFile();
 const item = passageIn(file, 'Строка событий');
 
 check('пассаж с тегом sg-ticker', /tags="sg-ticker"/.test(item.tag), item.tag);
-check('движок 57', file.includes('Версия движка: 57'));
-check('строка, цикл, сообщения — в тексте пассажа', item.text.includes('<<sg-ticker screen "Start"') && item.text.includes('mode scroll') && item.text.includes('<<sg-cycle var "$progress" spin 10 gap 0.5 from "20,20,20,20,20" to "2,2,2,2,2" sound') && item.text.includes('<<sg-cycle-at 7 "00487">>') && item.text.includes('<<sg-news "Общее" general>><<sg-text>>Корабль идёт по курсу<</sg-news>>'), item.text);
+check('движок 58', file.includes('Версия движка: 58'));
+check('строка, цикл, сообщения — в тексте пассажа', item.text.includes('<<sg-ticker screen "Start"') && item.text.includes('mode scroll') && item.text.includes(' home 120 articles>>') && item.text.includes(`<<sg-ticker-also passage "${extra}">>`) && (item.text.match(/<<sg-ticker-also /g) ?? []).length === 1 && item.text.includes('<<sg-cycle var "$progress" spin 10 gap 0.5 from "20,20,20,20,20" to "2,2,2,2,2" sound') && item.text.includes('<<sg-cycle-at 7 "00487">>') && item.text.includes('<<sg-news "Общее" general>><<sg-text>>Корабль идёт по курсу<</sg-news>>'), item.text);
 check('условие и настройки ВИП', /<<sg-news "ВИП" priority 2 minutes 10 times 3 color "#ff0000" bold effect blink>>\$\w+<<sg-text>>Сообщение для ВИП/.test(item.text), item.text);
 
 await dlg.getByRole('button', {name: 'Закрыть', exact: true}).click();

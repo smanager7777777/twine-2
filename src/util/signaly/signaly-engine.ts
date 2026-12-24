@@ -94,7 +94,7 @@ import {tipBase} from './signaly-tip';
 const glitchBase = [...glitchRules(defaultGlitch, ':where(.glitchy)'), glitchKeyframes].join('\n');
 
 /** Версия движка. Увеличивать при каждом изменении кода ниже. */
-export const signalyEngineVersion = 57;
+export const signalyEngineVersion = 58;
 
 export const signalyEngineStart =
 	'/* ===== СИГНАЛЫ: движок терминала — не редактировать вручную ===== */';
@@ -11052,8 +11052,9 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 	/* ----- Строка событий и цикл (шаг 4.1) ----- */
 
 	// Настройки — пассаж с тегом sg-ticker: <<sg-ticker>>, <<sg-cycle>>,
-	// <<sg-cycle-at>>, <<sg-news>>. Строка стоит только на одном экране
-	// (главном); условия и смена цикла проверяются всё время, на любом экране.
+	// <<sg-cycle-at>>, <<sg-news>>. Строка стоит на главном экране (screen) и, если
+	// отмечено (движок 58; 06, 686), на статьях (articles) и экранах sg-ticker-also;
+	// условия и смена цикла проверяются всё время, на любом экране.
 	// $sgTicker = {msgs: {имя: {at, shown}}, cycle, seen}: когда сообщение
 	// включилось и сколько раз показано; цикл сейчас; цикл, который видели.
 	var tickerCollect = null;
@@ -11079,7 +11080,16 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 	Macro.add('sg-ticker', {
 		handler: function () {
 			if (tickerCollect) {
-				tickerCollect.line = blockArgs(this, [], ['screen', 'height', 'size', 'font', 'speed', 'pause', 'hold', 'change', 'mode', 'order'], []);
+				tickerCollect.line = blockArgs(this, [], ['screen', 'height', 'size', 'font', 'speed', 'pause', 'hold', 'change', 'mode', 'order', 'home'], ['articles']);
+			}
+		}
+	});
+
+	// <<sg-ticker-also passage "Экран">> — строка и цикл ещё и на этом экране (движок 58; 06, 686).
+	Macro.add('sg-ticker-also', {
+		handler: function () {
+			if (tickerCollect) {
+				(tickerCollect.also = tickerCollect.also || []).push(String(blockArgs(this, [], ['passage'], []).passage || ''));
 			}
 		}
 	});
@@ -11173,7 +11183,10 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			hold: number(a.hold, 8),
 			change: number(a.change, 1.5),
 			mode: a.mode === 'scroll' ? 'scroll' : 'fade',
-			order: String(a.order || 'new,general,seen').split(',')
+			order: String(a.order || 'new,general,seen').split(','),
+			articles: !!a.articles,
+			also: t.also || [],
+			home: Math.max(0, number(a.home, 0))
 		};
 		if (t.cycle) {
 			t.cycle.name = String(t.cycle['var'] || '').replace(/^\$/, '');
@@ -12601,6 +12614,13 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		}
 	}
 
+	function tickerHere(t) {
+		var p = Story.get(State.passage);
+
+		return State.passage === t.line.screen || t.line.also.indexOf(State.passage) !== -1 ||
+			(t.line.articles && !!p && (p.tags.indexOf('sg-article') !== -1 || /<<sg-articles(?=[\s>])/.test(p.text)));
+	}
+
 	function placeTicker() {
 		var t = ticker();
 
@@ -12611,7 +12631,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		var root = document.documentElement;
 		var passages = document.getElementById('passages');
 
-		if (State.passage !== t.line.screen) {
+		if (!tickerHere(t)) {
 			if (tickerStrip && tickerStrip.parentNode) {
 				tickerStrip.parentNode.removeChild(tickerStrip);
 			}
@@ -12865,6 +12885,73 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		startSpin(other && other !== to ? other : padCycle((Number(to) + 25) % 100000, 5), to, t);
 	};
 	$(document).on(':passagedisplay', placeTicker);
+
+	/* Возврат на главный экран (движок 58; 06, 686): <<sg-ticker … home 120>> — столько секунд никто не трогал мышь и клавиши.
+	   Не уходит: пока главный ни разу не открывали (пролог); с экрана, который терминал открыл сам, — важное не прерывается (594);
+	   с экрана, где мини-игра, QR, видео, поле ввода или таймер, и с тегом sg-stay; пока открыто окно, идёт объявление, запись или сцена после выстрела. */
+	var homeAt = Date.now();
+	var homeTouch = 0;
+	var homeOwn = false;
+	var homeMouse = '';
+	var homeKeep = '.sg-hack, .sg-cascade, .sg-finale, .sg-decision, .sg-synth, .sg-radio, .sg-camera, .sg-chain, .sg-timer[data-sg-timer], ' +
+		'video, iframe, textarea, input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="button"]), ' +
+		'svg[shape-rendering="crispEdges"], img[src*="qr" i]';
+
+	function homeBusy() {
+		var p = Story.get(State.passage);
+		var scene = netState().scene;
+
+		return sayBusy() || (!!scene && !!scene.st && scene.st !== 'end') || !!document.querySelector('.sg-posters, .sg-alarm') || (!!p && p.tags.indexOf('sg-stay') !== -1) ||
+			Array.prototype.some.call(document.querySelectorAll(homeKeep), function (el) {
+				return el.getClientRects().length > 0;
+			});
+	}
+
+	function homeCheck() {
+		var t = ticker();
+		var now = Date.now();
+
+		if (preview || !t || !t.line.home || !Story.has(t.line.screen) || !started || restoring || !State.passage || (Engine.isIdle && !Engine.isIdle())) {
+			homeAt = now;
+			return;
+		}
+
+		var store = varObject('sgTicker');
+
+		if (State.passage === t.line.screen && !store.home) {
+			store.home = 1;
+			saveVars();
+		}
+		if (State.passage === t.line.screen || !store.home || homeOwn || homeBusy()) {
+			homeAt = now;
+		} else if (now - homeAt >= t.line.home * 1000) {
+			homeAt = now;
+			accessGo(t.line.screen, 'auto', 'home');
+		}
+	}
+
+	['mousemove', 'mousedown', 'wheel', 'keydown', 'touchstart', 'click'].forEach(function (kind) {
+		document.addEventListener(kind, function (e) {
+			// Chrome сам присылает mousemove, когда под неподвижной мышью меняется экран.
+			if (kind === 'mousemove') {
+				var at = e.screenX + ' ' + e.screenY;
+
+				if (at === homeMouse) {
+					return;
+				}
+				homeMouse = at;
+			} else if (kind === 'click' || kind === 'keydown') {
+				homeTouch = Date.now();
+			}
+			homeAt = Date.now();
+		}, {capture: true, passive: true});
+	});
+	$(document).on(':passagestart', function () {
+		homeAt = Date.now();
+		// щелчок сам открыл экран — игрок; секундой раньше щёлкнул по другому — терминал
+		homeOwn = homeAt - homeTouch > 400;
+	});
+	setInterval(homeCheck, 1000);
 	$(document).on(':passageend', function () {
 		setTimeout(tickerCheck, 0);
 	});

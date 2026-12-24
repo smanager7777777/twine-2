@@ -2274,7 +2274,7 @@
 			},
 			"intro": {
 				"news": "Messages of the top line on the main screen. Conditions and limits are checked all the time on any screen; the line is shown on the main screen only.",
-				"line": "The line sits on one screen only. Its frame matches the terminal window. On-screen buttons from the top corners move down by the line height.",
+				"line": "The line sits on the main screen and wherever it is marked below. Its frame matches the terminal window. On-screen buttons from the top corners move down by the line height.",
 				"cycle": "“Цикл XXXXX” in the top right corner. Its value depends on the progress variable.",
 				"phones": "Сообщения, которые включают телефоны игроков (приложение, сеть). На строке они появляются сами — условий не нужно."
 			},
@@ -2324,6 +2324,14 @@
 			"line": {
 				"screen": "Main screen",
 				"screenHint": "The screen that shows the line. By default — the story's start screen.",
+				"home": "Return if the mouse is idle",
+				"homeHint": "The terminal goes back to this screen by itself; 0 — never. It stays on mini-games, QR codes, videos, input fields, timers, on a screen it opened itself and on a screen tagged sg-stay.",
+				"articles": "Line and cycle — also on articles and their lists",
+				"also": "Line and cycle — also on screens",
+				"alsoHint": "For example, reference sections.",
+				"alsoAdd": "— add a screen —",
+				"alsoLost": "{{name}} — no such screen",
+				"alsoRemove": "Remove screen {{name}}",
 				"height": "Line height",
 				"size": "Text size",
 				"font": "Font",

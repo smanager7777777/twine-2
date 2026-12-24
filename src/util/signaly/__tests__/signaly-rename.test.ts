@@ -22,6 +22,7 @@ describe('переименование экрана в командах', () => 
 		['<<sg-rule auto "alarm:Старый" do stay>>', '<<sg-rule auto "alarm:Новый экран" do stay>>'],
 		['<<sg-rule auto "chain:Старый" do stay>>', '<<sg-rule auto "chain:Новый экран" do stay>>'],
 		['<<sg-ticker screen "Старый" height 48>>', '<<sg-ticker screen "Новый экран" height 48>>'],
+		['<<sg-ticker-also passage "Старый">>', '<<sg-ticker-also passage "Новый экран">>'],
 		['<<if setup.visits("Старый") gt 0>>да<</if>>', '<<if setup.visits("Новый экран") gt 0>>да<</if>>'],
 		['<<sg-event setup.visits(\'Старый\') is 0>>', '<<sg-event setup.visits("Новый экран") is 0>>']
 	])('%s', (before, after) => {

@@ -19,7 +19,7 @@ const {defaultCycle, defaultLine, newNews, writeTicker} = require(path.join(tool
 const news = (name, text, more) => ({...newNews([]), name, text, ...more});
 const long = 'Очень длинное сообщение бегущей строки '.repeat(6).trim();
 const tickerText = writeTicker('', {
-	line: {...defaultLine('TkHome'), height: 50, size: 24, speed: 400, pause: 1, hold: 1, change: 0.4},
+	line: {...defaultLine('TkHome'), height: 50, size: 24, speed: 400, pause: 1, hold: 1, change: 0.4, home: 4, also: ['TkAlso', 'TkField']},
 	cycle: {...defaultCycle, variable: 'tkProgress', spin: 1.4, gap: 0.3, from: [30, 30, 30, 30, 30], to: [2, 2, 2, 30, 3], sound: 'media/audio/click3.wav', volume: 50, rows: [{progress: 0, value: '00012'}, {progress: 2, value: '00037'}, {progress: 3, value: '01845'}, {progress: 4, value: '01902'}]},
 	news: [
 		news('Первое общее', 'Общее один', {general: true}),
@@ -43,11 +43,32 @@ ${tickerText}
 :: TkHome {"position":"100,0","size":"100,100"}
 Главный экран
 <<sg-place corner tr x 5 y 2>><<link "РАД">><</link>><</sg-place>>
-[[TkOther]]
+[[TkOther]] [[TkAlso]] [[TkArt]] [[TkList]] [[TkField]] [[TkStay]]
 
 :: TkOther {"position":"200,0","size":"100,100"}
 Другой экран
 <<sg-place corner tr x 5 y 2>><<link "РАД">><</link>><</sg-place>>
+[[TkHome]]
+
+:: TkAlso {"position":"300,0","size":"100,100"}
+Справка
+[[TkHome]]
+
+:: TkArt [sg-article] {"position":"400,0","size":"100,100"}
+<<sg-article title "Статья">>
+Статья
+[[TkHome]]
+
+:: TkList {"position":"500,0","size":"100,100"}
+<<sg-articles>>
+[[TkHome]]
+
+:: TkField {"position":"600,0","size":"100,100"}
+<input type="text">
+[[TkHome]]
+
+:: TkStay [sg-stay] {"position":"700,0","size":"100,100"}
+Не уходить
 [[TkHome]]
 `;
 const twee = path.join(gameDir, 'ticker-test.twee');
@@ -360,6 +381,58 @@ async function run(url, prefix) {
 	await page.waitForSelector('.passage');
 	await page.waitForTimeout(500);
 	say('«Новая игра» — всё сначала', (await cycle()) === '00012' && (await page.evaluate(() => SugarCube.State.variables.tkProgress === 0)), await cycle());
+	/* В3 (движок 58; 06, 686): строка на справочных экранах; возврат на главный, если мышь не трогали */
+	const passage = () => page.evaluate(() => SugarCube.State.passage);
+	const strip = () => page.evaluate(() => !!document.querySelector('#passages #sg-ticker .sg-tk-num'));
+	const click = async name => {
+		if ((await passage()) !== 'TkHome') {
+			await go('TkHome');
+		}
+		await page.waitForTimeout(1200);
+		await page.locator('.passage a', {hasText: new RegExp(`^${name}$`)}).click();
+		await page.waitForFunction(n => SugarCube.State.passage === n, name);
+		await page.waitForTimeout(300);
+	};
+	const home = ms => page.waitForFunction(() => SugarCube.State.passage === 'TkHome', null, {timeout: ms}).then(() => true, () => false);
+
+	await click('TkOther');
+	say('другой экран — без строки', !(await strip()));
+	say('мышь не трогали — терминал вернулся на главный', await home(9000), await passage());
+	for (const name of ['TkAlso', 'TkArt', 'TkList']) {
+		await click(name);
+		say(`${name}: строка и цикл видны`, await strip());
+	}
+	for (let i = 0; i < 14; i++) {
+		await page.mouse.move(300 + i * 5, 500);
+		await page.waitForTimeout(500);
+	}
+	say('мышь двигают — экран на месте', (await passage()) === 'TkList', await passage());
+	say('перестали — вернулся', await home(9000), await passage());
+	for (const [name, why] of [['TkField', 'поле ввода'], ['TkStay', 'тег sg-stay']]) {
+		await click(name);
+		say(`${why} — не уходит`, !(await home(7000)), await passage());
+	}
+	await go('TkHome');
+	await page.waitForTimeout(2000);
+	await go('TkAlso');
+	say('экран открыл сам терминал — не уходит', !(await home(7000)), await passage());
+	await go('TkHome');
+	await page.waitForTimeout(1200);
+	await page.mouse.click(5, 700);
+	await page.waitForTimeout(700);
+	await go('TkAlso');
+	say('щёлкнули по пустому месту, потом экран открылся сам — не уходит', !(await home(7000)), await passage());
+	await click('TkOther');
+	await page.evaluate(() => { const N = window.SgTermNet; N.state.scene = {st: 'dead', victim: 'x', at: Date.now()}; });
+	say('идёт сцена — не уходит', !(await home(7000)), await passage());
+	await page.evaluate(() => { delete window.SgTermNet.state.scene; });
+	say('сцена кончилась — вернулся', await home(9000), await passage());
+	await go('TkAlso');
+	await page.reload();
+	await page.waitForSelector('#sg-start');
+	await page.click('#sg-start');
+	await page.waitForSelector('.passage');
+	say('после сбоя на справке — возврат работает', (await passage()) === 'TkAlso' && (await home(9000)), await passage());
 	say('ошибок нет', errors.length === 0, errors.join('; '));
 	await context.close();
 }
