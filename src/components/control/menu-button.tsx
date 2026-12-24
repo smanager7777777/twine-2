@@ -43,7 +43,23 @@ export const MenuButton: React.FC<MenuButtonProps> = props => {
 	);
 	const [menuEl, setMenuEl] = React.useState<HTMLDivElement | null>(null);
 	const [open, setOpen] = React.useState(false);
-	const {styles, attributes} = usePopper(buttonEl, menuEl, {strategy: 'fixed'});
+	// СИГНАЛЫ, экспресс Т28: длинное меню — с той стороны кнопки, где больше места, и не выше его: иначе верхний ряд уходил под панель истории.
+	const room = React.useMemo(() => {
+		if (!twoColumns || !open || !buttonEl) {
+			return undefined;
+		}
+
+		const rect = buttonEl.getBoundingClientRect();
+		const toolbar = document.querySelector('.route-toolbar')?.getBoundingClientRect().bottom ?? 0;
+		const above = rect.top - toolbar;
+		const below = window.innerHeight - rect.bottom;
+
+		return {placement: below >= above ? ('bottom' as const) : ('top' as const), height: Math.max(160, Math.max(above, below) - 12)};
+	}, [buttonEl, open, twoColumns]);
+	const {styles, attributes} = usePopper(buttonEl, menuEl, {
+		strategy: 'fixed',
+		...(room ? {placement: room.placement, modifiers: [{name: 'flip', enabled: false}, {name: 'preventOverflow', options: {padding: 4}}]} : {})
+	});
 
 	React.useEffect(() => {
 		const closer = () => setOpen(false);
@@ -72,7 +88,7 @@ export const MenuButton: React.FC<MenuButtonProps> = props => {
 				<div
 					className={twoColumns ? 'menu-button-menu two-columns' : 'menu-button-menu'}
 					ref={setMenuEl}
-					style={styles.popper}
+					style={room ? {...styles.popper, maxHeight: room.height} : styles.popper}
 					{...attributes.popper}
 				>
 					<ButtonCard floating>

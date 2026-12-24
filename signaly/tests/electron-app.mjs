@@ -127,7 +127,7 @@ const closeApp = () => appWin().getByRole('button', {name: 'Закрыть'}).cl
 
 // 1. Пустая история → загрузить test-pack.
 await openApp();
-check('окно «Приложение»: данных нет', (await appText()).includes('Данных приложения в истории нет'), await appText());
+check('окно «Приложение»: данных нет', (await appText()).includes('Данных приложения в истории пока нет'), await appText());
 await loadPack('ТЕСТ-v2.sgpack', packFile('app-test-pack.sgpack'));
 check('пакет прочитан: 2 персонажа, 4 блока, 3 кода', /2 персонажей, 4 блоков, 3 кодов телефона/.test(await appText()), await appText());
 check('первая загрузка — без отличий', (await appText()).includes('В истории приложения ещё нет'));
