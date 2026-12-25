@@ -894,6 +894,8 @@ export const EventsTab: React.FC<TabProps & {sub: EventsSub; setSub: (s: EventsS
 									options={['time', 'shake', 'code', 'line', 'say'].map(v => ({label: l(`glitches.fixN.${v}`), value: v}))}
 									value={str('fix') || 'time'}
 								/>
+								{/* Сверка-3 (06, 864): ловушка — пока сбой идёт, уведомления ждут. */}
+								<CheckField label={l('glitches.hush')} onChange={hush => set({hush})} value={!!x.hush} />
 								{/* Экспресс Т19 (П-154, П-155): «от проверки линии», «от фразы». */}
 								{str('fix') === 'say' && <TextField hint={l('glitches.sayHint')} label={l('glitches.say')} onChange={say => set({say})} value={str('say')} />}
 								{/* Экспресс Т27 (П-171; 06, 541): встряхнул или произнёс сам. */}

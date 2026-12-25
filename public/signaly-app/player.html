@@ -1122,8 +1122,8 @@ body.nocopy *:not(input):not(textarea){-webkit-user-select:none!important;user-s
   } catch (e) { /* не важно */ }
 })();
 </script>
-<meta name="generator" content="signaly-app 0.1.0 (2026-12-24)">
-<script>window.SG_APP_VERSION = "0.1.0 (2026-12-24)";</script>
+<meta name="generator" content="signaly-app 0.1.0 (2026-12-25)">
+<script>window.SG_APP_VERSION = "0.1.0 (2026-12-25)";</script>
 </head>
 <body class="fx-scan fx-glow">
 <div id="app">
@@ -12007,6 +12007,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       x.fix = x.fix || 'time';
       x.fixActions = Array.isArray(x.fixActions) ? x.fixActions : [];   // П73: игрок снял сам — встряхнул или произнёс
       x.say = String(x.say || '');   // П60 (864): fix 'say' — снять фразой
+      x.hush = !!x.hush;   // Р5 (864; ответ к Т71-1): пока сбой идёт, уведомления ждут его конца
       x.state = !!x.state;
       x.chapters = Array.isArray(x.chapters) ? x.chapters : [];
       x.every = +x.every || 0;
@@ -14328,6 +14329,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       if (room.owner && norm(room.code) === c && room.owner !== state.account && (app === 'use' || app === 'spec') && roomRank(rst) >= 2) return { kind: 'cabin', room: room, how: app };
       if (roomRank(rst) < 2 && apps.every(function (ap) { return fit[ap] < 0; })) return { kind: 'room', room: room, st: rst };
     }
+    var miss = false;   // Р5: один код — разные ответы по условиям: «как неверный» пропускает к следующему такому же коду
     for (var k = 0; k < game.codes.length * apps.length; k++) {
       var code = game.codes[k % game.codes.length], ap = apps[Math.floor(k / game.codes.length)];
       if ((code.app || '') !== ap || !code.code || norm(code.code) !== c) continue;
@@ -14336,9 +14338,11 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       var v = pickVariant(code, state);
       var ok = !!v || allowed(code.who, state.account);
       if (!ok && code.deniedAsWrong) return { kind: 'wrong' };
-      if (ok && !whenOk(game, code, state.vars, state.account)) return code.whenMode === 'wrong' ? { kind: 'wrong' } : { kind: 'code', code: code, ok: false, cond: false, variant: v };
+      if (ok && code.whenMode === 'wrong' && !whenOk(game, code, state.vars, state.account)) { miss = true; continue; }
+      if (ok && !whenOk(game, code, state.vars, state.account)) return { kind: 'code', code: code, ok: false, cond: false, variant: v };
       return { kind: 'code', code: code, ok: ok, variant: v };
     }
+    if (miss) return { kind: 'wrong' };
     if (room && norm(room.code) === c) return { kind: 'room', room: room, st: rst };   // открыт, а ответа нет: описание отсека (В1, 864: любым прибором)
     // П49 (Т81-12 а, 13 а): бейдж персонажа — без своего кода у прибора показывается карточка сотрудника (не вход)
     var ba = badgeAcc(game, raw);
@@ -14494,6 +14498,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     function targets(a) {
       // 'self' — тот, кто ввёл код (в правилах центра — все); [] — все; иначе — список аккаунтов
       if (a.to === 'hit') return ctx.hit ? ['acc:' + ctx.hit] : ctx.self ? 'self' : ['all'];
+      if (a.to === 'master') return ['role:master'];   // Р5 (796, 811): уведомление — мастеру на пульт
       if (a.to === 'hands') return ['all'];   // П25 (06, 149): «тем, у кого телефон в руках» — решает сам телефон (body.hands)   // П20 (Т12-5 А): «тому, у кого сработало»
       if (a.to === 'self' || a.to == null) return ctx.self ? 'self' : ['all'];
       if (!a.to.length) return ['all'];
@@ -14514,6 +14519,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         if (n.id) { var ne = normEvent(Object.assign({}, n)); EVENT_KEYS.forEach(function (k) { nb[k] = ne[k]; }); nb.ev = n.id; }
         if (a.ticker === true || a.ticker === false) nb.ticker = a.ticker;
         if (a.repeat != null && a.repeat !== '') nb.repeat = Math.max(0, +a.repeat || 0);
+        if (a.to === 'master') { out.net.push({ t: 'msg', to: ['role:master'], kind: 'extra', body: { note: true, name: nb.title, text: nb.text } }); return; }
         if (a.dep || n.dep) nb.dep = true;   // П32 (06, 185): уведомление зависимости — молчит при первом чтении сюжетного файла
         route(a, 'notify', nb);
       } else if (a.type === 'unticker') { route(a, 'unticker', { ev: a.notice || '' });   // П20 (Т21-7 А): убрать событие из строки (пусто — все)
@@ -15007,9 +15013,12 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     function warn(t) { out.push({ level: 'warn', text: t }); }
     // П26: музыка шкалы — файлы есть в «Медиа»
     if (game.wave && files) (game.wave.music || []).forEach(function (m) { if (!files[m]) warn('Шкала «ловля волны»: файла «' + m + '» нет в «Медиа».'); });
-    function claim(code, what, app) {
+    /* cond — у кода есть условие и «как неверный»: такие же коды с условиями — не повтор (сработает подходящий) */
+    function claim(code, what, app, cond) {
       var c = (app ? app + '|' : '') + norm(code);
       if (!norm(code)) return;
+      if (cond && (!seen[c] || seen[c] === true)) { seen[c] = true; return; }
+      if (seen[c] === true) { seen[c] = what; return; }
       if (seen[c]) err('Код «' + code + '» повторяется: ' + seen[c] + ' и ' + what);
       else seen[c] = what;
     }
@@ -15040,7 +15049,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       if (c.app && !app) err('Код «' + label + '»: прибор удалён');
       if (!norm(c.code) && !voiceNorm(c.voice)) err('Пустой код в списке кодов' + (c.note ? ' («' + c.note + '»)' : ''));
       if (c.voice && c.app) warn('Код «' + label + '»: фраза голосом у прибора не срабатывает');
-      claim(c.code, 'код «' + label + '»' + (app ? ' (прибор «' + app.name + '»)' : ''), (c.app || '') + (c.room && c.roomSt ? '|' + c.roomSt : ''));
+      claim(c.code, 'код «' + label + '»' + (app ? ' (прибор «' + app.name + '»)' : ''), (c.app || '') + (c.room && c.roomSt ? '|' + c.roomSt : ''), (c.when || []).length > 0 && c.whenMode === 'wrong');
       (c.buttons || []).forEach(function (b, bi) {
         var bl = 'Код «' + label + '», кнопка ' + (b.label ? '«' + b.label + '»' : bi + 1);
         if (!b.label) warn(bl + ': без подписи');
@@ -22483,7 +22492,7 @@ var qrcode = function() {
   /* ---------- уведомления (Е) ---------- */
   P.notice = function (title, text, o) {
     if (P.autoMe && P.autoMe()) return;   // П54 (351)
-    if (P.hushOn && P.hushOn()) { P.later(function () { P.notice(title, text, o); }); return; }   // П64
+    if ((P.hushOn && P.hushOn()) || P.glitchHush()) { P.later(function () { P.notice(title, text, o); }); return; }   // П64; Р5
     if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
     var snd = o && typeof o.sound === 'string' ? o.sound : 'note';   // П38 (Т49-6 б): своё событие звука окна ('remind'); '' — без звука
     if (snd) P.sound(snd);
@@ -22554,6 +22563,8 @@ var qrcode = function() {
       .map(function (x) { return { x: x, g: SG.byId(g.glitches, x.id) }; }).filter(function (a) { return a.g; });
   }
   P.activeGlitches = active;
+  /* Р5 (864): сбой с отметкой «уведомления ждут»; без срока — держит не дольше 5 минут: фразу могут и не расслышать */
+  P.glitchHush = function () { return !!(P.game && P.state && P.acc()) && active().some(function (a) { return a.g.hush && (a.x.until || Date.now() - (a.x.at || 0) < 300000); }); };
   P.scanBlocked = function () { return active().some(function (a) { return a.g.kind === 'scanner'; }); };
   P.startGlitch = function (id) {
     var g = SG.byId(P.game.glitches, id);
@@ -22635,7 +22646,8 @@ var qrcode = function() {
       if (Math.random() < 1 / x.every) P.startGlitch(x.id);
     });
   }, 60000);
-  setInterval(function () { if (P.game && P.acc()) { paint(); tickBanners(); } }, 1000);
+  var hushWas = false;
+  setInterval(function () { if (P.game && P.acc()) { paint(); tickBanners(); } var h = P.glitchHush(); if (hushWas && !h && P.flushLater) P.flushLater(); hushWas = h; }, 1000);
 
   P.on('kind:glitch', function (b) { P.startGlitch(b.id); });
   P.on('kind:fix', function (b) {
@@ -22921,7 +22933,7 @@ var qrcode = function() {
 
   /* ---------- очередь показа (Т18-2 А): новое ждёт закрытия открытого окна; авария и сбой — поверх (свои слои) ---------- */
   var queue = [];
-  function busy() { return $('dlg').classList.contains('on') || !!(P.hushOn && P.hushOn()); }   // П64: во время сцены уведомления ждут
+  function busy() { return $('dlg').classList.contains('on') || !!(P.hushOn && P.hushOn()) || !!(P.glitchHush && P.glitchHush()); }   // П64: во время сцены уведомления ждут; Р5: и во время сбоя с отметкой
   function later(fn) { if (busy()) queue.push(fn); else fn(); }
   P.later = later;
   P.flushLater = function () { if (!busy() && queue.length) queue.shift()(); };   // П64
@@ -24669,6 +24681,7 @@ var qrcode = function() {
     if (Net.now() - (+o.at || 0) > 30 * 60000) return;   // старое (повтор журнала)
     P.sound(b.help ? 'err' : 'note');
     if (navigator.vibrate) navigator.vibrate(b.help ? [400, 150, 400, 150, 400] : 200);
+    if (b.note) { P.later(function () { P.dialog({ title: '⚠ ' + (b.name || 'МАСТЕРУ'), warn: true, cls: 'master-note', text: b.text || '' }); }); return; }   // Р5 (796, 811): от правила или кода — отвечать некому
     P.later(function () { P.dialog({ title: (b.help ? '⚠ ' : '') + who, warn: !!b.help, text: b.text || '', buttons: [{ label: 'ОТВЕТИТЬ', fn: function () { extraReply(b.acc, who); } }, { label: 'ЗАКРЫТЬ', cls: 'dim' }] }); });
   }
   function extraReply(acc, who) {
@@ -25426,7 +25439,7 @@ var qrcode = function() {
         o.kind === 'deplog' ? '[зависимость] ' + ((SG.byId(P.game.deps || [], b.dep) || {}).name || '?') + ' — ' + (b.what || '') :
         o.kind === 'dose' || o.kind === 'issue' ? '[' + (o.kind === 'issue' || b.cab ? 'выдано из шкафчика' : 'передано') + '] ' + ((SG.byId(P.game.res || [], b.res) || {}).name || '?') + (b.who ? ' → ' + b.who : '') + (b.stolen ? ' (краденое)' : '') :
         o.kind === 'item' ? '[предмет] «' + ((SG.byId(P.game.apps, b.app) || {}).name || '?') + '» — ' + ({ give: 'передан' + (b.pay ? ' в обмен' : ''), offer: 'предложен обмен', yes: 'согласен', no: 'отказ' }[b.op] || '') :
-        o.kind === 'extra' ? '[ВНЕ ИГРЫ] ' + (b.text || '') :
+        o.kind === 'extra' ? (b.note ? '[МАСТЕРУ] ' + (b.name ? b.name + ': ' : '') : '[ВНЕ ИГРЫ] ') + (b.text || '') :
         o.kind === 'new' ? '[новое] «' + (b.label || '') + '»' + (b.code ? ' · код ' + b.code : '') + (b.note ? ' (' + b.note + ')' : '') :
         o.kind === 'game' ? '[мини-игра] ' + (b.name || '') + ': ' + (b.fork ? 'исход «' + (b.branchName || '') + '»' : (b.res === 'ok' ? 'УСПЕХ' : 'ПРОВАЛ') + (b.branches && b.branches.length ? ' («' + b.branches.join('», «') + '»)' : '')) :
         '[итог голосования] ' + (b.id || '');
@@ -31558,7 +31571,7 @@ var qrcode = function() {
   /* ---------- «Лозунг дня» ---------- */
   function slog() { var m = P.mine(); if (!m.slog || typeof m.slog !== 'object') m.slog = {}; return m.slog; }
   function busy() {
-    return !!(P.sayOn() || running || debMine() || ['storyOpenNow', 'mgRunning', 'lineOn', 'psyOn', 'tabletTalk', 'restOn', 'hushOn', 'alarmFull', 'greyOn', 'autoMe'].some(function (k) { return P[k] && P[k](); }));
+    return !!(P.sayOn() || running || debMine() || ['storyOpenNow', 'mgRunning', 'lineOn', 'psyOn', 'tabletTalk', 'restOn', 'hushOn', 'glitchHush', 'alarmFull', 'greyOn', 'autoMe'].some(function (k) { return P[k] && P[k](); }));
   }
   /* 876, 923 (Т81-14 а): экран заблокирован — звук и вибрация, пока не откроют: вызов ставится заранее, служба зазвонит в срок и сама */
   function slogCall(t, ask) { if (Net.url && Net.up) Net.set('call:' + me() + ':slogan:' + t.id, ask ? { on: true, at: Net.now(), from: ask, until: 0, title: T('sloganAsk'), text: t.title } : null); }
@@ -31871,12 +31884,20 @@ var qrcode = function() {
     return c.filter(function (id) { return id !== D().cheat; })[0] || c[0] || on || x.pl[0];
   }
 
+  function everyone() { return P.game.accounts.filter(function (a) { return !a.tester && !gone(a.id); }).map(function (a) { return a.id; }); }
+
   /* ---------- турнир ---------- */
   function step() {
     var d = D(), s = S(), q = s.duelreq, x = s.duel, now = Net.now();
     if (!d || !Net.up) return;
     if (q && q.at && (!x || x.id !== q.at)) {
       var pl = (q.to && q.to.length ? q.to : P.game.accounts.map(function (a) { return a.id; })).filter(function (id) { var a = SG.byId(P.game.accounts, id); return a && !a.tester && !s['auto:' + id]; });
+      if (q.to && q.to.length === 1 && !pl.length) pl = everyone();   // Р5: названный выбыл — обычная потасовка
+      else if (q.to && q.to.length === 1) {   // Р5 (796; П-115): назван один — он и победитель, без боя
+        var ev1 = everyone();
+        if (lead(ev1, q.at)) { put('duel', { id: q.at, n: 1, at: now, pl: pl, all: ev1, pairs: [], free: '', out: '', win: pl[0] }); ev('duel-start'); ev('duel-win', { acc: pl[0] }); }
+        return;
+      }
       if (pl.length > 1 && lead(pl, q.at)) { put('duel', Object.assign({ id: q.at, n: 1, at: now + d.restSec * 1000 / 3, pl: pl, all: pl, out: '' }, SG.duelPairs(pl))); ev('duel-start'); }
       return;
     }

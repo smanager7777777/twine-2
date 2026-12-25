@@ -539,6 +539,8 @@ const ToField: React.FC<{a: AppGame; hit?: boolean; self: boolean; set: (patch: 
 			? 'hit'
 			: a.to === 'hands'
 			? 'hands'
+			: a.to === 'master' && a.type === 'notify'
+			? 'master'
 			: a.to === 'self' || (a.to == null && self)
 			? self
 				? 'self'
@@ -555,7 +557,7 @@ const ToField: React.FC<{a: AppGame; hit?: boolean; self: boolean; set: (patch: 
 				label={l('act.to')}
 				onChange={v => {
 					setSome(v === 'some');
-					set({to: v === 'self' ? 'self' : v === 'hit' ? 'hit' : v === 'hands' ? 'hands' : []});
+					set({to: v === 'self' ? 'self' : v === 'hit' ? 'hit' : v === 'hands' ? 'hands' : v === 'master' ? 'master' : []});
 				}}
 				options={[
 					...(self ? [{label: l('act.toSelf'), value: 'self'}] : []),
@@ -563,7 +565,9 @@ const ToField: React.FC<{a: AppGame; hit?: boolean; self: boolean; set: (patch: 
 					{label: l('act.toAll'), value: 'all'},
 					{label: l('act.toSome'), value: 'some'},
 					// Терминал-01 (П25, 06 149): «тем, у кого телефон в руках» — решает сам телефон.
-					{label: l('act.toHands'), value: 'hands'}
+					{label: l('act.toHands'), value: 'hands'},
+					// Сверка-3 (06, 796, 811): уведомление — окном на пульт мастера, игрокам не приходит.
+					...(a.type === 'notify' ? [{label: l('act.toMaster'), value: 'master'}] : [])
 				]}
 				value={shown}
 			/>

@@ -1265,7 +1265,7 @@ function diffDefaults(game: AppGame): AppGame {
 		censor: normCensor(g.censor),
 		depFade: String(g.depFade || ''),
 		voice: {...defaultVoice, ...(isObject(g.voice) ? g.voice : {}), strict: voiceStrict(g)},
-		glitches: (Array.isArray(g.glitches) ? g.glitches : []).map((x: AppGame) => ({say: '', fixActions: [], ...x})),
+		glitches: (Array.isArray(g.glitches) ? g.glitches : []).map((x: AppGame) => ({say: '', fixActions: [], hush: false, ...x})),
 		// Терминал-01 (К0, П-104): поля шпионажа персонажа по умолчанию — не отличие.
 		accounts: (Array.isArray(g.accounts) ? g.accounts : []).map((a: AppGame) => ({
 			notes: [],

@@ -42,13 +42,16 @@ export function appProblems(
 	const seen = new Map<string, string>();
 	const err = (text: string, where = 'codes') => out.push({level: 'error', text, where});
 	const warn = (text: string, where = 'codes') => out.push({level: 'warn', text, where});
-	const claim = (code: unknown, what: string, where: string, app?: string) => {
+	/** cond — у кода есть условие и «как неверный»: такие же коды с условиями — не повтор (Сверка-3, как SG.problems). */
+	const claim = (code: unknown, what: string, where: string, app?: string, cond = false) => {
 		const c = (app ? app + '|' : '') + norm(code);
 
 		if (!norm(code)) {
 			return;
 		}
-		if (seen.has(c)) {
+		if (cond && !seen.get(c)) {
+			seen.set(c, '');
+		} else if (seen.get(c)) {
 			err(`Код «${code}» повторяется: ${seen.get(c)} и ${what}`, where);
 		} else {
 			seen.set(c, what);
@@ -124,7 +127,7 @@ export function appProblems(
 		if (c.voice && c.app) {
 			warn(`Код «${label}»: фраза голосом у прибора не срабатывает`);
 		}
-		claim(c.code, `код «${label}»${app ? ` (прибор «${app.name}»)` : ''}`, 'codes', c.app || (c.room && c.roomSt) ? `${c.app || ''}${c.room && c.roomSt ? `|${c.roomSt}` : ''}` : undefined);
+		claim(c.code, `код «${label}»${app ? ` (прибор «${app.name}»)` : ''}`, 'codes', c.app || (c.room && c.roomSt) ? `${c.app || ''}${c.room && c.roomSt ? `|${c.roomSt}` : ''}` : undefined, arr(c.when).length > 0 && c.whenMode === 'wrong');
 		// Терминал-01 (К0, П-107): кнопки у кода — как SG.problems приложения.
 		arr(c.buttons).forEach((raw, bi) => {
 			const b = normBtn(raw);
