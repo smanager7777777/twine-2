@@ -360,9 +360,14 @@ async function ambientChecks(url, say) {
 	await page.waitForTimeout(2200);
 	await page.locator('.sg-amb .sg-amb-tile').first().click();
 	await page.waitForTimeout(200);
-	await page.locator('.sg-amb-head a', {hasText: 'Сбросить альбом'}).click();
-	await page.locator('.sg-amb-head a', {hasText: 'Нажмите ещё раз'}).click();
-	say('сброс альбома', Object.keys((await m(page)).state.done).length === 0);
+	// записи — по две секунды: кончилась — список перерисован, отметка вернулась; поэтому нажимаем и смотрим одним заходом (В5)
+	const cleared = await page.evaluate(() => {
+		const press = t => [...document.querySelectorAll('.sg-amb-head a')].find(a => a.textContent.includes(t))?.click();
+		press('Сбросить альбом');
+		press('Нажмите ещё раз');
+		return Object.keys(SugarCube.State.variables.sgMusic.done).length;
+	});
+	say('сброс альбома', cleared === 0, String(cleared));
 	await link(page, '◄ ..').catch(() => {});
 	await page.evaluate(() => SugarCube.setup.signaly.music());
 	await go(page, 'RHome');
