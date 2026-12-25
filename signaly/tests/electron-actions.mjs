@@ -204,7 +204,7 @@ await win.waitForTimeout(1500);
 
 let saved = storyFile();
 
-check('движок 63 поставлен сам (команды движка в действиях)', saved.includes('Версия движка: 63'));
+check('движок 64 поставлен сам (команды движка в действиях)', saved.includes('Версия движка: 64'));
 check('PRCDTEST: окна <<script>> → <<sg-open>>', saved.includes('<<sg-open "Процедура 001" passage "PRCDRESULT">><</sg-open>>') && !saved.includes("Dialog.create('Процедура"));
 
 // 3. [[…]] остаётся разметкой, пока хватает.

@@ -94,7 +94,7 @@ import {tipBase} from './signaly-tip';
 const glitchBase = [...glitchRules(defaultGlitch, ':where(.glitchy)'), glitchKeyframes].join('\n');
 
 /** Версия движка. Увеличивать при каждом изменении кода ниже. */
-export const signalyEngineVersion = 63;
+export const signalyEngineVersion = 64;
 
 export const signalyEngineStart =
 	'/* ===== СИГНАЛЫ: движок терминала — не редактировать вручную ===== */';
@@ -372,6 +372,10 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		'.sg-acc-off { pointer-events: none !important; }\n' +
 		// Шаг 4.4: список статей и ссылка «Назад».
 		'.sg-art-section { margin-bottom: 1em; }\n' +
+		// Экспресс В5 (движок 64; автор, 25.12.2026): всё, что поверх экрана, — внутри окна терминала; на весь экран — только заливка.
+		// Ширина и высота окна, не больше экрана; -x и -y — сколько до него от края экрана.
+		':root { --sg-in-w: min(var(--sg-win-width, 1050px), 100vw); --sg-in-h: min(var(--sg-win-height, 1050px), 100vh); --sg-in-x: calc((100vw - var(--sg-in-w)) / 2); --sg-in-y: calc((100vh - var(--sg-in-h)) / 2); }\n' +
+		'#ui-dialog { box-sizing: border-box; height: fit-content; inset: 0 !important; margin: auto; max-height: var(--sg-in-h); max-width: var(--sg-in-w); width: fit-content; }\n' +
 		'.sg-art-heading { font-weight: bold; margin-bottom: 0.4em; }\n' +
 		'.sg-art-grid { display: grid; gap: 0.3em 2em; justify-items: start; }\n' +
 		'.sg-art-back { margin-top: 1.5em; }\n' +
@@ -384,7 +388,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		'.sg-rec-time { background: var(--sg-bg, #000000); padding: 0 4px; position: absolute; right: 6px; top: 50%; transform: translateY(-50%); }\n' +
 		'.sg-rec-vid { flex: none; min-width: 2.5em; }\n' +
 		'.sg-rec-overlay { align-items: center; background: rgba(0, 0, 0, 0.9); cursor: pointer; display: flex; inset: 0; justify-content: center; position: fixed; z-index: 2147483000; }\n' +
-		'.sg-rec-overlay video { max-height: 90vh; max-width: 90vw; }\n' +
+		'.sg-rec-overlay video { box-sizing: border-box; max-height: var(--sg-in-h); max-width: var(--sg-in-w); }\n' +
 		// Шаг 5.1: список состояний и плитка.
 		'.sg-list-grid { display: grid; gap: 0.4em 1.5em; justify-items: start; }\n' +
 		'.sg-list-tiles { gap: 0.8em; justify-items: stretch; }\n' +
@@ -511,7 +515,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 				: 'calc(50% - ' + halfW + ' + ' + offX + ' + ' + x + ')';
 			el.style[bottom ? 'bottom' : 'top'] = bottom
 				? 'calc(50% - ' + halfH + ' - ' + offY + ' + ' + y + ')'
-				: 'calc(50% - ' + halfH + ' + ' + offY + ' + ' + y + ' + var(--sg-place-shift, 0px))';
+				: 'calc(50% - ' + halfH + ' + ' + offY + ' + ' + y + ' + var(--sg-place-shift, 0px) + var(--sg-top-shift, 0px))';
 		}
 	}
 
@@ -1185,7 +1189,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		}
 		box.css({top: top, left: left});
 		rect = element.getBoundingClientRect();
-		keepInside({top: 0, left: 0, right: window.innerWidth, bottom: window.innerHeight});
+		keepInside(sayFrame());
 		if (limit) {
 			rect = element.getBoundingClientRect();
 			keepInside(limit);
@@ -4771,7 +4775,8 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 	engineStyle.textContent +=
 		'.sg-shame { align-items: center; background: #1a0000; color: #ff3322; display: flex; flex-direction: column; gap: 2.5vh; inset: 0; justify-content: center; position: fixed; text-align: center; z-index: 2147482500; }\n' +
 		'.sg-shame-word { font-size: 14vh; font-weight: bold; letter-spacing: 0.1em; line-height: 1; }\n' +
-		'.sg-shame-img { border: 0.6vh solid currentColor; filter: grayscale(1) contrast(1.2); max-height: 52vh; max-width: 80vw; object-fit: contain; }\n' +
+		'.sg-shame-img { border: 0.6vh solid currentColor; filter: grayscale(1) contrast(1.2); max-height: 52vh; max-width: calc(var(--sg-in-w) - 40px); object-fit: contain; }\n' +
+		'.sg-shame > * { box-sizing: border-box; max-width: var(--sg-in-w); overflow-wrap: anywhere; }\n' +
 		'.sg-shame-img[hidden] { display: none; }\n' +
 		'.sg-shame-role { font-size: 5vh; }\n' +
 		'.sg-shame-left { font-size: 4vh; opacity: 0.7; }\n' +
@@ -5047,8 +5052,21 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		}
 	}
 
-	$(document).on(':passagedisplay', sayPlace);
-	window.addEventListener('resize', sayPlace);
+	$(document).on(':passagedisplay', function () {
+		if (topDock) {
+			topPlace();
+		} else {
+			sayPlace();
+		}
+	});
+	window.addEventListener('resize', function () {
+		if (topDock) {
+			topPlace();
+		} else {
+			sayPlace();
+		}
+		sayFit();
+	});
 
 	function sayShow(a, mute) {
 		var view = mute ? 'line' : String(a.view || 'big');
@@ -5060,6 +5078,88 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		sayLayer = $('<div class="sg-say" role="status"><div class="sg-say-text"></div></div>').addClass('sg-say-' + (view === 'line' ? 'line' : 'big')).appendTo(document.body)[0];
 		$(sayLayer).attr('data-name', String(a.name)).find('.sg-say-text').html(revMarkup(String(a.text).replace(/\\n/g, '\n')));
 		sayPlace();
+		sayFit();
+	}
+
+	// Объявление на весь экран — крупно, но не крупнее, чем помещается в окно терминала (движок 64).
+	function sayFit() {
+		var e = sayLayer && sayLayer.classList.contains('sg-say-big') && sayLayer.querySelector('.sg-say-text');
+		var root = document.getElementById('passages');
+		var most = Math.min(window.innerHeight, root && parseFloat(getComputedStyle(root).getPropertyValue('--sg-win-height')) || 1050) * 0.94;
+
+		if (e) {
+			for (var size = 6; size > 2.4 && (e.scrollHeight > most || e.scrollWidth > e.clientWidth + 1); size -= 0.1) {
+				e.style.fontSize = (size - 0.1).toFixed(1) + 'vh';
+			}
+		}
+	}
+
+	/* Полосы над экраном: отсчёт и голосование за музыку (движок 64; автор, 25.12.2026, Т88-7 а). Они — верх окна терминала, экран на это
+	   время ниже на их высоту: ничего не закрыто, всё — в пределах того же окна; что не поместилось — прокручивается (на это время у html класс sg-top-on). */
+	var topBars = {};
+	var topDock = null;
+
+	function topPlace() {
+		var el = document.getElementById('passages');
+
+		if (!el) {
+			return;
+		}
+
+		var said = !!sayDocked;
+		var scroll = el.scrollTop;
+
+		sayUndock();
+		if (topDock) {
+			el.style.height = topDock.height;
+			el.style.marginTop = topDock.margin;
+			topDock = null;
+		}
+
+		var f = sayFrame();
+		var full = el.getBoundingClientRect();
+		var y = f.top;
+
+		['timer', 'vote'].forEach(function (k) {
+			var bar = topBars[k];
+
+			if (!bar) {
+				return;
+			}
+			bar.style.left = f.left + 'px';
+			bar.style.width = f.right - f.left + 'px';
+			bar.style.top = y + 'px';
+			y += Math.ceil(bar.getBoundingClientRect().height);
+		});
+
+		var h = y - f.top;
+
+		if (h > 0) {
+			topDock = {height: el.style.height, margin: el.style.marginTop};
+			el.style.marginTop = (parseFloat(getComputedStyle(el).marginTop) || 0) + h + 'px';
+			el.style.height = full.height - h + 'px';
+			document.documentElement.style.setProperty('--sg-top-shift', h + 'px');
+		} else {
+			document.documentElement.style.removeProperty('--sg-top-shift');
+		}
+		$(document.documentElement).toggleClass('sg-top-on', h > 0);
+		el.scrollTop = scroll;
+		if (said || sayLayer) {
+			sayPlace();
+		}
+		placeEffects();
+	}
+
+	function topBar(name, el) {
+		if (topBars[name] === el || (!topBars[name] && !el)) {
+			return;
+		}
+		if (el) {
+			topBars[name] = el;
+		} else {
+			delete topBars[name];
+		}
+		topPlace();
 	}
 
 	function sayEvent(name) {
@@ -5200,6 +5300,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			if (sayTimerLayer) {
 				sayTimerLayer.remove();
 				sayTimerLayer = null;
+				topBar('timer', null);
 			}
 			return;
 		}
@@ -5224,16 +5325,8 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 
 			var s = Math.ceil(left / 1000);
 
-			// ширина — рамка терминала (движок 59); итог — на весь экран
-			var f = sayFrame();
-
-			// строка событий и цикл остаются видны: отсчёт — под ними (движок 60)
-			var strip = document.getElementById('sg-ticker');
-
-			sayTimerLayer.style.top = strip ? Math.max(0, strip.getBoundingClientRect().bottom) + 'px' : '';
-			sayTimerLayer.style.left = f.left + 'px';
-			sayTimerLayer.style.right = document.documentElement.clientWidth - f.right + 'px';
 			$(sayTimerLayer).find('.sg-say-timer-num').text(Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2));
+			topBar('timer', sayTimerLayer);
 			return;
 		}
 		if (!v.end) {
@@ -5244,9 +5337,10 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			}
 			sayEvent(a.timerevent);
 			if (sayTimerLayer) {
+				topBar('timer', null);
 				sayTimerLayer.style.top = '';
 				sayTimerLayer.style.left = '';
-				sayTimerLayer.style.right = '';
+				sayTimerLayer.style.width = '';
 				$(sayTimerLayer).addClass('sg-say-timer-end').find('.sg-say-timer-num').text('0:00');
 				$(sayTimerLayer).find('.sg-say-timer-text').text(String(a.timerend || a.timertext || ''));
 			}
@@ -5258,6 +5352,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			if (sayTimerLayer) {
 				sayTimerLayer.remove();
 				sayTimerLayer = null;
+				topBar('timer', null);
 			}
 			if (a.timergoto && Story.has(String(a.timergoto))) {
 				Engine.play(String(a.timergoto));
@@ -5338,14 +5433,15 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 	};
 	engineStyle.textContent +=
 		'.sg-say { pointer-events: none; position: fixed; text-align: center; z-index: 2147481000; }\n' +
-		'.sg-say-big { align-items: center; background: rgba(0, 0, 0, 0.88); display: flex; inset: 0; justify-content: center; padding: 8vh 10vw; }\n' +
-		'.sg-say-big .sg-say-text { font-size: 6vh; font-weight: bold; line-height: 1.35; text-shadow: 0 0 2vh currentColor; }\n' +
+		'.sg-say-big { align-items: center; background: rgba(0, 0, 0, 0.88); display: flex; inset: 0; justify-content: center; }\n' +
+		'.sg-say-big .sg-say-text { box-sizing: border-box; font-size: 6vh; font-weight: bold; padding: 0 1em; width: var(--sg-in-w); overflow-wrap: break-word; line-height: 1.35; text-shadow: 0 0 2vh currentColor; }\n' +
 		'.sg-say-line { background: rgba(0, 0, 0, 0.9); border: 2px solid currentColor; box-sizing: border-box; padding: 0.6em 1em; }\n' +
 		'.sg-say-line .sg-say-text { font-size: 1.1em; line-height: 1.3; overflow-wrap: anywhere; }\n' +
-		'.sg-say-timer { background: rgba(20, 0, 0, 0.92); border-bottom: 3px solid #ff2211; color: #ff2211; left: 0; padding: 1.5vh 0; pointer-events: none; position: fixed; right: 0; text-align: center; top: 0; z-index: 2147481500; }\n' +
-		'.sg-say-timer-text { font-size: 3.5vh; letter-spacing: 0.12em; }\n' +
-		'.sg-say-timer-num { font-size: 17vh; font-variant-numeric: tabular-nums; font-weight: bold; line-height: 1; text-shadow: 0 0 3vh currentColor; }\n' +
-		'.sg-say-timer-end { align-items: center; bottom: 0; display: flex; flex-direction: column; justify-content: center; }\n' +
+		'.sg-say-timer { align-items: center; background: #140000; border: 3px solid #ff2211; box-sizing: border-box; color: #ff2211; display: flex; gap: 0 1em; justify-content: space-evenly; left: 0; padding: 1vh 0.8em; pointer-events: none; position: fixed; right: 0; text-align: center; top: 0; z-index: 2147481500; }\n' +
+		'.sg-say-timer-text { flex: 0 1 auto; font-size: 3.5vh; letter-spacing: 0.08em; line-height: 1.25; min-width: 0; }\n' +
+		'.sg-say-timer-num { flex: none; font-size: 16vh; font-variant-numeric: tabular-nums; font-weight: bold; line-height: 1; text-shadow: 0 0 3vh currentColor; }\n' +
+		'.sg-say-timer-end { border: none; bottom: 0; flex-direction: column; justify-content: center; }\n' +
+		'.sg-say-timer-end > * { box-sizing: border-box; max-width: var(--sg-in-w); padding: 0 0.3em; }\n' +
 		'.sg-say-timer-end .sg-say-timer-text { font-size: 9vh; font-weight: bold; }\n';
 
 	/* ----- Отсеки (Экспресс Т18, движок 48; 06, 411, 874, 886, 529) ----- */
@@ -6184,11 +6280,11 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		'button.sg-bridge-file:hover, button.sg-bridge-back:hover { background: var(--sg-text, #00cc00); color: #000000; }\n' +
 		'button.sg-bridge-back { margin-top: 1em; }\n' +
 		'.sg-posters { align-items: center; background: #000000; display: flex; inset: 0; justify-content: center; position: fixed; z-index: 2147481000; }\n' +
-		'.sg-posters img { cursor: pointer; flex: 0 1 auto; max-height: 96vh; max-width: 78vw; object-fit: contain; }\n' +
-		'.sg-posters button { background: none; border: none; color: inherit; cursor: pointer; font-size: 7vh; padding: 0 3vw; }\n' +
-		'.sg-posters button.sg-posters-close { font-size: 4vh; padding: 1vh 2vw; position: absolute; right: 0; top: 0; }\n' +
-		'.sg-posters-show button { visibility: hidden; }\n' +
-		'.sg-posters-show img { max-height: 100vh; max-width: 100vw; }\n' +
+		'.sg-posters img { cursor: pointer; flex: 0 1 auto; max-height: calc(var(--sg-in-h) - 13vh); max-width: calc(var(--sg-in-w) - 15vh); min-width: 0; object-fit: contain; }\n' +
+		'.sg-posters button { background: none; border: none; color: inherit; cursor: pointer; flex: none; font-size: 7vh; padding: 0; width: 7.5vh; }\n' +
+		'.sg-posters button.sg-posters-close { font-size: 4vh; padding: 1vh 0; position: absolute; right: var(--sg-in-x); top: var(--sg-in-y); }\n' +
+		'.sg-posters-show button { display: none; }\n' +
+		'.sg-posters-show img { max-height: var(--sg-in-h); max-width: var(--sg-in-w); }\n' +
 		'button.sg-system { border: 2px solid currentColor; box-shadow: 0 0 6px currentColor; }\n' +
 		'button.sg-system-ok { color: #22cc44; }\n' +
 		'button.sg-system-task { color: #e0b400; }\n' +
@@ -6198,9 +6294,9 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		'button.sg-system-fast { animation: sg-system-blink 0.7s ease-in-out infinite; }\n' +
 		'@keyframes sg-system-blink { 50% { opacity: 0.35; } }\n' +
 		'.sg-heap-code { margin-top: 1em; }\n' +
-		'.sg-qr-show { align-items: center; background: #000000; cursor: pointer; display: flex; flex-direction: column; gap: 2vh; inset: 0; justify-content: center; position: fixed; z-index: 2147483100; }\n' +
-		'.sg-qr-show svg { height: 78vh; width: 78vh; }\n' +
-		'.sg-qr-name { font-size: 4vh; }\n' +
+		'.sg-qr-show { align-items: center; background: #000000; cursor: pointer; display: flex; box-sizing: border-box; flex-direction: column; gap: 2vh; inset: 0; justify-content: center; padding: calc(var(--sg-in-y) + 1vh) var(--sg-in-x); position: fixed; z-index: 2147483100; }\n' +
+		'.sg-qr-show svg { flex: 0 1 78vh; min-height: 0; width: 78vh; }\n' +
+		'.sg-qr-name { box-sizing: border-box; font-size: 4vh; line-height: 1.2; max-width: var(--sg-in-w); overflow-wrap: anywhere; padding: 0 0.5em; text-align: center; }\n' +
 		'.sg-qr-bar { border: 1px solid currentColor; height: 1.2vh; width: 78vh; }\n' +
 		'.sg-qr-bar div { animation: sg-qr-bar 30s linear forwards; background: currentColor; height: 100%; width: 100%; }\n' +
 		'@keyframes sg-qr-bar { to { width: 0; } }\n' +
@@ -8098,11 +8194,13 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 	function musVoteDraw() {
 		var v = musState().vote;
 		var shown = v && !v.alone && (v.id || v.result !== undefined);
+		var voteNew = false;
 
 		if (!shown) {
 			if (musVoteLayer) {
 				musVoteLayer.remove();
 				musVoteLayer = null;
+				topBar('vote', null);
 			}
 			return;
 		}
@@ -8116,6 +8214,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 				$('<div class="sg-mus-vote-row"></div>').text(n).appendTo(musVoteLayer);
 			});
 			$('<div class="sg-mus-vote-left"></div>').appendTo(musVoteLayer);
+			voteNew = true;
 		}
 
 		var N = window.SgTermNet;
@@ -8125,6 +8224,9 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			$(this).toggleClass('sg-mus-vote-win', v.result === i);
 		});
 		$(musVoteLayer).find('.sg-mus-vote-left').text(v.result === undefined ? Math.floor(left / 60) + ':' + ('0' + (left % 60)).slice(-2) : '');
+		if (voteNew) {
+			topBar('vote', musVoteLayer);
+		}
 	}
 
 	setup.signaly.musicVoteTick = musVoteTick;
@@ -8132,9 +8234,9 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		setInterval(musVoteTick, 500);
 	}
 	engineStyle.textContent +=
-		'.sg-mus-vote { background: rgba(0, 0, 0, 0.88); border: 2px solid currentColor; min-width: 14em; padding: 0.7em 1em; pointer-events: none; position: fixed; right: 2vw; top: 2vh; z-index: 9000; }\n' +
-		'.sg-mus-vote-title { font-weight: bold; letter-spacing: 0.08em; margin-bottom: 0.4em; }\n' +
-		'.sg-mus-vote-left { font-variant-numeric: tabular-nums; margin-top: 0.4em; text-align: right; }\n' +
+		'.sg-mus-vote { background: var(--sg-win-bg, #000); border: 2px solid currentColor; box-sizing: border-box; display: flex; flex-wrap: wrap; gap: 0.2em 1.4em; padding: 0.4em 1em; pointer-events: none; position: fixed; z-index: 9000; }\n' +
+		'.sg-mus-vote-title { flex: 1 1 100%; font-weight: bold; letter-spacing: 0.08em; }\n' +
+		'.sg-mus-vote-left { font-variant-numeric: tabular-nums; margin-left: auto; }\n' +
 		'.sg-mus-vote-done .sg-mus-vote-row { opacity: 0.4; }\n' +
 		'.sg-mus-vote-done .sg-mus-vote-win { font-weight: bold; opacity: 1; text-shadow: 0 0 0.6em currentColor; }\n';
 
@@ -12717,12 +12819,13 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		'.sg-thanks { align-items: center; background: var(--sg-win-bg, #000); box-sizing: border-box; display: flex; flex-direction: column; gap: 3vh; inset: 0; ' +
 		'justify-content: center; padding: 4vh; position: fixed; text-align: center; z-index: 2147482000; }\n' +
 		'.sg-thanks-title { font-family: "Times New Roman", "Georgia", serif; font-size: 9vh; font-weight: bold; letter-spacing: 0.12em; line-height: 1.1; animation: sg-thanks-in 3s ease-out; }\n' +
-		'.sg-thanks-img { border: var(--sg-border-width, 2px) solid var(--sg-border-color, currentColor); box-shadow: 0 0 3vh var(--sg-glow-color, currentColor); max-height: 58vh; max-width: 80vw; object-fit: contain; animation: sg-thanks-in 5s ease-out; }\n' +
+		'.sg-thanks-img { border: var(--sg-border-width, 2px) solid var(--sg-border-color, currentColor); box-shadow: 0 0 3vh var(--sg-glow-color, currentColor); max-height: 58vh; max-width: calc(var(--sg-in-w) - 40px); object-fit: contain; animation: sg-thanks-in 5s ease-out; }\n' +
 		// Т87-5 в: чёрно-белый портрет в рамке, как на доске почёта
 		'.sg-thanks-img.sg-thanks-mono { background: #e9e9e9; border: 1.4vh double #8a8a8a; box-sizing: border-box; filter: grayscale(1) contrast(1.15); padding: 1.8vh; }\n' +
 		'.sg-thanks-img[hidden] { display: none; }\n' +
 		'.sg-thanks-name { font-family: "Times New Roman", "Georgia", serif; font-size: 5vh; }\n' +
-		'.sg-thanks-phrase { font-family: "Times New Roman", "Georgia", serif; font-size: 3.6vh; font-style: italic; max-width: 80vw; }\n' +
+		'.sg-thanks-phrase { font-family: "Times New Roman", "Georgia", serif; font-size: 3.6vh; font-style: italic; }\n' +
+		'.sg-thanks > * { box-sizing: border-box; max-width: calc(var(--sg-in-w) - 40px); overflow-wrap: anywhere; }\n' +
 		'button.sg-thanks-close[disabled] { visibility: hidden; }\n' +
 		'button.sg-thanks-close { background: none; border: var(--sg-border-width, 2px) solid var(--sg-border-color, currentColor); color: inherit; cursor: pointer; font: inherit; padding: 0.4em 1.2em; }\n' +
 		'button.sg-thanks-close:hover { box-shadow: 0 0 1em var(--sg-glow-color, currentColor); }\n' +
@@ -13306,7 +13409,9 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 	setup.signaly.dayMode = dayMode;
 	engineStyle.textContent +=
 		'html.sg-day-grey body::after { backdrop-filter: grayscale(1) brightness(0.85); content: ""; inset: 0; pointer-events: none; position: fixed; z-index: 2147470000; }\n' +
-		'.sg-day { align-items: center; background-position: center; background-size: cover; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; font-family: "Times New Roman", "Georgia", serif; gap: 4vh; inset: 0; justify-content: center; padding: 6vh 8vw; position: fixed; text-align: center; z-index: 2147482500; animation: sg-thanks-in 1.5s ease-out; }\n' +
+		'.sg-day { align-items: center; background-position: center; background-size: cover; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; font-family: "Times New Roman", "Georgia", serif; gap: 4vh; inset: 0; justify-content: center; padding: calc(var(--sg-in-y) + 4vh) calc(var(--sg-in-x) + 2vh); position: fixed; text-align: center; z-index: 2147482500; animation: sg-thanks-in 1.5s ease-out; }\n' +
+		'.sg-day > * { box-sizing: border-box; max-width: 100%; overflow-wrap: break-word; }\n' +
+		'.sg-day-img { background-clip: content-box; background-origin: content-box; background-repeat: no-repeat; background-size: contain; padding: var(--sg-in-y) var(--sg-in-x); }\n' +
 		'.sg-day-title { font-size: 14vh; font-weight: bold; letter-spacing: 0.08em; line-height: 1.1; }\n' +
 		'.sg-day-sub { font-size: 5vh; }\n' +
 		'.sg-day-wait { bottom: 4vh; font-size: 3vh; position: absolute; }\n' +
@@ -13488,7 +13593,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 	engineStyle.textContent +=
 		'.sg-tk-cycle.sg-duty-on { cursor: pointer; }\n' +
 		'.sg-tk-cycle.sg-duty-on:hover { filter: brightness(1.35); }\n' +
-		'.sg-duty-row { align-items: baseline; display: flex; gap: 0.3em; min-width: min(34em, 70vw); }\n' +
+		'.sg-duty-row { align-items: baseline; display: flex; gap: 0.3em; min-width: min(34em, calc(var(--sg-in-w) - 6em)); }\n' +
 		'.sg-duty-dots { flex: 1 1 0; min-width: 3em; opacity: 0.6; overflow: hidden; white-space: nowrap; }\n' +
 		'.sg-duty-pct { min-width: 3.2em; text-align: right; }\n';
 
