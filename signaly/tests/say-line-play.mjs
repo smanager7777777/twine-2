@@ -159,7 +159,22 @@ for (const [kind, [w, h]] of Object.entries(frames)) {
 	await start('Отсчёт');
 	check(`${kind}: отсчёт не шире рамки`, await until(([l, r]) => { const t = document.querySelector('.sg-say-timer'); const b = t && t.getBoundingClientRect(); return !!b && Math.abs(b.left - l) <= 1 && Math.abs(b.right - r) <= 1; }, [clean.frame.l, clean.frame.r]));
 	await shot('timer');
+	// В5 (движок 64): экран — под отсчётом, вместе они — прежняя рамка; отсчёт кончился — рамка прежняя
+	const spot = q => page.evaluate(q => { const e = document.querySelector(q); const b = e && e.getBoundingClientRect(); return b && {l: Math.round(b.left), t: Math.round(b.top), r: Math.round(b.right), b: Math.round(b.bottom)}; }, q);
+	const under = (bar, el) => !!bar && !!el && Math.abs(bar.t - clean.frame.t) <= 1 && Math.abs(el.t - bar.b) <= 1 && Math.abs(el.b - clean.frame.b) <= 1 && el.l === clean.frame.l && el.r === clean.frame.r;
+	const downs = [await spot('.sg-say-timer'), await spot('#passages')];
+	check(`${kind}: экран опустился ровно под отсчёт и не вышел за рамку`, under(...downs), downs);
+	await go('Кнопка внизу');
+	const downs2 = [await spot('.sg-say-timer'), await spot('#passages')];
+	check(`${kind}: другой экран — тоже под отсчётом`, under(...downs2), downs2);
 	await page.evaluate(() => { delete SugarCube.State.variables.sgSay.timer; SugarCube.setup.signaly.sayTick(); });
+	const upAgain = await spot('#passages');
+	check(`${kind}: отсчёт кончился — рамка прежняя`, JSON.stringify(upAgain) === JSON.stringify({l: clean.frame.l, t: clean.frame.t, r: clean.frame.r, b: clean.frame.b}), upAgain);
+	// окно поверх экрана: заливка — на всё, содержимое — в рамке
+	await page.evaluate(() => SugarCube.setup.signaly.qrShow('QR-1', 'Очень длинное название того, что нужно отсканировать всем сразу и немедленно', 30));
+	const inside = await page.evaluate(f => [...document.querySelectorAll('.sg-qr-show > *')].map(e => e.getBoundingClientRect()).every(b => b.left >= f.l - 1 && b.right <= f.r + 1 && b.top >= f.t - 1 && b.bottom <= f.b + 1), clean.frame);
+	check(`${kind}: QR поверх экрана — внутри рамки`, inside, [await spot('.sg-qr-show svg'), await spot('.sg-qr-name')]);
+	await page.evaluate(() => document.querySelectorAll('.sg-qr-show').forEach(e => e.remove()));
 
 	// верхняя строка и цикл — вместе с полосой и с отсчётом
 	const topLook = () => page.evaluate(() => {

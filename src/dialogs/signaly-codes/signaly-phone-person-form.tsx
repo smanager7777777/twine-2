@@ -33,7 +33,7 @@ export function voiceModeOf(data: AppGame) {
 const isImage = (f: string) => /\.(png|jpe?g|gif|webp|svg)$/i.test(f);
 const isAudio = (f: string) => /\.(mp3|wav|ogg|m4a|aac)$/i.test(f);
 
-/** Профиль персонажа (Мультипаспорт, сессия 34 — ответ Т3-9 А): записи сверху на вкладке «Данные»
+/** Профиль персонажа (Мультипаспорт, сессия 34 — ответ Т3-9 А): в окне по нажатию на своё имя (В5)
  *  телефона — текст, картинка, звук, как в редакторе приложения. Файлы — из media/app/ папки игры. */
 export const ProfileItems: React.FC<{
 	items: AppGame[];

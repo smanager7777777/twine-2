@@ -3710,7 +3710,7 @@
 				"colorPinNone": "in others' chats: as the chapter",
 				"items": "Profile: {{n}} entries — edited in the app editor.",
 				"profile": "Profile (multipassport)",
-				"profileHint": "Entries at the top of the phone \"Data\" tab: text, images, sound — as in the app editor.",
+				"profileHint": "The player sees this by tapping their own name in the header, under the personal QR: text, images, sound. Empty — \"Dossier is empty\".",
 				"profileKind": {
 					"text": "Text",
 					"image": "Image",

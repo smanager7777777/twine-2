@@ -207,6 +207,8 @@ let m = await mus();
 check('музыка: плейлист кончился — телефонам окно, два варианта без прослушанного', v && v.on && v.win && v.quiet && v.title === 'ПРОБА' && v.options.length === 2 && !v.options.includes('Плейлист 1') && Math.abs(v.until - Date.now() - 30000) < 3000 && !m.playing, v);
 check('музыка: на терминале — варианты и отсчёт', await until(() => document.querySelectorAll('.sg-mus-vote-row').length === 2 && /^0:\d\d$/.test(document.querySelector('.sg-mus-vote-left').textContent)));
 if (shots) await page.screenshot({path: path.join(shots, 'queue-vote.png')});
+const fr = await page.evaluate(() => { const a = document.querySelector('.sg-mus-vote').getBoundingClientRect(); const b = document.querySelector('#passages').getBoundingClientRect(); return [a.left - b.left, a.right - b.right, b.top - a.bottom, a.top - (window.innerHeight - 1050) / 2].map(x => Math.round(x)); });
+check('музыка: голосование — верхом окна терминала, экран под ним (движок 64)', fr[0] === 0 && fr[1] === 0 && Math.abs(fr[2]) <= 1, fr);
 await put(`v:${v.id}:a1`, 1);
 await put(`v:${v.id}:a2`, 1);
 await put(`v:${v.id}:a3`, 0);

@@ -178,7 +178,6 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 
 /* список данных */
 .profile{border:1px solid var(--dim);padding:12px;margin-bottom:18px;background:var(--panel)}
-.profile .p-head{display:flex;justify-content:space-between;color:var(--dim);font-size:12px;letter-spacing:.15em;margin-bottom:8px}
 .section{color:var(--dim);font-size:12px;letter-spacing:.25em;margin:18px 0 6px;border-bottom:1px dashed var(--dim);padding-bottom:4px}
 .item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:13px 10px;border:1px solid transparent;border-bottom-color:var(--dim-40)}
 .item:active{background:var(--text-15)}
@@ -19704,14 +19703,7 @@ var qrcode = function() {
   function renderFiles() {
     var box = $('tab-data');
     box.innerHTML = '';
-    var a = acc();
-    if (a.items.length) {
-      var p = document.createElement('div');
-      p.className = 'profile';
-      p.innerHTML = '<div class="p-head"><span>МУЛЬТИПАСПОРТ</span><span>' + SG.esc(a.profession || '') + '</span></div>';
-      p.appendChild(renderItems(a.items));
-      box.appendChild(p);
-    }
+    // Плашки профиля над списком нет (автор, 25.12.2026): QR, имя, должность и досье — в окне по нажатию на имя (P.headerTap)
     // П17 (Т8-5 А): скрытые блоки в списке не видны — их показывает только код
     var list = dataList();   // П20: события — папка «События» (или своя); П32: просмотренные вспышки — каталог видео
     docSecSync(list);
