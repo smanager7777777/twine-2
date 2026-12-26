@@ -44,7 +44,7 @@ jobs:
         run: |
           npx tsc --noEmit -p tsconfig.json
           npx tsc --noEmit -p konstruktor/tsconfig.electron.json
-          npx jest konstruktor src/util/signaly/__tests__/signaly-k01.test.ts
+          npx jest konstruktor src/util/signaly/__tests__/signaly-k01.test.ts src/util/signaly/__tests__/signaly-k02.test.ts
       - name: Сборка
         run: node konstruktor/tools/build.mjs
       - name: Установщик
