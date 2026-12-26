@@ -24,6 +24,7 @@
 //   экран нельзя перебивать  setup.calm() — открыт обычный экран (Конструктор-04; not … — такой, что нельзя: тег sg-solo)
 //   экспедиция               setup.trip("id") is "wait" (Конструктор-04; "on" — идёт, "" — не идёт)
 //   по очереди               setup.turn(2, 8) (Конструктор-04: второй из восьми, смена раз в 6 минут; setup.turn(2, 8, 10) — в 10)
+//   случайно                 setup.chance(1, 3) (Конструктор-05: первый из трёх; жребий один на показ экрана)
 //   значение: число заходов  <<= setup.visits("Экран")>>, сколько отмечено — <<= setup.marked("Список")>>,
 //   сколько готовы к экспедиции — <<= setup.tripReady("id")>>
 // Что формы не понимают (сложное условие, <<elseif>>), остаётся как есть.
@@ -45,9 +46,10 @@ export type CondOp = 'on' | 'off' | 'eq' | 'ne' | 'gt' | 'lt' | 'ge' | 'new';
  * entered — сотрудник ввёл код таблицы (on — ввёл, off — не ввёл); Конструктор-02: marks — список отметок (имя — в
  * list, строка — в item: on, off; без строки — сколько отмечено: op и value), music — играет музыка (on, off);
  * Конструктор-03: messages — есть новые в «Списке сообщений» (on, off); Конструктор-04: calm — экран, который можно перебить
- * (on, off), trip — экспедиция (id — в trip, стадия — в stage), turn — по очереди (value — который, of — из скольких, minutes).
+ * (on, off), trip — экспедиция (id — в trip, стадия — в stage), turn — по очереди (value — который, of — из скольких, minutes);
+ * Конструктор-05: chance — случайно (value — который, of — из скольких; жребий один на показ экрана).
  */
-export type CondKind = 'visits' | 'entered' | 'phone' | 'personal' | 'marks' | 'music' | 'messages' | 'calm' | 'trip' | 'turn';
+export type CondKind = 'visits' | 'entered' | 'phone' | 'personal' | 'marks' | 'music' | 'messages' | 'calm' | 'trip' | 'turn' | 'chance';
 /** Стадия экспедиции: собираются, идёт, не идёт. */
 export type TripStage = 'wait' | 'on' | '';
 /** phone (сессия 31): что пришло с телефона — код или фраза голосом, событие. */
@@ -74,7 +76,7 @@ export interface Cond {
 	/** trip: id экспедиции приложения и стадия. */
 	trip?: string;
 	stage?: TripStage;
-	/** turn: из скольких. */
+	/** turn, chance: из скольких. */
 	of?: number;
 }
 
@@ -135,6 +137,7 @@ const musicOnRe = /^(not\s+|!\s*)?setup\.musicOn\(\s*\)$/;
 const calmRe = /^(not\s+|!\s*)?setup\.calm\(\s*\)$/;
 const tripRe = new RegExp(`^setup\\.trip\\(\\s*${str}\\s*\\)\\s+(?:is|eq|===|==)\\s+(?:"(wait|on|)"|'(wait|on|)')$`);
 const turnRe = /^setup\.turn\(\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*(\d+)\s*)?\)$/;
+const chanceRe = /^setup\.chance\(\s*(\d+)\s*,\s*(\d+)\s*\)$/;
 // Сессия 40 (Т31-3 А): личная сотрудника — sgPersonal("hacks", "3") gte 2, «за N мин» — sgPersonalWin("hacks", "3", 5) gte 2.
 const personalCondRe = new RegExp(
 	`^sgPersonal(Win)?\\(\\s*${str}\\s*,\\s*${str}\\s*(?:,\\s*(\\d+)\\s*)?\\)\\s+(gte|gt|isnot|is|eq|neq|lt|===|==|!==|!=|>=|>|<)\\s+(-?\\d+(?:\\.\\d+)?)$`
@@ -324,6 +327,12 @@ function parseSpecial(part: string): Cond | undefined {
 		return trip === undefined ? undefined : {name: '', kind: 'trip', trip, stage: (tr[2] ?? tr[3] ?? '') as TripStage, op: 'eq'};
 	}
 
+	const chance = chanceRe.exec(part);
+
+	if (chance) {
+		return {name: '', kind: 'chance', op: 'on', value: Number(chance[1]), of: Number(chance[2])};
+	}
+
 	const turn = turnRe.exec(part);
 
 	if (turn) {
@@ -421,9 +430,12 @@ function writeSpecial(c: Cond) {
 	if (c.kind === 'trip') {
 		return `setup.trip(${literal(c.trip ?? '')}) is "${c.stage ?? ''}"`;
 	}
-	if (c.kind === 'turn') {
+	if (c.kind === 'turn' || c.kind === 'chance') {
 		const whole = (v: unknown, min: number) => Math.max(min, Math.round(Number(v) || 0));
 
+		if (c.kind === 'chance') {
+			return `setup.chance(${whole(c.value, 1)}, ${whole(c.of, 1)})`;
+		}
 		return `setup.turn(${whole(c.value, 1)}, ${whole(c.of, 1)}${c.minutes === undefined || c.minutes === 6 ? '' : `, ${whole(c.minutes, 1)}`})`;
 	}
 	if (c.kind === 'phone' && c.op === 'new') {

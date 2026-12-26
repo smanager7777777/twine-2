@@ -1,5 +1,6 @@
 // Конструктор СИГНАЛЫ: живой экран — настоящая игра SugarCube с движком терминала, уменьшенная под окно.
 // Щелчок выбирает деталь, двойной щелчок по тексту или надписи кнопки — правка на месте, ручка ⠿ — перетаскивание.
+// Картинку, видео и кнопку «на экране» можно тянуть и за них самих; уголок — размер (Конструктор-05).
 // Игра здесь стоит на месте: переходы, звуки и события телефонам не выполняются (это делает «Попробовать»).
 
 import * as React from 'react';
@@ -8,6 +9,7 @@ import {formatWithNameAndVersion, loadFormatProperties, useStoryFormatsContext} 
 import {publishStoryWithFormat} from '../../src/util/publish';
 import {previewHtml} from '../../src/util/signaly/signaly-preview';
 import {annotate} from './model/annotate';
+import {dragKind, movedBlock, resizedBlock, resizeKind} from './model/edit';
 import {partName} from './model/names';
 import {Part, partAt} from './model/parts';
 import {domToMarkup, kkOf, rectOf} from './live-dom';
@@ -20,6 +22,13 @@ interface Rect {
 	y: number;
 	width: number;
 	height: number;
+}
+
+interface Drop {
+	path: string;
+	side: 'before' | 'after';
+	rect: Rect;
+	row: boolean;
 }
 
 export interface LiveScreenProps {
@@ -45,7 +54,8 @@ export interface LiveScreenProps {
 const frameCss = `
 .kk { display: contents; }
 .kk-in { display: inline; }
-.kk-missing { box-sizing: border-box; color: #b0b0b0; font: 16px sans-serif; min-height: 150px; min-width: 260px; outline: 2px dashed #6a6a6a; outline-offset: -4px; padding: 14px; }
+.kk-missing:not([style*="width"]) { min-width: 260px; }
+.kk-missing { box-sizing: border-box; color: #b0b0b0; font: 16px sans-serif; min-height: 150px; outline: 2px dashed #6a6a6a; outline-offset: -4px; padding: 14px; }
 .kk-alarm { border: 4px dashed #cc0000; padding: 0.5em; }
 [data-kk] { cursor: default; }
 [data-kk] a, [data-kk] button { cursor: default; }
@@ -67,9 +77,13 @@ export const LiveScreen: React.FC<LiveScreenProps> = props => {
 	const scale = Math.max(0.1, Math.min(size.width / view.width, size.height / view.height));
 	const [rects, setRects] = React.useState<{hover?: Rect; selected?: Rect}>({});
 	const [hover, setHover] = React.useState<string>();
-	const [drop, setDrop] = React.useState<{path: string; side: 'before' | 'after'; rect: Rect; row: boolean}>();
+	const [drop, setDrop] = React.useState<Drop>();
 	const latest = React.useRef(props);
 	const editing = React.useRef(false);
+	/** Деталь, которую тянут за неё саму; после перетаскивания щелчок не считается. */
+	const dragging = React.useRef<{path: string; kind: 'free' | 'flow'; x: number; y: number; moved: boolean; target?: Drop}>();
+	const dragged = React.useRef(false);
+	const [sizeNote, setSizeNote] = React.useState('');
 	/** Тексты, которые сейчас во фрейме. */
 	const shown = React.useRef(new Map<string, string>());
 	const annotated = React.useMemo(() => annotate(passage.text, choice), [choice, passage.text]);
@@ -143,7 +157,14 @@ export const LiveScreen: React.FC<LiveScreenProps> = props => {
 			setWin(old => (old && JSON.stringify(old) === JSON.stringify(next) ? old : next));
 		}
 
-		const find = (path?: string) => (path === undefined ? undefined : rectOf(doc, path));
+		// Картинка по центру занимает всю строку — рамка и уголок нужны у самой картинки.
+		const find = (path?: string) => {
+			const {parts: list, passage: now} = latest.current;
+			const found = path === undefined ? undefined : partAt(list, path);
+			const face = found?.type === 'block' && resizeKind(now.text.slice(found.from, found.to)) ? doc.querySelector(`[data-kk="${path}"] [data-sg-src]`)?.getBoundingClientRect() : undefined;
+
+			return path === undefined ? undefined : face?.width ? {height: face.height, width: face.width, x: face.x, y: face.y} : rectOf(doc, path);
+		};
 		const next = {hover: find(hoverRef.current), selected: find(latest.current.selected)};
 
 		setRects(old => (JSON.stringify(old) === JSON.stringify(next) ? old : next));
@@ -246,15 +267,37 @@ export const LiveScreen: React.FC<LiveScreenProps> = props => {
 		doc.addEventListener(
 			'click',
 			ev => {
-				if (!editing.current) {
+				if (dragged.current) {
+					dragged.current = false;
+				} else if (!editing.current) {
 					latest.current.onPick(kkOf(ev.target as Element));
 				}
 				stop(ev);
 			},
 			true
 		);
-		['mousedown', 'mouseup', 'pointerdown', 'pointerup', 'contextmenu', 'keyup', 'keypress'].forEach(name => doc.addEventListener(name, stop, true));
-		doc.addEventListener('mousemove', ev => setHover(editing.current ? undefined : kkOf(ev.target as Element)), true);
+		doc.addEventListener(
+			'pointerdown',
+			ev => {
+				stop(ev);
+				dragged.current = false;
+				if (ev.button === 0 && !editing.current) {
+					grab(kkOf(ev.target as Element), ev.clientX, ev.clientY);
+				}
+			},
+			true
+		);
+		doc.addEventListener(
+			'pointerup',
+			ev => {
+				stop(ev);
+				release(ev.clientX, ev.clientY);
+			},
+			true
+		);
+		win.addEventListener('blur', () => release());
+		['mousedown', 'mouseup', 'dragstart', 'contextmenu', 'keyup', 'keypress'].forEach(name => doc.addEventListener(name, stop, true));
+		doc.addEventListener('pointermove', ev => pull(ev.clientX, ev.clientY) || setHover(editing.current ? undefined : kkOf(ev.target as Element)), true);
 		doc.addEventListener('mouseleave', () => setHover(undefined));
 		doc.addEventListener('scroll', measure, true);
 		win.addEventListener('scroll', measure);
@@ -383,6 +426,167 @@ export const LiveScreen: React.FC<LiveScreenProps> = props => {
 		return () => clearInterval(timer);
 	}, [measure]);
 
+	/* ----- Мышью за саму деталь ----- */
+
+	const rawAt = (path: string) => {
+		const found = partAt(latest.current.parts, path);
+
+		return found && latest.current.passage.text.slice(found.from, found.to);
+	};
+	const elementOf = (path: string) => frame.current?.contentDocument?.querySelector<HTMLElement>(`[data-kk="${path}"] [data-sg-src]`);
+
+	/** Место между соседями под мышью (координаты экрана 1920×1080). */
+	function dropAt(from: string, x: number, y: number): Drop | undefined {
+		const doc = frame.current?.contentDocument;
+		let el = doc?.elementFromPoint(x, y)?.closest('[data-kk]') ?? undefined;
+
+		// Сама деталь и то, что в ней, — не место; берём то, в чём она лежит.
+		while (el && (el.getAttribute('data-kk') === from || el.getAttribute('data-kk')!.startsWith(`${from}.`))) {
+			el = el.parentElement?.closest('[data-kk]') ?? undefined;
+		}
+
+		const path = el?.getAttribute('data-kk') ?? undefined;
+		const rect = path === undefined ? undefined : rectOf(doc!, path);
+
+		if (path === undefined || !rect || from.startsWith(`${path}.`)) {
+			return undefined;
+		}
+
+		const row = rect.height < 90 && partAt(latest.current.parts, path)?.type === 'link' && rect.width < screenWidth / 3;
+
+		return {path, rect, row, side: (row ? x < rect.x + rect.width / 2 : y < rect.y + rect.height / 2) ? 'before' : 'after'};
+	}
+
+	/** Взялись за деталь: кнопка «на экране» едет вместе со всем, что в ней. */
+	function grab(start: string | undefined, x: number, y: number) {
+		let path = start;
+
+		dragging.current = undefined;
+		if (path === undefined) {
+			return;
+		}
+
+		const own = dragKind(rawAt(path) ?? '');
+
+		for (let up = path; ; up = up.split('.').slice(0, -2).join('.')) {
+			if (dragKind(rawAt(up) ?? '') === 'free') {
+				path = up;
+				dragging.current = {kind: 'free', moved: false, path, x, y};
+				return;
+			}
+			if (!up.includes('.')) {
+				break;
+			}
+		}
+		if (own === 'flow') {
+			dragging.current = {kind: 'flow', moved: false, path, x, y};
+		}
+	}
+
+	function pull(x: number, y: number) {
+		const now = dragging.current;
+
+		if (!now) {
+			return false;
+		}
+		if (!now.moved && Math.abs(x - now.x) + Math.abs(y - now.y) < 6) {
+			return true;
+		}
+		if (!now.moved) {
+			now.moved = true;
+			setHover(undefined);
+			latest.current.onPick(now.path);
+		}
+		if (now.kind === 'free') {
+			const el = elementOf(now.path);
+
+			el && (el.style.translate = `${x - now.x}px ${y - now.y}px`);
+			measure();
+		} else {
+			now.target = dropAt(now.path, x, y);
+			setDrop(now.target);
+		}
+		return true;
+	}
+
+	/** Отпустили; без координат — передумали (окно потеряло мышь). */
+	function release(x?: number, y?: number) {
+		const now = dragging.current;
+
+		dragging.current = undefined;
+		if (!now?.moved) {
+			return;
+		}
+		dragged.current = true;
+		setDrop(undefined);
+
+		const el = elementOf(now.path);
+		const raw = rawAt(now.path);
+
+		el && (el.style.translate = '');
+		if (x === undefined || y === undefined || raw === undefined) {
+			measure();
+		} else if (now.kind === 'free') {
+			latest.current.onEdit(now.path, movedBlock(raw, x - now.x, y - now.y));
+		} else if (now.target) {
+			latest.current.onDrop(now.path, now.target.path, now.target.side);
+		}
+	}
+
+	/** Уголок: размер детали меняется сразу, в историю пишется, когда мышь отпустили. */
+	function sizeStart(ev: React.PointerEvent) {
+		const path = selected;
+		const raw = path === undefined ? undefined : rawAt(path);
+		const kind = raw === undefined ? undefined : resizeKind(raw);
+		const el = path === undefined ? undefined : elementOf(path);
+
+		if (path === undefined || raw === undefined || !kind || !el) {
+			return;
+		}
+		ev.preventDefault();
+		ev.stopPropagation();
+
+		const handle = ev.currentTarget as HTMLElement;
+		const from = ev.clientX;
+		const face = el.querySelector<HTMLElement>('.sg-camera-box') ?? [...el.querySelectorAll('video')].find(v => v.style.display !== 'none') ?? el;
+		const css = el.ownerDocument.defaultView!.getComputedStyle(face);
+		const side = (name: string) => parseFloat(css.getPropertyValue(`border-${name}-width`)) || 0;
+		const box = face.getBoundingClientRect();
+		const was = box.width - side('left') - side('right');
+		const ratio = (box.height - side('top') - side('bottom')) / (was || 1);
+		const keep = {height: face.style.height, width: face.style.width};
+		let width = was;
+
+		handle.setPointerCapture(ev.pointerId);
+
+		const move = (e: PointerEvent) => {
+			width = Math.min(screenWidth, Math.max(20, Math.round(was + ((e.clientX - from) / scale) * (kind.left ? -1 : 1) * kind.grow)));
+			face.style.width = `${width}px`;
+			if (face.tagName !== 'IMG' && face.tagName !== 'svg') {
+				face.style.height = `${Math.round(width * ratio)}px`;
+			}
+			setSizeNote(`${width} × ${Math.round(face.getBoundingClientRect().height)}`);
+			measure();
+		};
+		const up = (e: PointerEvent) => {
+			handle.removeEventListener('pointermove', move);
+			handle.removeEventListener('pointerup', up);
+			handle.removeEventListener('pointercancel', up);
+			setSizeNote('');
+			face.style.width = keep.width;
+			face.style.height = keep.height;
+			if (e.type === 'pointerup' && Math.abs(width - was) >= 1) {
+				latest.current.onEdit(path, resizedBlock(raw, was, width));
+			} else {
+				measure();
+			}
+		};
+
+		handle.addEventListener('pointermove', move);
+		handle.addEventListener('pointerup', up);
+		handle.addEventListener('pointercancel', up);
+	}
+
 	/* ----- Перетаскивание ручкой ----- */
 
 	function dragStart(ev: React.PointerEvent) {
@@ -397,35 +601,35 @@ export const LiveScreen: React.FC<LiveScreenProps> = props => {
 
 		const handle = ev.currentTarget as HTMLElement;
 		let target: typeof drop;
+		// Деталь «на экране» ручка двигает по экрану, а не по списку.
+		const free = dragKind(rawAt(from) ?? '') === 'free';
+
+		if (free) {
+			dragging.current = {kind: 'free', moved: false, path: from, x: (ev.clientX - box.left) / scale, y: (ev.clientY - box.top) / scale};
+		}
 
 		handle.setPointerCapture(ev.pointerId);
 
 		const move = (e: PointerEvent) => {
 			const x = (e.clientX - box.left) / scale;
 			const y = (e.clientY - box.top) / scale;
-			let el = doc.elementFromPoint(x, y)?.closest('[data-kk]') ?? undefined;
 
-			// Сама деталь и то, что в ней, — не место; берём то, в чём она лежит.
-			while (el && (el.getAttribute('data-kk') === from || el.getAttribute('data-kk')!.startsWith(`${from}.`))) {
-				el = el.parentElement?.closest('[data-kk]') ?? undefined;
+			if (free) {
+				pull(x, y);
+				return;
 			}
-
-			const path = el?.getAttribute('data-kk') ?? undefined;
-			const rect = path === undefined ? undefined : rectOf(doc, path);
-
-			if (path === undefined || !rect || from.startsWith(`${path}.`)) {
-				target = undefined;
-			} else {
-				const row = rect.height < 90 && partAt(latest.current.parts, path)?.type === 'link' && rect.width < screenWidth / 3;
-
-				target = {path, rect, row, side: (row ? x < rect.x + rect.width / 2 : y < rect.y + rect.height / 2) ? 'before' : 'after'};
-			}
+			target = dropAt(from, x, y);
 			setDrop(target);
 		};
-		const up = () => {
+		const up = (e: PointerEvent) => {
 			handle.removeEventListener('pointermove', move);
 			handle.removeEventListener('pointerup', up);
 			handle.removeEventListener('pointercancel', up);
+			if (free) {
+				e.type === 'pointerup' ? release((e.clientX - box.left) / scale, (e.clientY - box.top) / scale) : release();
+				dragged.current = false;
+				return;
+			}
 			setDrop(undefined);
 			if (target) {
 				latest.current.onDrop(from, target.path, target.side);
@@ -444,6 +648,7 @@ export const LiveScreen: React.FC<LiveScreenProps> = props => {
 		width: r.width * scale + pad * 2
 	});
 	const part = selected === undefined ? undefined : partAt(parts, selected);
+	const grip = part?.type === 'block' ? resizeKind(passage.text.slice(part.from, part.to)) : undefined;
 
 	return (
 		<div className="kk-live" ref={holder}>
@@ -465,6 +670,8 @@ export const LiveScreen: React.FC<LiveScreenProps> = props => {
 						<button aria-label="Перетащить деталь" className="kk-handle" onPointerDown={dragStart} title={`${partName(part)}: перетащить на другое место`} type="button">
 							⠿
 						</button>
+						{grip && <button aria-label="Растянуть деталь" className={`kk-grip${grip.left ? ' kk-left' : ''}`} onPointerDown={sizeStart} title="Потяните — изменится размер" type="button" />}
+						{sizeNote && <span className="kk-size">{sizeNote}</span>}
 					</div>
 				)}
 				{drop && (

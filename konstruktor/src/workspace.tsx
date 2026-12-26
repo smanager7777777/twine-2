@@ -540,7 +540,7 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 							<h1>{passage.name}</h1>
 							{!event && (
 								<>
-									<span className="kk-where">Щелчок — выбрать, двойной — править текст на месте</span>
+									<span className="kk-where">Щелчок — выбрать, двойной — править текст на месте; картинку — тянуть, размер — за уголок</span>
 									<label className="kk-check">
 										<input checked={whole} onChange={e => setWhole(e.target.checked)} type="checkbox" /> весь экран
 									</label>

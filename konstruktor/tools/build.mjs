@@ -24,5 +24,22 @@ fs.writeFileSync(
 );
 if (!process.argv.includes('--main')) {
 	await build({configFile: path.join(root, 'vite.config.mts'), logLevel: 'warn'});
+
+	// Подсказки конструктора — свои: команд и слова «SugarCube» в них нет (konstruktor/locales поверх общих).
+	const file = path.join(root, 'build/renderer/locales/ru.json');
+	const over = (to, from) => {
+		for (const [key, value] of Object.entries(from)) {
+			if (typeof to[key] === 'object') {
+				over(to[key], value);
+			} else if (key in to) {
+				to[key] = value;
+			} else {
+				throw new Error(`Нет такой строки: ${key}`);
+			}
+		}
+		return to;
+	};
+
+	fs.writeFileSync(file, JSON.stringify(over(JSON.parse(fs.readFileSync(file, 'utf8')), JSON.parse(fs.readFileSync(path.join(root, 'locales/ru.json'), 'utf8')))));
 }
 console.log(`собрано: ${path.relative(process.cwd(), path.join(root, 'build'))}`);

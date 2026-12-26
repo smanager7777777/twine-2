@@ -21,6 +21,8 @@
 //   отметить в списке    — <<sg-mark "Список" "строка" [off]>> (Конструктор-02; сколько отмечено — setup.marked)
 //   лист опознан         — <<sg-sheet "id" "id">> (Конструктор-04: красные листы — как прочитанные целиком, за всех)
 //   решение заново       — <<sg-decision-again "Экран">> (Конструктор-04)
+//   объявление           — <<sg-say "Имя">> (Конструктор-05: из окна «Объявления», второй раз — тоже)
+//   начать каскад        — <<run setup.signaly.cascadeStart()>> (Конструктор-05: у «Каскада поломок», который ждёт команды)
 //   после видео — экран  — <<sg-after-video "Экран" event "событие">> (Конструктор-02)
 // Чего форма не понимает, остаётся строкой «код» как есть. Нетронутое действие
 // записывается дословно (raw), поэтому открыть и закрыть форму ничего не меняет.
@@ -311,6 +313,20 @@ export interface AgainAction {
 	raw?: string;
 }
 
+/** Конструктор-05: прозвучит объявление терминала (окно «Объявления»), сколько бы раз его ни звали. */
+export interface SayAction {
+	type: 'say';
+	/** Имя объявления. */
+	name: string;
+	raw?: string;
+}
+
+/** Конструктор-05: «Каскад поломок» этого экрана начинается по команде. */
+export interface CascadeAction {
+	type: 'cascade';
+	raw?: string;
+}
+
 /** Конструктор-02: видео экрана кончилось — событие (один раз за игру) и другой экран. */
 export interface AfterVideoAction {
 	type: 'aftervideo';
@@ -351,6 +367,8 @@ export type Action =
 	| MarkAction
 	| SheetAction
 	| AgainAction
+	| SayAction
+	| CascadeAction
 	| AfterVideoAction
 	| CodeAction;
 export type ActionType = Action['type'];
@@ -1043,6 +1061,16 @@ function parseDetail(piece: string): Action | undefined {
 		return {type: 'again', passage: again.values[0], raw: piece};
 	}
 
+	if (/^<<run\s+setup\.signaly\.cascadeStart\(\s*\);?\s*>>$/.test(piece)) {
+		return {type: 'cascade', raw: piece};
+	}
+
+	const say = wordArgs(piece, 'sg-say', 1, [], []);
+
+	if (say) {
+		return {type: 'say', name: say.values[0], raw: piece};
+	}
+
 	const after = wordArgs(piece, 'sg-after-video', 1, ['event'], []);
 
 	return after && {type: 'aftervideo', passage: after.values[0], event: String(after.found.event ?? ''), raw: piece};
@@ -1255,6 +1283,10 @@ export function writeAction(action: Action): string {
 			return `<<sg-sheet ${(action.ids.length ? action.ids : ['']).map(arg).join(' ')}>>`;
 		case 'again':
 			return `<<sg-decision-again ${arg(action.passage)}>>`;
+		case 'cascade':
+			return '<<run setup.signaly.cascadeStart()>>';
+		case 'say':
+			return `<<sg-say ${arg(action.name)}>>`;
 		case 'aftervideo':
 			return `<<sg-after-video ${arg(action.passage)}${action.event.trim() ? ` event ${arg(action.event.trim())}` : ''}>>`;
 		default:
@@ -1605,6 +1637,10 @@ export function newAction(type: ActionType, variable?: {name: string; type?: str
 			return {type: 'sheet', ids: []};
 		case 'again':
 			return {type: 'again', passage: ''};
+		case 'cascade':
+			return {type: 'cascade'};
+		case 'say':
+			return {type: 'say', name: ''};
 		case 'aftervideo':
 			return {type: 'aftervideo', passage: '', event: ''};
 		default:

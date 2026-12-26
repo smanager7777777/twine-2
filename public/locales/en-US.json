@@ -767,7 +767,8 @@
 				"names": "Running list of names",
 				"nth": "Word by number",
 				"silence": "Silence with countdown",
-				"inbox": "Incoming recordings"
+				"inbox": "Incoming recordings",
+				"pulse": "Pulse"
 			},
 			"image": {
 				"title": "Image",
@@ -779,7 +780,10 @@
 				"variableHint": "Set the starting value in the Variables window. No value means off.",
 				"sound": "Click sound",
 				"noSound": "No sound",
-				"volume": "Sound volume"
+				"volume": "Sound volume",
+				"alt": "While there is no file — shown instead",
+				"altHint": "A word or a sign. Not shown when the file exists.",
+				"widthHint": "0 — original size. Drag the corner on the screen to change the width."
 			},
 			"video": {
 				"title": "Video",
@@ -860,7 +864,8 @@
 				"table": "Also check the shared code table",
 				"tableHint": "This field's codes first, then the shared table from the Codes window (Story tab). \"Wrong code\" — the message below, or the shared one from the Codes window.",
 				"digits": "Digits only",
-				"digitsHint": "Letters and symbols are not typed. For the shared password window (DECODER): use together with “Check the shared code table”."
+				"digitsHint": "Letters and symbols are not typed. For the shared password window (DECODER): use together with “Check the shared code table”.",
+				"insertCode": "The code entered"
 			},
 			"kr2": {
 				"title": "KR2 window",
@@ -1384,7 +1389,7 @@
 				"inline": "QR right in the red tiles",
 				"inlineHint": "Otherwise a click on a red tile shows the code full screen.",
 				"manual": "Start by hand",
-				"manualHint": "setup.signaly.cascadeStart() — by a button or a key on this screen.",
+				"manualHint": "Started by the action “Start the cascade” — on a button or a key.",
 				"sounds": "Sounds",
 				"noSound": "No sound",
 				"siren": "Siren (loop)",
@@ -1702,6 +1707,16 @@
 				"goto": "Screen",
 				"choose": "— choose —",
 				"noFiles": "No files — add them in the “App” window."
+			},
+			"pulse": {
+				"title": "Pulse",
+				"hint": "A heartbeat line runs across the screen.",
+				"color": "Line colour",
+				"height": "Height",
+				"lines": " lines",
+				"seconds": "Crosses the screen in",
+				"secondsHint": "Less — the heart beats faster.",
+				"widthHint": "0 — full width."
 			}
 		},
 		"drag": {
@@ -1786,7 +1801,12 @@
 			"revealKind": "Style",
 			"revealHint": "A click replaces the label with the text right on the screen, without moving to another one. On returning to the screen the label is back. To type or blink the text, select it inside the reveal and choose Effect.",
 			"revealKeep": "Remember what was opened",
-			"revealKeepHint": "A click replaces the label with the text right on the screen, without moving to another one. Once opened, it stays open on returning to the screen and after a crash, until a new game. To type or blink the text, select it inside the reveal and choose Effect."
+			"revealKeepHint": "A click replaces the label with the text right on the screen, without moving to another one. Once opened, it stays open on returning to the screen and after a crash, until a new game. To type or blink the text, select it inside the reveal and choose Effect.",
+			"content": "Text",
+			"lineText": "Text of line",
+			"lineRemove": "Remove line",
+			"lineAdd": "Add a line",
+			"lineNew": "New line"
 		},
 		"sounds": {
 			"button": "Sounds",
@@ -1939,7 +1959,8 @@
 					"messages": "Message list",
 					"calm": "Screen may be interrupted",
 					"trip": "Expedition",
-					"turn": "Taking turns"
+					"turn": "Taking turns",
+					"chance": "By chance"
 				},
 				"screen": "Screen",
 				"visitOps": {
@@ -2017,7 +2038,8 @@
 				"turnN": "Which one",
 				"turnOf": "Out of",
 				"turnMinutes": "Changes every … minutes",
-				"turnHint": "True in a circle: the first one, N minutes later the second and so on. For example, one ad at a time in the ticker."
+				"turnHint": "True in a circle: the first one, N minutes later the second and so on. For example, one ad at a time in the ticker.",
+				"chanceHint": "One draw per screen display: of “1 of 3”, “2 of 3”, “3 of 3” exactly one is true. Opened the screen again — a new draw."
 			},
 			"states": {
 				"title": "States",
@@ -2126,7 +2148,9 @@
 				"mark": "Mark in a list",
 				"aftervideo": "After the video — a screen",
 				"sheet": "Sheet identified",
-				"again": "Start the decision over"
+				"again": "Start the decision over",
+				"say": "Announcement",
+				"cascade": "Start the cascade"
 			},
 			"add": "Add action",
 			"addChoose": "Choose…",
@@ -2467,6 +2491,15 @@
 			"again": {
 				"passage": "Decision screen",
 				"hint": "Answers and votes are erased, the decision starts from the first question."
+			},
+			"say": {
+				"name": "Which announcement",
+				"choose": "Choose…",
+				"hint": "Plays as soon as the previous one ends. Can be started any number of times. Texts are in the “Announcements” window.",
+				"none": "No announcements — add them in the “Announcements” window."
+			},
+			"cascade": {
+				"hint": "For the “Cascade” block on this screen when it does not start by itself."
 			}
 		},
 		"keys": {

@@ -9,14 +9,15 @@ import {CheckField, ChoiceField, RangeField, TextField} from '../../src/dialogs/
 import {Passage, Story} from '../../src/store/stories';
 import {Action, writeAction, writeActions} from '../../src/util/signaly/signaly-actions';
 import {findEvent, findEventDo, setEventDo, setEventHead} from '../../src/util/signaly/signaly-events';
-import {toggleMark} from '../../src/util/signaly/signaly-format';
 import {readKinds} from '../../src/util/signaly/signaly-kinds';
 import {findAudioInit} from '../../src/util/signaly/signaly-sounds';
 import {KnownVariable, knownVariables} from '../../src/util/signaly/signaly-variables';
+import {isPlainText} from './live-dom';
+import {MarkupField, RichText} from './markup-field';
 import {CondEditor, InEventContext} from './cond-editor';
 import {useDict} from './dict';
 import {addBranch, Edited, removeBranch, replacePart, setBranchExpr} from './model/edit';
-import {actionPhrase, boxNames, boxTitle, condPhrase, partName, plainText} from './model/names';
+import {actionPhrase, boxNames, boxTitle, condPhrase, partHint, partName, plainText} from './model/names';
 import {parseCond} from './model/cond';
 import {linkOf, Part, partAt, rawOf, writeBoxHead} from './model/parts';
 
@@ -110,9 +111,13 @@ export const ActionsForm: React.FC<{
 	);
 };
 
+const partName0 = () => '';
+
 /* ----- Свойства детали ----- */
 
 export interface PropertiesProps {
+	/** Рамка без своего текста: он правится полем выше. */
+	bare?: boolean;
 	lists: FormLists;
 	onCreateScreens: (names: string[]) => void;
 	onEdit: (edited: Edited) => void;
@@ -127,51 +132,8 @@ export interface PropertiesProps {
 	story: Story;
 }
 
-const inlineOnly = (part: Part) => part.slots![0].parts.every(p => p.type === 'text' || p.type === 'gap');
-
-const TextArea: React.FC<{label: string; onChange: (text: string) => void; value: string}> = ({label, onChange, value}) => {
-	const area = React.useRef<HTMLTextAreaElement>(null);
-	const mark = (kind: 'bold' | 'italic' | 'underline' | 'strike') => {
-		const el = area.current;
-
-		if (!el) {
-			return;
-		}
-
-		const edit = toggleMark(value, el.selectionStart, el.selectionEnd, kind);
-
-		onChange(value.slice(0, edit.from) + edit.insert + value.slice(edit.to));
-		requestAnimationFrame(() => {
-			el.focus();
-			el.setSelectionRange(edit.selFrom, edit.selTo);
-		});
-	};
-	const small = () => {
-		const el = area.current;
-
-		if (el && el.selectionEnd > el.selectionStart) {
-			onChange(`${value.slice(0, el.selectionStart)}<span class="t-small">${value.slice(el.selectionStart, el.selectionEnd)}</span>${value.slice(el.selectionEnd)}`);
-		}
-	};
-
-	return (
-		<div className="signaly-field">
-			<div className="kk-marks">
-				<span className="signaly-field-label">{label}</span>
-				<button aria-label="Жирный" onClick={() => mark('bold')} type="button"><b>Ж</b></button>
-				<button aria-label="Курсив" onClick={() => mark('italic')} type="button"><i>К</i></button>
-				<button aria-label="Подчёркнутый" onClick={() => mark('underline')} type="button"><u>Ч</u></button>
-				<button aria-label="Зачёркнутый" onClick={() => mark('strike')} type="button"><s>З</s></button>
-				<button aria-label="Мельче" onClick={small} type="button"><small>мельче</small></button>
-			</div>
-			<textarea aria-label={label} className="signaly-text kk-area" onChange={e => onChange(e.target.value)} ref={area} rows={Math.min(16, 3 + value.split('\n').length + Math.floor(value.length / 48))} value={value} />
-			<div className="signaly-field-hint">Выделите слова и нажмите кнопку. Двойной щелчок по тексту на экране — правка прямо там.</div>
-		</div>
-	);
-};
-
 export const Properties: React.FC<PropertiesProps> = props => {
-	const {lists, onCreateScreens, onEdit, onSelect, onShowBranch, parts, passage, path, shown, story} = props;
+	const {bare, lists, onCreateScreens, onEdit, onSelect, onShowBranch, parts, passage, path, shown, story} = props;
 	const dict = useDict();
 	const text = passage.text;
 	const part = partAt(parts, path);
@@ -203,7 +165,7 @@ export const Properties: React.FC<PropertiesProps> = props => {
 
 	switch (part.type) {
 		case 'text':
-			body = <TextArea label="Текст" onChange={write} value={raw} />;
+			body = <RichText hint="Выделите слова и нажмите кнопку. Двойной щелчок по тексту на экране — правка прямо там." label="Текст" name={partName0} onChange={write} value={raw} />;
 			break;
 		case 'gap':
 			body = (
@@ -229,8 +191,9 @@ export const Properties: React.FC<PropertiesProps> = props => {
 						options={[{label: 'Простая рамка', value: ''}, ...(lists.boxes.some(b => b.value === part.cls) || !part.cls ? [] : [{label: boxTitle(part.cls), value: part.cls}]), ...lists.boxes]}
 						value={part.cls ?? ''}
 					/>
-					{inlineOnly(part) ? (
-						<TextArea
+					{bare ? null : isPlainText(slot.parts) ? (
+						<MarkupField
+							hint="Выделите слова и нажмите кнопку. Двойной щелчок по тексту на экране — правка прямо там."
 							label="Текст"
 							onChange={next => onEdit({at: part.from, text: text.slice(0, slot.from) + next + text.slice(slot.to)})}
 							value={text.slice(slot.from, slot.to)}
@@ -251,6 +214,7 @@ export const Properties: React.FC<PropertiesProps> = props => {
 						<>
 							<CheckField label="Свой отступ сверху" onChange={on => change({pad: on ? 1 : undefined})} value={part.pad !== undefined} />
 							{part.pad !== undefined && <RangeField label="Отступ" max={10} min={0} onChange={pad => change({pad})} step={0.1} unit="строк" value={part.pad} />}
+							{part.around !== undefined && <RangeField label="Отступ со всех сторон" max={10} min={0} onChange={around => change({around})} step={0.1} unit="строк" value={part.around} />}
 							<RangeField label="Размер текста" max={300} min={50} onChange={n => change({size: n === 100 ? undefined : n / 100})} step={5} unit="%" value={Math.round((part.size ?? 1) * 100)} />
 						</>
 					)}
@@ -362,7 +326,7 @@ export const Properties: React.FC<PropertiesProps> = props => {
 			body = twine({index: 0, kind: 'block'});
 			break;
 		case 'value':
-			body = twine({index: 0, kind: 'value'});
+			body = /^<<=/.test(raw) ? <p className="signaly-field-hint">Подставится само: {partHint(text, part, dict)}.</p> : twine({index: 0, kind: 'value'});
 			break;
 		case 'effect':
 			body = twine({index: 0, kind: 'effect'});

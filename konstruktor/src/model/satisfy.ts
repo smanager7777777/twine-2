@@ -17,6 +17,8 @@ export interface Setup {
 	messages?: boolean;
 	/** Конструктор-04: экспедиция приложения и её стадия. */
 	trip?: {id: string; st: string};
+	/** Конструктор-05: «случайно» — из скольких → который выпадет при первом показе. */
+	chance?: Record<string, number>;
 	/** Условия, которые сами поставить не смогли. */
 	unknown: string[];
 }
@@ -67,6 +69,11 @@ export function satisfy(node: CondNode, want: boolean, s: Setup): Setup {
 				s.trip = {id: c.trip ?? '', st: want ? c.stage ?? '' : c.stage ? '' : 'wait'};
 			} else if (c.kind === 'calm') {
 				// Зависит от самого экрана (тег sg-solo) — ставить нечего.
+			} else if (c.kind === 'chance') {
+				const of = Math.max(1, c.of ?? 1);
+
+				// Не выпал этот — выпал следующий по кругу.
+				s.chance = {...s.chance, [of]: want ? n : (n % of) + 1};
 			} else if (c.kind === 'music') {
 				s.vars.sgMusic = want === (c.op === 'on') ? {playing: true} : {playing: false};
 			} else if (c.kind) {

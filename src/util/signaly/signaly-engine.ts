@@ -66,6 +66,8 @@
 //   у кучи — ready N early "…" (до главы N — другой текст, без кода); у вопроса решения — alt "…" when "условие"; <<sg-decision-again>>
 //   (решение заново), <<sg-net final after vote>> (личное «после» — по решению); setup.turn(2, 8) (по очереди); объявление без
 //   записи держится столько, сколько его читать;
+// - Конструктор-05 (движок 69): setup.chance(1, 3) — случайно, жребий один на показ экрана; <<sg-pulse>> — рисунок сердцебиения;
+//   у картинки — alt "…" (что видно, пока файла нет);
 // - Конструктор-01 (движок 65): замок по порядку <<sg-order>> — кнопки нажимают в заданном порядке;
 // - сессия 31 (движок 28, этап Т1 приложения): сеть с телефонами игроков — модуль signaly-net-module.ts
 //   (окно «Сеть» Ctrl+Shift+N и огонёк в углу), действие <<sg-net …>> «Телефонам: …», условие
@@ -106,7 +108,7 @@ import {tipBase} from './signaly-tip';
 const glitchBase = [...glitchRules(defaultGlitch, ':where(.glitchy)'), glitchKeyframes].join('\n');
 
 /** Версия движка. Увеличивать при каждом изменении кода ниже. */
-export const signalyEngineVersion = 68;
+export const signalyEngineVersion = 69;
 
 export const signalyEngineStart =
 	'/* ===== СИГНАЛЫ: движок терминала — не редактировать вручную ===== */';
@@ -654,11 +656,11 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 
 	Macro.add('sg-image', {
 		handler: function () {
-			var a = blockArgs(this, ['src'], ['width', 'second', 'toggle', 'sound', 'volume'].concat(placeKeys), []);
+			var a = blockArgs(this, ['src'], ['width', 'second', 'toggle', 'sound', 'volume', 'alt'].concat(placeKeys), []);
 			var img = document.createElement('img');
 
 			img.src = a.src || '';
-			img.alt = '';
+			img.alt = a.alt || '';
 			if (Number(a.width) > 0) {
 				img.style.width = Number(a.width) + 'px';
 			}
@@ -3873,6 +3875,49 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		return step % Math.max(1, Math.round(Number(of)) || 1) === Math.round(Number(n)) - 1;
 	};
 
+	// «Случайно»: setup.chance(1, 3) — выпал первый из трёх. Жребий бросается один раз на показ экрана: «1 из 3», «2 из 3», «3 из 3»
+	// на одном экране — всегда ровно одно верно; открыли экран снова — новый жребий.
+	var chances = {};
+
+	$(document).on(':passageinit', function () {
+		chances = {};
+	});
+	setup.chance = function (n, of) {
+		var all = Math.max(1, Math.round(Number(of)) || 1);
+
+		if (!chances[all]) {
+			// chanceFirst — «Попробовать» в конструкторе: первый показ — с выбранным вариантом
+			var first = (setup.signaly && setup.signaly.chanceFirst) || {};
+
+			chances[all] = first[all] || 1 + Math.floor(Math.random() * all);
+			delete first[all];
+		}
+		return chances[all] === Math.round(Number(n));
+	};
+
+	// «Пульс» — <<sg-pulse color "#ff3030" height 14 seconds 2.2 width 700>>: бегущий рисунок сердцебиения; высота — в строках,
+	// seconds — за сколько пробегает экран (меньше — чаще бьётся), width — в точках (нет — во всю ширину).
+	Macro.add('sg-pulse', {
+		handler: function () {
+			var a = blockArgs(this, [], ['color', 'height', 'seconds', 'width'], []);
+			var ns = 'http://www.w3.org/2000/svg';
+			var svg = document.createElementNS(ns, 'svg');
+			var path = document.createElementNS(ns, 'path');
+
+			svg.setAttribute('class', 'sg-pulse');
+			svg.setAttribute('viewBox', '0 0 700 140');
+			svg.style.height = (Number(a.height) > 0 ? Number(a.height) : 14) + 'em';
+			if (Number(a.width) > 0) {
+				svg.style.width = Number(a.width) + 'px';
+			}
+			path.setAttribute('d', 'M0 70 H230 L250 60 L262 78 L280 14 L300 126 L316 62 L330 70 H470 L486 60 L498 74 L514 40 L530 98 L542 70 H700');
+			path.style.stroke = a.color || '#ff3030';
+			path.style.animationDuration = (Number(a.seconds) > 0 ? Number(a.seconds) : 2.2) + 's';
+			svg.appendChild(path);
+			putPlaced(this, svg, {}, 'pulse');
+		}
+	});
+
 	// «Лист опознан» — <<sg-sheet "id" "id" …>>: терминал сам отмечает красные листы прочитанными целиком, за всех.
 	Macro.add('sg-sheet', {
 		handler: function () {
@@ -4029,6 +4074,9 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		}
 	});
 	engineStyle.textContent +=
+		'.sg-pulse { max-width: 100%; width: 100%; }\n' +
+		'.sg-pulse path { animation: sg-pulse 2.2s linear infinite; fill: none; stroke-dasharray: 700; stroke-width: 3; }\n' +
+		'@keyframes sg-pulse { from { stroke-dashoffset: 700; } to { stroke-dashoffset: -700; } }\n' +
 		':where(.sg-silence) { color: #ffffff; font-size: 11em; font-variant-numeric: tabular-nums; letter-spacing: 0.05em; padding-top: 1.1em; text-align: center; }\n';
 
 	var prevPassage = '';

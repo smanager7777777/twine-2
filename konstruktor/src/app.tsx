@@ -13,7 +13,9 @@ import {reducer} from '../../src/store/stories/reducer';
 import {StoryFormatsContextProvider} from '../../src/store/story-formats';
 import {ThemeSetter} from '../../src/store/theme-setter';
 import {UndoableStoriesContext} from '../../src/store/undoable-stories';
+import {MarkupContext} from '../../src/dialogs/passage-edit/signaly-markup-context';
 import '../../src/styles/typography.css';
+import {MarkupField} from './markup-field';
 import {Workspace} from './workspace';
 import './konstruktor.css';
 
@@ -38,9 +40,11 @@ export const App: React.FC = () => (
 				<OneStoryProvider>
 					<StateLoader>
 						<React.Suspense fallback={<LoadingCurtain />}>
-							<DialogsContextProvider>
-								<Workspace />
-							</DialogsContextProvider>
+							<MarkupContext.Provider value={MarkupField}>
+								<DialogsContextProvider>
+									<Workspace />
+								</DialogsContextProvider>
+							</MarkupContext.Provider>
 						</React.Suspense>
 					</StateLoader>
 				</OneStoryProvider>

@@ -989,3 +989,100 @@ body {
 		display: none;
 	}
 }
+
+/* Поле «текст и детали»: слова и плашки, без команд. */
+.kk-rich {
+	background: var(--white);
+	border: 1px solid var(--dark-gray);
+	border-radius: 3px;
+	box-sizing: border-box;
+	cursor: text;
+	padding: 4px 6px;
+	height: auto;
+	max-height: 320px;
+	min-height: 62px;
+	overflow: auto;
+	white-space: pre-wrap;
+}
+
+.kk-rich .kk-small {
+	font-size: 0.78em;
+}
+
+.kk-chip {
+	background: var(--faint-gray);
+	border: 1px solid var(--kk-pick);
+	border-radius: 9px;
+	cursor: pointer;
+	display: inline-block;
+	font-size: 12px;
+	line-height: 1.35;
+	margin: 0 2px;
+	max-width: 100%;
+	overflow: hidden;
+	padding: 0 7px;
+	text-overflow: ellipsis;
+	user-select: none;
+	vertical-align: baseline;
+	white-space: nowrap;
+}
+
+.kk-chip.kk-on,
+.kk-chip:hover {
+	background: var(--kk-pick);
+	color: #000;
+}
+
+.kk-insert {
+	max-width: 92px;
+	width: 92px;
+	background: var(--faint-gray);
+	border: 1px solid var(--kk-line);
+	border-radius: 4px;
+	color: inherit;
+	font-size: 12px;
+	min-height: 26px;
+}
+
+.kk-frame-look {
+	margin: -4px 0 8px;
+}
+
+.kk-frame-look summary {
+	color: var(--dark-gray);
+	cursor: pointer;
+	font-size: 12px;
+}
+
+/* Уголок у картинки и видео: потянуть — другой размер. */
+.kk-grip {
+	background: #ffb000;
+	border: 2px solid #1a1200;
+	border-radius: 3px;
+	bottom: -8px;
+	cursor: nwse-resize;
+	height: 16px;
+	padding: 0;
+	pointer-events: auto;
+	position: absolute;
+	right: -8px;
+	touch-action: none;
+	width: 16px;
+}
+
+.kk-grip.kk-left {
+	cursor: nesw-resize;
+	left: -8px;
+	right: auto;
+}
+
+.kk-size {
+	background: #ffb000;
+	border-radius: 3px;
+	bottom: 10px;
+	color: #1a1200;
+	font: bold 13px/1.6 var(--font-system);
+	padding: 0 6px;
+	position: absolute;
+	right: 12px;
+}

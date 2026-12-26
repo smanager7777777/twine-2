@@ -41,6 +41,8 @@ export const boxNames: Record<string, string> = {
 	'sg-video-text': 'Текст вместо видео',
 	't-more': 'Подробности',
 	't-two': 'В два столбца',
+	'n8-in': 'Проявляется плавно',
+	'n8-sym': 'Крупный знак',
 	'n8-blink': 'Мигающая надпись',
 	'n9-list': 'Строки списком',
 	'n9a-field': 'Поле для кода',
@@ -92,7 +94,8 @@ export const blockNames: Record<BlockType, string> = {
 	names: 'Бегущий список имён',
 	nth: 'Слово по номеру',
 	silence: 'Тишина с отсчётом',
-	inbox: 'Входящие записи'
+	inbox: 'Входящие записи',
+	pulse: 'Пульс'
 };
 
 const cut = (s: string, n = 46) => {
@@ -107,7 +110,9 @@ export const plainText = (s: string) =>
 		.replace(/<<[^]*?>>/g, ' ')
 		.replace(/<[^>]*>/g, ' ')
 		.replace(/\[\[([^\]|]*)(?:\|[^\]]*)?\](?:\[[^\]]*\])?\]/g, '$1')
-		.replace(/''|\/\/|__|==/g, '');
+		.replace(/''|\/\/|__|==/g, '')
+		.replace(/&lt;/g, '<')
+		.replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)));
 
 export function boxTitle(cls: string) {
 	return boxNames[cls] ?? boxNames[cls.split(' ')[0]] ?? (cls ? `Рамка «${cls}»` : 'Рамка');
@@ -163,6 +168,13 @@ export function partHint(text: string, part: Part, dict: Dict): string {
 			return cut((part.actions ?? []).map(a => actionPhrase(a, dict).what).join('; '), 60);
 		case 'code':
 			return cut(raw);
+		case 'value': {
+			const list = /setup\.marked\("([^"]*)"/.exec(raw)?.[1];
+			const trip = /setup\.tripReady\("([^"]*)"/.exec(raw)?.[1];
+			const name = /\$(\w+)/.exec(raw)?.[1];
+
+			return cut(/_who\b/.test(raw) ? 'кто ввёл' : /_code\b/.test(raw) ? 'введённый код' : list ? `отмечено в «${list}»` : trip ? `готовы: «${dict.trips[trip] ?? trip}»` : name ? varName(name, dict) : '');
+		}
 		default:
 			return cut(plainText(raw));
 	}
@@ -207,6 +219,8 @@ function simplePhrase(c: Cond, dict: Dict): string {
 
 			return c.stage === 'wait' ? `${trip} — собираются` : c.stage === 'on' ? `${trip} идёт` : `${trip} не идёт`;
 		}
+		case 'chance':
+			return `случайно: ${n}-й из ${c.of ?? 1}`;
 		case 'turn':
 			return `по очереди: ${n}-й из ${c.of ?? 1}, смена раз в ${c.minutes ?? 6} мин`;
 		case 'music':
@@ -230,6 +244,10 @@ export function condPhrase(node: CondNode, dict: Dict, inside = false): string {
 			return inside ? `(${text})` : text;
 		}
 		case 'not':
+			// «Не пришло событие» — проще, чем «не так, что пришло».
+			if (node.item.kind === 'simple' && node.item.cond.op === 'on' && node.item.cond.kind && node.item.cond.kind !== 'chance' && node.item.cond.kind !== 'turn') {
+				return simplePhrase({...node.item.cond, op: 'off'}, dict);
+			}
 			return `не так, что ${condPhrase(node.item, dict, true)}`;
 		case 'simple':
 			return simplePhrase(node.cond, dict);
@@ -294,6 +312,10 @@ export function actionPhrase(a: Action, dict: Dict): Phrase {
 			return {what: `${a.ids.length > 1 ? 'листы опознаны' : 'лист опознан'}: ${cut(a.ids.map(id => dict.sheets[id] ?? id).join(', ') || 'не выбран', 60)}`, whom: 'терминал и все телефоны'};
 		case 'again':
 			return {what: `начать решение заново${a.passage ? ` — экран «${a.passage}»` : ''}`, whom: 'терминал и все телефоны'};
+		case 'cascade':
+			return {what: 'начать каскад поломок', whom: 'терминал и все телефоны'};
+		case 'say':
+			return {what: `объявление «${a.name || 'не выбрано'}»`, whom: terminal};
 		case 'aftervideo':
 			return {
 				what: `после видео — ${a.passage ? `экран «${a.passage}»` : 'остаться на экране'}${a.event ? ` и событие ${eventName(a.event, dict)} (один раз)` : ''}`,
@@ -362,8 +384,14 @@ export function actionPhrase(a: Action, dict: Dict): Phrase {
 						what: a.a === 'after' ? `финал: личное «после» — ${a.b === 'vote' ? 'по решению' : a.b ? `итог ${a.b}` : 'любой итог'}` : a.a === 'off' ? 'финал: убрать чёрный экран' : 'финал: чёрный экран «ожидание»',
 						whom: 'всем телефонам'
 					};
+				case 'censor':
+					return {what: /^\d+$/.test(a.a) ? `фильтр цензуры не слушает ${a.a} с` : `фильтр цензуры: ${a.a === 'on' ? 'вернуть' : 'снять у всех'}`, whom: 'всем телефонам'};
+				case 'lock':
+					return {what: a.a === 'off' ? 'снять блокировку приложений' : 'заблокировать приложения', whom: 'всем телефонам'};
+				case 'letterback':
+					return {what: 'вернуть письма', whom: 'всем телефонам'};
 				default:
-					return {what: `команда телефонам: ${a.op}`, whom: 'всем телефонам'};
+					return {what: `команда телефонам: ${(a as {op: string}).op}`, whom: 'всем телефонам'};
 			}
 		}
 		default:

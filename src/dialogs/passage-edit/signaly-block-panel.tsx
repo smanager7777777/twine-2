@@ -80,6 +80,7 @@ import {BoardForm, CascadeForm, EndingForm, PhonesForm, RoomsForm, SynthForm} fr
 import {docSecNames, docSecOrder} from '../../util/signaly/signaly-app-story';
 import {hasBlockHead, removeBlockHead} from '../../util/signaly/signaly-app-model';
 import {addPassageEditors, useDialogsContext} from '../context';
+import {MarkupContext, MarkupInsert} from './signaly-markup-context';
 
 export type PanelTarget =
 	| {kind: 'block'; index: number}
@@ -137,24 +138,35 @@ export function newSwitch(names: string[]) {
 
 export const AreaField: React.FC<{
 	hint?: string;
+	/** Конструктор-05: что ещё можно вставить в текст (поле «текст и детали» конструктора). */
+	inserts?: MarkupInsert[];
 	label: string;
+	/** Текст с деталями внутри: в конструкторе — своё поле, без команд. */
+	markup?: boolean;
 	onChange: (value: string) => void;
 	rows?: number;
 	value: string;
-}> = ({hint, label, onChange, rows = 3, value}) => (
-	<div className="signaly-field">
-		<label className="signaly-field-label">
-			{label}
-			<textarea
-				className="signaly-text signaly-area"
-				onChange={e => onChange(e.target.value)}
-				rows={rows}
-				value={value}
-			/>
-		</label>
-		{hint && <div className="signaly-field-hint">{hint}</div>}
-	</div>
-);
+}> = ({hint, inserts, label, markup, onChange, rows = 3, value}) => {
+	const Markup = React.useContext(MarkupContext);
+
+	if (markup && Markup) {
+		return <Markup hint={hint} inserts={inserts} label={label} onChange={onChange} value={value} />;
+	}
+	return (
+		<div className="signaly-field">
+			<label className="signaly-field-label">
+				{label}
+				<textarea
+					className="signaly-text signaly-area"
+					onChange={e => onChange(e.target.value)}
+					rows={rows}
+					value={value}
+				/>
+			</label>
+			{hint && <div className="signaly-field-hint">{hint}</div>}
+		</div>
+	);
+};
 
 export function useLists(story: Story) {
 	const {listMedia} = useGameFolder();
@@ -547,7 +559,8 @@ export const SignalyBlockPanel: React.FC<SignalyBlockPanelProps> = props => {
 				body = (
 					<>
 						{fileChoice(l('file'), str('src'), media.img, value => set('src', value))}
-						{range('width', l('width'), 20, 1920, 400, px, 1, l('resizeHint'))}
+						{range('width', l('width'), 0, 1920, 0, px, 1, l('image.widthHint'))}
+						<TextField hint={l('image.altHint')} label={l('image.alt')} onChange={value => set('alt', value || undefined)} value={str('alt')} />
 						<CheckField
 							hint={l('image.toggleHint')}
 							label={l('image.toggle')}
@@ -614,6 +627,7 @@ export const SignalyBlockPanel: React.FC<SignalyBlockPanelProps> = props => {
 						<AreaField
 							hint={l('contentHint')}
 							label={l('alarm.text')}
+							markup
 							onChange={value => write({...block, content: value})}
 							value={block.content ?? ''}
 						/>
@@ -684,6 +698,7 @@ export const SignalyBlockPanel: React.FC<SignalyBlockPanelProps> = props => {
 							<AreaField
 								hint={l('contentHint')}
 								label={l('dialog.text')}
+								markup
 								onChange={value => write({...block, content: value})}
 								value={block.content ?? ''}
 							/>
@@ -1124,6 +1139,20 @@ export const SignalyBlockPanel: React.FC<SignalyBlockPanelProps> = props => {
 				body = <DetailForm block={block} current={passage.name} passages={passages} sources={messageSources(story.passages)} variables={knownVariables(story.passages)} write={write} />;
 				break;
 
+			case 'pulse':
+				// Конструктор-05: рисунок сердцебиения.
+				title = l('pulse.title');
+				body = (
+					<>
+						<p className="signaly-field-hint">{l('pulse.hint')}</p>
+						{color('color', l('pulse.color'), '#ff3030')}
+						{range('height', l('pulse.height'), 2, 30, 14, l('pulse.lines'), 0.5)}
+						{range('seconds', l('pulse.seconds'), 0.4, 8, 2.2, seconds, 0.1, l('pulse.secondsHint'))}
+						{range('width', l('width'), 0, 1920, 0, px, 1, l('pulse.widthHint'))}
+					</>
+				);
+				break;
+
 			case 'camera': {
 				// Шаг 5.3: ноль в размере видео и сдвиге не пишется.
 				const crop = (key: string, label: string, min: number, max: number, hint?: string) => (
@@ -1284,7 +1313,7 @@ export const SignalyBlockPanel: React.FC<SignalyBlockPanelProps> = props => {
 												value={str('passage')}
 											/>
 										) : (
-											<AreaField hint={l('contentHint')} label={l('dialog.text')} onChange={value => set('text', value)} value={str('text')} />
+											<AreaField hint={l('contentHint')} label={l('dialog.text')} markup onChange={value => set('text', value)} value={str('text')} />
 										)}
 									</>
 								)}
@@ -1451,7 +1480,9 @@ const CodeForm: React.FC<CodeFormProps> = props => {
 				) : (
 					<AreaField
 						hint={l('code.textHint')}
+						inserts={[{label: l('code.insertCode'), raw: '<<= _code>>'}]}
 						label={l('dialog.text')}
+						markup
 						onChange={value => change(item, {content: value})}
 						value={item.content}
 					/>

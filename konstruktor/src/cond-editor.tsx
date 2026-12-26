@@ -9,7 +9,7 @@ import {CompareOp, CondNode, parseCond, writeCond} from './model/cond';
 import {condPhrase} from './model/names';
 import {useDict} from './dict';
 
-type Kind = 'event' | 'eventnew' | 'marks' | 'music' | 'messages' | 'calm' | 'trip' | 'turn' | 'code' | 'var' | 'chapter' | 'screen' | 'visits' | 'entered' | 'personal' | 'digit' | 'group' | 'raw';
+type Kind = 'event' | 'eventnew' | 'marks' | 'music' | 'messages' | 'calm' | 'trip' | 'turn' | 'chance' | 'code' | 'var' | 'chapter' | 'screen' | 'visits' | 'entered' | 'personal' | 'digit' | 'group' | 'not' | 'raw';
 
 const kinds: Array<[Kind, string]> = [
 	['event', 'пришло событие'],
@@ -27,8 +27,10 @@ const kinds: Array<[Kind, string]> = [
 	['calm', 'экран можно перебить'],
 	['trip', 'экспедиция'],
 	['turn', 'по очереди'],
+	['chance', 'случайно'],
 	['digit', 'последняя цифра числа'],
-	['group', 'несколько условий вместе']
+	['group', 'несколько условий вместе'],
+	['not', 'всё, кроме случая, когда…']
 ];
 /** Условие события: только в нём есть смысл у «каждый раз заново». */
 export const InEventContext = React.createContext(false);
@@ -75,6 +77,7 @@ function kindOf(node: CondNode): Kind {
 		case 'chapter':
 		case 'screen':
 		case 'digit':
+		case 'not':
 			return node.kind;
 		default:
 			return 'raw';
@@ -99,7 +102,8 @@ function fresh(kind: Kind, variables: KnownVariable[], screens: string[], lists:
 		case 'trip':
 			return {cond: {kind: 'trip', name: '', op: 'eq', stage: 'wait', trip}, kind: 'simple'};
 		case 'turn':
-			return {cond: {kind: 'turn', name: '', of: 2, op: 'on', value: 1}, kind: 'simple'};
+		case 'chance':
+			return {cond: {kind, name: '', of: 2, op: 'on', value: 1}, kind: 'simple'};
 		case 'music':
 			return {cond: {kind: 'music', name: '', op: 'on'}, kind: 'simple'};
 		case 'visits':
@@ -114,6 +118,8 @@ function fresh(kind: Kind, variables: KnownVariable[], screens: string[], lists:
 			return {kind: 'screen', op: 'eq', screen: screens[0] ?? ''};
 		case 'digit':
 			return {kind: 'digit', name, of: 10, op: 'eq', value: 1};
+		case 'not':
+			return {item: fresh('event', variables, screens), kind: 'not'};
 		case 'group':
 			return {items: [fresh('event', variables, screens), fresh('var', variables, screens)], join: 'or', kind: 'group'};
 		default:
@@ -142,7 +148,14 @@ const Row: React.FC<{node: CondNode; onChange: (n: CondNode) => void; variables:
 		);
 	let fields: React.ReactNode = null;
 
-	if (node.kind === 'group') {
+	if (node.kind === 'not') {
+		// Одной строкой: «кроме случая, когда» — и само условие.
+		fields = (
+			<div className="kk-cond-group">
+				<Row node={node.item} onChange={item => onChange({...node, item})} variables={variables} />
+			</div>
+		);
+	} else if (node.kind === 'group') {
 		fields = <Group node={node} onChange={onChange} variables={variables} />;
 	} else if (node.kind === 'chapter') {
 		fields = (
@@ -233,6 +246,13 @@ const Row: React.FC<{node: CondNode; onChange: (n: CondNode) => void; variables:
 					раз в
 					<Num label="Минут" onChange={n => set({minutes: Math.max(1, n)})} value={c.minutes ?? 6} />
 					мин
+				</>
+			) : c.kind === 'chance' ? (
+				<>
+					выпал
+					<Num label="Который" onChange={n => set({value: Math.max(1, n)})} value={Number(c.value) || 1} />
+					из
+					<Num label="Из скольких" onChange={n => set({of: Math.max(1, n)})} value={c.of ?? 1} />
 				</>
 			) : c.kind === 'music' ? (
 				<Pick label="Играет" onChange={op => set({op: op as Cond['op']})} options={[['on', 'играет'], ['off', 'не играет']]} value={c.op} />

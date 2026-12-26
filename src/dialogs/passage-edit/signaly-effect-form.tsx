@@ -3,6 +3,7 @@
 // сразу переписывает команду. Сам текст под эффектом правится в пассаже.
 
 import * as React from 'react';
+import {MarkupContext} from './signaly-markup-context';
 import {useTranslation} from 'react-i18next';
 import {
 	Effect,
@@ -37,6 +38,9 @@ export const SignalyEffectForm: React.FC<SignalyEffectFormProps> = props => {
 	const write = (changed: Partial<Effect>) =>
 		onText(replaceEffect(text, effect, {...effect, ...changed}));
 	const content = text.slice(effect.contentFrom, effect.contentTo);
+	// Конструктор-05: текст эффекта — здесь же; в Twine он правится в пассаже.
+	const Markup = React.useContext(MarkupContext);
+	const inner = (label: string) => Markup && <Markup label={label} onChange={next => onText(text.slice(0, effect.contentFrom) + next + text.slice(effect.contentTo))} value={content} />;
 
 	// Сессия 7: начало — от открытия экрана или после эффектов выше.
 	const begin = (
@@ -120,6 +124,7 @@ export const SignalyEffectForm: React.FC<SignalyEffectFormProps> = props => {
 						onChange={inline => set({inline})}
 						value={v.inline}
 					/>
+					{inner(l('content'))}
 					<div className="signaly-field-hint">{l('typeHint')}</div>
 					{more}
 				</>
@@ -142,13 +147,13 @@ export const SignalyEffectForm: React.FC<SignalyEffectFormProps> = props => {
 
 						previous = delay;
 						return (
+							<React.Fragment key={index}>
 							<RangeField
 								hint={
-									index === 0
+									index === 0 || Markup
 										? undefined
 										: section.content.trim().slice(0, 60) || l('emptyLine')
 								}
-								key={index}
 								label={
 									index === 0
 										? sections.length > 1
@@ -163,11 +168,27 @@ export const SignalyEffectForm: React.FC<SignalyEffectFormProps> = props => {
 								unit={seconds}
 								value={delay}
 							/>
+							{Markup && (
+								<>
+									<Markup label={sections.length > 1 ? `${l('lineText')} ${index + 1}` : l('content')} onChange={content => write({sections: sections.map((s, i) => (i === index ? {...s, content} : s))})} value={section.content} />
+									{sections.length > 1 && (
+										<button className="signaly-button" onClick={() => write({sections: sections.filter((_, i) => i !== index).map((s, i) => (i === 0 && s.delay === undefined ? {...s, delay} : s))})} type="button">
+											{`${l('lineRemove')} ${index + 1}`}
+										</button>
+									)}
+								</>
+							)}
+							</React.Fragment>
 						);
 					})}
+					{Markup && (
+						<button className="signaly-button" onClick={() => write({sections: [...sections, {content: l('lineNew'), delay: 2}]})} type="button">
+							{l('lineAdd')}
+						</button>
+					)}
 					<CheckField label={l('fade')} onChange={fade => write({fade})} value={!!effect.fade} />
 					<div className="signaly-field-hint">
-						{sections.length > 1 ? l('linesHint') : l('timedHint')}
+						{Markup ? null : sections.length > 1 ? l('linesHint') : l('timedHint')}
 					</div>
 					{more}
 				</>
@@ -201,7 +222,8 @@ export const SignalyEffectForm: React.FC<SignalyEffectFormProps> = props => {
 						}))}
 						value={effect.target ?? ''}
 					/>
-					<div className="signaly-field">
+					{Markup && <Markup label={l('replacement')} onChange={replacement => write({replacement})} value={effect.replacement ?? ''} />}
+					{!Markup && <div className="signaly-field">
 						<label className="signaly-field-label">
 							{l('replacement')}
 							<textarea
@@ -212,7 +234,7 @@ export const SignalyEffectForm: React.FC<SignalyEffectFormProps> = props => {
 							/>
 						</label>
 						<div className="signaly-field-hint">{t('signaly.blocks.contentHint')}</div>
-					</div>
+					</div>}
 					<CheckField
 						label={l('fade')}
 						onChange={replaceFade => write({replaceFade})}
@@ -235,6 +257,7 @@ export const SignalyEffectForm: React.FC<SignalyEffectFormProps> = props => {
 						unit={seconds}
 						value={effect.period ?? 1}
 					/>
+					{inner(l('content'))}
 					{turnOnFields}
 					<div className="signaly-field-hint">{l('blinkHint')}</div>
 					{more}
@@ -250,7 +273,8 @@ export const SignalyEffectForm: React.FC<SignalyEffectFormProps> = props => {
 						onChange={label => write({label})}
 						value={effect.label ?? ''}
 					/>
-					<div className="signaly-field">
+					{inner(l('revealText'))}
+					{!Markup && <div className="signaly-field">
 						<label className="signaly-field-label">
 							{l('revealText')}
 							<textarea
@@ -263,7 +287,7 @@ export const SignalyEffectForm: React.FC<SignalyEffectFormProps> = props => {
 							/>
 						</label>
 						<div className="signaly-field-hint">{t('signaly.blocks.contentHint')}</div>
-					</div>
+					</div>}
 					<ChoiceField
 						label={l('revealForm')}
 						onChange={value => write({button: value === 'button'})}

@@ -37,7 +37,7 @@ describe('«Замок по порядку»', () => {
 	});
 
 	it('команда — в движке один раз', () => {
-		expect(signalyEngineVersion).toBe(68);
+		expect(signalyEngineVersion).toBe(69);
 		expect(signalyEngineBlock().split("Macro.add('sg-order'").length).toBe(2);
 	});
 });

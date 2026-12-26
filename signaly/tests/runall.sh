@@ -76,6 +76,8 @@ game details-play $T $M $PW
 game details2-play $T $M $PW
 # Конструктор-04 (движок 68): тишина, входящие записи, экран нельзя перебивать, экспедиция, решение заново
 game details3-play $T $M $PW
+# Конструктор-05 (движок 69): «случайно», пульс, надпись вместо файла картинки, объявление из события.
+game details4-play $T $M $PW
 game first-play $T $M $PW ""
 game list-play $T $M $PW ""
 game hack-play $T $M $PW ""

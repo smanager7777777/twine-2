@@ -2,6 +2,7 @@
 // Каждая функция возвращает новый текст и место (смещение), где теперь стоит деталь:
 // адрес после правки находит pathAt.
 
+import {findBlocks, replaceBlock, ScreenBlock} from '../../../src/util/signaly/signaly-screen-blocks';
 import {Part, partAt, partsIn, parseParts, rawOf, slotPath, walk} from './parts';
 
 export interface Edited {
@@ -267,4 +268,68 @@ export function removeBranch(text: string, path: string, key: string): string {
 	return next.expr === undefined
 		? text.slice(0, part.from) + text.slice(next.from, next.to) + text.slice(part.to)
 		: `${text.slice(0, part.from)}<<if ${next.expr}>>${text.slice(next.from)}`;
+}
+
+/* ----- Мышью на экране: подвинуть и растянуть (Конструктор-05) ----- */
+
+/** Картинки, видео и прочее, у чего есть ширина. */
+const wide = ['image', 'video', 'chain', 'camera', 'pulse'];
+
+const blockIn = (raw: string): ScreenBlock | undefined => {
+	const block = findBlocks(raw)[0];
+
+	return block && block.from === 0 ? block : undefined;
+};
+
+/** Как деталь ходит за мышью: free — стоит на своём месте экрана (x, y), flow — встаёт между соседями, '' — только ручкой. */
+export function dragKind(raw: string): 'free' | 'flow' | '' {
+	const block = blockIn(raw);
+
+	return !block ? '' : block.type === 'place' || block.values.place === 'screen' ? 'free' : wide.includes(block.type) ? 'flow' : '';
+}
+
+/** За какой уголок растягивать: по центру — растёт в обе стороны; у правого края экрана — за левый. */
+export function resizeKind(raw: string): {grow: 1 | 2; left: boolean} | undefined {
+	const block = blockIn(raw);
+
+	if (!block || !wide.includes(block.type)) {
+		return undefined;
+	}
+	return {grow: block.values.place === 'center' ? 2 : 1, left: block.values.place === 'screen' && /r$/.test(String(block.values.corner ?? 'tl'))};
+}
+
+const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, Math.round(n)));
+
+/** Подвинули на dx, dy точек экрана 1920×1080: x и y считаются от своего угла окна. */
+export function movedBlock(raw: string, dx: number, dy: number): string {
+	const block = blockIn(raw);
+
+	if (!block) {
+		return raw;
+	}
+
+	const corner = String(block.values.corner ?? 'tl');
+
+	return replaceBlock(raw, block, {
+		...block,
+		values: {
+			...block.values,
+			x: Math.round((Number(block.values.x) || 0) + (/r$/.test(corner) ? -dx : dx)),
+			y: Math.round((Number(block.values.y) || 0) + (/^b/.test(corner) ? -dy : dy))
+		}
+	}).text;
+}
+
+/** Растянули: was — ширина, какой деталь была на экране. Высота, если она задана, — в той же пропорции. */
+export function resizedBlock(raw: string, was: number, now: number): string {
+	const block = blockIn(raw);
+
+	if (!block || !was) {
+		return raw;
+	}
+
+	const width = clamp(now, 20, 1920);
+	const height = block.type === 'pulse' ? 0 : Number(block.values.height) || 0;
+
+	return replaceBlock(raw, block, {...block, values: {...block.values, width, ...(height ? {height: clamp((height * width) / (Number(block.values.width) || was), 10, 1080)} : {})}}).text;
 }

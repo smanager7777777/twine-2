@@ -3,6 +3,7 @@
 // команде в тексте; каждое изменение сразу переписывает команду. Сам текст под
 // условием правится в пассаже.
 
+import {announceTag, readAnnounces} from '../../util/signaly/signaly-announce';
 import {musicTag, readMusic} from '../../util/signaly/signaly-music';
 import {hasAppData, storyToGame} from '../../util/signaly/signaly-app';
 import {markLists} from '../../util/signaly/signaly-actions';
@@ -144,6 +145,8 @@ export interface CondLists {
 	app?: {glitches: string[]; blocks: string[]; events: string[]; rooms?: Array<{id: string; name: string}>; hints?: EventHint[]; files?: Array<{id: string; name: string}>; trips?: Array<{id: string; name: string}>; sheets?: Array<{id: string; name: string}>};
 	/** Конструктор-02: списки отметок истории и их строки. */
 	marks?: Array<{list: string; items: string[]}>;
+	/** Конструктор-05: имена объявлений терминала. */
+	announces?: string[];
 	/** Сессия 40 (Т31-1…3): личные переменные («у каждого своя») из окна «Переменные». */
 	personal?: string[];
 }
@@ -208,6 +211,7 @@ export function useCondLists(story: Story, table?: ReturnType<typeof readCodes>)
 			...musicLists(story),
 			app: appLists(story),
 			marks: markLists(story.passages.map(p => p.text)),
+			announces: story.passages.filter(p => p.tags.includes(announceTag)).flatMap(p => readAnnounces(p.text).map(a => a.name)),
 			personal: readVariables(story.passages.find(p => p.name === 'StoryInit')?.text ?? '')
 				.variables.filter(v => v.personal)
 				.map(v => v.name)
@@ -285,7 +289,7 @@ const SpecialRow: React.FC<{cond: Cond; onChange: (c: Partial<Cond>) => void}> =
 			</>
 		);
 	}
-	if (c.kind === 'turn') {
+	if (c.kind === 'turn' || c.kind === 'chance') {
 		const num = (key: 'value' | 'of' | 'minutes', label: string, now: number) => (
 			<TextField label={label} onChange={x => /^\d+$/.test(x.trim()) && Number(x) > 0 && onChange({[key]: Number(x)})} value={String(now)} />
 		);
@@ -294,8 +298,8 @@ const SpecialRow: React.FC<{cond: Cond; onChange: (c: Partial<Cond>) => void}> =
 			<>
 				{num('value', l('cond.turnN'), Number(c.value) || 1)}
 				{num('of', l('cond.turnOf'), c.of ?? 1)}
-				{num('minutes', l('cond.turnMinutes'), c.minutes ?? 6)}
-				<div className="signaly-field-hint">{l('cond.turnHint')}</div>
+				{c.kind === 'turn' && num('minutes', l('cond.turnMinutes'), c.minutes ?? 6)}
+				<div className="signaly-field-hint">{l(`cond.${c.kind}Hint`)}</div>
 			</>
 		);
 	}
@@ -491,8 +495,8 @@ export const CondRows: React.FC<{
 				? {name: '', kind: 'calm', op: 'on'}
 				: kind === 'trip'
 				? {name: '', kind: 'trip', trip: lists.app?.trips?.[0]?.id ?? '', stage: 'wait', op: 'eq'}
-				: kind === 'turn'
-				? {name: '', kind: 'turn', op: 'on', value: 1, of: 2}
+				: kind === 'turn' || kind === 'chance'
+				? {name: '', kind, op: 'on', value: 1, of: 2}
 				: kind === 'marks'
 				? {name: '', kind: 'marks', list: lists.marks?.[0]?.list ?? '', item: '', op: 'ge', value: 1}
 				: kind === 'personal'
@@ -500,7 +504,7 @@ export const CondRows: React.FC<{
 				: {name: variables[0]?.name ?? 'x', op: 'on'}
 		);
 	};
-	const kinds = ['var', 'visits', 'entered', 'phone', 'personal', 'marks', 'music', 'messages', 'calm', 'trip', 'turn'];
+	const kinds = ['var', 'visits', 'entered', 'phone', 'personal', 'marks', 'music', 'messages', 'calm', 'trip', 'turn', 'chance'];
 
 	return (
 		<>
@@ -743,7 +747,7 @@ export const StatesForm: React.FC<{
 						/>
 					)}
 					{kindChoice(c, kind => change(index, {kind}))}
-					<AreaField label={l('states.text')} onChange={content => change(index, {content})} value={c.content} />
+					<AreaField label={l('states.text')} markup onChange={content => change(index, {content})} value={c.content} />
 				</fieldset>
 			))}
 			<div className="signaly-block-buttons">
@@ -771,7 +775,7 @@ export const StatesForm: React.FC<{
 				<fieldset className="signaly-block-row">
 					<legend>{l('states.other')}</legend>
 					{kindChoice(other, kind => setCases(valued, {...other, kind}))}
-					<AreaField label={l('states.text')} onChange={content => setCases(valued, {...other, content})} value={other.content} />
+					<AreaField label={l('states.text')} markup onChange={content => setCases(valued, {...other, content})} value={other.content} />
 				</fieldset>
 			)}
 			<div className="signaly-field-hint">{l('states.hint')}</div>

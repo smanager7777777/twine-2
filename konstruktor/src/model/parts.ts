@@ -53,8 +53,10 @@ export interface Part {
 	tag?: string;
 	cls?: string;
 	id?: string;
-	/** box: отступ сверху и размер текста, em. */
+	/** box: отступ сверху и размер текста, em; around — отступ со всех сторон; quote — кавычки головы (в окне действия — одинарные). */
 	pad?: number;
+	around?: number;
+	quote?: string;
 	size?: number;
 	/** block: что за блок. */
 	block?: BlockType;
@@ -71,7 +73,7 @@ const boxTags = ['div', 'span', 'p', 'b', 'i', 'u', 'small', 'big', 'center', 's
 const doMacros = [
 	'set', 'run', 'goto', 'audio', 'playlist', 'timed', 'sg-net', 'sg-sound', 'sg-mus', 'sg-open', 'sg-back', 'sg-timer-stop',
 	'sg-screen-music', 'sg-personal-add', 'sg-personal-set', 'sg-progress', 'replace', 'unset', 'sg-record', 'sg-got', 'sg-mark', 'sg-after-video',
-	'sg-sheet', 'sg-decision-again'
+	'sg-sheet', 'sg-decision-again', 'sg-say'
 ];
 
 const blockByMacro = new Map(Object.entries(blockMacros).map(([type, macro]) => [macro, type as BlockType]));
@@ -102,32 +104,40 @@ function closeTag(text: string, tag: string, from: number, to: number) {
 
 /** Атрибуты головы: class, id и понятный style (отступ сверху, размер текста) — рамка, остальное — код. */
 function boxHead(head: string) {
-	const m = /^<([a-z]+)((?:\s+(?:class|id|style)="[^"<>$]*")*)\s*>$/i.exec(head);
+	const m = /^<([a-z]+)((?:\s+(?:class|id|style)=(?:"[^"<>$]*"|'[^'"<>$]*'))*)\s*>$/i.exec(head);
 
 	if (!m) {
 		return undefined;
 	}
 
-	const attr = (name: string) => new RegExp(`\\s${name}="([^"]*)"`, 'i').exec(m[2])?.[1];
+	const quote = m[2].includes('"') ? '"' : m[2].includes("'") ? "'" : '"';
 
-	const style: {pad?: number; size?: number} = {};
+	// Кавычки вперемешку записались бы иначе, чем были.
+	if (quote === '"' && m[2].includes("'")) {
+		return undefined;
+	}
+
+	const attr = (name: string) => new RegExp(`\\s${name}=${quote}([^${quote}]*)${quote}`, 'i').exec(m[2])?.[1];
+
+	const style: {pad?: number; around?: number; size?: number} = {};
 
 	for (const rule of (attr('style') ?? '').split(';').map(r => r.trim()).filter(Boolean)) {
-		const r = /^(padding-top|font-size)\s*:\s*(\d*\.?\d+)(em)?$/.exec(rule);
+		const r = /^(padding-top|padding|font-size)\s*:\s*(\d*\.?\d+)(em)?$/.exec(rule);
 
 		if (!r || (!r[3] && Number(r[2]) !== 0)) {
 			return undefined;
 		}
-		style[r[1] === 'padding-top' ? 'pad' : 'size'] = Number(r[2]);
+		style[r[1] === 'padding-top' ? 'pad' : r[1] === 'padding' ? 'around' : 'size'] = Number(r[2]);
 	}
-	return {cls: attr('class') ?? '', id: attr('id'), ...style};
+	return {cls: attr('class') ?? '', id: attr('id'), ...(quote === "'" ? {quote} : {}), ...style};
 }
 
 /** Голова рамки из её свойств. */
-export function writeBoxHead(p: Pick<Part, 'tag' | 'cls' | 'id' | 'pad' | 'size'>) {
-	const style = [p.pad !== undefined ? `padding-top:${p.pad ? `${p.pad}em` : 0}` : '', p.size ? `font-size:${p.size}em` : ''].filter(Boolean).join(';');
+export function writeBoxHead(p: Pick<Part, 'tag' | 'cls' | 'id' | 'pad' | 'around' | 'quote' | 'size'>) {
+	const q = p.quote ?? '"';
+	const style = [p.around !== undefined ? `padding:${p.around ? `${p.around}em` : 0}` : '', p.pad !== undefined ? `padding-top:${p.pad ? `${p.pad}em` : 0}` : '', p.size ? `font-size:${p.size}em` : ''].filter(Boolean).join(';');
 
-	return `<${p.tag}${p.cls ? ` class="${p.cls}"` : ''}${p.id ? ` id="${p.id}"` : ''}${style ? ` style="${style}"` : ''}>`;
+	return `<${p.tag}${p.cls ? ` class=${q}${p.cls}${q}` : ''}${p.id ? ` id=${q}${p.id}${q}` : ''}${style ? ` style=${q}${style}${q}` : ''}>`;
 }
 
 /** Ветки <<if>>: головы на своём уровне. */
@@ -239,6 +249,11 @@ function parseMacro(text: string, at: number, to: number): Part | undefined {
 		};
 	}
 
+	// «Кто ввёл код» и «введённый код» — в ответах поля кода и таблицы кодов.
+	if (name === '=' && /^<<=\s*_(?:who|code)\s*>>$/.test(text.slice(at, scan.end))) {
+		return {type: 'value', from: at, to: scan.end};
+	}
+
 	const block = blockByMacro.get(name);
 
 	if (block) {
@@ -329,7 +344,9 @@ function parseTag(text: string, at: number, to: number): Part | undefined {
 		tag,
 		cls: head.cls,
 		id: head.id,
+		...(head.quote ? {quote: head.quote} : {}),
 		...(head.pad !== undefined ? {pad: head.pad} : {}),
+		...(head.around !== undefined ? {around: head.around} : {}),
 		...(head.size !== undefined ? {size: head.size} : {}),
 		slots: [{key: '', from: headTo, to: close.at, parts: parseParts(text, headTo, close.at)}]
 	};
@@ -524,11 +541,34 @@ function actionBits(actions: Action[], path: string): CodeBit[] {
 	});
 }
 
+/** Разметка внутри полей детали: тексты эффекта, окна, ответа поля кода. Её правят те же поля «текст и детали». */
+function innerTexts(text: string, part: Part): string[] {
+	const raw = rawOf(text, part);
+
+	if (part.type === 'effect') {
+		const effect = findEffects(raw)[0];
+
+		return effect ? effect.sections?.map(s => s.content) ?? [effect.replacement ?? raw.slice(effect.contentFrom, effect.contentTo)] : [];
+	}
+	if (part.type === 'block' && !part.slots) {
+		const block = blockOf(text, part);
+
+		return block?.type === 'dialog' && block.content ? [block.content] : [];
+	}
+	return [];
+}
+
+const dialogTexts = (actions: Action[]): string[] =>
+	actions.flatMap(a => (a.type === 'dialog' || a.type === 'replace' ? [a.text] : a.type === 'if' ? dialogTexts([...a.then, ...(a.else ?? [])]) : a.type === 'delay' ? dialogTexts(a.actions) : []));
+
 /** Всё, что в этом экране можно изменить только кодом. */
 export function codeBits(text: string, parts = parseParts(text)): CodeBit[] {
 	const bits: CodeBit[] = [];
 
 	walk(parts, (part, path) => {
+		[...innerTexts(text, part), ...dialogTexts(part.actions ?? (part.type === 'link' ? linkOf(text, part)?.actions ?? [] : []))].forEach(inner =>
+			bits.push(...codeBits(inner).map(b => ({...b, path})))
+		);
 		if (part.type === 'code') {
 			bits.push({kind: `вставка ${part.why?.startsWith('<') ? part.why : `<<${part.why}>>`}`, code: rawOf(text, part), path});
 		} else if (part.type === 'do') {

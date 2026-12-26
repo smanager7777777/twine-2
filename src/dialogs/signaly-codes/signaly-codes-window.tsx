@@ -34,6 +34,7 @@ import {CondListsContext, CondRows, useCondLists} from '../passage-edit/signaly-
 import {enteredCodes, parseExpr, writeExpr} from '../../util/signaly/signaly-logic';
 import {lockTag} from '../../util/signaly/signaly-access';
 import {ActionList} from '../passage-edit/signaly-action-list';
+import {MarkupContext} from '../passage-edit/signaly-markup-context';
 import {AreaField, useLists} from '../passage-edit/signaly-block-panel';
 import {saveStoryWithUpgrade} from '../signaly-upgrade';
 import '../signaly-appearance/signaly-appearance.css';
@@ -70,6 +71,7 @@ export const SignalyCodesWindow: React.FC<SignalyCodesWindowProps> = props => {
 	const {onClose, story} = props;
 	const {t} = useTranslation();
 	const l = (key: string, options?: Record<string, unknown>) => t(`signaly.codes.${key}`, options);
+	const Markup = React.useContext(MarkupContext);
 	const {dispatch, stories} = useStoriesContext();
 	const {media, passages} = useLists(story);
 	const appFiles = useAppFiles(story);
@@ -413,15 +415,25 @@ export const SignalyCodesWindow: React.FC<SignalyCodesWindowProps> = props => {
 				</CondListsContext.Provider>
 				<h3>{l('answer')}</h3>
 				<TextField label={l('answerTitle')} onChange={title => setEntry({title})} value={entry.title} />
-				<AreaField hint={l('answerHint')} label={l('answerText')} onChange={answer => setEntry({answer})} value={entry.answer} />
-				<div className="signaly-sound-actions">
+				<AreaField
+					hint={l('answerHint')}
+					inserts={[
+						{label: l('insertWho'), raw: '<<= _who>>'},
+						{label: l('insertCode'), raw: '<<= _code>>'}
+					]}
+					label={l('answerText')}
+					markup
+					onChange={answer => setEntry({answer})}
+					value={entry.answer}
+				/>
+				{!Markup && <div className="signaly-sound-actions">
 					<button className="signaly-button" onClick={() => insert('<<= _who>>')} type="button">
 						{l('insertWho')}
 					</button>
 					<button className="signaly-button" onClick={() => insert('<<= _code>>')} type="button">
 						{l('insertCode')}
 					</button>
-				</div>
+				</div>}
 				<ChoiceField
 					label={t('signaly.actions.goto')}
 					onChange={goto => setEntry({goto})}

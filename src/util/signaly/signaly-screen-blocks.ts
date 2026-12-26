@@ -77,6 +77,7 @@ export type BlockType =
 	| 'names'
 	| 'nth'
 	| 'silence'
+	| 'pulse'
 	| 'inbox';
 export type CaseKind = 'case' | 'wrong';
 type PartKind = CaseKind | 'step' | 'state' | 'row' | 'win' | 'fail' | 'miss' | 'opt' | 'system' | 'heap' | 'cascade-row' | 'finale-row' | 'decision-row' | 'ink-row' | 'room' | 'order-row' | 'done' | 'slip' | 'message' | 'scale-row' | 'nth-row' | 'inbox-row';
@@ -125,6 +126,8 @@ export const blockMacros: Record<BlockType, string> = {
 	nth: 'sg-nth',
 	// Конструктор-04: тишина с отсчётом на экране и телефонах; входящие записи — строки по событиям.
 	silence: 'sg-silence',
+	// Конструктор-05: рисунок сердцебиения.
+	pulse: 'sg-pulse',
 	inbox: 'sg-inbox'
 };
 
@@ -254,7 +257,7 @@ export const cameraClips = [1, 2, 3, 4, 5, 6].map(n => `clip${n}`);
 const specs: Record<BlockType | PartKind, ArgSpec> = {
 	image: {
 		pos: ['src'],
-		keys: {width: 'number', second: 'string', toggle: 'string', sound: 'string', volume: 'number', ...placeKeys},
+		keys: {width: 'number', second: 'string', toggle: 'string', sound: 'string', volume: 'number', alt: 'string', ...placeKeys},
 		flags: [],
 		container: false
 	},
@@ -640,6 +643,8 @@ const specs: Record<BlockType | PartKind, ArgSpec> = {
 	'nth-row': {pos: ['label'], keys: {}, flags: [], container: false},
 	// Конструктор-04: <<sg-silence seconds 120 phones "Надпись" on "событие" off "событие" goto "Экран">>
 	silence: {pos: [], keys: {seconds: 'number', phones: 'string', on: 'string', off: 'string', goto: 'string'}, flags: [], container: false},
+	// Конструктор-05: <<sg-pulse color "#ff3030" height 14 seconds 2.2 width 700>>
+	pulse: {pos: [], keys: {color: 'string', height: 'number', seconds: 'number', width: 'number'}, flags: [], container: false},
 	// <<sg-inbox none "Пусто.">>, строки <<sg-inbox-row "Название" after "событие" record "id файла">> или goto "Экран"
 	inbox: {pos: [], keys: {none: 'string'}, flags: [], container: true},
 	'inbox-row': {pos: ['name'], keys: {after: 'string', record: 'string', goto: 'string'}, flags: [], container: false},
@@ -893,7 +898,7 @@ function writeArgs(values: Values, extra: string[], spec: ArgSpec) {
 
 /* ----- Поиск блоков в тексте ----- */
 
-const openRe = /<<(sg-(?:image|video|alarm|dialog|code|place|timer|chain|articles|list|hack|camera|pick|volume|radio|ambient|published|bridge|systems|heaps|cascade|finale|decision|rooms|roomcode|synth|letters|ink|order|messages|scale|names|nth|silence|inbox)|include)(?=[\s>])/g;
+const openRe = /<<(sg-(?:image|video|alarm|dialog|code|place|timer|chain|articles|list|hack|camera|pick|volume|radio|ambient|published|bridge|systems|heaps|cascade|finale|decision|rooms|roomcode|synth|letters|ink|order|messages|scale|names|nth|silence|inbox|pulse)|include)(?=[\s>])/g;
 
 function macroType(name: string): BlockType | undefined {
 	return blockTypes.find(type => blockMacros[type] === name);
@@ -1197,6 +1202,8 @@ export function newBlock(type: BlockType): Omit<ScreenBlock, 'from' | 'to'> {
 			return {type, values: {columns: 3, height: 15, every: 70}, extra: [], content: '\nПервый\nВторой\nТретий\n'};
 		case 'nth':
 			return {type, values: {var: ''}, extra: [], options: ['Первое', 'Второе', 'Третье'].map(label => ({values: {label}, extra: []}))};
+		case 'pulse':
+			return {type, values: {}, extra: []};
 		case 'silence':
 			return {type, values: {seconds: 120, phones: 'ТИШИНА'}, extra: []};
 		case 'inbox':

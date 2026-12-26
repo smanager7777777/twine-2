@@ -19,10 +19,11 @@ export const TipForm: React.FC<{
 
 	return (
 		<>
-			<AreaField label={l('tip')} onChange={value => onText(setTip(text, tip, {tip: value}))} value={tip.tip} />
+			<AreaField label={l('tip')} markup onChange={value => onText(setTip(text, tip, {tip: value}))} value={tip.tip} />
 			<AreaField
 				hint={l('contentHint')}
 				label={l('content')}
+				markup
 				onChange={value => onText(setTip(text, tip, {content: value}))}
 				value={tipContent(text, tip)}
 			/>

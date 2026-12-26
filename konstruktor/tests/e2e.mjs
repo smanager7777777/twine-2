@@ -20,6 +20,7 @@ const check = (name, ok, extra = '') => {
 	results.push(!!ok);
 	console.log(`${ok ? 'OK  ' : 'FAIL'} ${name} ${ok ? '' : String(extra).slice(0, 1200)}`);
 };
+const picture = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAD0lEQVR4nGNgWGCDQDg5AMZvClGIbHSxAAAAAElFTkSuQmCC';
 const screens = `
 
 :: Шлюз {"position":"100,3000","size":"100,100"}
@@ -87,6 +88,14 @@ const screens = `
 <<goto "Связь">>
 
 
+:: Стенд {"position":"850,3000","size":"100,100"}
+<div class="t-head">СТЕНД</div><<sg-image "${picture}" width 300 place center>>
+Подпись под картинкой.
+<<sg-image "${picture}" width 120 place screen corner br x 40 y 60>>
+<div class="t-box"><<timed 1s t8n>>Первая<<next 2s>>Вторая<<next 3s>><<goto "Пост">><</timed>></div>
+<<link "Окно">><<sg-open "Справка">><div class='t-mid'>Слова ''окна''</div><</sg-open>><</link>>
+
+
 :: Главы [sg-chapters] {"position":"0,3000","size":"100,100"}
 /* Главы и порядок экранов — меняются в программе «Конструктор СИГНАЛЫ» */
 # Проба
@@ -99,6 +108,7 @@ const screens = `
 Насосная
 Связь
 Е: сбор
+Стенд
 `;
 const source = fs.readFileSync('signaly/tests/test-terminal/test-terminal.twee', 'utf8').replace(/\r\n/g, '\n').replace(/\s*$/, '\n') + screens;
 
@@ -359,6 +369,84 @@ await board.getByLabel('Добавить сюда действие').selectOptio
 await board.getByLabel('Экран с решением').selectOption('Пост');
 check('«начать решение заново» — из списка', await saved(() => passage('Е: сбор').includes('<<sg-decision-again "Пост">>')), passage('Е: сбор'));
 check('экраны с деталями главы 3 — без счётчика «кодом»', (await win.locator('.kk-screen', {hasText: 'Связь'}).locator('.kk-code-dot').count()) === 0 && (await win.locator('.kk-screen', {hasText: 'Е: сбор'}).locator('.kk-code-dot').count()) === 0);
+
+/* ----- Конструктор-05: случайно, объявление, каскад — из списков ----- */
+await board.getByLabel('Что проверить').first().selectOption('chance');
+await board.getByLabel('Из скольких').fill('4');
+check('«случайно» — из списка', await saved(() => passage('Е: сбор').includes('<<sg-event setup.chance(1, 4)>>')), passage('Е: сбор'));
+await board.getByLabel('Что проверить').first().selectOption('not');
+check('«кроме случая, когда» — без кода', (await saved(() => /<<sg-event not \(?setup\.phone/.test(passage('Е: сбор')))) && !(await board.innerText()).includes('кодом'), passage('Е: сбор'));
+await board.getByLabel('Добавить сюда действие').selectOption('say');
+await board.getByLabel('Добавить сюда действие').selectOption('cascade');
+check('объявление и каскад — действиями; «Команды» в списке нет', (await saved(() => /<<sg-say "">>\s*<<run setup\.signaly\.cascadeStart\(\)>>/.test(passage('Е: сбор')))) && (await board.getByLabel('Добавить сюда действие').locator('option[value="code"]').count()) === 0, passage('Е: сбор'));
+
+/* ----- Поле «текст и детали»: слова и плашки ----- */
+await win.locator('.kk-screen', {hasText: 'Стенд'}).click();
+await live.locator('.t-head').waitFor();
+await tree('Эффект').first().click();
+check('строки появления правятся здесь же', (await props.getByLabel('Текст строки 1', {exact: true}).innerText()) === 'Первая' && (await props.getByLabel('Текст строки 3', {exact: true}).innerText()).includes('перейти на экран «Пост»'), await props.innerText());
+await props.getByLabel('Текст строки 2', {exact: true}).fill('<<goto "Дом">> и $x');
+check('набранные знаки команд — просто текст', await saved(() => passage('Стенд').includes('<<next 2s>>&lt;&lt;goto "Дом">> и &#36;x<<next 3s>>')), passage('Стенд'));
+await props.getByLabel('Текст строки 3', {exact: true}).locator('.kk-chip').click();
+await props.locator('.kk-markup').getByLabel('На какой экран').selectOption('Шлюз');
+check('плашка: щелчок — настройки действия', await saved(() => passage('Стенд').includes('<<next 3s>><<goto "Шлюз">><</timed>>')), passage('Стенд'));
+await props.getByLabel('Вставить: Текст строки 1', {exact: true}).selectOption({label: 'Значение'});
+check('значение вставлено плашкой', (await saved(() => /<<timed 1s t8n>>Первая<span class="sg-value"><<= .*?>><\/span><<next 2s>>/.test(passage('Стенд')))) && (await props.getByLabel('Текст строки 1', {exact: true}).locator('.kk-chip.kk-on').count()) === 1, passage('Стенд'));
+await tree('Кнопка').first().click();
+const inWindow = props.getByLabel('Текст окна', {exact: true});
+check('«Текст окна» — слова без разметки', (await inWindow.innerText()) === 'Слова окна' && (await inWindow.locator('b').innerText()) === 'окна', await inWindow.innerHTML());
+await inWindow.press('Control+End');
+await win.keyboard.type(' и ещё');
+await win.keyboard.press('Enter');
+await win.keyboard.type('строка');
+check('дописали с новой строки — рамка и жирный целы', await saved(() => /<div class='t-mid'>Слова ''окна(?: и ещё\nстрока''|'' и ещё\nстрока)<\/div>/.test(passage('Стенд'))), passage('Стенд'));
+await shot('9-поле');
+
+/* ----- Мышью: двигать и растягивать ----- */
+const scale = (await win.locator('iframe[title="Экран терминала"]').boundingBox()).width / 1920;
+const drag = async (from, dx, dy) => {
+	await win.mouse.move(from.x, from.y);
+	await win.mouse.down();
+	for (let i = 1; i <= 6; i++) {
+		await win.mouse.move(from.x + (dx * i) / 6, from.y + (dy * i) / 6);
+	}
+	await wait(80);
+	await win.mouse.up();
+};
+const middle = async el => {
+	const b = await el.boundingBox();
+
+	return {x: b.x + b.width / 2, y: b.y + b.height / 2};
+};
+const image = i => live.locator('img').nth(i);
+const command = i => (passage('Стенд').match(/<<sg-image[^>]*>>/g) ?? [])[i] ?? '';
+const near = (n, want) => Math.abs(n - want) <= 2;
+
+await drag(await middle(image(1)), -50, -30);
+check('картинка «на экране» — за неё саму: x и y от своего угла', await saved(() => { const m = /x (-?\d+) y (-?\d+)>>/.exec(command(1)); return m && near(Number(m[1]), 40 + 50 / scale) && near(Number(m[2]), 60 + 30 / scale); }), command(1));
+check('после перетаскивания она и выбрана', (await win.locator('.kk-crumbs [aria-current="true"]').innerText()).includes('Картинка'));
+await image(0).click();
+await win.locator('.kk-grip').waitFor();
+{
+	const grip = await middle(win.locator('.kk-grip'));
+	const picture = await image(0).boundingBox();
+
+	check('уголок — у самой картинки, а не у края строки', Math.abs(grip.x - picture.x - picture.width) < 12, JSON.stringify({grip, picture}));
+}
+await drag(await middle(win.locator('.kk-grip')), 40, 0);
+check('уголок: по центру растёт в обе стороны', await saved(() => near(Number(/width (\d+)/.exec(command(0))?.[1]), 300 + 80 / scale)), command(0));
+await image(1).click();
+await win.locator('.kk-grip.kk-left').waitFor();
+await drag(await middle(win.locator('.kk-grip')), -20, 0);
+check('у правого края — уголок слева', await saved(() => near(Number(/width (\d+)/.exec(command(1))?.[1]), 120 + 20 / scale)), command(1));
+{
+	const from = await middle(image(0));
+	const to = await live.locator('.t-head').boundingBox();
+
+	await drag(from, 0, to.y + 3 - from.y);
+}
+check('картинка в тексте — встаёт между соседями', await saved(() => passage('Стенд').indexOf('<<sg-image') < passage('Стенд').indexOf('t-head')), passage('Стенд').slice(0, 300));
+await shot('10-мышь');
 
 /* ----- Экран: переименовать, новый ----- */
 await win.locator('.kk-screen', {hasText: 'Коридор'}).click();

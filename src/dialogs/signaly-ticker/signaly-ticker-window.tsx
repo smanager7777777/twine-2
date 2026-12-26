@@ -35,6 +35,7 @@ import {
 	tickerTag,
 	writeTicker
 } from '../../util/signaly/signaly-ticker';
+import {MarkupContext} from '../passage-edit/signaly-markup-context';
 import {knownVariables} from '../../util/signaly/signaly-variables';
 import {
 	CheckField,
@@ -93,6 +94,9 @@ export const SignalyTickerWindow: React.FC<SignalyTickerWindowProps> = props => 
 	const [thanksDemo, setThanksDemo] = React.useState(0);
 	const [colors, setColors] = React.useState(() => (readAppearance(story.stylesheet) ?? defaultAppearance).savedColors);
 	const variables = React.useMemo(() => knownVariables(story.passages), [story.passages]);
+	// Конструктор-05: в конструкторе значение вставляется из списка, а не командой.
+	const Markup = React.useContext(MarkupContext);
+	const values = React.useMemo(() => variables.map(v => ({label: v.label || v.name, raw: `<<= $${v.name}>>`})), [variables]);
 	const row = data.news[selected];
 	const seconds = t('signaly.appearance.units.seconds');
 	const px = t('signaly.appearance.units.px');
@@ -251,7 +255,11 @@ export const SignalyTickerWindow: React.FC<SignalyTickerWindowProps> = props => 
 		return (
 			<>
 				<TextField hint={l('news.nameHint')} label={l('news.name')} onChange={name => setRow({name})} value={row.name} />
-				<TextField hint={l('news.textHint')} label={l('news.text')} onChange={text => setRow({text})} value={row.text} />
+				{Markup ? (
+					<Markup hint={l('news.textHint')} inserts={values} label={l('news.text')} onChange={text => setRow({text})} plain value={row.text} />
+				) : (
+					<TextField hint={l('news.textHint')} label={l('news.text')} onChange={text => setRow({text})} value={row.text} />
+				)}
 				<CheckField hint={l('news.generalHint')} label={l('news.general')} onChange={general => setRow({general})} value={row.general} />
 				<h3>{l('news.when')}</h3>
 				<ChoiceField

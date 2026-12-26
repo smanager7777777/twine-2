@@ -43,6 +43,7 @@ import {
 	TextField
 } from '../signaly-appearance/signaly-appearance-fields';
 import {AreaField} from './signaly-block-panel';
+import {MarkupContext} from './signaly-markup-context';
 import {CondEditorContext, CondListsContext, CondRows} from './signaly-logic-form';
 import {ScreenMusicFields} from './signaly-screen-music-form';
 import {EventField} from '../signaly-app/signaly-event-field';
@@ -333,6 +334,8 @@ export const actionTypes: ActionType[] = [
 	'sheet',
 	'aftervideo',
 	'again',
+	'say',
+	'cascade',
 	'replace',
 	'personal',
 	'code'
@@ -431,6 +434,8 @@ export const ActionList: React.FC<ActionListProps> = props => {
 	const l: L = (key, options) => t(`signaly.actions.${key}`, options);
 	const lists = React.useContext(CondListsContext);
 	const CondEditor = React.useContext(CondEditorContext);
+	// Конструктор-05: в конструкторе новых «команд» не предлагаем — кода в игре больше нет.
+	const Markup = React.useContext(MarkupContext);
 	const units = (key: string) => t(`signaly.appearance.units.${key}`);
 	const setActions = onChange;
 	const change = (index: number, action: Action) =>
@@ -673,6 +678,7 @@ export const ActionList: React.FC<ActionListProps> = props => {
 				<AreaField
 					hint={t('signaly.blocks.contentHint')}
 					label={t('signaly.blocks.dialog.text')}
+					markup
 					onChange={v => edit(index, a, {text: v})}
 					value={a.text}
 				/>
@@ -770,7 +776,7 @@ export const ActionList: React.FC<ActionListProps> = props => {
 						{v.passage !== undefined ? (
 							passageChoice(t('signaly.blocks.dialog.passage'), str('passage'), passage => set({passage}))
 						) : (
-							<AreaField label={t('signaly.blocks.dialog.text')} onChange={value => set({text: value})} value={str('text')} />
+							<AreaField label={t('signaly.blocks.dialog.text')} markup onChange={value => set({text: value})} value={str('text')} />
 						)}
 					</>
 				)}
@@ -940,7 +946,7 @@ export const ActionList: React.FC<ActionListProps> = props => {
 				return (
 					<>
 						<TextField hint={l('replace.placeHint')} label={l('replace.place')} onChange={place => edit(index, a, {place: place.replace(/[^\w-]/g, '')})} value={a.place} />
-						<AreaField label={l('replace.text')} onChange={text => edit(index, a, {text})} value={a.text} />
+						<AreaField label={l('replace.text')} markup onChange={text => edit(index, a, {text})} value={a.text} />
 					</>
 				);
 			case 'screenmusic':
@@ -988,6 +994,18 @@ export const ActionList: React.FC<ActionListProps> = props => {
 						{passageChoice(l('again.passage'), a.passage, passage => edit(index, a, {passage}), l('gotoChoose'))}
 						<div className="signaly-field-hint">{l('again.hint')}</div>
 					</>
+				);
+			case 'cascade':
+				return <div className="signaly-field-hint">{l('cascade.hint')}</div>;
+			case 'say':
+				return (
+					<ChoiceField
+						hint={lists.announces?.length ? l('say.hint') : l('say.none')}
+						label={l('say.name')}
+						onChange={name => edit(index, a, {name})}
+						options={[{label: l('say.choose'), value: ''}, ...[...new Set([...(lists.announces ?? []), a.name])].filter(Boolean).map(x => ({label: x, value: x}))]}
+						value={a.name}
+					/>
 				);
 			case 'aftervideo':
 				return (
@@ -1078,7 +1096,7 @@ export const ActionList: React.FC<ActionListProps> = props => {
 					}
 				}}
 				options={[{label: l('addChoose'), value: ''}, ...actionTypes
-						.filter(type => codes || type !== 'progress')
+						.filter(type => (codes || type !== 'progress') && !(Markup && type === 'code'))
 						.map(type => ({label: l(`types.${type}`), value: type}))]}
 				value=""
 			/>
