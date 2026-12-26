@@ -13,6 +13,7 @@ import {ColorInput} from '../signaly-app/signaly-app-fields';
 import {EventField} from '../signaly-app/signaly-event-field';
 import {KnownVariable} from '../../util/signaly/signaly-variables';
 import {CondListsContext, ExprField} from './signaly-logic-form';
+import {AreaField} from './signaly-block-panel';
 
 export interface BoardFormProps {
 	block: ScreenBlock;
@@ -53,6 +54,10 @@ export const BoardForm: React.FC<BoardFormProps> = ({block, blocks, names, passa
 		setRows(rows.map((o, i) => (i === index ? {...o, values: {...o.values, [key]: value}} : o)));
 	const text = (o: PickOption, index: number, key: string, hint = false) => (
 		<TextField hint={hint ? l(`${key}Hint`) : undefined} label={l(key)} onChange={v => setRow(index, key, v.trim() === '' ? undefined : v)} value={String(o.values[key] ?? '')} />
+	);
+	// Конструктор-04: в описаниях бывают абзацы — в однострочном поле первая же правка склеила бы их.
+	const long = (o: PickOption, index: number, key: string, hint = false) => (
+		<AreaField hint={hint ? l(`${key}Hint`) : undefined} label={l(key)} onChange={v => setRow(index, key, v.trim() === '' ? undefined : v)} value={String(o.values[key] ?? '')} />
 	);
 
 	return (
@@ -116,7 +121,7 @@ export const BoardForm: React.FC<BoardFormProps> = ({block, blocks, names, passa
 					) : (
 						<>
 							{text(o, i, 'after', true)}
-							{text(o, i, 'text')}
+							{long(o, i, 'text')}
 							{text(o, i, 'code', true)}
 							<ChoiceField
 								hint={l('blockHint')}
@@ -142,7 +147,7 @@ export const BoardForm: React.FC<BoardFormProps> = ({block, blocks, names, passa
 									value={String(o.values.sheet ?? '')}
 								/>
 							)}
-							{text(o, i, 'seen', true)}
+							{long(o, i, 'seen', true)}
 							<ChoiceField
 								label={l('from')}
 								onChange={v => setRow(i, 'from', v === '1' ? undefined : Number(v))}
@@ -157,7 +162,7 @@ export const BoardForm: React.FC<BoardFormProps> = ({block, blocks, names, passa
 								options={['1', '2', '3'].map(value => ({label: value === '1' ? l('readyNow') : l('readyFrom', {n: value}), value}))}
 								value={String(o.values.ready ?? 1)}
 							/>
-							{Number(o.values.ready ?? 1) > 1 && <TextField hint={l('earlyHint')} label={l('early')} onChange={v => setRow(i, 'early', v)} value={String(o.values.early ?? '')} />}
+							{Number(o.values.ready ?? 1) > 1 && long(o, i, 'early', true)}
 							{text(o, i, 'tile', true)}
 							{text(o, i, 'once', true)}
 						</>
@@ -299,7 +304,7 @@ export const EndingForm: React.FC<CascadeFormProps & {variables: KnownVariable[]
 						<fieldset className="signaly-block-row" key={n}>
 							<legend>{l('outcome', {n})}</legend>
 							{text(`o${n}`, false, l('outcomeName'))}
-							{text(`t${n}`, false, l('outcomeText'))}
+							<AreaField label={l('outcomeText')} onChange={x => set(`t${n}`, x.trim() === '' ? undefined : x)} value={String(v[`t${n}`] ?? '')} />
 							<ChoiceField label={l('outcomeGoto')} onChange={x => set(`goto${n}`, x || undefined)} options={screens(v[`goto${n}`], l('none'))} value={String(v[`goto${n}`] ?? '')} />
 						</fieldset>
 					))}
@@ -321,9 +326,11 @@ export const EndingForm: React.FC<CascadeFormProps & {variables: KnownVariable[]
 						<IconButton disabled={i === rows.length - 1} icon={<IconArrowDown />} iconOnly label={t('signaly.blocks.pick.down')} onClick={() => setRows(move(rows, i, 1))} />
 						<IconButton disabled={rows.length === 1} icon={<IconTrash />} iconOnly label={t('signaly.blocks.pick.remove')} onClick={() => setRows(rows.filter((_, k) => k !== i))} />
 					</legend>
-					{(finale ? ['label', 'who', 'text'] : ['label', 'text', 'a', 'b', 'c']).map(key => (
-						<TextField key={key} label={l(`row.${key}`)} onChange={x => setRow(i, key, x)} value={String(o.values[key] ?? '')} />
-					))}
+					{(finale ? ['label', 'who', 'text'] : ['label', 'text', 'a', 'b', 'c']).map(key => {
+						const Field = key === 'text' ? AreaField : TextField;
+
+						return <Field key={key} label={l(`row.${key}`)} onChange={(x: string) => setRow(i, key, x)} value={String(o.values[key] ?? '')} />;
+					})}
 					{!finale && (
 						<>
 							{/* Конструктор-04: другой вопрос, если условие верно. */}
@@ -331,7 +338,7 @@ export const EndingForm: React.FC<CascadeFormProps & {variables: KnownVariable[]
 							{o.values.when !== undefined && (
 								<>
 									<ExprField label={l('row.when')} onChange={x => setRow(i, 'when', x)} value={String(o.values.when ?? '')} variables={variables} />
-									<TextField label={l('row.alt')} onChange={x => setRow(i, 'alt', x)} value={String(o.values.alt ?? '')} />
+									<AreaField label={l('row.alt')} onChange={x => setRow(i, 'alt', x)} value={String(o.values.alt ?? '')} />
 								</>
 							)}
 						</>
