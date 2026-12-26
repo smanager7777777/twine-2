@@ -17,7 +17,7 @@ import {SignalySoundsButton} from '../../src/dialogs/signaly-sounds';
 import {SignalyTasksButton} from '../../src/dialogs/signaly-tasks';
 import {SignalyTickerButton} from '../../src/dialogs/signaly-ticker';
 import {SignalyVariablesButton} from '../../src/dialogs/signaly-variables';
-import {ChoiceField} from '../../src/dialogs/signaly-appearance/signaly-appearance-fields';
+import {CheckField, ChoiceField} from '../../src/dialogs/signaly-appearance/signaly-appearance-fields';
 import {Story, updatePassage, useStoriesContext} from '../../src/store/stories';
 import {useGameFolder} from '../../src/store/use-game-folder';
 import {writeLink} from '../../src/util/signaly/signaly-actions';
@@ -148,6 +148,13 @@ const ScreenProps: React.FC<{
 					value={look}
 				/>
 			)}
+			{!isEvent(passage) &&
+				([
+					['sg-solo', 'Этот экран нельзя перебивать', 'Для событий и объявлений с условием «экран можно перебить»: они подождут, пока игроки отсюда не уйдут.'],
+					['sg-stay', 'Не уходить отсюда на главный экран самому', 'Обычно терминал сам возвращается на мостик, если к нему долго не подходят.']
+				] as const).map(([tag, label, hint]) => (
+					<CheckField hint={hint} key={tag} label={label} onChange={on => onTags(on ? [...passage.tags, tag] : passage.tags.filter(t => t !== tag))} value={passage.tags.includes(tag)} />
+				))}
 			{!isEvent(passage) &&
 				(story.startPassage === passage.id ? (
 					<p className="kk-empty">С этого экрана начинается игра.</p>

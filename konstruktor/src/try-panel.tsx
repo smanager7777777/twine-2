@@ -60,6 +60,10 @@ setup.kkTry = function () {
 		N.state = N.state || {};
 		N.state.chapter = {n: s.chapter};
 	}
+	if (s.trip && N) {
+		N.state = N.state || {};
+		N.state.trip = s.trip;
+	}
 	if (s.messages) {
 		// пришли все сообщения истории, и ни одно ещё не прочли
 		setup.signaly.messageRows().forEach(function (r) {
@@ -139,7 +143,7 @@ export const TryPanel: React.FC<{
 			}
 
 			// Команда телефонам видна справа; центра нет, поэтому дальше она никуда не идёт.
-			for (const name of ['sg-net', 'sg-record', 'sg-got', 'sg-mark']) {
+			for (const name of ['sg-net', 'sg-record', 'sg-got', 'sg-mark', 'sg-sheet']) {
 				const macro = win.SugarCube?.Macro?.get?.(name);
 
 				if (!macro || macro.kkLog) {

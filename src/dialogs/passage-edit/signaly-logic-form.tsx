@@ -20,6 +20,7 @@ import {
 	setConditionElse,
 	StateCase,
 	States,
+	TripStage,
 	ValueShow,
 	writeExpr,
 	writeStates,
@@ -43,6 +44,7 @@ import {Story} from '../../store/stories';
 import {codesTag, readCodes} from '../../util/signaly/signaly-codes';
 import {EventHint, eventHints} from '../../util/signaly/signaly-app-late';
 import {EventField} from '../signaly-app/signaly-event-field';
+import {storySheets} from '../../util/signaly/signaly-app-rooms';
 
 type L = (key: string, options?: Record<string, unknown>) => string;
 
@@ -118,6 +120,13 @@ const ValueInput: React.FC<{
 	);
 };
 
+/** Экспедиции приложения; та, которой уже нет, остаётся в списке под своим id. */
+const tripChoice = (lists: CondLists, id = '') => {
+	const known = lists.app?.trips ?? [];
+
+	return [...known.map(x => ({label: x.name, value: x.id})), ...(known.some(x => x.id === id) ? [] : [{label: id || '—', value: id}])];
+};
+
 /* ----- Условие ----- */
 
 /**
@@ -132,7 +141,7 @@ export interface CondLists {
 	tracks?: string[];
 	folders?: string[];
 	/** Сессия 32: названия из данных приложения в истории — для «Телефонам: …». */
-	app?: {glitches: string[]; blocks: string[]; events: string[]; rooms?: Array<{id: string; name: string}>; hints?: EventHint[]; files?: Array<{id: string; name: string}>};
+	app?: {glitches: string[]; blocks: string[]; events: string[]; rooms?: Array<{id: string; name: string}>; hints?: EventHint[]; files?: Array<{id: string; name: string}>; trips?: Array<{id: string; name: string}>; sheets?: Array<{id: string; name: string}>};
 	/** Конструктор-02: списки отметок истории и их строки. */
 	marks?: Array<{list: string; items: string[]}>;
 	/** Сессия 40 (Т31-1…3): личные переменные («у каждого своя») из окна «Переменные». */
@@ -174,6 +183,9 @@ function appLists(story: Story) {
 		blocks: names(game.blocks, 'title'),
 		// Конструктор-02: файлы — для «Открыть запись на терминале».
 		files: (Array.isArray(game.blocks) ? game.blocks : []).map((b: any) => ({id: String(b?.id ?? ''), name: String(b?.title || b?.id || '')})).filter((f: {id: string}) => f.id), // eslint-disable-line @typescript-eslint/no-explicit-any
+		// Конструктор-04: экспедиции и красные листы.
+		trips: (Array.isArray(game.trips) ? game.trips : []).map((x: any) => ({id: String(x?.id ?? ''), name: String(x?.name || x?.id || '')})).filter((x: {id: string}) => x.id), // eslint-disable-line @typescript-eslint/no-explicit-any
+		sheets: storySheets(story.passages),
 		// Экспресс Т25: названия событий телефонов — подсказки.
 		hints: eventHints(game),
 		events: [...new Set(names((game.rules ?? []).filter((r: Record<string, unknown>) => r.on === 'event'), 'event'))]
@@ -261,6 +273,31 @@ const SpecialRow: React.FC<{cond: Cond; onChange: (c: Partial<Cond>) => void}> =
 	}
 	if (c.kind === 'messages') {
 		return choice(l('cond.op'), c.op, (['on', 'off'] as const).map(op => ({label: l(`cond.messagesOps.${op}`), value: op})), op => onChange({op: op as CondOp}));
+	}
+	if (c.kind === 'calm') {
+		return choice(l('cond.op'), c.op, (['on', 'off'] as const).map(op => ({label: l(`cond.calmOps.${op}`), value: op})), op => onChange({op: op as CondOp}));
+	}
+	if (c.kind === 'trip') {
+		return (
+			<>
+				{choice(l('cond.trip'), c.trip ?? '', tripChoice(lists, c.trip), trip => onChange({trip}))}
+				{choice(l('cond.op'), c.stage ?? '', (['wait', 'on', ''] as const).map(s => ({label: l(`cond.tripStages.${s || 'none'}`), value: s})), stage => onChange({stage: stage as TripStage}))}
+			</>
+		);
+	}
+	if (c.kind === 'turn') {
+		const num = (key: 'value' | 'of' | 'minutes', label: string, now: number) => (
+			<TextField label={label} onChange={x => /^\d+$/.test(x.trim()) && Number(x) > 0 && onChange({[key]: Number(x)})} value={String(now)} />
+		);
+
+		return (
+			<>
+				{num('value', l('cond.turnN'), Number(c.value) || 1)}
+				{num('of', l('cond.turnOf'), c.of ?? 1)}
+				{num('minutes', l('cond.turnMinutes'), c.minutes ?? 6)}
+				<div className="signaly-field-hint">{l('cond.turnHint')}</div>
+			</>
+		);
 	}
 	if (c.kind === 'music') {
 		return choice(l('cond.op'), c.op, (['on', 'off'] as const).map(op => ({label: l(`cond.musicOps.${op}`), value: op})), op => onChange({op: op as CondOp}));
@@ -450,6 +487,12 @@ export const CondRows: React.FC<{
 				? {name: '', kind: 'music', op: 'on'}
 				: kind === 'messages'
 				? {name: '', kind: 'messages', op: 'on'}
+				: kind === 'calm'
+				? {name: '', kind: 'calm', op: 'on'}
+				: kind === 'trip'
+				? {name: '', kind: 'trip', trip: lists.app?.trips?.[0]?.id ?? '', stage: 'wait', op: 'eq'}
+				: kind === 'turn'
+				? {name: '', kind: 'turn', op: 'on', value: 1, of: 2}
 				: kind === 'marks'
 				? {name: '', kind: 'marks', list: lists.marks?.[0]?.list ?? '', item: '', op: 'ge', value: 1}
 				: kind === 'personal'
@@ -457,7 +500,7 @@ export const CondRows: React.FC<{
 				: {name: variables[0]?.name ?? 'x', op: 'on'}
 		);
 	};
-	const kinds = ['var', 'visits', 'entered', 'phone', 'personal', 'marks', 'music', 'messages'];
+	const kinds = ['var', 'visits', 'entered', 'phone', 'personal', 'marks', 'music', 'messages', 'calm', 'trip', 'turn'];
 
 	return (
 		<>
@@ -470,6 +513,7 @@ export const CondRows: React.FC<{
 						options={kinds
 							.filter(k => k !== 'entered' || lists.people.length > 0 || c.kind === 'entered')
 							.filter(k => k !== 'marks' || (lists.marks ?? []).length > 0 || c.kind === 'marks')
+							.filter(k => k !== 'trip' || (lists.app?.trips ?? []).length > 0 || c.kind === 'trip')
 							.filter(k => k !== 'personal' || (lists.personal ?? []).length > 0 || c.kind === 'personal')
 							.map(k => ({label: l(`cond.kinds.${k}`), value: k}))}
 						value={c.kind ?? 'var'}
@@ -754,17 +798,20 @@ export const ValueForm: React.FC<{
 			label={l('value.what')}
 			onChange={w =>
 				w === 'visits'
-					? write({name: '', screen: lists.passages[0] ?? '', marks: undefined, yes: undefined, no: undefined, of: undefined})
+					? write({name: '', screen: lists.passages[0] ?? '', marks: undefined, trip: undefined, yes: undefined, no: undefined, of: undefined})
 					: w === 'marks'
-					? write({name: '', screen: undefined, marks: lists.marks?.[0]?.list ?? '', yes: undefined, no: undefined})
-					: write({name: variables[0]?.name ?? 'x', screen: undefined, marks: undefined})
+					? write({name: '', screen: undefined, marks: lists.marks?.[0]?.list ?? '', trip: undefined, yes: undefined, no: undefined})
+					: w === 'trip'
+					? write({name: '', screen: undefined, marks: undefined, trip: lists.app?.trips?.[0]?.id ?? '', yes: undefined, no: undefined})
+					: write({name: variables[0]?.name ?? 'x', screen: undefined, marks: undefined, trip: undefined})
 			}
 			options={[
 				{label: l('value.whatVar'), value: 'var'},
 				{label: l('value.whatVisits'), value: 'visits'},
-				...((lists.marks ?? []).length || value.marks !== undefined ? [{label: l('value.whatMarks'), value: 'marks'}] : [])
+				...((lists.marks ?? []).length || value.marks !== undefined ? [{label: l('value.whatMarks'), value: 'marks'}] : []),
+				...((lists.app?.trips ?? []).length || value.trip !== undefined ? [{label: l('value.whatTrip'), value: 'trip'}] : [])
 			]}
-			value={value.screen !== undefined ? 'visits' : value.marks !== undefined ? 'marks' : 'var'}
+			value={value.screen !== undefined ? 'visits' : value.marks !== undefined ? 'marks' : value.trip !== undefined ? 'trip' : 'var'}
 		/>
 	);
 
@@ -788,6 +835,18 @@ export const ValueForm: React.FC<{
 				{choice(l('cond.marksList'), value.marks, (lists.marks ?? []).map(m => ({label: m.list, value: m.list})), marks => write({marks}))}
 				<TextField hint={l('value.labelHint')} label={l('value.label')} onChange={label => write({label})} value={value.label} />
 				<div className="signaly-field-hint">{l('value.marksHint')}</div>
+			</>
+		);
+	}
+
+	// Конструктор-04: сколько готовы к экспедиции.
+	if (value.trip !== undefined) {
+		return (
+			<>
+				{what}
+				{choice(l('cond.trip'), value.trip, tripChoice(lists, value.trip), trip => write({trip}))}
+				<TextField hint={l('value.labelHint')} label={l('value.label')} onChange={label => write({label})} value={value.label} />
+				<div className="signaly-field-hint">{l('value.tripHint')}</div>
 			</>
 		);
 	}

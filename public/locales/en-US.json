@@ -765,7 +765,9 @@
 				"messages": "Message list (with QR code)",
 				"scale": "Scale (grows or falls)",
 				"names": "Running list of names",
-				"nth": "Word by number"
+				"nth": "Word by number",
+				"silence": "Silence with countdown",
+				"inbox": "Incoming recordings"
 			},
 			"image": {
 				"title": "Image",
@@ -1295,7 +1297,13 @@
 				"newRow": "Find {{n}}",
 				"add": "+ Find",
 				"sheet": "Or a red sheet",
-				"sheetHint": "A phone has read the whole sheet — the find gets its new name."
+				"sheetHint": "A phone has read the whole sheet — the find gets its new name.",
+				"ready": "Code and description work",
+				"readyHint": "Before this chapter the find has a different description and no code button.",
+				"readyNow": "at once",
+				"readyFrom": "from chapter {{n}}",
+				"early": "Description before that chapter",
+				"earlyHint": "For example “Needs repair, no spare parts yet”."
 			},
 			"finale": {
 				"title": "Final menu",
@@ -1346,7 +1354,11 @@
 					"text": "Question",
 					"a": "Answer → outcome 1",
 					"b": "Answer → outcome 2",
-					"c": "Answer → outcome 3"
+					"c": "Answer → outcome 3",
+					"altOn": "Another question if…",
+					"altOnHint": "For example, the question depends on how the previous scene ended.",
+					"when": "When to ask the other one",
+					"alt": "The other question"
 				},
 				"newRow": "Character {{n}}",
 				"add": "+ Question",
@@ -1653,6 +1665,43 @@
 				"newRow": "Word {{n}}",
 				"add": "+ Word",
 				"label": "Word"
+			},
+			"silence": {
+				"title": "Silence with countdown",
+				"hint": "A large countdown on the screen and the same one on the phones. Runs once per game: come back to this screen later and the next one opens at once.",
+				"seconds": "Duration",
+				"s": " s",
+				"phones": "Caption on the phones",
+				"phonesHint": "Above the countdown. Empty — leave the phones alone.",
+				"on": "Event to phones at the start",
+				"onHint": "Once per game. The black phone screen is turned on by an app rule for this event.",
+				"off": "Event to phones at the end",
+				"offHint": "Once per game. Empty — do not send.",
+				"goto": "Then open the screen",
+				"gotoHint": "When the countdown reaches zero.",
+				"stay": "— stay —"
+			},
+			"inbox": {
+				"title": "Incoming recordings",
+				"hint": "Rows appear on the screen by themselves when the event arrives. A click opens a recording from the app files or another screen.",
+				"none": "When nothing has arrived",
+				"noneHint": "Empty — show nothing.",
+				"rows": "Recordings",
+				"row": "Recording {{n}}",
+				"newRow": "Recording {{n}}",
+				"add": "+ Recording",
+				"name": "Name",
+				"after": "Appears when the event arrives",
+				"afterHint": "Empty — visible at once.",
+				"open": "What it opens",
+				"opens": {
+					"record": "a recording (app file)",
+					"goto": "another screen"
+				},
+				"record": "File",
+				"goto": "Screen",
+				"choose": "— choose —",
+				"noFiles": "No files — add them in the “App” window."
 			}
 		},
 		"drag": {
@@ -1844,7 +1893,9 @@
 				"whatVisits": "How many times the screen was visited",
 				"visitsHint": "The terminal counts visits from the start of the game; the count survives crashes, “New game” resets it. This is <<= setup.visits(…)>>.",
 				"whatMarks": "How many are marked in a list",
-				"marksHint": "Marks are set by the “Mark in a list” action; “New game” clears them."
+				"marksHint": "Marks are set by the “Mark in a list” action; “New game” clears them.",
+				"whatTrip": "How many are ready for the expedition",
+				"tripHint": "Counts those who pressed “WE ARE READY” on their phones."
 			},
 			"remove": "Remove",
 			"up": "Up",
@@ -1885,7 +1936,10 @@
 					"personal": "Employee's personal variable",
 					"marks": "List of marks",
 					"music": "Music",
-					"messages": "Message list"
+					"messages": "Message list",
+					"calm": "Screen may be interrupted",
+					"trip": "Expedition",
+					"turn": "Taking turns"
 				},
 				"screen": "Screen",
 				"visitOps": {
@@ -1949,7 +2003,21 @@
 				"messagesOps": {
 					"on": "has new ones",
 					"off": "has nothing new"
-				}
+				},
+				"calmOps": {
+					"on": "an ordinary screen is open",
+					"off": "a screen that must not be interrupted is open (tag sg-solo)"
+				},
+				"trip": "Expedition",
+				"tripStages": {
+					"wait": "gathering: waiting for everyone",
+					"on": "under way",
+					"none": "not under way (not started, cancelled, returned)"
+				},
+				"turnN": "Which one",
+				"turnOf": "Out of",
+				"turnMinutes": "Changes every … minutes",
+				"turnHint": "True in a circle: the first one, N minutes later the second and so on. For example, one ad at a time in the ticker."
 			},
 			"states": {
 				"title": "States",
@@ -2056,7 +2124,9 @@
 				"record": "Open a record on the terminal",
 				"got": "Pretend an event came",
 				"mark": "Mark in a list",
-				"aftervideo": "After the video — a screen"
+				"aftervideo": "After the video — a screen",
+				"sheet": "Sheet identified",
+				"again": "Start the decision over"
 			},
 			"add": "Add action",
 			"addChoose": "Choose…",
@@ -2323,7 +2393,8 @@
 					"0": "любой",
 					"1": "итог 1",
 					"2": "итог 2",
-					"3": "итог 3"
+					"3": "итог 3",
+					"vote": "the one chosen in the decision"
 				},
 				"letterbackHint": "Один раз; у кого письма нет — ничего.",
 				"once": "Only once per game",
@@ -2388,6 +2459,14 @@
 				"event": "Event for the phones",
 				"eventHint": "Sent once per game. Empty — nothing is sent.",
 				"hint": "Waits for the first video of this screen to end. If there is no file, the “Text instead of the video” frame is shown for as long as it takes to read."
+			},
+			"sheet": {
+				"hint": "The terminal marks these red sheets as if they had been read in full. Already read — nothing changes.",
+				"none": "No red sheets — add them in the “Codes” window."
+			},
+			"again": {
+				"passage": "Decision screen",
+				"hint": "Answers and votes are erased, the decision starts from the first question."
 			}
 		},
 		"keys": {

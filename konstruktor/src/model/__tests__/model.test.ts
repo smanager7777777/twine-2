@@ -1,3 +1,4 @@
+import {parseAction} from '../../../../src/util/signaly/signaly-actions';
 import {annotate, choiceFor} from '../annotate';
 import {chaptersOf, readChapters, writeChapters} from '../chapters';
 import {condCode, parseCond, writeCond} from '../cond';
@@ -244,6 +245,45 @@ describe('детали Конструктора-03', () => {
 		expect(setupFor(parseParts(post), '0.else.0', post)).toMatchObject({messages: true, unknown: []});
 		expect(setupFor(parseParts(scale), '0', scale).got).toEqual({'event|go|': 1});
 		expect(setupFor(parseParts('<<if setup.messages() is 0>>тихо<</if>>'), '0.if0.0').messages).toBe(false);
+	});
+});
+
+describe('детали Конструктора-04', () => {
+	const inbox = '<<sg-inbox none "Пусто.">>\n<<sg-inbox-row "А" after "in-1" record "f1">>\n<<sg-inbox-row "Б" after "in-2" goto "Дом">>\n<</sg-inbox>>';
+
+	it('экран из них — без кода; условие другого вопроса тоже проверяется', () => {
+		[
+			inbox,
+			'<<sg-silence seconds 60 phones "ТИХО" on "a" off "b" goto "Дом">>',
+			'<<if setup.trip("tr") is "wait">>ждём<<elseif setup.trip("tr") is "">>дома<</if>>',
+			'<span class="sg-value"><<= setup.tripReady("tr")>></span>',
+			'<<sg-event stay setup.phone("event", "x") gt 0 and setup.calm() and setup.turn(1, 3)>>\n<<sg-event-do>><<sg-sheet "k1" "k2">><</sg-event-do>>\n',
+			'<<link "А">><<sg-decision-again "Дом">><</link>><<sg-net final after vote>>',
+			'<<sg-decision title "?">>\n<<sg-decision-row "А" text "Б" alt "В" when "$x is 1">>\n<</sg-decision>>',
+			'<<sg-heaps>>\n<<sg-heap "А" text "Б" code "1" ready 3 early "В">>\n<</sg-heaps>>'
+		].forEach(t => expect([t, codeBits(t)]).toEqual([t, []]));
+		expect(codeBits('<<sg-decision title "?">>\n<<sg-decision-row "А" text "Б" alt "В" when "setup.x()">>\n<</sg-decision>>')).toHaveLength(1);
+	});
+
+	it('фразы', () => {
+		const dict = {...emptyDict, sheets: {k1: 'Лист 1'}, trips: {tr: 'Шахта'}};
+		const doing = (t: string) => actionPhrase(parseAction(t), dict).what;
+
+		expect(condPhrase(parseCond('setup.phone("event", "x") gt 0 and setup.calm()'), dict)).toBe('пришло событие «x» и открыт обычный экран (его можно перебить)');
+		expect(condPhrase(parseCond('setup.trip("tr") is "wait"'), dict)).toBe('экспедиция «Шахта» — собираются');
+		expect(condPhrase(parseCond('setup.turn(2, 8)'), dict)).toBe('по очереди: 2-й из 8, смена раз в 6 мин');
+		expect(doing('<<sg-sheet "k1" "k2">>')).toBe('листы опознаны: Лист 1, k2');
+		expect(doing('<<sg-decision-again "Дом">>')).toBe('начать решение заново — экран «Дом»');
+		expect(doing('<<sg-net final after vote>>')).toBe('финал: личное «после» — по решению');
+	});
+
+	it('проба: экспедиция в нужной стадии, события «Входящих» пришли', () => {
+		const trip = '<<if setup.trip("tr") is "wait">>ждём<<else>>дома<</if>>';
+
+		expect(setupFor(parseParts(trip), '0.if0.0')).toMatchObject({trip: {id: 'tr', st: 'wait'}, unknown: []});
+		expect(setupFor(parseParts(trip), '0.else.0')).toMatchObject({trip: {id: 'tr', st: ''}, unknown: []});
+		expect(setupFor(parseParts(inbox), '0', inbox).got).toEqual({'event|in-1|': 1, 'event|in-2|': 1});
+		expect(setupFor(parseParts('<<if setup.calm()>>да<</if>>'), '0.if0.0').unknown).toEqual([]);
 	});
 });
 

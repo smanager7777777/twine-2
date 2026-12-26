@@ -226,7 +226,7 @@ const NetActionFields: React.FC<{action: NetAction; l: L; codes?: boolean; onCha
 			{op === 'lock' && <CheckField label={l('net.lockAsk')} onChange={ask => onChange({b: ask ? 'ask' : ''})} value={action.b === 'ask'} />}
 			{/* Экспресс Т27 (06, 203, 204): финал на телефонах; письма вернулись. */}
 			{op === 'final' && <ChoiceField hint={l('net.finalHint')} label={l('net.final')} onChange={a => onChange({a, b: ''})} options={['wait', 'after', 'off'].map(value => ({label: l(`net.finalN.${value}`), value}))} value={/^(after|off)$/.test(action.a) ? action.a : 'wait'} />}
-			{op === 'final' && action.a === 'after' && <ChoiceField label={l('net.finalEnd')} onChange={b => onChange({b: b === '0' ? '' : b})} options={['0', '1', '2', '3'].map(value => ({label: l(`net.finalEnds.${value}`), value}))} value={action.b || '0'} />}
+			{op === 'final' && action.a === 'after' && <ChoiceField label={l('net.finalEnd')} onChange={b => onChange({b: b === '0' ? '' : b})} options={['0', 'vote', '1', '2', '3'].map(value => ({label: l(`net.finalEnds.${value}`), value}))} value={action.b || '0'} />}
 			{op === 'letterback' && <div className="signaly-field-hint">{l('net.letterbackHint')}</div>}
 			{op === 'censor' && !/^(on|off)$/.test(action.a) && number(l('net.seconds'))}
 			{op === 'chapter' && number(l('net.chapter'))}
@@ -296,6 +296,21 @@ const MarkFields: React.FC<{item: string; l: L; list: string; off: boolean; onCh
 	);
 };
 
+/** Конструктор-04: «Лист опознан» — какие красные листы отметить; их может быть несколько. */
+const SheetFields: React.FC<{ids: string[]; l: L; onChange: (ids: string[]) => void}> = ({ids, l, onChange}) => {
+	const known = React.useContext(CondListsContext).app?.sheets ?? [];
+	const all = [...known, ...ids.filter(id => id && !known.some(s => s.id === id)).map(id => ({id, name: id}))];
+
+	return (
+		<>
+			<div className="signaly-field-hint">{all.length ? l('sheet.hint') : l('sheet.none')}</div>
+			{all.map(s => (
+				<CheckField key={s.id} label={s.name} onChange={on => onChange(on ? [...ids.filter(Boolean), s.id] : ids.filter(id => id !== s.id))} value={ids.includes(s.id)} />
+			))}
+		</>
+	);
+};
+
 export const actionTypes: ActionType[] = [
 	'set',
 	'progress',
@@ -315,7 +330,9 @@ export const actionTypes: ActionType[] = [
 	'qr',
 	'record',
 	'mark',
+	'sheet',
 	'aftervideo',
+	'again',
 	'replace',
 	'personal',
 	'code'
@@ -962,6 +979,16 @@ export const ActionList: React.FC<ActionListProps> = props => {
 				);
 			case 'mark':
 				return <MarkFields item={a.item} l={l} list={a.list} off={!!a.off} onChange={patch => edit(index, a, patch)} />;
+			// Конструктор-04.
+			case 'sheet':
+				return <SheetFields ids={a.ids} l={l} onChange={ids => edit(index, a, {ids})} />;
+			case 'again':
+				return (
+					<>
+						{passageChoice(l('again.passage'), a.passage, passage => edit(index, a, {passage}), l('gotoChoose'))}
+						<div className="signaly-field-hint">{l('again.hint')}</div>
+					</>
+				);
 			case 'aftervideo':
 				return (
 					<>

@@ -1,7 +1,7 @@
 // «Twine СИГНАЛЫ»: переименование экрана (ответ 7А к шагу 4.4). Twine сам чинит
 // только ссылки [[…]]. Здесь — всё остальное, где имя экрана записано в команде:
 // goto, passage, lock, правила «Доступа», строка событий, <<link>>, <<button>>,
-// <<goto>>, <<include>> и условие setup.visits("Экран").
+// <<goto>>, <<include>> и условия setup.visits("Экран"), passage() is "Экран".
 
 import {plain} from './signaly-link-form';
 import {quote, scanArgs} from './signaly-screen-blocks';
@@ -72,7 +72,7 @@ function walkScreens(
 
 		if (macro === 'link' || macro === 'button') {
 			take(1);
-		} else if (macro === 'goto' || macro === 'include' || macro === 'sg-after-video') {
+		} else if (macro === 'goto' || macro === 'include' || macro === 'sg-after-video' || macro === 'sg-decision-again') {
 			take(0);
 		} else {
 			tokens.forEach((token, i) => {
@@ -98,6 +98,17 @@ function walkScreens(
 
 		if (value !== undefined) {
 			visit(value, match.index, match.index + match[0].length, 'visits');
+		}
+	}
+
+	// Конструктор-04: «сейчас открыт экран» в условии — passage() is "Экран".
+	const open = /\bpassage\(\)\s+(?:isnot|is|neq|eq|!==|!=|===|==)\s+("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')/g;
+
+	while ((match = open.exec(text))) {
+		const value = tokenValue(match[1]);
+
+		if (value !== undefined) {
+			visit(value, match.index + match[0].length - match[1].length, match.index + match[0].length, '');
 		}
 	}
 }

@@ -74,6 +74,19 @@ const screens = `
 <</sg-nth>>
 
 
+:: Связь {"position":"800,3000","size":"100,100"}
+<div class="t-box"><<sg-inbox none "Пусто.">>
+<<sg-inbox-row "Первая запись" after "in-1" record "нет такой">>
+<</sg-inbox>></div>
+<<if setup.trip("tr-x") is "wait">>Собираются: <span class="sg-value"><<= setup.tripReady("tr-x")>> из 8</span><<else>>Все дома.<</if>>
+
+
+:: Е: сбор [sg-event] {"position":"900,3000","size":"100,100"}
+<<sg-event setup.trip("tr-x") is "wait">>
+<<sg-event-do>><<sg-sheet "k-x">><<sg-net final after vote>><</sg-event-do>>
+<<goto "Связь">>
+
+
 :: Главы [sg-chapters] {"position":"0,3000","size":"100,100"}
 /* Главы и порядок экранов — меняются в программе «Конструктор СИГНАЛЫ» */
 # Проба
@@ -84,6 +97,8 @@ const screens = `
 Е: звонок
 Почта
 Насосная
+Связь
+Е: сбор
 `;
 const source = fs.readFileSync('signaly/tests/test-terminal/test-terminal.twee', 'utf8').replace(/\r\n/g, '\n').replace(/\s*$/, '\n') + screens;
 
@@ -299,6 +314,51 @@ await tree('Слово по номеру').click();
 await props.getByText('+ Слово').click();
 check('слово по номеру: третье слово', await saved(() => passage('Насосная').includes('<<sg-nth-row "Слово 3">>')), passage('Насосная'));
 check('экраны с новыми деталями — без счётчика «кодом»', (await win.locator('.kk-screen', {hasText: 'Почта'}).locator('.kk-code-dot').count()) === 0 && (await win.locator('.kk-screen', {hasText: 'Насосная'}).locator('.kk-code-dot').count()) === 0);
+
+/* ----- Детали Конструктора-04: входящие записи, тишина, экспедиция, «экран нельзя перебивать», «по очереди» ----- */
+await win.locator('.kk-screen', {hasText: 'Связь'}).click();
+await live.locator('.sg-inbox a').first().waitFor();
+await tree('Входящие записи').click();
+check('запись — строкой в форме', (await props.getByLabel('Название').inputValue()) === 'Первая запись' && (await props.getByLabel('Что открывает').inputValue()) === 'record');
+await props.getByText('+ Запись').click();
+await props.getByLabel('Название').nth(1).fill('Письма');
+await props.getByLabel('Появляется, когда пришло событие').nth(1).fill('in-2');
+await props.getByLabel('Что открывает').nth(1).selectOption('goto');
+await props.getByLabel('Экран', {exact: true}).selectOption('Почта');
+check('вторая запись открывает экран — в файле и на экране', (await saved(() => passage('Связь').includes('<<sg-inbox-row "Письма" after "in-2" goto "Почта">>'))) && (await live.locator('.sg-inbox a').count()) === 2, passage('Связь'));
+await shot('4д-входящие');
+await win.locator('.kk-tools .kk-main').click();
+await game.locator('.sg-inbox a').nth(1).waitFor();
+await game.locator('.sg-inbox a').nth(1).click();
+check('проба: записи пришли, строка открывает экран', await game.getByText('НОВЫЕ').or(game.getByText('Пусто.')).first().waitFor().then(() => true, () => false), await game.innerText());
+await win.getByText('Вернуться к правке').click();
+await tree('Показывать по условию').click();
+check('условие «экспедиция» — фразой и из списка', (await props.locator('.kk-phrase').first().innerText()).includes('экспедиция «tr-x» — собираются') && (await props.getByLabel('Стадия').inputValue()) === 'wait', await props.innerText());
+await win.locator('.kk-crumbs button').first().click();
+{
+	const screen = win.getByTestId('screen-properties');
+
+	await screen.getByLabel('Этот экран нельзя перебивать').check();
+	check('«нельзя перебивать» — галочкой у экрана', await saved(() => /^Связь \[sg-solo\] /.test(passage('Связь'))), passage('Связь'));
+}
+await win.getByText('Добавить деталь').click();
+await win.getByLabel('Найти деталь').fill('тишина');
+await win.locator('.kk-card').first().click();
+await live.locator('.sg-silence').waitFor();
+await props.getByLabel('Потом открыть экран').selectOption('Шлюз');
+check('тишина — из каталога, отсчёт виден при правке', (await live.locator('.sg-silence').innerText()) === '2:00' && (await saved(() => passage('Связь').includes('<<sg-silence seconds 120 phones "ТИШИНА" goto "Шлюз">>'))), passage('Связь'));
+await shot('4е-тишина');
+await win.locator('.kk-screen', {hasText: 'Е: сбор'}).click();
+check('событие главы — фразами, без кода', /экспедиция «tr-x» — собираются[^]*лист опознан: k-x[^]*личное «после» — по решению/.test(await board.innerText()), await board.innerText());
+await board.getByLabel('Что проверить').first().selectOption('calm');
+check('«экран можно перебить» — из списка', await saved(() => passage('Е: сбор').includes('<<sg-event setup.calm()>>')), passage('Е: сбор'));
+await board.getByLabel('Что проверить').first().selectOption('turn');
+await board.getByLabel('Из скольких').fill('5');
+check('«по очереди» — из списка', await saved(() => passage('Е: сбор').includes('<<sg-event setup.turn(1, 5)>>')), passage('Е: сбор'));
+await board.getByLabel('Добавить сюда действие').selectOption('again');
+await board.getByLabel('Экран с решением').selectOption('Пост');
+check('«начать решение заново» — из списка', await saved(() => passage('Е: сбор').includes('<<sg-decision-again "Пост">>')), passage('Е: сбор'));
+check('экраны с деталями главы 3 — без счётчика «кодом»', (await win.locator('.kk-screen', {hasText: 'Связь'}).locator('.kk-code-dot').count()) === 0 && (await win.locator('.kk-screen', {hasText: 'Е: сбор'}).locator('.kk-code-dot').count()) === 0);
 
 /* ----- Экран: переименовать, новый ----- */
 await win.locator('.kk-screen', {hasText: 'Коридор'}).click();

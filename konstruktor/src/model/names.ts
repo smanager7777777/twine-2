@@ -19,9 +19,12 @@ export interface Dict {
 	people: Record<string, string>;
 	/** id файла → название. */
 	files: Record<string, string>;
+	/** id экспедиции → название; id красного листа → подпись. */
+	trips: Record<string, string>;
+	sheets: Record<string, string>;
 }
 
-export const emptyDict: Dict = {vars: {}, events: {}, codes: {}, people: {}, files: {}};
+export const emptyDict: Dict = {vars: {}, events: {}, codes: {}, people: {}, files: {}, trips: {}, sheets: {}};
 
 /** Виды рамок шаблона: класс → название. Остальные — «Рамка» с именем вида. */
 export const boxNames: Record<string, string> = {
@@ -79,7 +82,9 @@ export const blockNames: Record<BlockType, string> = {
 	messages: 'Список сообщений',
 	scale: 'Шкала',
 	names: 'Бегущий список имён',
-	nth: 'Слово по номеру'
+	nth: 'Слово по номеру',
+	silence: 'Тишина с отсчётом',
+	inbox: 'Входящие записи'
 };
 
 const cut = (s: string, n = 46) => {
@@ -144,7 +149,7 @@ export function partHint(text: string, part: Part, dict: Dict): string {
 		case 'block': {
 			const v = blockOf(text, part)?.values ?? {};
 
-			return cut(String(v.title ?? v.src ?? v.label ?? v.head ?? v.var ?? v.passage ?? v.id ?? v.view ?? v.name ?? ''));
+			return cut(String(v.title ?? v.src ?? v.label ?? v.head ?? v.var ?? v.passage ?? v.id ?? v.view ?? v.name ?? v.phones ?? ''));
 		}
 		case 'do':
 			return cut((part.actions ?? []).map(a => actionPhrase(a, dict).what).join('; '), 60);
@@ -187,6 +192,15 @@ function simplePhrase(c: Cond, dict: Dict): string {
 				: `в списке «${c.list}» отмечено ${compare[(c.op === 'on' || c.op === 'off' || c.op === 'new' ? 'ge' : c.op) as CompareOp].replace('=', 'ровно')} ${n}`;
 		case 'messages':
 			return c.op === 'off' ? 'новых сообщений нет' : 'есть новые сообщения';
+		case 'calm':
+			return c.op === 'off' ? 'открыт экран, который нельзя перебивать' : 'открыт обычный экран (его можно перебить)';
+		case 'trip': {
+			const trip = `экспедиция «${dict.trips[c.trip ?? ''] ?? c.trip}»`;
+
+			return c.stage === 'wait' ? `${trip} — собираются` : c.stage === 'on' ? `${trip} идёт` : `${trip} не идёт`;
+		}
+		case 'turn':
+			return `по очереди: ${n}-й из ${c.of ?? 1}, смена раз в ${c.minutes ?? 6} мин`;
 		case 'music':
 			return c.op === 'off' ? 'музыка не играет' : 'играет музыка';
 		case 'personal':
@@ -268,6 +282,10 @@ export function actionPhrase(a: Action, dict: Dict): Phrase {
 			};
 		case 'mark':
 			return {what: `${a.off ? 'снять отметку' : 'отметить'} «${a.item}» в списке «${a.list}»`, whom: terminal};
+		case 'sheet':
+			return {what: `${a.ids.length > 1 ? 'листы опознаны' : 'лист опознан'}: ${cut(a.ids.map(id => dict.sheets[id] ?? id).join(', ') || 'не выбран', 60)}`, whom: 'терминал и все телефоны'};
+		case 'again':
+			return {what: `начать решение заново${a.passage ? ` — экран «${a.passage}»` : ''}`, whom: 'терминал и все телефоны'};
 		case 'aftervideo':
 			return {
 				what: `после видео — ${a.passage ? `экран «${a.passage}»` : 'остаться на экране'}${a.event ? ` и событие ${eventName(a.event, dict)} (один раз)` : ''}`,
@@ -331,6 +349,11 @@ export function actionPhrase(a: Action, dict: Dict): Phrase {
 					return {what: `отсек «${a.a}»: ${a.b}`, whom: 'всем телефонам'};
 				case 'ask':
 					return {what: `вопрос «${cut(a.a, 24)}»`, whom};
+				case 'final':
+					return {
+						what: a.a === 'after' ? `финал: личное «после» — ${a.b === 'vote' ? 'по решению' : a.b ? `итог ${a.b}` : 'любой итог'}` : a.a === 'off' ? 'финал: убрать чёрный экран' : 'финал: чёрный экран «ожидание»',
+						whom: 'всем телефонам'
+					};
 				default:
 					return {what: `команда телефонам: ${a.op}`, whom: 'всем телефонам'};
 			}

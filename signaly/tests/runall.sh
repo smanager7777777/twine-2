@@ -74,6 +74,8 @@ game day-play $T $M $PW /tmp/run/shots
 game details-play $T $M $PW
 # Конструктор-03 (движок 67): список сообщений, шкала, бегущий список имён, слово по номеру, «плитка мигает, когда».
 game details2-play $T $M $PW
+# Конструктор-04 (движок 68): тишина, входящие записи, экран нельзя перебивать, экспедиция, решение заново
+game details3-play $T $M $PW
 game first-play $T $M $PW ""
 game list-play $T $M $PW ""
 game hack-play $T $M $PW ""

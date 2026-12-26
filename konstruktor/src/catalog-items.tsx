@@ -44,6 +44,8 @@ const blockArt: Partial<Record<BlockType, React.ReactNode>> = {
 	messages: [line(14, 12, 44, A, 4), line(14, 22, 26, G), line(14, 30, 30, G), line(14, 38, 24, G), frame(58, 20, 24, 24), ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => <rect fill={i % 2 ? D : G} height={4} key={`q${i}`} width={4} x={61.5 + (i % 3) * 6.5} y={23.5 + Math.floor(i / 3) * 6.5} />)],
 	scale: [word(48, 26, '37 %', G, 15), frame(14, 34, 68, 12), <rect fill={A} height={12} key="b" width={26} x={14} y={34} />],
 	names: [0, 1, 2].flatMap(c => [0, 1, 2, 3, 4].map(r => line(14 + c * 24, 10 + r * 9, 12 + ((c * 5 + r * 7) % 8), r ? D : G))),
+	silence: [frame(10, 10, 76, 40, D), word(48, 39, '1:59', G, 24)],
+	inbox: [line(14, 12, 44, A, 4), ...[0, 1, 2].flatMap(i => [<path d={`M14 ${21 + i * 10}v7l6-3.5z`} fill={G} key={`p${i}`} />, line(24, 23 + i * 10, [52, 40, 46][i], i === 2 ? D : G)])],
 	nth: [word(26, 36, '2', A, 20), word(46, 35, '→', G, 12), line(58, 18, 24), line(58, 28, 24, G, 5), line(58, 40, 24)],
 	hack: [word(48, 20, 'Б7#КОД%4', D, 9), word(48, 33, '%А#СЕТЬ1', D, 9), word(48, 46, '9ПУЛЬТ#Ж', G, 9), frame(28, 38, 36, 10, A)],
 	pick: [frame(18, 22, 28, 16), word(32, 33, 'ВКЛ', G, 9), word(64, 33, '⟳', A, 16)],
@@ -80,6 +82,8 @@ const about: Partial<Record<BlockType, string>> = {
 	messages: 'Появляются сами по событию. Нажали — QR-код для того, кому пишут.',
 	scale: 'Число и полоса, которые растут или убывают со временем: от события или от начала главы.',
 	names: 'Имена быстро бегут одно за другим — перечень, поиск совпадений.',
+	silence: 'Крупный отсчёт на экране и на телефонах; кончился — следующий экран.',
+	inbox: 'Записи появляются сами по событию. Нажали — запись или другой экран.',
 	nth: 'В переменной 1 — первое слово, 2 — второе. Например, какая система сломалась.',
 	hack: 'Терминал взлома: найти слово среди мусора, попытки и время.',
 	pick: 'Кнопка, которая по кругу меняет значение: ВЫКЛ → ВКЛ.',
@@ -111,8 +115,8 @@ const about: Partial<Record<BlockType, string>> = {
 const groups: Array<[string, BlockType[]]> = [
 	['Картинки и видео', ['image', 'video', 'chain', 'camera']],
 	['Задания для игроков', ['code', 'order', 'hack', 'pick', 'timer', 'synth', 'ink', 'decision']],
-	['Корабль и файлы', ['systems', 'rooms', 'roomcode', 'heaps', 'bridge', 'published', 'messages', 'list', 'articles', 'letters', 'finale']],
-	['Меняется само', ['scale', 'names', 'nth']],
+	['Корабль и файлы', ['systems', 'rooms', 'roomcode', 'heaps', 'bridge', 'published', 'messages', 'inbox', 'list', 'articles', 'letters', 'finale']],
+	['Меняется само', ['scale', 'names', 'nth', 'silence']],
 	['Звук', ['radio', 'ambient', 'volume']],
 	['Поверх экрана', ['alarm', 'cascade', 'place', 'include']]
 ];

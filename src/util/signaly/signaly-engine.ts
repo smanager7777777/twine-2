@@ -61,6 +61,11 @@
 // - Конструктор-03 (движок 67): детали вместо кода — список сообщений <<sg-messages>> (номер, код, когда появляется и пропадает) и
 //   setup.messages(), шкала <<sg-scale>> (растёт или убывает со временем от события или начала главы), бегущий список имён
 //   <<sg-names>>, слово по номеру <<sg-nth>>, setup.ch() — номер главы, у плитки системы — blink "условие" (мигает, когда);
+// - Конструктор-04 (движок 68): детали вместо кода — экран, который нельзя перебивать (тег sg-solo), и setup.calm(); экспедиция —
+//   setup.trip("id"), setup.tripReady("id"); <<sg-sheet "id" …>> (лист опознан); тишина <<sg-silence>>; входящие записи <<sg-inbox>>;
+//   у кучи — ready N early "…" (до главы N — другой текст, без кода); у вопроса решения — alt "…" when "условие"; <<sg-decision-again>>
+//   (решение заново), <<sg-net final after vote>> (личное «после» — по решению); setup.turn(2, 8) (по очереди); объявление без
+//   записи держится столько, сколько его читать;
 // - Конструктор-01 (движок 65): замок по порядку <<sg-order>> — кнопки нажимают в заданном порядке;
 // - сессия 31 (движок 28, этап Т1 приложения): сеть с телефонами игроков — модуль signaly-net-module.ts
 //   (окно «Сеть» Ctrl+Shift+N и огонёк в углу), действие <<sg-net …>> «Телефонам: …», условие
@@ -101,7 +106,7 @@ import {tipBase} from './signaly-tip';
 const glitchBase = [...glitchRules(defaultGlitch, ':where(.glitchy)'), glitchKeyframes].join('\n');
 
 /** Версия движка. Увеличивать при каждом изменении кода ниже. */
-export const signalyEngineVersion = 67;
+export const signalyEngineVersion = 68;
 
 export const signalyEngineStart =
 	'/* ===== СИГНАЛЫ: движок терминала — не редактировать вручную ===== */';
@@ -3328,7 +3333,8 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 				break;
 			// Экспресс Т27 (06, 203, 204; app/05, П-170): финал на телефонах — wait, after [итог], off; письма вернулись.
 			case 'final':
-				finalSet(String(a[1]), a[2]);
+				// Конструктор-04: after vote — итог, который выбрали в решении.
+				finalSet(String(a[1]), a[2] === 'vote' ? decisionEnding() : a[2]);
 				break;
 			case 'letterback':
 				N.set('letterback', {at: N.now()});
@@ -3815,6 +3821,8 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		scaleBoxes.forEach(scaleDraw);
 		nthBoxes = nthBoxes.filter(inBody);
 		nthBoxes.forEach(nthDraw);
+		inboxBoxes = inboxBoxes.filter(inBody);
+		inboxBoxes.forEach(inboxDraw);
 		if (preview || !started || restoring) {
 			return;
 		}
@@ -3833,6 +3841,195 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		':where(.sg-scale-bar) { border: 1px solid; height: 1.4em; margin: 0.5em 0; }\n' +
 		':where(.sg-scale-bar > div) { background: currentColor; height: 100%; }\n' +
 		':where(.sg-names) { font-size: 0.8em; opacity: 0.8; overflow: hidden; }\n';
+
+	/* ----- Конструктор-04 (движок 68): детали вместо кода ----- */
+
+	// Экран с тегом sg-solo нельзя перебивать; setup.calm() в условии события или объявления — открыт обычный экран.
+	setup.calm = function () {
+		var p = State.passage ? Story.get(State.passage) : null;
+
+		return !p || p.tags.indexOf('sg-solo') === -1;
+	};
+
+	// Экспедиция приложения: setup.trip("id") — "wait" (собираются, ждут готовых), "on" (идёт), "" (не начата, отменили, вернулись);
+	// setup.tripReady("id") — сколько уже готовы.
+	setup.trip = function (id) {
+		var t = netState().trip;
+
+		return t && String(t.id) === String(id) ? String(t.st || '') : '';
+	};
+	setup.tripReady = function (id) {
+		var st = netState();
+
+		return Object.keys(st).filter(function (k) {
+			return /^tripok:/.test(k) && st[k] && String(st[k].id) === String(id);
+		}).length;
+	};
+
+	// «По очереди»: setup.turn(2, 8) — сейчас очередь второго из восьми; сменяется раз в 6 минут или setup.turn(2, 8, 10) — в 10.
+	setup.turn = function (n, of, minutes) {
+		var step = Math.floor(Date.now() / ((Number(minutes) > 0 ? Number(minutes) : 6) * 60000));
+
+		return step % Math.max(1, Math.round(Number(of)) || 1) === Math.round(Number(n)) - 1;
+	};
+
+	// «Лист опознан» — <<sg-sheet "id" "id" …>>: терминал сам отмечает красные листы прочитанными целиком, за всех.
+	Macro.add('sg-sheet', {
+		handler: function () {
+			var N = window.SgTermNet;
+
+			if (preview || !N) {
+				return;
+			}
+			this.args.forEach(function (x) {
+				var id = String(x).trim();
+				var now = netState()['sheet:' + id];
+
+				if (id && (!now || now.st !== 'true')) {
+					N.set('sheet:' + id, {at: N.now(), ch: revealChapter(), st: 'true', acc: 'term'});
+				}
+			});
+		}
+	});
+
+	// «Тишина» — <<sg-silence seconds 120 phones "Надпись" on "событие" off "событие" goto "Экран">>: крупный отсчёт, один раз за игру
+	// ($sgSilence — когда кончится, по экранам). phones — та же надпись и отсчёт на телефонах (ключ vote без вариантов); on, off —
+	// события телефонам в начале и в конце.
+	function silenceText(ms) {
+		var s = Math.max(0, Math.ceil(ms / 1000));
+
+		return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2);
+	}
+
+	Macro.add('sg-silence', {
+		handler: function () {
+			var a = blockArgs(this, [], ['seconds', 'phones', 'on', 'off', 'goto'], []);
+			var long = Math.max(1, Number(a.seconds) || 120) * 1000;
+			var box = document.createElement('div');
+			var screen = State.passage;
+			var N = window.SgTermNet;
+			var clock = function () {
+				return N ? N.now() : Date.now();
+			};
+
+			box.className = 'sg-silence';
+			box.textContent = silenceText(long);
+			this.output.appendChild(box);
+			if (preview) {
+				return;
+			}
+
+			var all = varObject('sgSilence');
+			var vote = function (on) {
+				if (N && a.phones) {
+					N.set('vote', {on: on, id: 'sil-' + all[screen], title: String(a.phones), options: [], until: all[screen], to: [], term: '', win: false, quiet: true});
+				}
+			};
+
+			if (!all[screen]) {
+				all[screen] = clock() + long;
+				vote(true);
+				eventOnce(a.on);
+				saveVars();
+			}
+			box.textContent = silenceText(all[screen] - clock());
+
+			var seen = false;
+			var wait = 0;
+			var timer = setInterval(function () {
+				if (!inBody(box)) {
+					// экран рисуется не сразу; ушли с него — остановиться
+					if (seen || ++wait > 60) {
+						clearInterval(timer);
+					}
+					return;
+				}
+				seen = true;
+
+				var left = (varObject('sgSilence')[screen] || 0) - clock();
+
+				box.textContent = silenceText(left);
+				if (left <= 0) {
+					clearInterval(timer);
+					vote(false);
+					eventOnce(a.off);
+					if (a['goto'] && Story.has(String(a['goto']))) {
+						Engine.play(String(a['goto']));
+					}
+				}
+			}, 200);
+		}
+	});
+
+	// «Входящие записи» — <<sg-inbox none "Пусто.">> со строками <<sg-inbox-row "Название" after "событие" record "id файла">> или
+	// goto "Экран": строка появляется, когда пришло событие; нажали — запись в окне или экран. Меняется сам.
+	var inboxBoxes = [];
+
+	function inboxOpen(id) {
+		var key = 'reveal:term:' + id;
+		var b;
+
+		if (revealRecords().some(function (r) {
+			return r.key === key;
+		})) {
+			revealOpen(key);
+			return;
+		}
+		b = revealBlocks()[id];
+		if (b) {
+			revealShow(b, b.title || id, true, '');
+		}
+	}
+
+	function inboxDraw(box) {
+		var list = box.sgRows.filter(function (r) {
+			return preview || !r.after || setup.phone('event', r.after) > 0;
+		});
+		var stamp = JSON.stringify(list);
+
+		if (box.sgStamp === stamp) {
+			return;
+		}
+		box.sgStamp = stamp;
+		box.innerHTML = '';
+		if (!list.length && box.sgArgs.none) {
+			$(box).wiki(String(box.sgArgs.none));
+		}
+		list.forEach(function (r) {
+			var cell = document.createElement('span');
+
+			$(cell).wiki('<<link "—">><</link>>');
+			$(cell).find('a').text(String(r.name === undefined ? '' : r.name)).on('click', function () {
+				if (preview) {
+					return;
+				}
+				if (r['goto'] && Story.has(String(r['goto']))) {
+					Engine.play(String(r['goto']));
+				} else if (r.record) {
+					inboxOpen(String(r.record));
+				}
+			});
+			$(box).append(cell.childNodes).append('<br>');
+		});
+	}
+
+	Macro.add('sg-inbox', {
+		tags: ['sg-inbox-row'],
+		handler: function () {
+			var box = document.createElement('span');
+
+			box.className = 'sg-inbox';
+			box.sgArgs = blockArgs(this, [], ['none'], []);
+			box.sgRows = this.payload.slice(1).map(function (part) {
+				return blockArgs({args: part.args}, ['name'], ['after', 'record', 'goto'], []);
+			});
+			inboxBoxes.push(box);
+			inboxDraw(box);
+			this.output.appendChild(box);
+		}
+	});
+	engineStyle.textContent +=
+		':where(.sg-silence) { color: #ffffff; font-size: 11em; font-variant-numeric: tabular-nums; letter-spacing: 0.05em; padding-top: 1.1em; text-align: center; }\n';
 
 	var prevPassage = '';
 
@@ -5814,13 +6011,29 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		} else if (a.audio) {
 			var audio = speakHold(new Audio(String(a.audio)));
 
+			// Конструктор-04: записи нет — текст держится столько, сколько его читать (не меньше 4 с)
+			var lost = function () {
+				var text = document.querySelector('.sg-say');
+
+				if (!run.lost) {
+					run.lost = true;
+					setTimeout(over, text ? 300 + Math.max(4000, text.textContent.length * 65) : 0);
+				}
+			};
+
 			run.audio = audio;
 			audio.volume = a.volume === undefined ? 1 : Math.max(0, Math.min(1, Number(a.volume) / 100));
 			audio.addEventListener('ended', over);
-			audio.addEventListener('error', over);
+			audio.addEventListener('error', lost);
 			// длинное — когда музыка стихла
 			setTimeout(function () {
-				audio.play().catch(over);
+				audio.play().catch(function (e) {
+					if (audio.error || (e && e.name === 'NotSupportedError')) {
+						lost();
+					} else {
+						over();
+					}
+				});
 			}, run.music ? 5000 : 0);
 		} else if (a.speech) {
 			saySpeech(a, over);
@@ -6237,7 +6450,8 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 	// seen "Описание потом" from 3 tile "2,3" once "2">>…<</sg-heaps>> — строки раздела sec мостика (сразу после <<sg-bridge>>).
 	// До скана — описание и QR; отсканировали (верна переменная или файл block опубликован) — новое название у всех и содержимое
 	// блока; запись — по кнопке, из колонок терминала. from — с какой главы есть; tile — в каких главах — плиткой среди разделов;
-	// once — в каких из них после прочтения возвращается в раздел.
+	// once — в каких из них после прочтения возвращается в раздел. ready N early "Описание до" (Конструктор-04) — до главы N другое
+	// описание и без кода.
 	function heapList(v) {
 		return String(v === undefined ? '' : v).split(',').map(function (x) {
 			return Math.round(Number(x)) || 0;
@@ -6271,6 +6485,10 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		});
 	}
 
+	function heapEarly(h) {
+		return !preview && revealChapter() < (Math.round(Number(h.ready)) || 1);
+	}
+
 	function heapName(h) {
 		return String((heapSeen(h) && h.after) || h.label || '');
 	}
@@ -6294,10 +6512,11 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			Dialog.create(name, 'sg-published-dialog');
 
 			var body = $(Dialog.body());
-			var text = String((seen && h.seen) || h.text || '');
+			var early = heapEarly(h);
+			var text = String((seen && h.seen) || (early ? h.early : h.text) || '');
 
 			$('<div class="sg-published-text"></div>').html(revMarkup(text.replace(/\\n/g, '\n'))).appendTo(body);
-			if (h.code) {
+			if (h.code && !early) {
 				$('<button type="button" class="sg-heap-code"></button>')
 					.text(String(a.button === undefined ? 'ПОКАЗАТЬ КОД' : a.button))
 					.appendTo(body)
@@ -6330,7 +6549,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			box.sgHeaps = {
 				args: blockArgs(this, [], ['sec', 'button', 'seconds'], []),
 				rows: this.payload.slice(1).map(function (part) {
-					return blockArgs({args: part.args}, ['label'], ['after', 'text', 'seen', 'code', 'block', 'sheet', 'var', 'from', 'tile', 'once'], []);
+					return blockArgs({args: part.args}, ['label'], ['after', 'text', 'seen', 'code', 'block', 'sheet', 'var', 'from', 'tile', 'once', 'ready', 'early'], []);
 				})
 			};
 			bridgeRender(box);
@@ -7190,6 +7409,67 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		}
 	}
 
+	// Конструктор-04: вопрос может быть другим — alt "…" when "условие".
+	function decisionAsk(row) {
+		var other = false;
+
+		if (row.when && row.alt !== undefined && !preview) {
+			try {
+				other = !!Scripting.evalTwineScript(String(row.when));
+			} catch (e) {
+				console.error('СИГНАЛЫ: условие вопроса «' + row.label + '»', e);
+			}
+		}
+		return String((other ? row.alt : row.text) || '');
+	}
+
+	// В какой переменной <<sg-decision>> хранит решение (var), и на каком экране он стоит.
+	var decisionAt = null;
+
+	function decisionPlace() {
+		if (!decisionAt) {
+			decisionAt = {screen: '', name: 'final'};
+			Story.filter(function (p) {
+				return /<<sg-decision[\s>]/.test(p.text);
+			}).slice(0, 1).forEach(function (p) {
+				var head = /<<sg-decision((?:\s+(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s>"']+))*)\s*>>/.exec(p.text);
+				var words = (head && head[1].match(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s"']+/g)) || [];
+				var at = words.indexOf('var');
+
+				decisionAt.screen = p.title;
+				if (at !== -1 && words[at + 1]) {
+					decisionAt.name = words[at + 1].replace(/^["']|["']$/g, '').replace(/^\$/, '');
+				}
+			});
+		}
+		return decisionAt;
+	}
+
+	// Итог решения: 1, 2 или 3; ещё не решали — первый.
+	function decisionEnding() {
+		return Math.max(1, Math.min(3, Math.round(Number(State.getVar('$' + decisionPlace().name))) || 1));
+	}
+
+	// «Начать решение заново» — <<sg-decision-again ["Экран"]>>: ответы и голоса стираются, открывается экран с решением.
+	Macro.add('sg-decision-again', {
+		handler: function () {
+			var a = blockArgs(this, ['goto'], [], []);
+			var screen = String(a['goto'] || decisionPlace().screen);
+
+			if (preview) {
+				return;
+			}
+			delete State.variables.sgDecision;
+			State.setVar('$' + decisionPlace().name, 0);
+			if (window.SgTermNet) {
+				window.SgTermNet.set('vote', null);
+			}
+			if (Story.has(screen)) {
+				Engine.play(screen);
+			}
+		}
+	});
+
 	function decisionDraw(box) {
 		var a = box.sgArgs;
 		var rows = box.sgRows;
@@ -7200,7 +7480,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			var row = rows[store.answers.length];
 
 			$('<div class="sg-finale-who"></div>').text(String(row.label || '')).appendTo(box);
-			$('<div class="sg-finale-ask"></div>').text(String(row.text || '')).appendTo(box);
+			$('<div class="sg-finale-ask"></div>').text(decisionAsk(row)).appendTo(box);
 			['a', 'b', 'c'].forEach(function (k, i) {
 				if (row[k] === undefined) {
 					return;
@@ -7249,7 +7529,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			box.className = 'sg-decision';
 			box.sgArgs = blockArgs(this, [], ['title', 'minutes', 'var', 'event', 'show', 'after', 'o1', 't1', 'goto1', 'o2', 't2', 'goto2', 'o3', 't3', 'goto3'], ['wait']);
 			box.sgRows = this.payload.slice(1).map(function (part) {
-				return blockArgs({args: part.args}, ['label'], ['text', 'a', 'b', 'c'], []);
+				return blockArgs({args: part.args}, ['label'], ['text', 'a', 'b', 'c', 'alt', 'when'], []);
 			});
 			decisionBoxes.push(box);
 			decisionDraw(box);

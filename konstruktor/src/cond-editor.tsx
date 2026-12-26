@@ -9,7 +9,7 @@ import {CompareOp, CondNode, parseCond, writeCond} from './model/cond';
 import {condPhrase} from './model/names';
 import {useDict} from './dict';
 
-type Kind = 'event' | 'eventnew' | 'marks' | 'music' | 'messages' | 'code' | 'var' | 'chapter' | 'screen' | 'visits' | 'entered' | 'personal' | 'digit' | 'group' | 'raw';
+type Kind = 'event' | 'eventnew' | 'marks' | 'music' | 'messages' | 'calm' | 'trip' | 'turn' | 'code' | 'var' | 'chapter' | 'screen' | 'visits' | 'entered' | 'personal' | 'digit' | 'group' | 'raw';
 
 const kinds: Array<[Kind, string]> = [
 	['event', 'пришло событие'],
@@ -24,6 +24,9 @@ const kinds: Array<[Kind, string]> = [
 	['marks', 'отмечено в списке'],
 	['music', 'играет музыка'],
 	['messages', 'есть новые сообщения'],
+	['calm', 'экран можно перебить'],
+	['trip', 'экспедиция'],
+	['turn', 'по очереди'],
 	['digit', 'последняя цифра числа'],
 	['group', 'несколько условий вместе']
 ];
@@ -78,7 +81,7 @@ function kindOf(node: CondNode): Kind {
 	}
 }
 
-function fresh(kind: Kind, variables: KnownVariable[], screens: string[], lists: string[] = []): CondNode {
+function fresh(kind: Kind, variables: KnownVariable[], screens: string[], lists: string[] = [], trip = ''): CondNode {
 	const name = variables[0]?.name ?? 'x';
 
 	switch (kind) {
@@ -91,6 +94,12 @@ function fresh(kind: Kind, variables: KnownVariable[], screens: string[], lists:
 			return {cond: {item: '', kind: 'marks', list: lists[0] ?? '', name: '', op: 'ge', value: 1}, kind: 'simple'};
 		case 'messages':
 			return {cond: {kind: 'messages', name: '', op: 'on'}, kind: 'simple'};
+		case 'calm':
+			return {cond: {kind: 'calm', name: '', op: 'on'}, kind: 'simple'};
+		case 'trip':
+			return {cond: {kind: 'trip', name: '', op: 'eq', stage: 'wait', trip}, kind: 'simple'};
+		case 'turn':
+			return {cond: {kind: 'turn', name: '', of: 2, op: 'on', value: 1}, kind: 'simple'};
 		case 'music':
 			return {cond: {kind: 'music', name: '', op: 'on'}, kind: 'simple'};
 		case 'visits':
@@ -209,6 +218,22 @@ const Row: React.FC<{node: CondNode; onChange: (n: CondNode) => void; variables:
 				</>
 			) : c.kind === 'messages' ? (
 				<Pick label="Новые" onChange={op => set({op: op as Cond['op']})} options={[['on', 'есть'], ['off', 'нет']]} value={c.op} />
+			) : c.kind === 'calm' ? (
+				<Pick label="Экран сейчас" onChange={op => set({op: op as Cond['op']})} options={[['on', 'обычный'], ['off', 'такой, что перебивать нельзя']]} value={c.op} />
+			) : c.kind === 'trip' ? (
+				<>
+					<Pick label="Экспедиция" onChange={trip => set({trip})} options={(lists.app?.trips ?? []).map((x): [string, string] => [x.id, x.name])} value={c.trip ?? ''} />
+					<Pick label="Стадия" onChange={stage => set({stage: stage as Cond['stage']})} options={[['wait', 'собираются: ждут готовых'], ['on', 'идёт'], ['', 'не идёт']]} value={c.stage ?? ''} />
+				</>
+			) : c.kind === 'turn' ? (
+				<>
+					<Num label="Который" onChange={n => set({value: Math.max(1, n)})} value={Number(c.value) || 1} />
+					из
+					<Num label="Из скольких" onChange={n => set({of: Math.max(1, n)})} value={c.of ?? 1} />
+					раз в
+					<Num label="Минут" onChange={n => set({minutes: Math.max(1, n)})} value={c.minutes ?? 6} />
+					мин
+				</>
 			) : c.kind === 'music' ? (
 				<Pick label="Играет" onChange={op => set({op: op as Cond['op']})} options={[['on', 'играет'], ['off', 'не играет']]} value={c.op} />
 			) : c.kind === 'marks' ? (
@@ -263,7 +288,7 @@ const Row: React.FC<{node: CondNode; onChange: (n: CondNode) => void; variables:
 		<div className="kk-cond-row">
 			<Pick
 				label="Что проверить"
-				onChange={k => onChange(fresh(k as Kind, variables, lists.passages, (lists.marks ?? []).map(m => m.list)))}
+				onChange={k => onChange(fresh(k as Kind, variables, lists.passages, (lists.marks ?? []).map(m => m.list), lists.app?.trips?.[0]?.id))}
 				options={[...(kind === 'raw' ? [['raw', 'вставка кода'] as [Kind, string]] : []), ...kinds.filter(k => k[0] !== 'eventnew' || inEvent || kind === 'eventnew')]}
 				value={kind}
 			/>

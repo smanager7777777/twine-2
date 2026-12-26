@@ -1,5 +1,5 @@
 // «Twine СИГНАЛЫ» и «Конструктор СИГНАЛЫ»: детали вместо кода (Конструктор-03) — «Список сообщений», «Шкала»,
-// «Бегущий список имён», «Слово по номеру». Данные — строками в форме, текст экрана — команды движка (signaly-engine.ts).
+// «Бегущий список имён», «Слово по номеру»; Конструктор-04 — «Тишина», «Входящие записи». Данные — строками в форме, текст экрана — команды движка (signaly-engine.ts).
 
 import {IconArrowDown, IconArrowUp, IconTrash} from '@tabler/icons';
 import * as React from 'react';
@@ -12,12 +12,14 @@ import {EventField} from '../signaly-app/signaly-event-field';
 import {AreaField} from './signaly-block-panel';
 import {CondListsContext, VariableChoice} from './signaly-logic-form';
 
-export type DetailType = 'messages' | 'scale' | 'names' | 'nth';
+export type DetailType = 'messages' | 'scale' | 'names' | 'nth' | 'silence' | 'inbox';
 
 export interface DetailFormProps {
 	block: ScreenBlock;
 	/** Какой экран правят. */
 	current: string;
+	/** Все экраны истории — для «открыть экран». */
+	passages: string[];
 	/** Экраны, где заданы строки «Списка сообщений». */
 	sources: string[];
 	variables: KnownVariable[];
@@ -25,6 +27,7 @@ export interface DetailFormProps {
 }
 
 const newRows: Partial<Record<DetailType, (n: number, name: string) => PickOption['values']>> = {
+	inbox: (_, name) => ({name}),
 	messages: (_, name) => ({name}),
 	nth: (_, name) => ({label: name}),
 	scale: () => ({from: 0, speed: 1, to: 100})
@@ -64,7 +67,7 @@ const NumberField: React.FC<{hint?: string; label: string; onChange: (n: number)
 	);
 };
 
-export const DetailForm: React.FC<DetailFormProps> = ({block, current, sources, variables, write}) => {
+export const DetailForm: React.FC<DetailFormProps> = ({block, current, passages, sources, variables, write}) => {
 	const type = block.type as DetailType;
 	const {t} = useTranslation();
 	const l = (key: string, options?: Record<string, unknown>) => t(`signaly.blocks.${type}.${key}`, options);
@@ -82,6 +85,13 @@ export const DetailForm: React.FC<DetailFormProps> = ({block, current, sources, 
 		setRows(next);
 	};
 	const line = (key: string, hint = false) => <TextField hint={hint ? l(`${key}Hint`) : undefined} label={l(key)} onChange={x => set(key, x || undefined)} value={String(v[key] ?? '')} />;
+	const screens = (value: Value | undefined, none: string) => [
+		{label: none, value: ''},
+		...[...new Set([...(value ? [String(value)] : []), ...passages])].map(p => ({label: p, value: p}))
+	];
+	const ownEvent = (key: 'on' | 'off') => (
+		<EventField hint={l(`${key}Hint`)} hints={lists.app?.hints} label={l(key)} onChange={x => set(key, x.trim() || undefined)} value={String(v[key] ?? '')} />
+	);
 	const event = (i: number, key: 'on' | 'off' | 'after', hint?: string) => (
 		<EventField hint={hint} hints={lists.app?.hints} label={l(key)} onChange={x => patchRow(i, {[key]: x.trim() || undefined})} value={String(rows[i].values[key] ?? '')} />
 	);
@@ -103,6 +113,39 @@ export const DetailForm: React.FC<DetailFormProps> = ({block, current, sources, 
 						{event(i, 'off', l('offHint'))}
 					</>
 				);
+			case 'inbox': {
+				const screen = o.values.goto !== undefined;
+				const files = lists.app?.files ?? [];
+				const id = String(o.values.record ?? '');
+
+				return (
+					<>
+						<TextField label={l('name')} onChange={name => patchRow(i, {name})} value={String(o.values.name ?? '')} />
+						{event(i, 'after', l('afterHint'))}
+						<ChoiceField
+							label={l('open')}
+							onChange={x => patchRow(i, x === 'goto' ? {goto: passages[0] ?? '', record: undefined} : {goto: undefined})}
+							options={['record', 'goto'].map(value => ({label: l(`opens.${value}`), value}))}
+							value={screen ? 'goto' : 'record'}
+						/>
+						{screen ? (
+							<ChoiceField label={l('goto')} onChange={goto => patchRow(i, {goto})} options={screens(o.values.goto, l('choose'))} value={String(o.values.goto ?? '')} />
+						) : (
+							<ChoiceField
+								hint={files.length ? undefined : l('noFiles')}
+								label={l('record')}
+								onChange={record => patchRow(i, {record})}
+								options={[
+									{label: l('choose'), value: ''},
+									...files.map(f => ({label: f.name, value: f.id})),
+									...(id && !files.some(f => f.id === id) ? [{label: id, value: id}] : [])
+								]}
+								value={id}
+							/>
+						)}
+					</>
+				);
+			}
 			case 'scale': {
 				const chapter = o.values.chapter !== undefined;
 
@@ -139,6 +182,16 @@ export const DetailForm: React.FC<DetailFormProps> = ({block, current, sources, 
 					<AreaField hint={l('noneHint')} label={l('none')} onChange={x => set('none', x || undefined)} value={String(v.none ?? '')} />
 				</>
 			)}
+			{type === 'inbox' && <AreaField hint={l('noneHint')} label={l('none')} onChange={x => set('none', x || undefined)} value={String(v.none ?? '')} />}
+			{type === 'silence' && (
+				<>
+					<RangeField label={l('seconds')} max={600} min={5} onChange={n => set('seconds', n)} step={5} unit={l('s')} value={Number(v.seconds ?? 120)} />
+					{line('phones', true)}
+					{ownEvent('on')}
+					{ownEvent('off')}
+					<ChoiceField hint={l('gotoHint')} label={l('goto')} onChange={x => set('goto', x || undefined)} options={screens(v.goto, l('stay'))} value={String(v.goto ?? '')} />
+				</>
+			)}
 			{type === 'scale' && (
 				<>
 					{line('label')}
@@ -160,7 +213,7 @@ export const DetailForm: React.FC<DetailFormProps> = ({block, current, sources, 
 					{line('none', true)}
 				</>
 			)}
-			{type !== 'names' && (
+			{type !== 'names' && type !== 'silence' && (
 				<>
 					<h4 className="signaly-block-subtitle">{l('rows')}</h4>
 					{type === 'messages' && rows.length === 0 && (

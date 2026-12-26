@@ -149,6 +149,15 @@ export const BoardForm: React.FC<BoardFormProps> = ({block, blocks, names, passa
 								options={['1', '2', '3'].map(value => ({label: value, value}))}
 								value={String(o.values.from ?? 1)}
 							/>
+							{/* Конструктор-04: до главы N — другое описание, кода нет. */}
+							<ChoiceField
+								hint={l('readyHint')}
+								label={l('ready')}
+								onChange={v => setRows(rows.map((x, k) => (k === i ? {...x, values: {...x.values, early: v === '1' ? undefined : x.values.early, ready: v === '1' ? undefined : Number(v)}} : x)))}
+								options={['1', '2', '3'].map(value => ({label: value === '1' ? l('readyNow') : l('readyFrom', {n: value}), value}))}
+								value={String(o.values.ready ?? 1)}
+							/>
+							{Number(o.values.ready ?? 1) > 1 && <TextField hint={l('earlyHint')} label={l('early')} onChange={v => setRow(i, 'early', v)} value={String(o.values.early ?? '')} />}
 							{text(o, i, 'tile', true)}
 							{text(o, i, 'once', true)}
 						</>
@@ -252,7 +261,7 @@ export const CascadeForm: React.FC<CascadeFormProps> = ({audio, block, fileChoic
 };
 
 /** Финальное меню и решение (экспресс Т20; 06, 433, 597, 598, 603). */
-export const EndingForm: React.FC<CascadeFormProps> = ({audio, block, fileChoice, passages, write}) => {
+export const EndingForm: React.FC<CascadeFormProps & {variables: KnownVariable[]}> = ({audio, block, fileChoice, passages, variables, write}) => {
 	const {t} = useTranslation();
 	const finale = block.type === 'finale';
 	const l = (key: string, options?: Record<string, unknown>) => t(`signaly.blocks.${finale ? 'finale' : 'decision'}.${key}`, options);
@@ -315,6 +324,18 @@ export const EndingForm: React.FC<CascadeFormProps> = ({audio, block, fileChoice
 					{(finale ? ['label', 'who', 'text'] : ['label', 'text', 'a', 'b', 'c']).map(key => (
 						<TextField key={key} label={l(`row.${key}`)} onChange={x => setRow(i, key, x)} value={String(o.values[key] ?? '')} />
 					))}
+					{!finale && (
+						<>
+							{/* Конструктор-04: другой вопрос, если условие верно. */}
+							<CheckField hint={l('row.altOnHint')} label={l('row.altOn')} onChange={on => setRows(rows.map((x, k) => (k === i ? {...x, values: {...x.values, alt: undefined, when: on ? `$${variables[0]?.name ?? 'x'}` : undefined}} : x)))} value={o.values.when !== undefined} />
+							{o.values.when !== undefined && (
+								<>
+									<ExprField label={l('row.when')} onChange={x => setRow(i, 'when', x)} value={String(o.values.when ?? '')} variables={variables} />
+									<TextField label={l('row.alt')} onChange={x => setRow(i, 'alt', x)} value={String(o.values.alt ?? '')} />
+								</>
+							)}
+						</>
+					)}
 					{finale && (
 						<>
 							{fileChoice(l('row.audio'), String(o.values.audio ?? ''), audio, x => setRow(i, 'audio', x || undefined), l('noSound'))}

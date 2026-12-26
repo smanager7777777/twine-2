@@ -70,7 +70,8 @@ const boxTags = ['div', 'span', 'p', 'b', 'i', 'u', 'small', 'big', 'center', 's
 /** Команды-действия: сами по себе на экране не видны. */
 const doMacros = [
 	'set', 'run', 'goto', 'audio', 'playlist', 'timed', 'sg-net', 'sg-sound', 'sg-mus', 'sg-open', 'sg-back', 'sg-timer-stop',
-	'sg-screen-music', 'sg-personal-add', 'sg-personal-set', 'sg-progress', 'replace', 'unset', 'sg-record', 'sg-got', 'sg-mark', 'sg-after-video'
+	'sg-screen-music', 'sg-personal-add', 'sg-personal-set', 'sg-progress', 'replace', 'unset', 'sg-record', 'sg-got', 'sg-mark', 'sg-after-video',
+	'sg-sheet', 'sg-decision-again'
 ];
 
 const blockByMacro = new Map(Object.entries(blockMacros).map(([type, macro]) => [macro, type as BlockType]));
@@ -562,7 +563,7 @@ export function codeBits(text: string, parts = parseParts(text)): CodeBit[] {
 			// Условия в полях блока: «срочно, когда», «раздел открыт, когда».
 			[block?.values ?? {}, ...(block?.options ?? []).map(o => o.values)].forEach(values =>
 				Object.entries(values).forEach(([key, value]) => {
-					if (/^(?:when\d+|urgent|blink)$/.test(key) && typeof value === 'string' && value) {
+					if (/^(?:when\d*|urgent|blink)$/.test(key) && typeof value === 'string' && value) {
 						bits.push(...condCode(parseCond(value)).map(code => ({kind: 'условие в поле блока', code, path})));
 					}
 				})

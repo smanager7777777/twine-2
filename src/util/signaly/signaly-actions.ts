@@ -19,6 +19,8 @@
 //   открыть запись       — <<sg-record "id файла" from "кто">> (Конструктор-02: файл телефонов — раскрыт для всех на терминале)
 //   как будто пришло     — <<sg-got "событие" who "3" send>> (Конструктор-02: событие с телефона, которого не было)
 //   отметить в списке    — <<sg-mark "Список" "строка" [off]>> (Конструктор-02; сколько отмечено — setup.marked)
+//   лист опознан         — <<sg-sheet "id" "id">> (Конструктор-04: красные листы — как прочитанные целиком, за всех)
+//   решение заново       — <<sg-decision-again "Экран">> (Конструктор-04)
 //   после видео — экран  — <<sg-after-video "Экран" event "событие">> (Конструктор-02)
 // Чего форма не понимает, остаётся строкой «код» как есть. Нетронутое действие
 // записывается дословно (raw), поэтому открыть и закрыть форму ничего не меняет.
@@ -178,7 +180,7 @@ export interface MusicAction {
  *   <<sg-net ask "Заголовок" "Текст" yes "событие" no "событие" to "1">>  запрос «подтвердить / отклонить» (06, 176)
  *   <<sg-net censor off|on>> / <<sg-net censor 60>>  фильтр цензуры: снять, вернуть, не слушать N секунд (Экспресс Т19; 06, 354)
  *   <<sg-net lock on ask>> / <<sg-net lock off>>  после игры: заблокировать приложения (ask — спросить на терминале) (Экспресс Т25; 06, 867)
- *   <<sg-net final wait>> / final after 2 / final off  финал: «ожидание решения», личное «после» итога (0 — любой), убрать (Экспресс Т27; 06, 204)
+ *   <<sg-net final wait>> / final after 2 / final off  финал: «ожидание решения», личное «после» итога (0 — любой, vote — по решению), убрать (Экспресс Т27; 06, 204)
  *   <<sg-net letterback>>                         письма вернулись: у каждого, кто отправил, — «не доставлено» (Экспресс Т27; 06, 203)
  *   <<sg-net event "имя" once>>                   то же, но один раз за игру (Конструктор-02)
  *   <<sg-net event "имя">>                        событие для правил центра (вкладка «Сеть и события» → «Правила»)
@@ -294,6 +296,21 @@ export interface MarkAction {
 	raw?: string;
 }
 
+/** Конструктор-04: терминал сам отмечает красные листы опознанными (id кодов). */
+export interface SheetAction {
+	type: 'sheet';
+	ids: string[];
+	raw?: string;
+}
+
+/** Конструктор-04: стереть ответы и голоса и открыть решение заново. */
+export interface AgainAction {
+	type: 'again';
+	/** Экран с решением. */
+	passage: string;
+	raw?: string;
+}
+
 /** Конструктор-02: видео экрана кончилось — событие (один раз за игру) и другой экран. */
 export interface AfterVideoAction {
 	type: 'aftervideo';
@@ -332,6 +349,8 @@ export type Action =
 	| RecordAction
 	| GotAction
 	| MarkAction
+	| SheetAction
+	| AgainAction
 	| AfterVideoAction
 	| CodeAction;
 export type ActionType = Action['type'];
@@ -852,7 +871,7 @@ function parseNet(piece: string): NetAction | undefined {
 				? {...base, op, a: rest[0], b: rest[1] ?? ''}
 				: undefined;
 		case 'final':
-			return (rest.length === 1 && /^(wait|off|after)$/.test(rest[0])) || (rest.length === 2 && rest[0] === 'after' && /^[0-3]$/.test(rest[1]))
+			return (rest.length === 1 && /^(wait|off|after)$/.test(rest[0])) || (rest.length === 2 && rest[0] === 'after' && /^(?:[0-3]|vote)$/.test(rest[1]))
 				? {...base, op, a: rest[0], b: rest[1] ?? ''}
 				: undefined;
 		case 'letterback':
@@ -895,7 +914,7 @@ export function writeNetAction(action: NetAction) {
 		case 'lock':
 			return `<<sg-net lock ${action.a === 'off' ? 'off' : 'on'}${action.b === 'ask' ? ' ask' : ''}>>`;
 		case 'final':
-			return `<<sg-net final ${/^(after|off)$/.test(action.a) ? action.a : 'wait'}${action.a === 'after' && /^[1-3]$/.test(action.b) ? ` ${action.b}` : ''}>>`;
+			return `<<sg-net final ${/^(after|off)$/.test(action.a) ? action.a : 'wait'}${action.a === 'after' && /^(?:[1-3]|vote)$/.test(action.b) ? ` ${action.b}` : ''}>>`;
 		case 'letterback':
 			return '<<sg-net letterback>>';
 		case 'room':
@@ -1009,6 +1028,19 @@ function parseDetail(piece: string): Action | undefined {
 
 	if (mark) {
 		return {type: 'mark', list: mark.values[0], item: mark.values[1], ...(mark.found.off ? {off: true} : {}), raw: piece};
+	}
+
+	if (/^<<sg-sheet\s/.test(piece)) {
+		const head = scanArgs(piece, '<<sg-sheet'.length);
+		const ids = head && head.end === piece.length ? head.tokens.map(t => (/^["']/.test(t) ? plain(t) : undefined)) : [];
+
+		return ids.length && ids.every(id => id !== undefined) ? {type: 'sheet', ids: ids as string[], raw: piece} : undefined;
+	}
+
+	const again = wordArgs(piece, 'sg-decision-again', 1, [], []);
+
+	if (again) {
+		return {type: 'again', passage: again.values[0], raw: piece};
 	}
 
 	const after = wordArgs(piece, 'sg-after-video', 1, ['event'], []);
@@ -1219,6 +1251,10 @@ export function writeAction(action: Action): string {
 			return `<<sg-got ${arg(action.event)}${action.who.trim() ? ` who ${arg(action.who.trim())}` : ''}${action.send ? ' send' : ''}>>`;
 		case 'mark':
 			return `<<sg-mark ${arg(action.list)} ${arg(action.item)}${action.off ? ' off' : ''}>>`;
+		case 'sheet':
+			return `<<sg-sheet ${(action.ids.length ? action.ids : ['']).map(arg).join(' ')}>>`;
+		case 'again':
+			return `<<sg-decision-again ${arg(action.passage)}>>`;
 		case 'aftervideo':
 			return `<<sg-after-video ${arg(action.passage)}${action.event.trim() ? ` event ${arg(action.event.trim())}` : ''}>>`;
 		default:
@@ -1565,6 +1601,10 @@ export function newAction(type: ActionType, variable?: {name: string; type?: str
 			return {type: 'got', event: '', who: '', send: true};
 		case 'mark':
 			return {type: 'mark', list: '', item: ''};
+		case 'sheet':
+			return {type: 'sheet', ids: []};
+		case 'again':
+			return {type: 'again', passage: ''};
 		case 'aftervideo':
 			return {type: 'aftervideo', passage: '', event: ''};
 		default:

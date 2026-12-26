@@ -15,6 +15,8 @@ export interface Setup {
 	marks: Record<string, string[]>;
 	/** Конструктор-03: есть ли новые в «Списках сообщений» (события ставит сама проба). */
 	messages?: boolean;
+	/** Конструктор-04: экспедиция приложения и её стадия. */
+	trip?: {id: string; st: string};
 	/** Условия, которые сами поставить не смогли. */
 	unknown: string[];
 }
@@ -61,6 +63,10 @@ export function satisfy(node: CondNode, want: boolean, s: Setup): Setup {
 				s.marks[c.list ?? ''] = c.item ? (count ? [c.item] : []) : Array.from({length: Math.max(0, count)}, (_, i) => `проба ${i + 1}`);
 			} else if (c.kind === 'messages') {
 				s.messages = (c.op === 'on') === want;
+			} else if (c.kind === 'trip') {
+				s.trip = {id: c.trip ?? '', st: want ? c.stage ?? '' : c.stage ? '' : 'wait'};
+			} else if (c.kind === 'calm') {
+				// Зависит от самого экрана (тег sg-solo) — ставить нечего.
 			} else if (c.kind === 'music') {
 				s.vars.sgMusic = want === (c.op === 'on') ? {playing: true} : {playing: false};
 			} else if (c.kind) {
@@ -104,7 +110,7 @@ export function setupFor(parts: Part[], path: string, text = ''): Setup {
 
 	if (part?.block === 'messages') {
 		s.messages = s.messages ?? true;
-	} else if (part?.block === 'scale' && text) {
+	} else if ((part?.block === 'scale' || part?.block === 'inbox') && text) {
 		(blockOf(text, part)?.options ?? []).forEach(o => {
 			const event = String(o.values.after ?? '');
 

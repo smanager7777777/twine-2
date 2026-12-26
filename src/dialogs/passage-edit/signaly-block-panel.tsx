@@ -972,7 +972,7 @@ export const SignalyBlockPanel: React.FC<SignalyBlockPanelProps> = props => {
 			case 'finale':
 			case 'decision':
 				title = l(`${block.type}.title`);
-				body = <EndingForm audio={media.audio} block={block} fileChoice={fileChoice} passages={passages} write={write} />;
+				body = <EndingForm audio={media.audio} block={block} fileChoice={fileChoice} passages={passages} variables={knownVariables(story.passages)} write={write} />;
 				break;
 
 			case 'cascade':
@@ -1117,9 +1117,11 @@ export const SignalyBlockPanel: React.FC<SignalyBlockPanelProps> = props => {
 			case 'scale':
 			case 'names':
 			case 'nth':
-				// Конструктор-03.
+			case 'silence':
+			case 'inbox':
+				// Конструктор-03, 04.
 				title = l(`${block.type}.title`);
-				body = <DetailForm block={block} current={passage.name} sources={messageSources(story.passages)} variables={knownVariables(story.passages)} write={write} />;
+				body = <DetailForm block={block} current={passage.name} passages={passages} sources={messageSources(story.passages)} variables={knownVariables(story.passages)} write={write} />;
 				break;
 
 			case 'camera': {

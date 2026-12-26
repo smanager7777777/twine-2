@@ -75,9 +75,11 @@ export type BlockType =
 	| 'messages'
 	| 'scale'
 	| 'names'
-	| 'nth';
+	| 'nth'
+	| 'silence'
+	| 'inbox';
 export type CaseKind = 'case' | 'wrong';
-type PartKind = CaseKind | 'step' | 'state' | 'row' | 'win' | 'fail' | 'miss' | 'opt' | 'system' | 'heap' | 'cascade-row' | 'finale-row' | 'decision-row' | 'ink-row' | 'room' | 'order-row' | 'done' | 'slip' | 'message' | 'scale-row' | 'nth-row';
+type PartKind = CaseKind | 'step' | 'state' | 'row' | 'win' | 'fail' | 'miss' | 'opt' | 'system' | 'heap' | 'cascade-row' | 'finale-row' | 'decision-row' | 'ink-row' | 'room' | 'order-row' | 'done' | 'slip' | 'message' | 'scale-row' | 'nth-row' | 'inbox-row';
 export type Value = string | number | boolean;
 export type Values = Record<string, Value | undefined>;
 
@@ -120,7 +122,10 @@ export const blockMacros: Record<BlockType, string> = {
 	messages: 'sg-messages',
 	scale: 'sg-scale',
 	names: 'sg-names',
-	nth: 'sg-nth'
+	nth: 'sg-nth',
+	// Конструктор-04: тишина с отсчётом на экране и телефонах; входящие записи — строки по событиям.
+	silence: 'sg-silence',
+	inbox: 'sg-inbox'
 };
 
 const partMacros: Record<PartKind, string> = {
@@ -145,11 +150,12 @@ const partMacros: Record<PartKind, string> = {
 	slip: 'sg-order-slip',
 	message: 'sg-message',
 	'scale-row': 'sg-scale-row',
-	'nth-row': 'sg-nth-row'
+	'nth-row': 'sg-nth-row',
+	'inbox-row': 'sg-inbox-row'
 };
 
 /** Блоки со строками options: чем пишется строка. */
-const optionParts = {pick: 'opt', systems: 'system', heaps: 'heap', cascade: 'cascade-row', finale: 'finale-row', decision: 'decision-row', ink: 'ink-row', rooms: 'room', order: 'order-row', messages: 'message', scale: 'scale-row', nth: 'nth-row'} as const;
+const optionParts = {pick: 'opt', systems: 'system', heaps: 'heap', cascade: 'cascade-row', finale: 'finale-row', decision: 'decision-row', ink: 'ink-row', rooms: 'room', order: 'order-row', messages: 'message', scale: 'scale-row', nth: 'nth-row', inbox: 'inbox-row'} as const;
 const hasOptions = (type: string): type is keyof typeof optionParts => type in optionParts;
 
 export const blockTypes = Object.keys(blockMacros) as BlockType[];
@@ -378,7 +384,9 @@ const specs: Record<BlockType | PartKind, ArgSpec> = {
 			var: 'string',
 			from: 'number',
 			tile: 'string',
-			once: 'string'
+			once: 'string',
+			ready: 'number',
+			early: 'string'
 		},
 		flags: [],
 		container: false
@@ -466,7 +474,7 @@ const specs: Record<BlockType | PartKind, ArgSpec> = {
 		flags: ['wait'],
 		container: true
 	},
-	'decision-row': {pos: ['label'], keys: {text: 'string', a: 'string', b: 'string', c: 'string'}, flags: [], container: false},
+	'decision-row': {pos: ['label'], keys: {text: 'string', a: 'string', b: 'string', c: 'string', alt: 'string', when: 'string'}, flags: [], container: false},
 	// Экспресс Т27 (06, 203, 541, 793): письма игроков на экране; «цвета» — слово на экране, ответы на телефонах.
 	letters: {
 		pos: [],
@@ -630,6 +638,11 @@ const specs: Record<BlockType | PartKind, ArgSpec> = {
 	// <<sg-nth var "$номер" none "нет такого">>, строки <<sg-nth-row "Слово">> — по порядку: 1, 2, 3…
 	nth: {pos: [], keys: {var: 'string', none: 'string'}, flags: [], container: true},
 	'nth-row': {pos: ['label'], keys: {}, flags: [], container: false},
+	// Конструктор-04: <<sg-silence seconds 120 phones "Надпись" on "событие" off "событие" goto "Экран">>
+	silence: {pos: [], keys: {seconds: 'number', phones: 'string', on: 'string', off: 'string', goto: 'string'}, flags: [], container: false},
+	// <<sg-inbox none "Пусто.">>, строки <<sg-inbox-row "Название" after "событие" record "id файла">> или goto "Экран"
+	inbox: {pos: [], keys: {none: 'string'}, flags: [], container: true},
+	'inbox-row': {pos: ['name'], keys: {after: 'string', record: 'string', goto: 'string'}, flags: [], container: false},
 	done: {pos: [], keys: {}, flags: [], container: false},
 	slip: {pos: [], keys: {}, flags: [], container: false},
 	win: {pos: [], keys: {}, flags: [], container: false},
@@ -880,7 +893,7 @@ function writeArgs(values: Values, extra: string[], spec: ArgSpec) {
 
 /* ----- Поиск блоков в тексте ----- */
 
-const openRe = /<<(sg-(?:image|video|alarm|dialog|code|place|timer|chain|articles|list|hack|camera|pick|volume|radio|ambient|published|bridge|systems|heaps|cascade|finale|decision|rooms|roomcode|synth|letters|ink|order|messages|scale|names|nth)|include)(?=[\s>])/g;
+const openRe = /<<(sg-(?:image|video|alarm|dialog|code|place|timer|chain|articles|list|hack|camera|pick|volume|radio|ambient|published|bridge|systems|heaps|cascade|finale|decision|rooms|roomcode|synth|letters|ink|order|messages|scale|names|nth|silence|inbox)|include)(?=[\s>])/g;
 
 function macroType(name: string): BlockType | undefined {
 	return blockTypes.find(type => blockMacros[type] === name);
@@ -1003,7 +1016,7 @@ export function findBlocks(text: string): ScreenBlock[] {
 					miss: parts.find(part => part.kind === 'slip')?.content ?? ''
 				};
 			} else if (hasOptions(type)) {
-				block.options = parseCases(content, /<<sg-(opt|system|heap|cascade-row|finale-row|decision-row|ink-row|room|message|scale-row|nth-row)(?=[\s>])/g).map(({values, extra}) => ({values, extra}));
+				block.options = parseCases(content, /<<sg-(opt|system|heap|cascade-row|finale-row|decision-row|ink-row|room|message|scale-row|nth-row|inbox-row)(?=[\s>])/g).map(({values, extra}) => ({values, extra}));
 			} else if (type === 'hack') {
 				const parts = (parseCases(content, /<<sg-hack-(win|fail|miss)(?=[\s>])/g) as unknown) as Array<{
 					kind: keyof HackActions;
@@ -1184,6 +1197,10 @@ export function newBlock(type: BlockType): Omit<ScreenBlock, 'from' | 'to'> {
 			return {type, values: {columns: 3, height: 15, every: 70}, extra: [], content: '\nПервый\nВторой\nТретий\n'};
 		case 'nth':
 			return {type, values: {var: ''}, extra: [], options: ['Первое', 'Второе', 'Третье'].map(label => ({values: {label}, extra: []}))};
+		case 'silence':
+			return {type, values: {seconds: 120, phones: 'ТИШИНА'}, extra: []};
+		case 'inbox':
+			return {type, values: {none: 'Новых записей нет.'}, extra: [], options: [{values: {name: 'Запись 1'}, extra: []}]};
 		case 'timer':
 			return {type, values: {name: 'Таймер', minutes: 5, seconds: 0}, extra: []};
 		case 'chain':
