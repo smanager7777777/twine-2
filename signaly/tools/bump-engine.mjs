@@ -9,6 +9,7 @@
 //      signaly/template/27_03_2025.twee (migrate-twee) и пересобирает «Тест терминала» (make-test-terminal);
 //      --session — подпись сборки «Тест терминала» (BUILD в make-test-terminal.mjs);
 //   4. показывает, где старая версия осталась (кроме комментариев и runall.sh) — их проверить глазами.
+// --rebuild — версия та же, движок правили после подъёма: только шаг 3 (Конструктор-04).
 // --dry — только показать, что изменится; --no-build — без шага 3 (шаблон и «Тест терминала» — потом сами).
 // Код выхода 1 — версия в движке не найдена или остались непроверенные места.
 import {execFileSync} from 'child_process';
@@ -35,9 +36,10 @@ if (!m) {
 }
 
 const from = Number(m[1]);
-const to = opt('--to') !== undefined ? Number(opt('--to')) : from + 1;
+const rebuild = args.includes('--rebuild');
+const to = rebuild ? from : opt('--to') !== undefined ? Number(opt('--to')) : from + 1;
 
-if (!Number.isInteger(to) || to <= 0 || to === from) {
+if (!Number.isInteger(to) || to <= 0 || (to === from && !rebuild)) {
 	console.error(`bump-engine: новая версия ${opt('--to')} — не число или та же (${from})`);
 	process.exit(1);
 }

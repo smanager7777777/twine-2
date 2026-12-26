@@ -4,6 +4,7 @@
 import {readFileSync} from 'fs';
 import {join} from 'path';
 import {newAction, parseAction, writeAction} from '../signaly-actions';
+import {storySheets} from '../signaly-app-rooms';
 import {signalyEngineBlock} from '../signaly-engine';
 import {Cond, findValues, parseExpr, writeExpr, writeValue} from '../signaly-logic';
 import {renameScreen} from '../signaly-rename';
@@ -97,6 +98,12 @@ describe('действия', () => {
 		});
 		['<<sg-sheet $list>>', '<<sg-net final after setup.x()>>'].forEach(t => expect([t, parseAction(t).type]).toEqual([t, 'code']));
 	});
+});
+
+it('красный лист в списках — с понятным названием: заметка кода, потом подпись QR', () => {
+	const text = `<<sg-codes>>\n<<sg-entry "77" "Черновик" where phone>>\n<<sg-phone>>{"id":"k-1","sheet":2,"note":"Лист первого","qrName":"Лист"}\n<</sg-entry>>\n<<sg-entry "78" "Черновик" where phone>>\n<<sg-phone>>{"id":"k-2","sheet":2}\n<</sg-entry>>\n<</sg-codes>>`;
+
+	expect(storySheets([{name: 'Коды', tags: ['sg-codes'], text}])).toEqual([{id: 'k-1', name: 'Лист первого — 77'}, {id: 'k-2', name: 'Черновик — 78'}]);
 });
 
 it('экран переименовали — имя поправлено и в новых командах', () => {

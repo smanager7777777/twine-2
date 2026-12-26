@@ -205,7 +205,7 @@ const visible = await items.evaluateAll(list => list.map(el => {
 }));
 
 await win.screenshot({path: shot('menu')});
-check('меню «Добавить блок»: 37 пунктов, все видны и нажимаются', visible.length === 37 && visible.every(Boolean), JSON.stringify(visible));
+check('меню «Добавить блок»: 39 пунктов, все видны и нажимаются', visible.length === 39 && visible.every(Boolean), JSON.stringify(visible));
 await win.locator('.menu-button-menu').getByText('Раскрытие (опубликованные файлы)', {exact: true}).click();   // Терминал-08: не по персонажам (860)
 await win.waitForTimeout(1800);
 check('блок вставлен', passageText('Admin').includes('<<sg-published columns 1 headings>>'), passageText('Admin').slice(-300));

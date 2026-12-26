@@ -159,13 +159,13 @@ export function roomProblems(game: AppGame, err: (text: string, where: string) =
 	});
 }
 
-/** Коды — красные листы истории (sheet: N): для «Кучи и находки» — новое название после чтения листа. */
+/** Коды — красные листы истории (sheet: N): для «Кучи и находки» — новое название после чтения листа. Название — заметка кода (чей лист), потом подпись QR. */
 export function storySheets(passages: StoryPassage[], table?: CodeTable): Array<{id: string; name: string}> {
 	const codes = (table ?? readCodes(passages.find(p => p.tags.includes('sg-codes'))?.text ?? '')).codes;
 
 	return codes.flatMap(e => {
 		const d = e.where === 'phone' || e.where === 'both' ? parseObject(e.phone) : undefined;
 
-		return d && Number(d.sheet) > 0 && d.id ? [{id: String(d.id), name: [e.code, e.label].filter(Boolean).join(' — ')}] : [];
+		return d && Number(d.sheet) > 0 && d.id ? [{id: String(d.id), name: [String(d.note || d.qrName || e.label || '').trim(), e.code].filter(Boolean).join(' — ')}] : [];
 	});
 }
