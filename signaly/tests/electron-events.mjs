@@ -70,9 +70,22 @@ if (process.env.MEDIA) {
 }
 
 const libDir = path.join(await app.evaluate(({app}) => app.getPath('documents')), 'Twine СИГНАЛЫ 2', 'Истории');
+// Программа записывает файл заменой: на миг его нет — прочитать ещё раз.
+const storyRaw = (left = 60) => {
+	const name = fs.readdirSync(libDir).find(f => f.startsWith('27_03_2025'));
+
+	try {
+		return fs.readFileSync(path.join(libDir, name), 'utf8');
+	} catch (e) {
+		if (!left) {
+			throw e;
+		}
+		Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+		return storyRaw(left - 1);
+	}
+};
 const storyFile = () =>
-	fs
-		.readFileSync(path.join(libDir, fs.readdirSync(libDir).find(f => f.startsWith('27_03_2025'))), 'utf8')
+	storyRaw()
 		.replace(/&lt;/g, '<')
 		.replace(/&gt;/g, '>')
 		.replace(/&quot;/g, '"')
@@ -134,7 +147,7 @@ check('тег sg-event у пассажа', /tags="sg-event"/.test(await tags()),
 
 const what = () => panel().getByLabel('Что проверять');
 
-check('«Что проверять»: переменная, заходы, сотрудник ввёл код, пришло с телефона, музыка', (await what().first().locator('option').allTextContents()).join('|') === 'Переменная|Заходы на экран|Сотрудник ввёл код|Пришло с телефона|Музыка');
+check('«Что проверять»: переменная, заходы, сотрудник ввёл код, пришло с телефона, музыка, список сообщений', (await what().first().locator('option').allTextContents()).join('|') === 'Переменная|Заходы на экран|Сотрудник ввёл код|Пришло с телефона|Музыка|Список сообщений');
 await blur();
 await what().first().selectOption('visits');
 await win.waitForTimeout(300);

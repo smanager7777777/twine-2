@@ -54,8 +54,12 @@ export const MenuButton: React.FC<MenuButtonProps> = props => {
 		const above = rect.top - toolbar;
 		const below = window.innerHeight - rect.bottom;
 
-		return {placement: below >= above ? ('bottom' as const) : ('top' as const), height: Math.max(160, Math.max(above, below) - 12)};
-	}, [buttonEl, open, twoColumns]);
+		const height = Math.max(160, Math.max(above, below) - 12);
+		// Конструктор-03: пунктов стало больше — строки ниже, чтобы без прокрутки помещались все.
+		const row = Math.max(22, Math.min(33, Math.floor((height - 20) / Math.ceil(items.length / 2))));
+
+		return {placement: below >= above ? ('bottom' as const) : ('top' as const), height, row};
+	}, [buttonEl, items.length, open, twoColumns]);
 	const {styles, attributes} = usePopper(buttonEl, menuEl, {
 		strategy: 'fixed',
 		...(room ? {placement: room.placement, modifiers: [{name: 'flip', enabled: false}, {name: 'preventOverflow', options: {padding: 4}}]} : {})
@@ -88,7 +92,7 @@ export const MenuButton: React.FC<MenuButtonProps> = props => {
 				<div
 					className={twoColumns ? 'menu-button-menu two-columns' : 'menu-button-menu'}
 					ref={setMenuEl}
-					style={room ? {...styles.popper, maxHeight: room.height} : styles.popper}
+					style={room ? ({...styles.popper, '--sg-menu-row': `${room.row}px`, maxHeight: room.height} as React.CSSProperties) : styles.popper}
 					{...attributes.popper}
 				>
 					<ButtonCard floating>

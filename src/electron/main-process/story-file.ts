@@ -52,11 +52,36 @@ export async function loadStories() {
 	return result;
 }
 
+/** СИГНАЛЫ (Конструктор-03): последняя запись каждой истории. */
+const saves = new Map<string, Promise<void>>();
+
 /**
  * Saves story HTML to the file system. This returns a promise that resolves
  * when complete.
+ *
+ * СИГНАЛЫ (Конструктор-03): записи одной истории идут по очереди. Временный файл у них общий, и две записи сразу
+ * мешали друг другу: вторая убирала готовый файл и не находила временного — истории на диске не оставалось.
  */
-export async function saveStoryHtml(story: Story, storyHtml: string) {
+export function saveStoryHtml(story: Story, storyHtml: string): Promise<void> {
+	const before = saves.get(story.id);
+	const save = before
+		? before.then(
+				() => writeStoryHtml(story, storyHtml),
+				() => writeStoryHtml(story, storyHtml)
+		  )
+		: writeStoryHtml(story, storyHtml);
+	const done = () => {
+		if (saves.get(story.id) === save) {
+			saves.delete(story.id);
+		}
+	};
+
+	saves.set(story.id, save);
+	save.then(done, done);
+	return save;
+}
+
+async function writeStoryHtml(story: Story, storyHtml: string) {
 	// We save to a temp file first, then overwrite the existing if that succeeds,
 	// so that if any step fails, the original file is left intact.
 

@@ -360,6 +360,35 @@ describe('saveStoryHtml()', () => {
 		]);
 	});
 
+	// СИГНАЛЫ (Конструктор-03)
+	it('saves of the same story go one after another, even if the first one fails; other stories do not wait', async () => {
+		const log: string[] = [];
+		const other = fakeStory();
+		let release = () => {};
+
+		writeFileMock.mockImplementation(async (_, html) => {
+			log.push(`write ${html}`);
+			if (html === 'one') {
+				await new Promise<void>(resolve => (release = resolve));
+				throw new Error('busy');
+			}
+		});
+		moveMock.mockImplementation(async () => {
+			log.push('move');
+		});
+
+		const first = saveStoryHtml(story, 'one');
+		const second = saveStoryHtml(story, 'two');
+		const third = saveStoryHtml(story, 'three');
+
+		await saveStoryHtml(other, 'other');
+		expect(log).toEqual(['write one', 'write other', 'move']);
+		release();
+		await expect(first).rejects.toThrow('busy');
+		await Promise.all([second, third]);
+		expect(log).toEqual(['write one', 'write other', 'move', 'write two', 'move', 'write three', 'move']);
+	});
+
 	it('tracks that the destination file has changed', async () => {
 		await saveStoryHtml(story, 'story html');
 		expect(fileWasTouchedMock.mock.calls).toEqual([

@@ -15,7 +15,7 @@
 }
 
 .menu-button-menu.two-columns .icon-button {
-	height: 33px;
+	height: var(--sg-menu-row, 33px);
 	min-height: 0;
 }
 
