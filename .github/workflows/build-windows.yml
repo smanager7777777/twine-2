@@ -8,6 +8,10 @@ name: Сборка для Windows
 on:
   push:
     branches: [main]
+    # Конструктор собирается своей сборкой (konstruktor.yml): правки только в нём Twine не касаются.
+    paths-ignore:
+      - 'konstruktor/**'
+      - '.github/workflows/**'
   workflow_dispatch:
 
 permissions:

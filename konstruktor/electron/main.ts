@@ -73,7 +73,19 @@ async function safeWrite(file: string, text: string) {
 	const temp = join(dirname(file), `.${basename(file)}.новый`);
 
 	await writeFile(temp, text, 'utf8');
-	await rename(temp, file);
+	// Windows не даёт заменить файл, пока его читает кто-то ещё (антивирус, другая программа): ждём.
+	for (let n = 0; ; n++) {
+		try {
+			await rename(temp, file);
+			return;
+		} catch (error) {
+			if (n >= 20 || !/^(EPERM|EACCES|EBUSY)$/.test((error as NodeJS.ErrnoException).code ?? '')) {
+				await unlink(temp).catch(() => {});
+				throw error;
+			}
+			await new Promise(done => setTimeout(done, 100));
+		}
+	}
 }
 
 function initStoryIpc() {

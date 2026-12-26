@@ -93,6 +93,9 @@ export function useProject(stories: Story[], dispatch: StoriesDispatch): Project
 	const [note, setNote] = React.useState('');
 	const latest = React.useRef(story);
 	const busy = React.useRef(false);
+	/** Пока писали, попросили записать ещё раз. */
+	const again = React.useRef(false);
+	const writeRef = React.useRef<() => Promise<void>>();
 
 	latest.current = story;
 
@@ -102,7 +105,11 @@ export function useProject(stories: Story[], dispatch: StoriesDispatch): Project
 		const now = latest.current;
 		const f = file.current;
 
-		if (!now || !f || busy.current) {
+		if (!now || !f) {
+			return;
+		}
+		if (busy.current) {
+			again.current = true;
 			return;
 		}
 		busy.current = true;
@@ -124,15 +131,23 @@ export function useProject(stories: Story[], dispatch: StoriesDispatch): Project
 			if (latest.current === now) {
 				setState('saved');
 				bridge().dirty(false);
+			} else {
+				// Пока писали, история поменялась — следующая запись придёт по своему таймеру.
+				setState('waiting');
 			}
 		} catch (e) {
-			setError((e as Error).message);
+			setError(`Не записалось: ${(e as Error).message}. Пробую снова; можно «Файл → Сохранить как…».`);
 			setState('error');
 		} finally {
 			busy.current = false;
+			if (again.current) {
+				again.current = false;
+				writeRef.current?.();
+			}
 		}
 	}, []);
 
+	writeRef.current = write;
 	React.useEffect(() => {
 		if (!story || !file.current || state === 'conflict') {
 			return;
@@ -144,6 +159,17 @@ export function useProject(stories: Story[], dispatch: StoriesDispatch): Project
 
 		return () => clearTimeout(timer);
 	}, [story, write]); // eslint-disable-line
+
+	// Не записалось (файл занят, диск отключён) — пробуем снова сами.
+	React.useEffect(() => {
+		if (state !== 'error') {
+			return;
+		}
+
+		const timer = setInterval(() => write(), 4000);
+
+		return () => clearInterval(timer);
+	}, [state, write]);
 
 	React.useEffect(() => {
 		const timer = setInterval(() => file.current && bridge().copy(file.current.path, file.current.text), 20 * 60 * 1000);

@@ -481,7 +481,7 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 						Второе останется в папке копий.
 					</div>
 				)}
-				{project.error && <div className="kk-banner kk-warn">Не получилось записать: {project.error}. Правки пока только здесь — «Файл → Сохранить как…».</div>}
+				{project.error && <div className="kk-banner kk-warn">{project.error}</div>}
 				<div className="kk-body">
 					<aside className="kk-left">
 						<ScreenList
