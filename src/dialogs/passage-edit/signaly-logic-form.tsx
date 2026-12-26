@@ -5,6 +5,7 @@
 
 import {musicTag, readMusic} from '../../util/signaly/signaly-music';
 import {hasAppData, storyToGame} from '../../util/signaly/signaly-app';
+import {markLists} from '../../util/signaly/signaly-actions';
 import {IconArrowDown, IconArrowUp, IconTrash} from '@tabler/icons';
 import * as React from 'react';
 import {useTranslation} from 'react-i18next';
@@ -131,7 +132,9 @@ export interface CondLists {
 	tracks?: string[];
 	folders?: string[];
 	/** Сессия 32: названия из данных приложения в истории — для «Телефонам: …». */
-	app?: {glitches: string[]; blocks: string[]; events: string[]; rooms?: Array<{id: string; name: string}>; hints?: EventHint[]};
+	app?: {glitches: string[]; blocks: string[]; events: string[]; rooms?: Array<{id: string; name: string}>; hints?: EventHint[]; files?: Array<{id: string; name: string}>};
+	/** Конструктор-02: списки отметок истории и их строки. */
+	marks?: Array<{list: string; items: string[]}>;
 	/** Сессия 40 (Т31-1…3): личные переменные («у каждого своя») из окна «Переменные». */
 	personal?: string[];
 }
@@ -169,6 +172,8 @@ function appLists(story: Story) {
 		// Экспресс Т18: отсеки — для «Телефонам: отсек».
 		rooms: (Array.isArray(game.rooms) ? game.rooms : []).map((r: any) => ({id: String(r?.id ?? ''), name: String(r?.name || 'Отсек')})), // eslint-disable-line @typescript-eslint/no-explicit-any
 		blocks: names(game.blocks, 'title'),
+		// Конструктор-02: файлы — для «Открыть запись на терминале».
+		files: (Array.isArray(game.blocks) ? game.blocks : []).map((b: any) => ({id: String(b?.id ?? ''), name: String(b?.title || b?.id || '')})).filter((f: {id: string}) => f.id), // eslint-disable-line @typescript-eslint/no-explicit-any
 		// Экспресс Т25: названия событий телефонов — подсказки.
 		hints: eventHints(game),
 		events: [...new Set(names((game.rules ?? []).filter((r: Record<string, unknown>) => r.on === 'event'), 'event'))]
@@ -190,6 +195,7 @@ export function useCondLists(story: Story, table?: ReturnType<typeof readCodes>)
 			codes: tables.flatMap(t => t.codes.map(c => ({code: c.code.trim(), label: c.label}))).filter(c => c.code !== ''),
 			...musicLists(story),
 			app: appLists(story),
+			marks: markLists(story.passages.map(p => p.text)),
 			personal: readVariables(story.passages.find(p => p.name === 'StoryInit')?.text ?? '')
 				.variables.filter(v => v.personal)
 				.map(v => v.name)
@@ -253,6 +259,42 @@ const SpecialRow: React.FC<{cond: Cond; onChange: (c: Partial<Cond>) => void}> =
 			</>
 		);
 	}
+	if (c.kind === 'music') {
+		return choice(l('cond.op'), c.op, (['on', 'off'] as const).map(op => ({label: l(`cond.musicOps.${op}`), value: op})), op => onChange({op: op as CondOp}));
+	}
+	if (c.kind === 'marks') {
+		// Конструктор-02: список отметок — сколько отмечено или отмечена ли строка.
+		const lists2 = lists.marks ?? [];
+		const items = lists2.find(m => m.list === c.list)?.items ?? [];
+
+		return (
+			<>
+				{choice(l('cond.marksList'), c.list ?? '', lists2.map(m => ({label: m.list, value: m.list})), list => onChange({list, item: ''}))}
+				{choice(
+					l('cond.marksItem'),
+					c.item ?? '',
+					[{label: l('cond.marksAll'), value: ''}, ...items.map(i => ({label: i, value: i}))],
+					item => onChange(item ? {item, op: 'on', value: undefined} : {item, op: 'ge', value: 1})
+				)}
+				{c.item
+					? choice(l('cond.op'), c.op, (['on', 'off'] as const).map(op => ({label: l(`cond.marksOps.${op}`), value: op})), op => onChange({op: op as CondOp}))
+					: choice(l('cond.op'), c.op, (['ge', 'eq', 'ne', 'gt', 'lt'] as const).map(op => ({label: l(`cond.personalOps.${op}`), value: op})), op => onChange({op: op as CondOp}))}
+				{!c.item && (
+					<TextField
+						label={l('cond.marksCount')}
+						onChange={input => {
+							const n = Number(input);
+
+							if (input.trim() !== '' && Number.isInteger(n) && n >= 0) {
+								onChange({value: n});
+							}
+						}}
+						value={String(c.value ?? 1)}
+					/>
+				)}
+			</>
+		);
+	}
 	if (c.kind === 'phone') {
 		return (
 			<>
@@ -278,7 +320,7 @@ const SpecialRow: React.FC<{cond: Cond; onChange: (c: Partial<Cond>) => void}> =
 				{choice(
 					l('cond.op'),
 					c.op,
-					(['on', 'off', 'ge', 'eq'] as const).map(op => ({label: l(`cond.phoneOps.${op}`), value: op})),
+					(['on', 'new', 'off', 'ge', 'eq'] as const).map(op => ({label: l(`cond.phoneOps.${op}`), value: op})),
 					op => onChange({op: op as CondOp, value: op === 'ge' || op === 'eq' ? (Number(c.value) || 1) : undefined})
 				)}
 				{(c.op === 'ge' || c.op === 'eq') && (
@@ -294,7 +336,7 @@ const SpecialRow: React.FC<{cond: Cond; onChange: (c: Partial<Cond>) => void}> =
 						value={String(c.value ?? 1)}
 					/>
 				)}
-				<div className="signaly-field-hint">{l('cond.phoneHint')}</div>
+				<div className="signaly-field-hint">{l(c.op === 'new' ? 'cond.phoneNewHint' : 'cond.phoneHint')}</div>
 			</>
 		);
 	}
@@ -401,12 +443,16 @@ export const CondRows: React.FC<{
 				? {name: '', kind: 'entered', person: lists.people[0] ?? '', code: lists.codes[0]?.code ?? '', op: 'on'}
 				: kind === 'phone'
 				? {name: '', kind: 'phone', phone: 'code', code: '', person: '', op: 'on'}
+				: kind === 'music'
+				? {name: '', kind: 'music', op: 'on'}
+				: kind === 'marks'
+				? {name: '', kind: 'marks', list: lists.marks?.[0]?.list ?? '', item: '', op: 'ge', value: 1}
 				: kind === 'personal'
 				? {name: lists.personal?.[0] ?? 'hacks', kind: 'personal', person: lists.people[0] ?? '1', op: 'ge', value: 1}
 				: {name: variables[0]?.name ?? 'x', op: 'on'}
 		);
 	};
-	const kinds = ['var', 'visits', 'entered', 'phone', 'personal'];
+	const kinds = ['var', 'visits', 'entered', 'phone', 'personal', 'marks', 'music'];
 
 	return (
 		<>
@@ -418,6 +464,7 @@ export const CondRows: React.FC<{
 						onChange={kind => setKind(index, kind)}
 						options={kinds
 							.filter(k => k !== 'entered' || lists.people.length > 0 || c.kind === 'entered')
+							.filter(k => k !== 'marks' || (lists.marks ?? []).length > 0 || c.kind === 'marks')
 							.filter(k => k !== 'personal' || (lists.personal ?? []).length > 0 || c.kind === 'personal')
 							.map(k => ({label: l(`cond.kinds.${k}`), value: k}))}
 						value={c.kind ?? 'var'}
@@ -702,14 +749,17 @@ export const ValueForm: React.FC<{
 			label={l('value.what')}
 			onChange={w =>
 				w === 'visits'
-					? write({name: '', screen: lists.passages[0] ?? '', yes: undefined, no: undefined, of: undefined})
-					: write({name: variables[0]?.name ?? 'x', screen: undefined})
+					? write({name: '', screen: lists.passages[0] ?? '', marks: undefined, yes: undefined, no: undefined, of: undefined})
+					: w === 'marks'
+					? write({name: '', screen: undefined, marks: lists.marks?.[0]?.list ?? '', yes: undefined, no: undefined})
+					: write({name: variables[0]?.name ?? 'x', screen: undefined, marks: undefined})
 			}
 			options={[
 				{label: l('value.whatVar'), value: 'var'},
-				{label: l('value.whatVisits'), value: 'visits'}
+				{label: l('value.whatVisits'), value: 'visits'},
+				...((lists.marks ?? []).length || value.marks !== undefined ? [{label: l('value.whatMarks'), value: 'marks'}] : [])
 			]}
-			value={value.screen !== undefined ? 'visits' : 'var'}
+			value={value.screen !== undefined ? 'visits' : value.marks !== undefined ? 'marks' : 'var'}
 		/>
 	);
 
@@ -721,6 +771,18 @@ export const ValueForm: React.FC<{
 				{choice(l('cond.screen'), value.screen, lists.passages.map(p => ({label: p, value: p})), screen => write({screen}))}
 				<TextField hint={l('value.labelHint')} label={l('value.label')} onChange={label => write({label})} value={value.label} />
 				<div className="signaly-field-hint">{l('value.visitsHint')}</div>
+			</>
+		);
+	}
+
+	// Конструктор-02: сколько отмечено в списке.
+	if (value.marks !== undefined) {
+		return (
+			<>
+				{what}
+				{choice(l('cond.marksList'), value.marks, (lists.marks ?? []).map(m => ({label: m.list, value: m.list})), marks => write({marks}))}
+				<TextField hint={l('value.labelHint')} label={l('value.label')} onChange={label => write({label})} value={value.label} />
+				<div className="signaly-field-hint">{l('value.marksHint')}</div>
 			</>
 		);
 	}

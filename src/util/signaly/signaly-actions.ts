@@ -16,6 +16,10 @@
 //   показать QR-код      — <<run setup.signaly.qrShow("код", "подпись", 30)>> (Конструктор-01)
 //   заменить текст       — <<replace "#место">>текст<</replace>> (Конструктор-01)
 //   музыка экрана        — <<sg-screen-music now stop>> (Конструктор-01; форма — та же, что у первой строки экрана)
+//   открыть запись       — <<sg-record "id файла" from "кто">> (Конструктор-02: файл телефонов — раскрыт для всех на терминале)
+//   как будто пришло     — <<sg-got "событие" who "3" send>> (Конструктор-02: событие с телефона, которого не было)
+//   отметить в списке    — <<sg-mark "Список" "строка" [off]>> (Конструктор-02; сколько отмечено — setup.marked)
+//   после видео — экран  — <<sg-after-video "Экран" event "событие">> (Конструктор-02)
 // Чего форма не понимает, остаётся строкой «код» как есть. Нетронутое действие
 // записывается дословно (raw), поэтому открыть и закрыть форму ничего не меняет.
 
@@ -176,6 +180,7 @@ export interface MusicAction {
  *   <<sg-net lock on ask>> / <<sg-net lock off>>  после игры: заблокировать приложения (ask — спросить на терминале) (Экспресс Т25; 06, 867)
  *   <<sg-net final wait>> / final after 2 / final off  финал: «ожидание решения», личное «после» итога (0 — любой), убрать (Экспресс Т27; 06, 204)
  *   <<sg-net letterback>>                         письма вернулись: у каждого, кто отправил, — «не доставлено» (Экспресс Т27; 06, 203)
+ *   <<sg-net event "имя" once>>                   то же, но один раз за игру (Конструктор-02)
  *   <<sg-net event "имя">>                        событие для правил центра (вкладка «Сеть и события» → «Правила»)
  * Кому (уведомление, блоки, сбой, функция): всем (по умолчанию), to self — тому, кто ввёл код, to "3, 5" — номерам сотрудников.
  */
@@ -200,6 +205,8 @@ export interface NetAction {
 	/** Сессия 40 (Т31-5 А): уведомление — в бегущую строку (слово ticker) и проходов (repeat N; 0 — пока не уберут). */
 	ticker?: boolean;
 	repeat?: number;
+	/** Событие (event): только один раз за игру (Конструктор-02). */
+	once?: boolean;
 	/** Запрос (ask): события ответа. */
 	yes?: string;
 	no?: string;
@@ -256,6 +263,45 @@ export interface ScreenMusicAction {
 	raw?: string;
 }
 
+/** Конструктор-02: открыть запись на терминале — файл приложения раскрыт для всех. */
+export interface RecordAction {
+	type: 'record';
+	/** id файла (блока приложения). */
+	id: string;
+	/** Кто раскрыл — строкой у записи. */
+	from: string;
+	off?: boolean;
+	raw?: string;
+}
+
+/** Конструктор-02: сделать вид, что событие пришло с телефона. */
+export interface GotAction {
+	type: 'got';
+	event: string;
+	/** Номер сотрудника; '' — от любого. */
+	who: string;
+	/** Ещё и сообщить событие телефонам и правилам. */
+	send: boolean;
+	raw?: string;
+}
+
+/** Конструктор-02: отметить строку в списке (или снять отметку). */
+export interface MarkAction {
+	type: 'mark';
+	list: string;
+	item: string;
+	off?: boolean;
+	raw?: string;
+}
+
+/** Конструктор-02: видео экрана кончилось — событие (один раз за игру) и другой экран. */
+export interface AfterVideoAction {
+	type: 'aftervideo';
+	passage: string;
+	event: string;
+	raw?: string;
+}
+
 /** «Через N секунд» (шаг 3.3, ответ 7А) — <<timed>>. */
 export interface DelayAction {
 	type: 'delay';
@@ -283,6 +329,10 @@ export type Action =
 	| QrAction
 	| ReplaceAction
 	| ScreenMusicAction
+	| RecordAction
+	| GotAction
+	| MarkAction
+	| AfterVideoAction
 	| CodeAction;
 export type ActionType = Action['type'];
 
@@ -779,9 +829,14 @@ function parseNet(piece: string): NetAction | undefined {
 				return {...base, op: 'alarmoff', a: '', b: ''};
 			}
 			return a === undefined || b === undefined ? undefined : {...base, op, a, b};
+		case 'event':
+			return rest.length === 2 && rest[1] === 'once' && a !== undefined
+				? {...base, op, a, b: '', once: true}
+				: rest.length > 1 || a === undefined
+				? undefined
+				: {...base, op, a, b: ''};
 		case 'glitch':
 		case 'fix':
-		case 'event':
 			return rest.length > 1 || a === undefined ? undefined : {...base, op, a, b: ''};
 		case 'chapter':
 			return rest.length === 1 && /^\d+$/.test(rest[0]) ? {...base, op, a: rest[0], b: ''} : undefined;
@@ -849,6 +904,8 @@ export function writeNetAction(action: NetAction) {
 			return `<<sg-net ask ${q(action.a)} ${q(action.b)}${action.yes?.trim() ? ` yes ${q(action.yes)}` : ''}${action.no?.trim() ? ` no ${q(action.no)}` : ''}${to}>>`;
 		case 'module':
 			return `<<sg-net module ${q(action.a)} ${netModuleStates.includes(action.b) ? action.b : 'on'}${to}>>`;
+		case 'event':
+			return `<<sg-net event ${q(action.a)}${action.once ? ' once' : ''}>>`;
 		default:
 			return `<<sg-net ${action.op} ${q(action.a)}${to}>>`;
 	}
@@ -898,6 +955,87 @@ function parseScreen(piece: string): Action | undefined {
 	return undefined;
 }
 
+/** Слова команды: сначала имена в кавычках, потом слово — значение и флаги; лишнее — не наше. */
+function wordArgs(piece: string, macro: string, names: number, keys: string[], flags: string[]) {
+	if (!new RegExp(`^<<${macro}\\s`).test(piece)) {
+		return undefined;
+	}
+
+	const head = scanArgs(piece, macro.length + 2);
+
+	if (!head || head.end !== piece.length || head.tokens.length < names) {
+		return undefined;
+	}
+
+	const values = head.tokens.slice(0, names).map(t => plain(t));
+	const rest = head.tokens.slice(names);
+	const found: Record<string, string | true> = {};
+
+	while (rest.length) {
+		const word = rest.shift()!;
+
+		if (word in found) {
+			return undefined;
+		}
+		if (flags.includes(word)) {
+			found[word] = true;
+		} else {
+			const value = keys.includes(word) && rest.length ? plain(rest.shift()!) : undefined;
+
+			if (value === undefined) {
+				return undefined;
+			}
+			found[word] = value;
+		}
+	}
+	return values.some(v => v === undefined) ? undefined : {values: values as string[], found};
+}
+
+/** Конструктор-02: запись на терминале, «как будто пришло», отметка в списке, «после видео». */
+function parseDetail(piece: string): Action | undefined {
+	const rec = wordArgs(piece, 'sg-record', 1, ['from'], ['off']);
+
+	if (rec) {
+		return {type: 'record', id: rec.values[0], from: String(rec.found.from ?? ''), ...(rec.found.off ? {off: true} : {}), raw: piece};
+	}
+
+	const got = wordArgs(piece, 'sg-got', 1, ['who'], ['send']);
+
+	if (got) {
+		return {type: 'got', event: got.values[0], who: String(got.found.who ?? ''), send: !!got.found.send, raw: piece};
+	}
+
+	const mark = wordArgs(piece, 'sg-mark', 2, [], ['off']);
+
+	if (mark) {
+		return {type: 'mark', list: mark.values[0], item: mark.values[1], ...(mark.found.off ? {off: true} : {}), raw: piece};
+	}
+
+	const after = wordArgs(piece, 'sg-after-video', 1, ['event'], []);
+
+	return after && {type: 'aftervideo', passage: after.values[0], event: String(after.found.event ?? ''), raw: piece};
+}
+
+/** Списки отметок и их строки, как они записаны в действиях «Отметить в списке» и в условиях. */
+export function markLists(texts: string[]) {
+	const lists = new Map<string, Set<string>>();
+	const re = /<<sg-mark\s+("(?:\\.|[^"\\])*")\s+("(?:\\.|[^"\\])*")|setup\.marked\(\s*("(?:\\.|[^"\\])*")/g;
+
+	texts.forEach(text => {
+		for (const m of text.matchAll(re)) {
+			const list = String(parseLiteral(m[1] ?? m[3]) ?? '');
+			const items = lists.get(list) ?? new Set<string>();
+
+			if (m[2]) {
+				items.add(String(parseLiteral(m[2]) ?? ''));
+			}
+			lists.set(list, items);
+		}
+	});
+	lists.delete('');
+	return [...lists].map(([list, items]) => ({items: [...items].filter(Boolean), list}));
+}
+
 /** Одна команда (или кусок кода) внутри ссылки → действие. */
 export function parseAction(piece: string): Action {
 	return (
@@ -913,6 +1051,7 @@ export function parseAction(piece: string): Action {
 		parseNet(piece) ??
 		parsePersonal(piece) ??
 		parseScreen(piece) ??
+		parseDetail(piece) ??
 		(/^<<sg-back\s*>>$/.test(piece) ? {type: 'back', raw: piece} : undefined) ?? {type: 'code', code: piece, raw: piece}
 	);
 }
@@ -1074,6 +1213,14 @@ export function writeAction(action: Action): string {
 			return `<<replace "#${action.place.replace(/[^\w-]/g, '')}">>${action.text}<</replace>>`;
 		case 'screenmusic':
 			return writeScreenMusic(action.music);
+		case 'record':
+			return `<<sg-record ${arg(action.id)}${action.from.trim() ? ` from ${arg(action.from.trim())}` : ''}${action.off ? ' off' : ''}>>`;
+		case 'got':
+			return `<<sg-got ${arg(action.event)}${action.who.trim() ? ` who ${arg(action.who.trim())}` : ''}${action.send ? ' send' : ''}>>`;
+		case 'mark':
+			return `<<sg-mark ${arg(action.list)} ${arg(action.item)}${action.off ? ' off' : ''}>>`;
+		case 'aftervideo':
+			return `<<sg-after-video ${arg(action.passage)}${action.event.trim() ? ` event ${arg(action.event.trim())}` : ''}>>`;
 		default:
 			return action.code;
 	}
@@ -1412,6 +1559,14 @@ export function newAction(type: ActionType, variable?: {name: string; type?: str
 			return {type: 'replace', place: '', text: ''};
 		case 'screenmusic':
 			return {type: 'screenmusic', music: {...screenMusicDefaults, extra: []}};
+		case 'record':
+			return {type: 'record', id: '', from: ''};
+		case 'got':
+			return {type: 'got', event: '', who: '', send: true};
+		case 'mark':
+			return {type: 'mark', list: '', item: ''};
+		case 'aftervideo':
+			return {type: 'aftervideo', passage: '', event: ''};
 		default:
 			return {type: 'code', code: ''};
 	}

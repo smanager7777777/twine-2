@@ -9,10 +9,11 @@ import {CompareOp, CondNode, parseCond, writeCond} from './model/cond';
 import {condPhrase} from './model/names';
 import {useDict} from './dict';
 
-type Kind = 'event' | 'code' | 'var' | 'chapter' | 'screen' | 'visits' | 'entered' | 'personal' | 'digit' | 'group' | 'raw';
+type Kind = 'event' | 'eventnew' | 'marks' | 'music' | 'code' | 'var' | 'chapter' | 'screen' | 'visits' | 'entered' | 'personal' | 'digit' | 'group' | 'raw';
 
 const kinds: Array<[Kind, string]> = [
 	['event', 'пришло событие'],
+	['eventnew', 'пришло событие — каждый раз заново'],
 	['code', 'на телефоне ввели код'],
 	['var', 'значение в игре'],
 	['chapter', 'идёт глава'],
@@ -20,9 +21,14 @@ const kinds: Array<[Kind, string]> = [
 	['screen', 'сейчас открыт экран'],
 	['entered', 'сотрудник ввёл код'],
 	['personal', 'личное значение сотрудника'],
+	['marks', 'отмечено в списке'],
+	['music', 'играет музыка'],
 	['digit', 'последняя цифра числа'],
 	['group', 'несколько условий вместе']
 ];
+/** Условие события: только в нём есть смысл у «каждый раз заново». */
+export const InEventContext = React.createContext(false);
+
 const compare: Array<[CompareOp, string]> = [['eq', 'равно'], ['ne', 'не равно'], ['ge', 'не меньше'], ['le', 'не больше'], ['gt', 'больше'], ['lt', 'меньше']];
 
 const Pick: React.FC<{label: string; onChange: (v: string) => void; options: Array<[string, string]>; value: string}> = ({label, onChange, options, value}) => (
@@ -60,7 +66,7 @@ function kindOf(node: CondNode): Kind {
 		case 'group':
 			return 'group';
 		case 'simple':
-			return node.cond.kind === 'phone' ? (node.cond.phone === 'event' ? 'event' : 'code') : node.cond.kind ?? 'var';
+			return node.cond.kind === 'phone' ? (node.cond.phone === 'event' && node.cond.op === 'new' ? 'eventnew' : node.cond.phone === 'event' ? 'event' : 'code') : node.cond.kind ?? 'var';
 		case 'var':
 		case 'chapter':
 		case 'screen':
@@ -71,13 +77,19 @@ function kindOf(node: CondNode): Kind {
 	}
 }
 
-function fresh(kind: Kind, variables: KnownVariable[], screens: string[]): CondNode {
+function fresh(kind: Kind, variables: KnownVariable[], screens: string[], lists: string[] = []): CondNode {
 	const name = variables[0]?.name ?? 'x';
 
 	switch (kind) {
 		case 'event':
 		case 'code':
 			return {cond: {code: '', kind: 'phone', name: '', op: 'on', person: '', phone: kind}, kind: 'simple'};
+		case 'eventnew':
+			return {cond: {code: '', kind: 'phone', name: '', op: 'new', person: '', phone: 'event'}, kind: 'simple'};
+		case 'marks':
+			return {cond: {item: '', kind: 'marks', list: lists[0] ?? '', name: '', op: 'ge', value: 1}, kind: 'simple'};
+		case 'music':
+			return {cond: {kind: 'music', name: '', op: 'on'}, kind: 'simple'};
 		case 'visits':
 			return {cond: {kind: 'visits', name: '', op: 'on', screen: screens[0] ?? ''}, kind: 'simple'};
 		case 'entered':
@@ -100,6 +112,7 @@ function fresh(kind: Kind, variables: KnownVariable[], screens: string[]): CondN
 const Row: React.FC<{node: CondNode; onChange: (n: CondNode) => void; variables: KnownVariable[]}> = ({node, onChange, variables}) => {
 	const lists = React.useContext(CondListsContext);
 	const dict = useDict();
+	const inEvent = React.useContext(InEventContext);
 	const kind = kindOf(node);
 	const vars = variables.map((v): [string, string] => [v.name, variableTitle(v)]);
 	const people = lists.people.map((p): [string, string] => [p, dict.people[p] ?? `№ ${p}`]);
@@ -189,7 +202,27 @@ const Row: React.FC<{node: CondNode; onChange: (n: CondNode) => void; variables:
 						value={c.code ?? ''}
 					/>
 					<Pick label="От кого" onChange={person => set({person})} options={[['', 'от любого'], ...people]} value={c.person ?? ''} />
-					{times}
+					{c.op !== 'new' && times}
+				</>
+			) : c.kind === 'music' ? (
+				<Pick label="Играет" onChange={op => set({op: op as Cond['op']})} options={[['on', 'играет'], ['off', 'не играет']]} value={c.op} />
+			) : c.kind === 'marks' ? (
+				<>
+					<Hinted label="Список" list={(lists.marks ?? []).map((m): [string, string] => [m.list, m.list])} onChange={list => set({list})} value={c.list ?? ''} />
+					<Pick
+						label="Что отмечено"
+						onChange={item => set(item ? {item, op: 'on', value: undefined} : {item, op: 'ge', value: 1})}
+						options={[['', 'сколько всего'], ...((lists.marks ?? []).find(m => m.list === c.list)?.items ?? []).map((i): [string, string] => [i, `«${i}»`])]}
+						value={c.item ?? ''}
+					/>
+					{c.item ? (
+						<Pick label="Отмечено" onChange={op => set({op: op as Cond['op']})} options={[['on', 'отмечено'], ['off', 'не отмечено']]} value={c.op} />
+					) : (
+						<>
+							<Pick label="Сравнить" onChange={op => set({op: op as Cond['op']})} options={compare.filter(o => o[0] !== 'le')} value={c.op} />
+							<Num label="Сколько" onChange={n => set({value: n})} value={Number(c.value) || 0} />
+						</>
+					)}
 				</>
 			) : c.kind === 'visits' ? (
 				<>
@@ -225,8 +258,8 @@ const Row: React.FC<{node: CondNode; onChange: (n: CondNode) => void; variables:
 		<div className="kk-cond-row">
 			<Pick
 				label="Что проверить"
-				onChange={k => onChange(fresh(k as Kind, variables, lists.passages))}
-				options={kind === 'raw' ? [['raw', 'вставка кода'], ...kinds] : kinds}
+				onChange={k => onChange(fresh(k as Kind, variables, lists.passages, (lists.marks ?? []).map(m => m.list)))}
+				options={[...(kind === 'raw' ? [['raw', 'вставка кода'] as [Kind, string]] : []), ...kinds.filter(k => k[0] !== 'eventnew' || inEvent || kind === 'eventnew')]}
 				value={kind}
 			/>
 			{fields}

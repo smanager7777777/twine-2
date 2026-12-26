@@ -32,7 +32,7 @@ describe('окно-сообщение: заголовок и «Принято»'
 	});
 
 	it('движок 33: свой заголовок и закрытие только «Принято»', () => {
-		expect(signalyEngineVersion).toBe(65);
+		expect(signalyEngineVersion).toBe(66);
 		const engine = signalyEngineBlock();
 
 		expect(engine).toContain("close: pop.ack ? 'ok' : ''");

@@ -70,7 +70,7 @@ const boxTags = ['div', 'span', 'p', 'b', 'i', 'u', 'small', 'big', 'center', 's
 /** Команды-действия: сами по себе на экране не видны. */
 const doMacros = [
 	'set', 'run', 'goto', 'audio', 'playlist', 'timed', 'sg-net', 'sg-sound', 'sg-mus', 'sg-open', 'sg-back', 'sg-timer-stop',
-	'sg-screen-music', 'sg-personal-add', 'sg-personal-set', 'sg-progress', 'replace', 'unset'
+	'sg-screen-music', 'sg-personal-add', 'sg-personal-set', 'sg-progress', 'replace', 'unset', 'sg-record', 'sg-got', 'sg-mark', 'sg-after-video'
 ];
 
 const blockByMacro = new Map(Object.entries(blockMacros).map(([type, macro]) => [macro, type as BlockType]));

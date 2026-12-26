@@ -70,6 +70,8 @@ game announce-play $T $M $PW /tmp/run/shots
 game queue-play $T $M $PW /tmp/run/shots
 # Экспресс Т16 (движок 46): конец дня, интерлюдия, экран главы
 game day-play $T $M $PW /tmp/run/shots
+# Конструктор-02 (движок 66): детали вместо кода — запись, «как будто пришло», «каждый раз заново», «один раз», «после видео», отметки, музыка.
+game details-play $T $M $PW
 game first-play $T $M $PW ""
 game list-play $T $M $PW ""
 game hack-play $T $M $PW ""

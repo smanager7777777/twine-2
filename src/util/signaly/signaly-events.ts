@@ -108,6 +108,8 @@ export function parseEventArgs(args: string) {
 		}
 		rest = rest.slice(m[0].length);
 	}
+	// Конструктор-02: «каждый раз заново» (setup.phoneNew) — само по себе повтор, как в движке.
+	repeat = repeat || /\bsetup\.phoneNew\s*\(/.test(rest);
 	return {expr: rest.trim(), repeat, stay, popup, title, ack, delay, priority};
 }
 

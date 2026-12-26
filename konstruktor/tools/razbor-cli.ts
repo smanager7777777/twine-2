@@ -1,4 +1,4 @@
-// Разбор «что осталось кодом» в истории: node konstruktor/tools/razbor.mjs <файл.twee> [--full] [--md]
+// Разбор «что осталось кодом» в истории: node konstruktor/tools/razbor.mjs <файл.twee> [--full] [--screens]
 // Считает теми же функциями, что и программа: цифры сходятся со счётчиком «осталось кодом» на экране.
 import fs from 'fs';
 import {readTwee, isScreen} from '../src/model/story-file';
@@ -22,6 +22,10 @@ for (const p of passages) {
 
 	if (bits.length) {
 		dirty++;
+	}
+	if (bits.length && flags.includes('--screens')) {
+		console.log(`# ${p.name}`);
+		bits.forEach(b => console.log(`    ${b.kind}: ${b.code.replace(/\s+/g, ' ').slice(0, 260)}`));
 	}
 	bits.forEach(b => kinds.set(b.kind, [...(kinds.get(b.kind) ?? []), {name: p.name, code: b.code}]));
 }

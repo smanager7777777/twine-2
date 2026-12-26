@@ -1754,7 +1754,9 @@
 				"what": "What to show",
 				"whatVar": "Variable value",
 				"whatVisits": "How many times the screen was visited",
-				"visitsHint": "The terminal counts visits from the start of the game; the count survives crashes, “New game” resets it. This is <<= setup.visits(…)>>."
+				"visitsHint": "The terminal counts visits from the start of the game; the count survives crashes, “New game” resets it. This is <<= setup.visits(…)>>.",
+				"whatMarks": "How many are marked in a list",
+				"marksHint": "Marks are set by the “Mark in a list” action; “New game” clears them."
 			},
 			"remove": "Remove",
 			"up": "Up",
@@ -1792,7 +1794,9 @@
 					"visits": "Screen visits",
 					"entered": "Employee entered a code",
 					"phone": "Came from a phone",
-					"personal": "Employee's personal variable"
+					"personal": "Employee's personal variable",
+					"marks": "List of marks",
+					"music": "Music"
 				},
 				"screen": "Screen",
 				"visitOps": {
@@ -1824,7 +1828,8 @@
 					"on": "came",
 					"off": "never came",
 					"ge": "came at least … times",
-					"eq": "came exactly … times"
+					"eq": "came exactly … times",
+					"new": "came — every time anew"
 				},
 				"phoneHint": "Vote results and variables from the master console are written to variables — use the \"Variable\" condition.",
 				"personalVar": "Personal variable",
@@ -1838,7 +1843,20 @@
 					"ge": "at least"
 				},
 				"personalHint": "The centre keeps the value (personal — «Variables» window → «Each has their own»).",
-				"clear": "Remove the condition"
+				"clear": "Remove the condition",
+				"marksList": "List",
+				"marksItem": "What to check",
+				"marksAll": "how many are marked",
+				"marksCount": "How many",
+				"marksOps": {
+					"on": "is marked",
+					"off": "is not marked"
+				},
+				"musicOps": {
+					"on": "is playing",
+					"off": "is not playing"
+				},
+				"phoneNewHint": "For events only: fires on every new arrival, even if it came before."
 			},
 			"states": {
 				"title": "States",
@@ -1941,7 +1959,11 @@
 				"goto": "Go to a screen",
 				"qr": "Show a QR code",
 				"replace": "Replace text in place",
-				"screenmusic": "Screen music"
+				"screenmusic": "Screen music",
+				"record": "Open a record on the terminal",
+				"got": "Pretend an event came",
+				"mark": "Mark in a list",
+				"aftervideo": "After the video — a screen"
 			},
 			"add": "Add action",
 			"addChoose": "Choose…",
@@ -2210,7 +2232,9 @@
 					"2": "итог 2",
 					"3": "итог 3"
 				},
-				"letterbackHint": "Один раз; у кого письма нет — ничего."
+				"letterbackHint": "Один раз; у кого письма нет — ничего.",
+				"once": "Only once per game",
+				"onceHint": "However many times it is pressed and from whichever screen, the phones get this event once."
 			},
 			"personal": {
 				"name": "Variable",
@@ -2241,6 +2265,36 @@
 				"place": "Place on the screen",
 				"placeHint": "Name of the frame or line whose text changes (Latin letters).",
 				"text": "New text"
+			},
+			"record": {
+				"file": "File",
+				"choose": "Choose a file…",
+				"hint": "The file appears on the terminal among those revealed to everyone.",
+				"noFiles": "No files yet: add them in the App window.",
+				"from": "Opened by",
+				"fromHint": "Name shown with the record. Empty — the default.",
+				"off": "The other way: remove the record"
+			},
+			"got": {
+				"event": "Event",
+				"hint": "The terminal behaves as if the event came from a phone.",
+				"who": "As if from",
+				"any": "anyone",
+				"send": "Also tell the phones",
+				"sendHint": "The event also goes to the phone rules, like a real one."
+			},
+			"mark": {
+				"list": "List",
+				"listHint": "Choose an existing list or type a new name.",
+				"item": "What to mark",
+				"itemHint": "The same item counts once. The count is shown by “Value” → “How many are marked”.",
+				"off": "The other way: remove the mark"
+			},
+			"aftervideo": {
+				"passage": "Screen to open",
+				"event": "Event for the phones",
+				"eventHint": "Sent once per game. Empty — nothing is sent.",
+				"hint": "Waits for the first video of this screen to end. If there is no file, the “Text instead of the video” frame is shown for as long as it takes to read."
 			}
 		},
 		"keys": {

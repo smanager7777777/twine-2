@@ -72,7 +72,7 @@ function walkScreens(
 
 		if (macro === 'link' || macro === 'button') {
 			take(1);
-		} else if (macro === 'goto' || macro === 'include') {
+		} else if (macro === 'goto' || macro === 'include' || macro === 'sg-after-video') {
 			take(0);
 		} else {
 			tokens.forEach((token, i) => {

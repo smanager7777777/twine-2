@@ -13,7 +13,7 @@ import {toggleMark} from '../../src/util/signaly/signaly-format';
 import {readKinds} from '../../src/util/signaly/signaly-kinds';
 import {findAudioInit} from '../../src/util/signaly/signaly-sounds';
 import {KnownVariable, knownVariables} from '../../src/util/signaly/signaly-variables';
-import {CondEditor} from './cond-editor';
+import {CondEditor, InEventContext} from './cond-editor';
 import {useDict} from './dict';
 import {addBranch, Edited, removeBranch, replacePart, setBranchExpr} from './model/edit';
 import {actionPhrase, boxNames, boxTitle, condPhrase, partName, plainText} from './model/names';
@@ -39,7 +39,7 @@ export function useFormLists(story: Story): FormLists {
 		const kinds = readKinds(story.stylesheet)?.kinds ?? [];
 
 		return [
-			...Object.entries(boxNames).filter(([cls]) => cls.split(' ').every(c => inStyles.has(c))).map(([value, label]) => ({label, value})),
+			...Object.entries(boxNames).filter(([cls]) => cls.split(' ').every(c => inStyles.has(c) || c.startsWith('sg-'))).map(([value, label]) => ({label, value})),
 			...kinds.filter(k => k.cls).map(k => ({label: `Стиль: ${k.name}`, value: k.cls})),
 			...[...inStyles].filter(c => !(c in boxNames)).sort().map(c => ({label: `Вид «${c}»`, value: c}))
 		];
@@ -406,9 +406,15 @@ const EventHead: React.FC<{lists: FormLists; onText: (text: string) => void; tex
 
 	return (
 		<>
-			<CondEditor expr={head.expr} onChange={expr => set({expr})} variables={lists.variables} />
+			<InEventContext.Provider value={true}>
+				<CondEditor expr={head.expr} onChange={expr => set({expr})} variables={lists.variables} />
+			</InEventContext.Provider>
 			<div className="kk-event-more">
-				<CheckField hint="Иначе — один раз за игру." label="Повторять, когда условие станет верным снова" onChange={repeat => set({repeat})} value={head.repeat} />
+				{/setup\.phoneNew\(/.test(head.expr) ? (
+					<p className="signaly-field-hint">Срабатывает на каждый новый приход события, сколько бы раз оно ни приходило.</p>
+				) : (
+					<CheckField hint="Иначе — один раз за игру." label="Повторять, когда условие станет верным снова" onChange={repeat => set({repeat})} value={head.repeat} />
+				)}
 				<RangeField label="Подождать после этого" max={600} min={0} onChange={delay => set({delay})} unit="с" value={head.delay} />
 				<RangeField hint="Готовы сразу несколько событий — первым идёт то, у которого число больше." label="Важность" max={10} min={0} onChange={priority => set({priority})} unit="" value={head.priority} />
 			</div>

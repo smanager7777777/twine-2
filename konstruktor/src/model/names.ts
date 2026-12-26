@@ -17,9 +17,11 @@ export interface Dict {
 	codes: Record<string, string>;
 	/** Номер сотрудника → имя. */
 	people: Record<string, string>;
+	/** id файла → название. */
+	files: Record<string, string>;
 }
 
-export const emptyDict: Dict = {vars: {}, events: {}, codes: {}, people: {}};
+export const emptyDict: Dict = {vars: {}, events: {}, codes: {}, people: {}, files: {}};
 
 /** Виды рамок шаблона: класс → название. Остальные — «Рамка» с именем вида. */
 export const boxNames: Record<string, string> = {
@@ -33,6 +35,7 @@ export const boxNames: Record<string, string> = {
 	't-photo t-find': 'Фото находки',
 	't-about': 'Описание рядом с фото',
 	't-now': 'Состояние под фото',
+	'sg-video-text': 'Текст вместо видео',
 	't-more': 'Подробности',
 	't-two': 'В два столбца',
 	'n8-blink': 'Мигающая надпись',
@@ -169,8 +172,17 @@ function simplePhrase(c: Cond, dict: Dict): string {
 			const what = c.phone === 'event' ? `событие ${eventName(c.code ?? '', dict)}` : `код ${dict.codes[c.code ?? ''] ? `«${dict.codes[c.code ?? '']}»` : `«${c.code}»`}`;
 			const who = c.person ? ` от ${personName(c.person, dict)}` : '';
 
+			if (c.op === 'new') {
+				return `пришло ${what}${who} — каждый раз заново`;
+			}
 			return c.op === 'off' ? `ещё не пришло ${what}${who}` : `пришло ${what}${who}${times}`;
 		}
+		case 'marks':
+			return c.item
+				? `в списке «${c.list}» ${c.op === 'off' ? 'не отмечено' : 'отмечено'} «${c.item}»`
+				: `в списке «${c.list}» отмечено ${compare[(c.op === 'on' || c.op === 'off' || c.op === 'new' ? 'ge' : c.op) as CompareOp].replace('=', 'ровно')} ${n}`;
+		case 'music':
+			return c.op === 'off' ? 'музыка не играет' : 'играет музыка';
 		case 'personal':
 			return `у ${personName(c.person ?? '', dict)} ${varName(c.name, dict)} ${compare[(c.op === 'on' || c.op === 'off' ? 'ge' : c.op) as CompareOp]} ${n}${c.minutes ? ` за ${c.minutes} мин` : ''}`;
 		default:
@@ -241,6 +253,20 @@ export function actionPhrase(a: Action, dict: Dict): Phrase {
 				what: `музыка: ${[a.music.now === 'stop' ? 'остановить' : a.music.now === 'fade' ? 'затихает' : '', a.music.play ? `включить ${a.music.target ? `«${a.music.target}»` : 'атмосферу'}` : ''].filter(Boolean).join(', ') || 'не менять'}`,
 				whom: terminal
 			};
+		case 'record':
+			return {what: `${a.off ? 'убрать запись' : 'открыть запись'} «${dict.files[a.id] ?? a.id}» на терминале`, whom: terminal};
+		case 'got':
+			return {
+				what: `сделать вид, что пришло событие ${eventName(a.event, dict)}${a.who ? ` от ${personName(a.who, dict)}` : ''}`,
+				whom: a.send ? 'терминал и все телефоны' : terminal
+			};
+		case 'mark':
+			return {what: `${a.off ? 'снять отметку' : 'отметить'} «${a.item}» в списке «${a.list}»`, whom: terminal};
+		case 'aftervideo':
+			return {
+				what: `после видео — ${a.passage ? `экран «${a.passage}»` : 'остаться на экране'}${a.event ? ` и событие ${eventName(a.event, dict)} (один раз)` : ''}`,
+				whom: a.event ? 'терминал и все телефоны' : terminal
+			};
 		case 'signal':
 			return {what: `звук «${a.src.split('/').pop()}»`, whom: terminal};
 		case 'audio':
@@ -274,7 +300,7 @@ export function actionPhrase(a: Action, dict: Dict): Phrase {
 
 			switch (a.op) {
 				case 'event':
-					return {what: `сообщить событие ${eventName(a.a, dict)}`, whom: 'всем телефонам'};
+					return {what: `сообщить событие ${eventName(a.a, dict)}${a.once ? ' — один раз за игру' : ''}`, whom: 'всем телефонам'};
 				case 'notify':
 					return {what: `уведомление «${cut(a.a, 24)}»: ${cut(a.b, 32)}`, whom};
 				case 'open':

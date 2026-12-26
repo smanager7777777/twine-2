@@ -5,17 +5,19 @@ import {CompareOp, CondNode, parseCond} from './cond';
 import {Part, partAt} from './parts';
 
 export interface Setup {
-	vars: Record<string, string | number | boolean>;
+	vars: Record<string, string | number | boolean | Record<string, boolean>>;
 	/** Что «пришло с телефонов»: «event|имя|номер» → сколько раз. */
 	got: Record<string, number>;
 	/** Заходы на экраны. */
 	visits: Record<string, number>;
 	chapter?: number;
+	/** Отметки: список → строки. */
+	marks: Record<string, string[]>;
 	/** Условия, которые сами поставить не смогли. */
 	unknown: string[];
 }
 
-export const emptySetup = (): Setup => ({vars: {}, got: {}, visits: {}, unknown: []});
+export const emptySetup = (): Setup => ({vars: {}, got: {}, visits: {}, marks: {}, unknown: []});
 
 const number = (op: CompareOp, n: number, want: boolean): number => {
 	const need = want ? op : ({eq: 'ne', ne: 'eq', gt: 'le', lt: 'ge', ge: 'lt', le: 'gt'} as const)[op];
@@ -46,12 +48,17 @@ export function satisfy(node: CondNode, want: boolean, s: Setup): Setup {
 		case 'simple': {
 			const c = node.cond;
 			const n = Number(c.value) || 0;
-			const count = c.op === 'off' ? (want ? 0 : 1) : c.op === 'on' ? (want ? 1 : 0) : number(c.op as CompareOp, n, want);
+			const count = c.op === 'off' ? (want ? 0 : 1) : c.op === 'on' ? (want ? 1 : 0) : c.op === 'new' ? (want ? 1 : 0) : number(c.op as CompareOp, n, want);
 
 			if (c.kind === 'phone') {
 				s.got[`${c.phone}|${c.code}|${c.person ?? ''}`] = Math.max(0, count);
 			} else if (c.kind === 'visits') {
 				s.visits[c.screen ?? ''] = Math.max(0, count);
+			} else if (c.kind === 'marks') {
+				// Одна строка — её саму, «сколько отмечено» — столько же безымянных отметок.
+				s.marks[c.list ?? ''] = c.item ? (count ? [c.item] : []) : Array.from({length: Math.max(0, count)}, (_, i) => `проба ${i + 1}`);
+			} else if (c.kind === 'music') {
+				s.vars.sgMusic = want === (c.op === 'on') ? {playing: true} : {playing: false};
 			} else if (c.kind) {
 				s.unknown.push(c.kind);
 			} else if (c.op === 'on' || c.op === 'off') {

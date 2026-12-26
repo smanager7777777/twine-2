@@ -48,6 +48,14 @@ setup.kkTry = function () {
 	v.sgNet = v.sgNet || {};
 	v.sgNet.got = Object.assign(v.sgNet.got || {}, s.got);
 	v.sgVisits = Object.assign(v.sgVisits || {}, s.visits);
+	Object.keys(s.marks).forEach(function (list) {
+		var key = list.toLowerCase().replace(/ё/g, 'е').replace(/\\s+/g, ' ').trim();
+		v.sgMarks = v.sgMarks || {};
+		v.sgMarks[key] = {};
+		s.marks[list].forEach(function (item) {
+			v.sgMarks[key][item.toLowerCase().replace(/ё/g, 'е')] = 1;
+		});
+	});
 	if (s.chapter && N) {
 		N.state = N.state || {};
 		N.state.chapter = {n: s.chapter};
@@ -122,15 +130,19 @@ export const TryPanel: React.FC<{
 				return;
 			}
 
-			const macro = win.SugarCube?.Macro?.get?.('sg-net');
+			// Команда телефонам видна справа; центра нет, поэтому дальше она никуда не идёт.
+			for (const name of ['sg-net', 'sg-record', 'sg-got', 'sg-mark']) {
+				const macro = win.SugarCube?.Macro?.get?.(name);
 
-			if (macro && !macro.kkLog) {
+				if (!macro || macro.kkLog) {
+					continue;
+				}
+
 				const handler = macro.handler;
 
 				macro.kkLog = true;
-				// Команда телефонам видна справа; центра нет, поэтому дальше она никуда не идёт.
 				macro.handler = function (...args: unknown[]) {
-					const phrase = actionPhrase(parseAction(`<<sg-net ${this.args.raw}>>`), dict);
+					const phrase = actionPhrase(parseAction(`<<${name} ${this.args.raw}>>`), dict);
 
 					add(phrase.what, phrase.whom);
 					try {

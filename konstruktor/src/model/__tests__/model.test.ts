@@ -188,6 +188,35 @@ describe('фразы', () => {
 	});
 });
 
+describe('детали Конструктора-02', () => {
+	const film = '<<sg-after-video "Дом" event "end">><<sg-video "media/video/a.mp4" width 960 autoplay>><div class="sg-video-text n2-sub">Текст.</div>\n<<link "ВЫКЛ">><<sg-net event "end" once>><<goto "Дом">><</link>>\nНашли <span class="sg-value"><<= setup.marked("Своё")>></span> из 8';
+	const event = '<<sg-event repeat stay passage() is "База" and setup.phoneNew("event", "gate")>>\n<<sg-event-do>><<sg-mark "Своё" "1">><<sg-record "f1">><<sg-got "x" send>><</sg-event-do>>';
+
+	it('кода не остаётся', () => {
+		expect(codeBits(film)).toEqual([]);
+		expect(codeBits(event)).toEqual([]);
+		expect(codeBits('<<sg-event setup.musicOn() and $a gt 0>>')).toEqual([]);
+	});
+
+	it('фразами', () => {
+		const dict = {...emptyDict, files: {f1: 'Дневник'}};
+		const phrase = (path: string, text: string) => partAt(parseParts(text), path)!.actions!.map(a => actionPhrase(a, dict));
+
+		expect(phrase('0', film)).toEqual([{what: 'после видео — экран «Дом» и событие «end» (один раз)', whom: 'терминал и все телефоны'}]);
+		expect(phrase('2', event).map(p => p.what)).toEqual(['отметить «1» в списке «Своё»', 'открыть запись «Дневник» на терминале', 'сделать вид, что пришло событие «x»']);
+		expect(partName(parseParts(film)[2])).toBe('Текст вместо видео');
+		expect(condPhrase(parseCond('setup.phoneNew("event", "gate")'), dict)).toBe('пришло событие «gate» — каждый раз заново');
+		expect(condPhrase(parseCond('setup.marked("Своё") gte 3 and not setup.musicOn()'), dict)).toBe('в списке «Своё» отмечено не меньше 3 и музыка не играет');
+	});
+
+	it('проба ставит отметки и музыку', () => {
+		const text = '<<if setup.marked("Своё") gte 2 and setup.musicOn()>>да<<else>>нет<</if>>';
+
+		expect(setupFor(parseParts(text), '0.if0.0')).toMatchObject({marks: {Своё: ['проба 1', 'проба 2']}, unknown: [], vars: {sgMusic: {playing: true}}});
+		expect(setupFor(parseParts('<<if setup.marked("Своё", "1") gt 0>>да<</if>>'), '0.if0.0').marks).toEqual({Своё: ['1']});
+	});
+});
+
 describe('файл истории', () => {
 	const file = `:: StoryTitle\nПроба\n\n\n:: StoryData\n{"ifid":"X","start":"А"}\n\n\n:: StoryScript [script]\nvar a = 1;\n\n\n:: Б [t-black] {"position":"0,0","size":"100,100"}\nТекст Б\n\n\n:: А {"position":"100,0","size":"100,100"}\n\\:: не заголовок\n\n\n:: Коды [sg-codes] {"position":"0,100","size":"100,100"}\nx\n`;
 	const all = () => readTwee(file).passages.filter(p => !['StoryTitle', 'StoryData', 'StoryScript'].includes(p.name));

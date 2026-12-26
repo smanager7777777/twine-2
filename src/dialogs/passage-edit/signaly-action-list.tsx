@@ -45,6 +45,7 @@ import {
 import {AreaField} from './signaly-block-panel';
 import {CondEditorContext, CondListsContext, CondRows} from './signaly-logic-form';
 import {ScreenMusicFields} from './signaly-screen-music-form';
+import {EventField} from '../signaly-app/signaly-event-field';
 
 type L = (key: string, options?: Record<string, unknown>) => string;
 
@@ -247,7 +248,13 @@ const NetActionFields: React.FC<{action: NetAction; l: L; codes?: boolean; onCha
 					value={action.b}
 				/>
 			)}
-			{op === 'event' && textA(l('net.event'), lists.app?.events.length ? l('net.eventsFromApp', {list: lists.app.events.join(', ')}) : l('net.eventHint'))}
+			{op === 'event' && lists.app?.hints?.length ? (
+				<EventField hint={l('net.eventHint')} hints={lists.app.hints} label={l('net.event')} onChange={a => onChange({a})} value={action.a} />
+			) : (
+				op === 'event' && textA(l('net.event'), lists.app?.events.length ? l('net.eventsFromApp', {list: lists.app.events.join(', ')}) : l('net.eventHint'))
+			)}
+			{/* Конструктор-02: событие — только один раз за игру. */}
+			{op === 'event' && <CheckField hint={l('net.onceHint')} label={l('net.once')} onChange={once => onChange({once: once || undefined})} value={!!action.once} />}
 			{netPersonal.includes(op) && (
 				<ChoiceField
 					label={l('net.to')}
@@ -273,6 +280,22 @@ const NetActionFields: React.FC<{action: NetAction; l: L; codes?: boolean; onCha
 	);
 };
 
+/** Конструктор-02: «Отметить в списке» — список и строка: из уже записанных в истории или свои. */
+const MarkFields: React.FC<{item: string; l: L; list: string; off: boolean; onChange: (patch: {item?: string; list?: string; off?: boolean}) => void}> = ({item, l, list, off, onChange}) => {
+	const known = React.useContext(CondListsContext).marks ?? [];
+	const field = (key: 'item' | 'list', value: string, options: string[]) => (
+		<TextField hint={l(`mark.${key}Hint`)} label={l(`mark.${key}`)} list={options.map(o => ({label: o, value: o}))} onChange={v => onChange({[key]: v})} value={value} />
+	);
+
+	return (
+		<>
+			{field('list', list, known.map(k => k.list))}
+			{field('item', item, known.find(k => k.list === list)?.items ?? [])}
+			<CheckField label={l('mark.off')} onChange={on => onChange({off: on || undefined})} value={off} />
+		</>
+	);
+};
+
 export const actionTypes: ActionType[] = [
 	'set',
 	'progress',
@@ -288,7 +311,11 @@ export const actionTypes: ActionType[] = [
 	'music',
 	'screenmusic',
 	'net',
+	'got',
 	'qr',
+	'record',
+	'mark',
+	'aftervideo',
 	'replace',
 	'personal',
 	'code'
@@ -901,6 +928,48 @@ export const ActionList: React.FC<ActionListProps> = props => {
 				);
 			case 'screenmusic':
 				return <ScreenMusicFields head={a.music} write={patch => edit(index, a, {music: {...a.music, ...patch}})} />;
+			// Конструктор-02: детали вместо кода.
+			case 'record':
+				return (
+					<>
+						<ChoiceField
+							hint={lists.app?.files?.length ? l('record.hint') : l('record.noFiles')}
+							label={l('record.file')}
+							onChange={id => edit(index, a, {id})}
+							options={[
+								{label: l('record.choose'), value: ''},
+								...(lists.app?.files ?? []).map(f => ({label: f.name, value: f.id})),
+								...(a.id && !lists.app?.files?.some(f => f.id === a.id) ? [{label: a.id, value: a.id}] : [])
+							]}
+							value={a.id}
+						/>
+						<TextField hint={l('record.fromHint')} label={l('record.from')} onChange={from => edit(index, a, {from})} value={a.from} />
+						<CheckField label={l('record.off')} onChange={off => edit(index, a, {off: off || undefined})} value={!!a.off} />
+					</>
+				);
+			case 'got':
+				return (
+					<>
+						<EventField hint={l('got.hint')} hints={lists.app?.hints} label={l('got.event')} onChange={event => edit(index, a, {event})} value={a.event} />
+						<ChoiceField
+							label={l('got.who')}
+							onChange={who => edit(index, a, {who})}
+							options={[{label: l('got.any'), value: ''}, ...[...new Set([...lists.people, a.who])].filter(Boolean).map(p => ({label: `№${p}`, value: p}))]}
+							value={a.who}
+						/>
+						<CheckField hint={l('got.sendHint')} label={l('got.send')} onChange={send => edit(index, a, {send})} value={a.send} />
+					</>
+				);
+			case 'mark':
+				return <MarkFields item={a.item} l={l} list={a.list} off={!!a.off} onChange={patch => edit(index, a, patch)} />;
+			case 'aftervideo':
+				return (
+					<>
+						{passageChoice(l('aftervideo.passage'), a.passage, passage => edit(index, a, {passage}), l('gotoChoose'))}
+						<EventField hint={l('aftervideo.eventHint')} hints={lists.app?.hints} label={l('aftervideo.event')} onChange={event => edit(index, a, {event})} value={a.event} />
+						<div className="signaly-field-hint">{l('aftervideo.hint')}</div>
+					</>
+				);
 			case 'stop':
 				return (
 					<TextField

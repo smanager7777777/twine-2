@@ -50,12 +50,24 @@ const screens = `
 <<goto "Коридор">>
 
 
+:: Пост {"position":"400,3000","size":"100,100"}
+Услышано: <span class="sg-value"><<= setup.marked("Звонки")>></span>
+<<link "Как будто звонят">><<sg-got "bell" send>><</link>>
+
+
+:: Е: звонок [sg-event] {"position":"500,3000","size":"100,100"}
+<<sg-event stay setup.phone("event", "bell") gt 0>>
+<<sg-event-do>><<sg-mark "Звонки" "первый">><<sg-net event "heard" once>><</sg-event-do>>
+
+
 :: Главы [sg-chapters] {"position":"0,3000","size":"100,100"}
 /* Главы и порядок экранов — меняются в программе «Конструктор СИГНАЛЫ» */
 # Проба
 Шлюз
 Коридор
 Е: дверь
+Пост
+Е: звонок
 `;
 const source = fs.readFileSync('signaly/tests/test-terminal/test-terminal.twee', 'utf8').replace(/\r\n/g, '\n').replace(/\s*$/, '\n') + screens;
 
@@ -206,6 +218,31 @@ await board.getByLabel('Добавить сюда действие').selectOptio
 await board.getByLabel('На какой экран').selectOption('Шлюз');
 check('действие добавлено', await saved(() => passage('Е: дверь').includes('<<goto "Шлюз">>')), passage('Е: дверь'));
 await shot('4-событие');
+
+/* ----- Детали Конструктора-02: «каждый раз заново», «как будто пришло», отметки, «один раз» ----- */
+await win.locator('.kk-screen', {hasText: 'Е: звонок'}).click();
+check('действия события — фразами', /отметить «первый» в списке «Звонки»[^]*сообщить событие «heard» — один раз за игру/.test(await board.innerText()), await board.innerText());
+await board.getByLabel('Что проверить').first().selectOption('eventnew');
+await board.getByLabel('Событие', {exact: true}).first().fill('bell');
+check('«каждый раз заново» — из списка', await saved(() => passage('Е: звонок').includes('<<sg-event repeat stay setup.phoneNew("event", "bell")>>')), passage('Е: звонок'));
+await win.locator('.kk-screen', {hasText: 'Пост'}).click();
+await live.getByText('Как будто звонят').waitFor();
+await win.getByText('Попробовать экран').click();
+await game.getByText('Как будто звонят').click();
+check('проба: событие сработало, отметка на экране', await game.locator('.sg-value', {hasText: '1'}).waitFor().then(() => true, () => false));
+{
+	const text = await win.locator('.kk-log').innerText();
+
+	check('проба: журнал — «как будто пришло», отметка, событие', /сделать вид, что пришло событие «bell»/.test(text) && /отметить «первый»/.test(text) && /«heard»/.test(text), text);
+}
+await win.getByText('Вернуться к правке').click();
+await win.locator('.kk-crumbs button').first().click();
+await win.getByText('Добавить деталь').click();
+await win.getByLabel('Найти деталь').fill('после видео');
+await win.locator('.kk-card').first().click();
+await props.getByLabel('Какой экран открыть').selectOption('Шлюз');
+check('«После видео — экран» — из каталога и списка', await saved(() => passage('Пост').includes('<<sg-after-video "Шлюз">>')), passage('Пост'));
+await shot('4б-детали');
 
 /* ----- Экран: переименовать, новый ----- */
 await win.locator('.kk-screen', {hasText: 'Коридор'}).click();

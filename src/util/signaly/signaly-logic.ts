@@ -17,7 +17,10 @@
 //   сотрудник ввёл код       setup.entered("2", "101")   (не ввёл — not …)
 //   пришло с телефона        setup.phone("code", "4242", "3") gt 0  (код или фраза голосом; "event" — событие;
 //                            третий — номер сотрудника, без него — с любого телефона; gte N — не меньше N раз; is 0 — не приходило)
-//   значение: число заходов  <<= setup.visits("Экран")>>
+//   пришло снова             setup.phoneNew("event", "имя")  (Конструктор-02: каждый раз заново — в условии события)
+//   список отметок           setup.marked("Список") gte 3  (Конструктор-02; setup.marked("Список", "строка") gt 0 — отмечена строка)
+//   играет музыка            setup.musicOn()  (не играет — not …)
+//   значение: число заходов  <<= setup.visits("Экран")>>, сколько отмечено — <<= setup.marked("Список")>>
 // Что формы не понимают (сложное условие, <<elseif>>), остаётся как есть.
 
 import {findClose} from './signaly-screen-blocks';
@@ -27,16 +30,17 @@ import {literal, parseLiteral, VarValue} from './signaly-variables';
 
 /**
  * on — «включена» (истинна), off — «выключена», eq — «равна», ne — «не равна»,
- * gt — «больше», lt — «меньше» (off и ne — шаг 3.2, ответ 7А).
+ * gt — «больше», lt — «меньше» (off и ne — шаг 3.2, ответ 7А); new — пришло с телефона снова (Конструктор-02).
  */
-export type CondOp = 'on' | 'off' | 'eq' | 'ne' | 'gt' | 'lt' | 'ge';
+export type CondOp = 'on' | 'off' | 'eq' | 'ne' | 'gt' | 'lt' | 'ge' | 'new';
 
 /**
  * Что проверяет строка (шаг 3.5): undefined — переменную; visits — заходы на
  * экран (on — был, off — не был, ge — не меньше N раз, eq — ровно N раз);
- * entered — сотрудник ввёл код таблицы (on — ввёл, off — не ввёл).
+ * entered — сотрудник ввёл код таблицы (on — ввёл, off — не ввёл); Конструктор-02: marks — список отметок (имя — в
+ * list, строка — в item: on, off; без строки — сколько отмечено: op и value), music — играет музыка (on, off).
  */
-export type CondKind = 'visits' | 'entered' | 'phone' | 'personal';
+export type CondKind = 'visits' | 'entered' | 'phone' | 'personal' | 'marks' | 'music';
 /** phone (сессия 31): что пришло с телефона — код или фраза голосом, событие. */
 export type PhoneWhat = 'code' | 'event';
 
@@ -53,6 +57,9 @@ export interface Cond {
 	code?: string;
 	/** phone: код или фраза (code), событие (event); имя — в code, номер сотрудника — в person ('' — любой). */
 	phone?: PhoneWhat;
+	/** marks: список и строка в нём ('' — весь список, сколько отмечено). */
+	list?: string;
+	item?: string;
 	/** personal (сессия 40, Т31-3 А): «за N минут» (0 — само значение); переменная — в name, сотрудник — в person. */
 	minutes?: number;
 }
@@ -91,7 +98,7 @@ const opWords: Record<string, CondOp> = {
 	'<': 'lt'
 };
 
-const opWrite: Record<Exclude<CondOp, 'on' | 'off'>, string> = {
+const opWrite: Record<Exclude<CondOp, 'on' | 'off' | 'new'>, string> = {
 	eq: 'is',
 	ne: 'isnot',
 	gt: 'gt',
@@ -105,6 +112,11 @@ const enteredRe = new RegExp(`^(not\\s+|!\\s*)?setup\\.entered\\(\\s*${str}\\s*,
 const phoneRe = new RegExp(
 	`^setup\\.phone\\(\\s*${str}\\s*,\\s*${str}\\s*(?:,\\s*${str}\\s*)?\\)\\s+(gte|gt|is|eq|===|==|>=|>)\\s+(\\d+)$`
 );
+const phoneNewRe = new RegExp(`^setup\\.phoneNew\\(\\s*${str}\\s*,\\s*${str}\\s*(?:,\\s*${str}\\s*)?\\)$`);
+const markedRe = new RegExp(
+	`^setup\\.marked\\(\\s*${str}\\s*(?:,\\s*${str}\\s*)?\\)\\s+(gte|gt|isnot|is|eq|neq|lt|===|==|!==|!=|>=|>|<)\\s+(\\d+)$`
+);
+const musicOnRe = /^(not\s+|!\s*)?setup\.musicOn\(\s*\)$/;
 // Сессия 40 (Т31-3 А): личная сотрудника — sgPersonal("hacks", "3") gte 2, «за N мин» — sgPersonalWin("hacks", "3", 5) gte 2.
 const personalCondRe = new RegExp(
 	`^sgPersonal(Win)?\\(\\s*${str}\\s*,\\s*${str}\\s*(?:,\\s*(\\d+)\\s*)?\\)\\s+(gte|gt|isnot|is|eq|neq|lt|===|==|!==|!=|>=|>|<)\\s+(-?\\d+(?:\\.\\d+)?)$`
@@ -235,6 +247,45 @@ function parseSpecial(part: string): Cond | undefined {
 		return undefined;
 	}
 
+	const pn = phoneNewRe.exec(part);
+
+	if (pn) {
+		const what = unquote(pn[1]);
+		const code = unquote(pn[2]);
+		const person = pn[3] === undefined ? '' : unquote(pn[3]);
+
+		return (what !== 'code' && what !== 'event') || code === undefined || person === undefined
+			? undefined
+			: {name: '', kind: 'phone', phone: what, code, person, op: 'new'};
+	}
+
+	const mk = markedRe.exec(part);
+
+	if (mk) {
+		const list = unquote(mk[1]);
+		const item = mk[2] === undefined ? '' : unquote(mk[2]);
+		const op = personalOps[mk[3]];
+		const n = Number(mk[4]);
+
+		if (list === undefined || item === undefined) {
+			return undefined;
+		}
+		if (item !== '') {
+			return op === 'gt' && n === 0
+				? {name: '', kind: 'marks', list, item, op: 'on'}
+				: op === 'eq' && n === 0
+				? {name: '', kind: 'marks', list, item, op: 'off'}
+				: undefined;
+		}
+		return {name: '', kind: 'marks', list, item, op, value: n};
+	}
+
+	const mus = musicOnRe.exec(part);
+
+	if (mus) {
+		return {name: '', kind: 'music', op: mus[1] ? 'off' : 'on'};
+	}
+
 	const e = enteredRe.exec(part);
 
 	if (e) {
@@ -301,9 +352,24 @@ function writeSpecial(c: Cond) {
 		const call = m
 			? `sgPersonalWin(${literal(c.name)}, ${literal(c.person ?? '')}, ${m})`
 			: `sgPersonal(${literal(c.name)}, ${literal(c.person ?? '')})`;
-		const op = c.op === 'on' || c.op === 'off' ? 'ge' : c.op;
+		const op = c.op === 'on' || c.op === 'off' || c.op === 'new' ? 'ge' : c.op;
 
 		return `${call} ${opWrite[op]} ${Number(c.value) || 0}`;
+	}
+	if (c.kind === 'marks') {
+		if (c.item) {
+			return `setup.marked(${literal(c.list ?? '')}, ${literal(c.item)}) ${c.op === 'off' ? 'is' : 'gt'} 0`;
+		}
+
+		const op = c.op === 'on' || c.op === 'off' || c.op === 'new' ? 'ge' : c.op;
+
+		return `setup.marked(${literal(c.list ?? '')}) ${opWrite[op]} ${Math.max(0, Math.round(Number(c.value) || 0))}`;
+	}
+	if (c.kind === 'music') {
+		return c.op === 'off' ? 'not setup.musicOn()' : 'setup.musicOn()';
+	}
+	if (c.kind === 'phone' && c.op === 'new') {
+		return `setup.phoneNew(${literal(c.phone ?? 'code')}, ${literal(c.code ?? '')}${c.person ? `, ${literal(c.person)}` : ''})`;
 	}
 	if (c.kind === 'entered') {
 		const call = `setup.entered(${literal(c.person ?? '')}, ${literal(c.code ?? '')})`;
@@ -338,7 +404,7 @@ export function writeExpr(conds: Cond[], join: 'and' | 'or') {
 				? `$${c.name}`
 				: c.op === 'off'
 				? `not $${c.name}`
-				: `$${c.name} ${opWrite[c.op]} ${literal(c.value ?? 0)}`
+				: `$${c.name} ${opWrite[c.op === 'new' ? 'eq' : c.op]} ${literal(c.value ?? 0)}`
 		)
 		.join(` ${join} `);
 }
@@ -579,6 +645,8 @@ export interface ValueShow {
 	name: string;
 	/** Шаг 3.5: число заходов на этот экран (setup.visits). */
 	screen?: string;
+	/** Конструктор-02: сколько отмечено в этом списке (setup.marked). */
+	marks?: string;
 	/** Подпись перед значением («Глава»), без двоеточия. */
 	label: string;
 	/** Да-нет: слова для «да» и «нет». */
@@ -589,18 +657,19 @@ export interface ValueShow {
 }
 
 const valueRe =
-	/<span class="sg-value">(?:([^<]*?):\s)?<<=\s*(?:setup\.visits\(\s*("(?:\\.|[^"\\])*")\s*\)|\$([A-Za-z_]\w*)(?:\s*\?\s*("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')\s*:\s*("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'))?)\s*>>(?: из (\d+(?:\.\d+)?))?<\/span>/g;
+	/<span class="sg-value">(?:([^<]*?):\s)?<<=\s*(?:setup\.visits\(\s*("(?:\\.|[^"\\])*")\s*\)|setup\.marked\(\s*("(?:\\.|[^"\\])*")\s*\)|\$([A-Za-z_]\w*)(?:\s*\?\s*("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')\s*:\s*("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'))?)\s*>>(?: из (\d+(?:\.\d+)?))?<\/span>/g;
 
 export function findValues(text: string): ValueShow[] {
 	return [...text.matchAll(valueRe)].map(m => ({
 		from: m.index!,
 		to: m.index! + m[0].length,
 		label: m[1] ?? '',
-		name: m[3] ?? '',
+		name: m[4] ?? '',
 		screen: m[2] === undefined ? undefined : String(parseLiteral(m[2])),
-		yes: m[4] === undefined ? undefined : String(parseLiteral(m[4])),
-		no: m[5] === undefined ? undefined : String(parseLiteral(m[5])),
-		of: m[6] === undefined ? undefined : Number(m[6])
+		...(m[3] === undefined ? {} : {marks: String(parseLiteral(m[3]))}),
+		yes: m[5] === undefined ? undefined : String(parseLiteral(m[5])),
+		no: m[6] === undefined ? undefined : String(parseLiteral(m[6])),
+		of: m[7] === undefined ? undefined : Number(m[7])
 	}));
 }
 
@@ -609,6 +678,8 @@ export function writeValue(v: Omit<ValueShow, 'from' | 'to'>) {
 	const shown =
 		v.screen !== undefined
 			? `<<= setup.visits(${literal(v.screen)})>>`
+			: v.marks !== undefined
+			? `<<= setup.marked(${literal(v.marks)})>>`
 			: v.yes !== undefined || v.no !== undefined
 			? `<<= $${v.name} ? ${literal(v.yes ?? '')} : ${literal(v.no ?? '')}>>`
 			: `<<= $${v.name}>>`;

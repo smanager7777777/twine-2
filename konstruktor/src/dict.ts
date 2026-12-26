@@ -13,7 +13,7 @@ export const DictContext = React.createContext<Dict>(emptyDict);
 export const useDict = () => React.useContext(DictContext);
 
 export function makeDict(story: Story): Dict {
-	const dict: Dict = {codes: {}, events: {}, people: {}, vars: {}};
+	const dict: Dict = {codes: {}, events: {}, files: {}, people: {}, vars: {}};
 
 	readVariables(story.passages.find(p => p.name === 'StoryInit')?.text ?? '').variables.forEach(v => {
 		if (v.label) {
@@ -39,7 +39,10 @@ export function makeDict(story: Story): Dict {
 		});
 	try {
 		if (story.passages.some(p => p.name === appSettingsName)) {
-			eventHints(storyToGame(story.passages).game).forEach(h => {
+			const game = storyToGame(story.passages).game;
+
+			(game.blocks ?? []).forEach((b: {id?: string; title?: string}) => b.id && (dict.files[b.id] = b.title || b.id));
+			eventHints(game).forEach(h => {
 				// Своё пояснение события короче общего («действие «Событие»: …»).
 				const text = h.text || (h.key ? i18n.t(`signaly.phone.eventHints.${h.key.replace(/-/g, '_')}`, {name: ''}) : '');
 

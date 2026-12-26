@@ -55,6 +55,9 @@
 //   файла (слова duck, to); все картинки из текста экранов загружаются при запуске.
 // - этап 6, порция 2: блок «Значение» обновляется сам; раскрытие <<sg-reveal>>
 //   запоминается до новой игры ($sgRevealed); русские служебные надписи SugarCube.
+// - Конструктор-02 (движок 66): детали вместо кода — <<sg-record "id">> (файл телефонов — раскрыт для всех), <<sg-got "событие" send>>
+//   (сделать вид, что пришло), setup.phoneNew("event", "имя") (каждый раз заново), <<sg-net event "имя" once>> (один раз за игру),
+//   <<sg-after-video "Экран" event "имя">> и рамка sg-video-text, <<sg-mark "Список" "строка">> и setup.marked("Список"), setup.musicOn();
 // - Конструктор-01 (движок 65): замок по порядку <<sg-order>> — кнопки нажимают в заданном порядке;
 // - сессия 31 (движок 28, этап Т1 приложения): сеть с телефонами игроков — модуль signaly-net-module.ts
 //   (окно «Сеть» Ctrl+Shift+N и огонёк в углу), действие <<sg-net …>> «Телефонам: …», условие
@@ -95,7 +98,7 @@ import {tipBase} from './signaly-tip';
 const glitchBase = [...glitchRules(defaultGlitch, ':where(.glitchy)'), glitchKeyframes].join('\n');
 
 /** Версия движка. Увеличивать при каждом изменении кода ниже. */
-export const signalyEngineVersion = 65;
+export const signalyEngineVersion = 66;
 
 export const signalyEngineStart =
 	'/* ===== СИГНАЛЫ: движок терминала — не редактировать вручную ===== */';
@@ -386,6 +389,8 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		'@keyframes sg-alarm-blink { 50% { filter: brightness(0.45); } }\n' +
 		'html[data-sg-dialog="noclose"] #ui-dialog-close { display: none; }\n' +
 		'.sg-dialog-ok { margin-top: 1em; text-align: center; }\n' +
+		// Конструктор-02: текст, который видно вместо видео, когда файла нет.
+		':where(.sg-video-text) { font-size: 0.85em; margin: 0 auto; max-width: 46em; text-align: left; }\n' +
 		// Эффекты текста (шаг 2.1): мигание; глитч — с нулевой силой (:where),
 		// его перекрывают и блок оформления, и стили автора.
 		'@keyframes sg-text-blink { 50% { opacity: 0; } }\n' +
@@ -3130,6 +3135,53 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		return Number(got[String(what) + '|' + netNorm(name) + '|' + netNorm(who)]) || 0;
 	};
 
+	// Конструктор-02: «пришло событие — каждый раз заново». В условии события: пришло больше, чем было, когда это событие
+	// сработало в прошлый раз. Счётчик ведёт движок ($sgSeen), отметка — в миг срабатывания (phoneSeen).
+	var phoneBy = '';
+
+	setup.phoneNew = function (what, name, who) {
+		var seen = State.variables.sgSeen;
+		var key = String(what) + '|' + netNorm(name) + '|' + netNorm(who);
+
+		return setup.phone(what, name, who) > (Number(seen && seen[phoneBy] && seen[phoneBy][key]) || 0);
+	};
+
+	// Событие сработало: всё, что пришло к этому мигу, для него — уже не новое.
+	function phoneSeen(ev) {
+		var str = '("(?:\\\\.|[^"\\\\])*"|\'(?:\\\\.|[^\'\\\\])*\')';
+		var re = new RegExp('setup\\.phoneNew\\(\\s*' + str + '\\s*,\\s*' + str + '\\s*(?:,\\s*' + str + '\\s*)?\\)', 'g');
+		var text = function (s) {
+			return s ? s.slice(1, -1).replace(/\\(.)/g, '$1') : '';
+		};
+		var m;
+
+		while ((m = re.exec(ev.expr))) {
+			var all = varObject('sgSeen');
+			var mine = all[ev.name] || (all[ev.name] = {});
+
+			mine[text(m[1]) + '|' + netNorm(text(m[2])) + '|' + netNorm(text(m[3]))] = setup.phone(text(m[1]), text(m[2]), text(m[3]));
+		}
+	}
+
+	// Конструктор-02: списки отметок — <<sg-mark "Список" "строка" [off]>>, setup.marked("Список") — сколько отмечено,
+	// setup.marked("Список", "строка") — отмечена ли эта (1 или 0). Хранится в $sgMarks.
+	setup.marked = function (list, item) {
+		var all = State.variables.sgMarks;
+		var one = all && all[netNorm(list)];
+
+		if (!one) {
+			return 0;
+		}
+		return item === undefined ? Object.keys(one).length : one[netNorm(item)] ? 1 : 0;
+	};
+
+	// Конструктор-02: играет ли сейчас музыка каталога «Музыка».
+	setup.musicOn = function () {
+		var m = State.variables.sgMusic;
+
+		return !!(m && m.playing);
+	};
+
 	// Кому: 'self' — тот, кто ввёл код (иначе не отправлять), номера через запятую, пусто или all — всем.
 	function netTo(to) {
 		if (to === 'self') {
@@ -3187,6 +3239,24 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		N.set('final', st === 'wait' || st === 'after' ? {st: st, end: st === 'after' ? Math.max(0, Math.min(3, Math.round(Number(end)) || 0)) : 0, at: N.now()} : null);
 	}
 
+	// Событие телефонам — только один раз за игру ($sgOnce). Без сети не считается отправленным.
+	function eventOnce(name) {
+		var N = window.SgTermNet;
+		var key = netNorm(name);
+		var sent;
+
+		if (preview || !N || !key) {
+			return;
+		}
+		sent = varObject('sgOnce');
+		if (!sent[key]) {
+			sent[key] = 1;
+			N.event(String(name));
+		}
+	}
+
+	setup.signaly.eventOnce = eventOnce;
+
 	// Действие «Телефонам: …» — <<sg-net notify "Заголовок" "Текст" [to self | to "3, 5"]>> и др.
 	function netRun(args) {
 		var N = window.SgTermNet;
@@ -3242,7 +3312,12 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 				N.countdown(a[1] === 'off' ? false : a[1], a[2]);
 				break;
 			case 'event':
-				N.event(a[1]);
+				// Конструктор-02: once — только один раз за игру, с какого бы экрана ни шло.
+				if (a.indexOf('once') === 2) {
+					eventOnce(a[1]);
+				} else {
+					N.event(a[1]);
+				}
 				break;
 			// Экспресс Т25 (06, 867): после игры — блокировка приложений; ask — сначала спросить на терминале.
 			case 'lock':
@@ -3286,6 +3361,152 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			}
 		});
 	}
+
+	/* ----- Конструктор-02 (движок 66): детали вместо кода ----- */
+
+	// «Открыть запись на терминале» — <<sg-record "id файла" [from "кто"]>>: файл приложения появляется среди раскрытых для
+	// всех (мостик, «Раскрытые файлы»); название — из самого файла. off — убрать.
+	Macro.add('sg-record', {
+		handler: function () {
+			var a = blockArgs(this, ['id'], ['from'], ['off']);
+			var N = window.SgTermNet;
+			var id = String(a.id === undefined ? '' : a.id).trim();
+			var b;
+
+			if (preview || !N || !id) {
+				return;
+			}
+			b = revealBlocks()[id];
+			N.set('reveal:term:' + id, a.off ? null : {id: id, title: b ? b.title : id, acc: 'term', name: String(a.from || 'ТЕРМИНАЛ'), num: '', at: N.now(), auto: true});
+		}
+	});
+
+	// «Сделать вид, что событие пришло» — <<sg-got "событие" [who "3"] [send]>>: терминал считает, что оно пришло с телефона
+	// (от сотрудника who); send — ещё и сообщает его телефонам и правилам.
+	Macro.add('sg-got', {
+		handler: function () {
+			var a = blockArgs(this, ['name'], ['who'], ['send']);
+			var name = String(a.name === undefined ? '' : a.name).trim();
+			var store;
+			var got;
+			var who = netNorm(a.who);
+
+			if (preview || !name) {
+				return;
+			}
+			if (a.send && window.SgTermNet) {
+				window.SgTermNet.event(name);
+			}
+			store = varObject('sgNet');
+			got = store.got || (store.got = {});
+			(who ? ['', who] : ['']).forEach(function (w) {
+				var key = 'event|' + netNorm(name) + '|' + w;
+
+				got[key] = (Number(got[key]) || 0) + 1;
+			});
+		}
+	});
+
+	// «Отметить в списке» — <<sg-mark "Список" "строка" [off]>>: одна и та же строка считается один раз.
+	Macro.add('sg-mark', {
+		handler: function () {
+			var a = blockArgs(this, ['list', 'item'], [], ['off']);
+			var list = netNorm(a.list);
+			var item = netNorm(a.item);
+			var all;
+
+			if (!list || !item) {
+				return;
+			}
+			all = varObject('sgMarks');
+			if (a.off) {
+				if (all[list]) {
+					delete all[list][item];
+				}
+			} else {
+				(all[list] || (all[list] = {}))[item] = 1;
+			}
+		}
+	});
+
+	// «После видео — экран» — <<sg-after-video "Экран" [event "событие"]>>: видео этого экрана кончилось — событие телефонам
+	// (один раз за игру) и переход. Рамка «Текст вместо видео» (class="sg-video-text") видна, только если файла нет или он не
+	// играет: столько, сколько её читать (не меньше 8 с), потом — то же самое.
+	var pageDrawing = false;
+
+	$(document).on(':passagestart', function () {
+		pageDrawing = true;
+	});
+	$(document).on(':passageend', function () {
+		pageDrawing = false;
+	});
+
+	function afterVideo(goto, event) {
+		var here = State.passage;
+		var box = document.querySelector('#passages');
+		var video = box && box.querySelector('video');
+		var text = box && box.querySelector('.sg-video-text');
+		var over = false;
+		var noVideo = false;
+
+		function end() {
+			if (over) {
+				return;
+			}
+			over = true;
+			if (State.passage === here) {
+				eventOnce(event);
+				if (goto && Story.has(goto)) {
+					Engine.play(goto);
+				}
+			}
+		}
+
+		function lost() {
+			if (noVideo) {
+				return;
+			}
+			noVideo = true;
+			if (video) {
+				video.style.display = 'none';
+			}
+			if (text) {
+				text.style.display = '';
+			}
+			setTimeout(end, Math.max(8000, (text ? text.textContent.length : 0) * 65));
+		}
+
+		if (text) {
+			text.style.display = 'none';
+		}
+		if (!video) {
+			lost();
+			return;
+		}
+		video.addEventListener('ended', end);
+		video.addEventListener('error', lost, true);
+		Array.prototype.forEach.call(video.querySelectorAll('source'), function (s) {
+			s.addEventListener('error', lost);
+		});
+	}
+
+	Macro.add('sg-after-video', {
+		handler: function () {
+			var a = blockArgs(this, ['goto'], ['event'], []);
+			var run = function () {
+				afterVideo(String(a.goto || ''), String(a.event || ''));
+			};
+
+			if (preview) {
+				return;
+			}
+			if (pageDrawing) {
+				$(document).one(':passageend', run);
+			} else {
+				run();
+			}
+		}
+	});
 
 	var prevPassage = '';
 
@@ -15961,6 +16182,10 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			rest = rest.slice(m[0].length);
 		}
 		a.expr = rest.trim();
+		// Конструктор-02: «каждый раз заново» — само по себе повтор.
+		if (/\bsetup\.phoneNew\s*\(/.test(a.expr)) {
+			a.repeat = true;
+		}
 		return a;
 	}
 
@@ -15997,6 +16222,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 
 	// Сессия 35 (Т4-4): действия события (<<sg-event-do>>) — один раз, когда событие сработало.
 	function eventRun(ev) {
+		phoneSeen(ev);
 		if (!ev.run || !/\S/.test(ev.run)) {
 			return;
 		}
@@ -16008,6 +16234,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 	}
 
 	function eventTrue(ev) {
+		phoneBy = ev.name;
 		try {
 			return !!Scripting.evalTwineScript(ev.expr);
 		} catch (e) {
@@ -16016,6 +16243,8 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 				console.error('СИГНАЛЫ: условие события «' + ev.name + '»', e);
 			}
 			return false;
+		} finally {
+			phoneBy = '';
 		}
 	}
 
