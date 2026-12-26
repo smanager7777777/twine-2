@@ -344,6 +344,36 @@ const SpecialRow: React.FC<{cond: Cond; onChange: (c: Partial<Cond>) => void}> =
 	);
 };
 
+/**
+ * Конструктор-01: условие в поле блока («срочно, когда», «раздел открыт, когда»). В Twine — строкой, как раньше;
+ * в конструкторе — теми же списками, что и остальные условия.
+ */
+export const ExprField: React.FC<{hint?: string; label: string; onChange: (expr: string) => void; value: string; variables: KnownVariable[]}> = ({hint, label, onChange, value, variables}) => {
+	const Editor = React.useContext(CondEditorContext);
+	const l = useL();
+
+	if (!Editor) {
+		return <TextField hint={hint} label={label} onChange={onChange} value={value} />;
+	}
+	return (
+		<div className="signaly-field">
+			<span className="signaly-field-label">{label}</span>
+			{value.trim() === '' ? (
+				<button className="signaly-small-button" onClick={() => onChange(`$${variables[0]?.name ?? 'x'} gte 1`)} type="button">
+					{l('cond.add')}
+				</button>
+			) : (
+				<>
+					<Editor expr={value} onChange={onChange} variables={variables} />
+					<button className="signaly-small-button" onClick={() => onChange('')} type="button">
+						{l('cond.clear')}
+					</button>
+				</>
+			)}
+		</div>
+	);
+};
+
 /** Строки условий: переменная, «включена / равна / …», значение; «все / хотя бы одно». */
 export const CondRows: React.FC<{
 	conds: Cond[];

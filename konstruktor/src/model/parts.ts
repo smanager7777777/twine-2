@@ -53,6 +53,9 @@ export interface Part {
 	tag?: string;
 	cls?: string;
 	id?: string;
+	/** box: отступ сверху и размер текста, em. */
+	pad?: number;
+	size?: number;
 	/** block: что за блок. */
 	block?: BlockType;
 	/** do: действия. */
@@ -96,9 +99,9 @@ function closeTag(text: string, tag: string, from: number, to: number) {
 	return undefined;
 }
 
-/** Атрибуты головы: только class и id — рамка, остальное (style, @style, data-…) — код. */
+/** Атрибуты головы: class, id и понятный style (отступ сверху, размер текста) — рамка, остальное — код. */
 function boxHead(head: string) {
-	const m = /^<([a-z]+)((?:\s+(?:class|id)="[^"<>$]*")*)\s*>$/i.exec(head);
+	const m = /^<([a-z]+)((?:\s+(?:class|id|style)="[^"<>$]*")*)\s*>$/i.exec(head);
 
 	if (!m) {
 		return undefined;
@@ -106,7 +109,24 @@ function boxHead(head: string) {
 
 	const attr = (name: string) => new RegExp(`\\s${name}="([^"]*)"`, 'i').exec(m[2])?.[1];
 
-	return {cls: attr('class') ?? '', id: attr('id')};
+	const style: {pad?: number; size?: number} = {};
+
+	for (const rule of (attr('style') ?? '').split(';').map(r => r.trim()).filter(Boolean)) {
+		const r = /^(padding-top|font-size)\s*:\s*(\d*\.?\d+)(em)?$/.exec(rule);
+
+		if (!r || (!r[3] && Number(r[2]) !== 0)) {
+			return undefined;
+		}
+		style[r[1] === 'padding-top' ? 'pad' : 'size'] = Number(r[2]);
+	}
+	return {cls: attr('class') ?? '', id: attr('id'), ...style};
+}
+
+/** Голова рамки из её свойств. */
+export function writeBoxHead(p: Pick<Part, 'tag' | 'cls' | 'id' | 'pad' | 'size'>) {
+	const style = [p.pad !== undefined ? `padding-top:${p.pad ? `${p.pad}em` : 0}` : '', p.size ? `font-size:${p.size}em` : ''].filter(Boolean).join(';');
+
+	return `<${p.tag}${p.cls ? ` class="${p.cls}"` : ''}${p.id ? ` id="${p.id}"` : ''}${style ? ` style="${style}"` : ''}>`;
 }
 
 /** Ветки <<if>>: головы на своём уровне. */
@@ -236,7 +256,7 @@ function parseMacro(text: string, at: number, to: number): Part | undefined {
 				}
 				part.slots = inner
 					.filter(s => s.name !== 'row')
-					.map((s, i) => ({key: `${s.name}${i}`, from: s.from, to: s.to, parts: parseParts(text, s.from, s.to), actions: block !== 'code'}));
+					.map((s, i) => ({key: `${s.name}${i}`, from: s.from, to: s.to, parts: parseParts(text, s.from, s.to).map(p => (p.type === 'do' ? {...p, tag: 'event'} : p)), actions: block !== 'code'}));
 			}
 		}
 		return part;
@@ -308,6 +328,8 @@ function parseTag(text: string, at: number, to: number): Part | undefined {
 		tag,
 		cls: head.cls,
 		id: head.id,
+		...(head.pad !== undefined ? {pad: head.pad} : {}),
+		...(head.size !== undefined ? {size: head.size} : {}),
 		slots: [{key: '', from: headTo, to: close.at, parts: parseParts(text, headTo, close.at)}]
 	};
 }
@@ -534,7 +556,17 @@ export function codeBits(text: string, parts = parseParts(text)): CodeBit[] {
 				bits.push(...condCode(parseCond(head.expr)).map(code => ({kind: 'условие события', code, path})));
 			}
 		} else if (part.type === 'block') {
-			const extra = blockOf(text, part)?.extra ?? [];
+			const block = blockOf(text, part);
+			const extra = block?.extra ?? [];
+
+			// Условия в полях блока: «срочно, когда», «раздел открыт, когда».
+			[block?.values ?? {}, ...(block?.options ?? []).map(o => o.values)].forEach(values =>
+				Object.entries(values).forEach(([key, value]) => {
+					if (/^(?:when\d+|urgent)$/.test(key) && typeof value === 'string' && value) {
+						bits.push(...condCode(parseCond(value)).map(code => ({kind: 'условие в поле блока', code, path})));
+					}
+				})
+			);
 
 			if (extra.length) {
 				bits.push({kind: `слова блока <<${blockMacros[part.block!]}>>`, code: extra.join(' '), path});

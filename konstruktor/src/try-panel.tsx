@@ -129,12 +129,12 @@ export const TryPanel: React.FC<{
 
 				macro.kkLog = true;
 				// Команда телефонам видна справа; центра нет, поэтому дальше она никуда не идёт.
-				macro.handler = function () {
+				macro.handler = function (...args: unknown[]) {
 					const phrase = actionPhrase(parseAction(`<<sg-net ${this.args.raw}>>`), dict);
 
 					add(phrase.what, phrase.whom);
 					try {
-						return handler.apply(this, arguments);
+						return handler.apply(this, args);
 					} catch (e) {
 						console.warn('Проба: команда телефонам без сети', e);
 					}

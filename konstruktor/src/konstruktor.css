@@ -505,23 +505,22 @@ body {
 	outline: 2px solid #ffb000;
 }
 
+/* Ручка — слева от детали: над ней закрывала бы строку выше. */
 .kk-handle {
 	background: #ffb000;
 	border: 0;
-	bottom: 100%;
+	border-radius: 4px 0 0 4px;
 	color: #1a1200;
 	cursor: grab;
-	font: bold 12px var(--font-system);
-	left: -2px;
-	max-width: 260px;
-	min-height: 24px;
-	overflow: hidden;
-	padding: 3px 8px;
+	font: bold 16px/1 var(--font-system);
+	height: 28px;
+	padding: 0;
 	pointer-events: auto;
 	position: absolute;
-	text-overflow: ellipsis;
+	right: 100%;
+	top: -2px;
 	touch-action: none;
-	white-space: nowrap;
+	width: 22px;
 }
 
 .kk-handle:active {

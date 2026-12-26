@@ -1,7 +1,7 @@
 // Проверка программы «Конструктор СИГНАЛЫ» целиком (Electron): открыть, выбрать, править на месте, добавить,
 // переставить, отменить, попробовать, сохранить; чужая правка файла; папка копий.
 // Запуск: node konstruktor/tools/build.mjs && LC_ALL=C.UTF-8 xvfb-run -a -s "-screen 0 1920x1080x24" node konstruktor/tests/e2e.mjs [playwright]
-//   SHOT=<папка> — снимки. История — «Тест терминала» и несколько нейтральных экранов: текстов игры здесь нет.
+//   APP=<программа> — проверить упакованную; SHOT=<папка> — снимки. История — «Тест терминала» и несколько нейтральных экранов: текстов игры здесь нет.
 import {createRequire} from 'module';
 import fs from 'fs';
 import os from 'os';
@@ -10,7 +10,10 @@ import path from 'path';
 const require = createRequire(path.resolve('package.json'));
 const {_electron: electron} = require(process.argv[2] || 'playwright');
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'konstruktor-e2e-'));
-const conf = path.join(home, '.config', 'Конструктор СИГНАЛЫ');
+// Windows (сборка GitHub): настройки и «Документы» — настоящие папки пользователя, на чистой машине.
+const windows = process.platform === 'win32';
+const conf = windows ? path.join(process.env.APPDATA, 'Конструктор СИГНАЛЫ') : path.join(home, '.config', 'Конструктор СИГНАЛЫ');
+const copies = path.join(windows ? path.join(os.homedir(), 'Documents') : path.join(home, 'Documents'), 'Конструктор СИГНАЛЫ', 'Копии', 'Проба');
 const file = path.join(home, 'Проба.twee');
 const results = [];
 const check = (name, ok, extra = '') => {
@@ -54,18 +57,20 @@ const screens = `
 Коридор
 Е: дверь
 `;
-const source = fs.readFileSync('signaly/tests/test-terminal/test-terminal.twee', 'utf8').replace(/\s*$/, '\n') + screens;
+const source = fs.readFileSync('signaly/tests/test-terminal/test-terminal.twee', 'utf8').replace(/\r\n/g, '\n').replace(/\s*$/, '\n') + screens;
 
 fs.mkdirSync(conf, {recursive: true});
 fs.mkdirSync(path.join(home, 'Documents'), {recursive: true});
+fs.mkdirSync(path.join(home, '.config'), {recursive: true});
 fs.writeFileSync(path.join(home, '.config', 'user-dirs.dirs'), 'XDG_DOCUMENTS_DIR="$HOME/Documents"\n');
 fs.writeFileSync(file, source);
 fs.writeFileSync(path.join(conf, 'recent.json'), JSON.stringify([file]));
 
 const app = await electron.launch({
-	args: ['--no-sandbox', 'konstruktor/build/app/konstruktor/electron/main.js'],
+	// APP — готовая программа после упаковки; без него — сборка из konstruktor/build.
+	args: process.env.APP ? (windows ? [] : ['--no-sandbox']) : ['--no-sandbox', 'konstruktor/build/app/konstruktor/electron/main.js'],
 	env: {...process.env, HOME: home, LC_ALL: 'C.UTF-8', XDG_CONFIG_HOME: path.join(home, '.config')},
-	executablePath: process.env.ELECTRON_BIN || require('electron')
+	executablePath: process.env.APP || require('electron')
 });
 const win = await app.firstWindow();
 const errors = [];
@@ -97,7 +102,7 @@ await live.locator('.sg-order').waitFor();
 check('история открыта: главы слева, первый экран — в центре', (await win.locator('.kk-chapter-name').first().innerText()).startsWith('Проба') && (await win.locator('.kk-title h1').innerText()) === 'Шлюз');
 await wait(1500);
 check('открыли и ничего не меняли — файл тот же до буквы', read() === source);
-check('копия файла — в папке «Копии»', fs.readdirSync(path.join(home, 'Documents/Конструктор СИГНАЛЫ/Копии/Проба')).length === 1);
+check('копия файла — в папке «Копии»', fs.readdirSync(copies).length === 1);
 check('счётчик «кодом» у экрана со вставкой', (await win.locator('.kk-screen', {hasText: 'Коридор'}).locator('.kk-code-dot').innerText()) === '1');
 await shot('1-открыто');
 
@@ -222,7 +227,7 @@ await win.keyboard.press('Escape');
 await win.getByText('Файл изменился снаружи').waitFor();
 check('чужая правка замечена, файл не затёрт', read().includes('Чужая правка.') && !read().includes('Моя правка'));
 await win.getByText('Моё — то, что на экране').click();
-check('записано моё, чужое — в копиях', (await saved(() => read().includes('Моя правка'))) && fs.readdirSync(path.join(home, 'Documents/Конструктор СИГНАЛЫ/Копии/Проба')).some(n => n.includes('чужая правка')));
+check('записано моё, чужое — в копиях', (await saved(() => read().includes('Моя правка'))) && fs.readdirSync(copies).some(n => n.includes('чужая правка')));
 
 /* ----- Окна Twine ----- */
 await win.getByText('Вся игра').click();
@@ -233,6 +238,6 @@ await win.keyboard.press('Escape');
 
 check('ошибок в программе нет', errors.length === 0, errors.join('\n'));
 await app.close();
-fs.rmSync(home, {force: true, recursive: true});
+fs.rmSync(home, {force: true, maxRetries: 5, recursive: true, retryDelay: 300});
 console.log(`${results.filter(Boolean).length} из ${results.length}`);
 process.exit(results.every(Boolean) ? 0 : 1);

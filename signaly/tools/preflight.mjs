@@ -39,7 +39,7 @@ try {
 	hasBase = false;
 }
 if (!hasBase) err(`нет ${base}: клон сделан не командой из claude/14 (git clone --branch main …) — ветка по умолчанию test-ci`);
-if (!/^(main|session-t\d+)$/.test(branch)) err(`ветка «${branch}» — работа идёт в main или session-tNN (twine2/00, п. 5)`);
+if (!/^(main|session-[tk]\d+)$/.test(branch)) err(`ветка «${branch}» — работа идёт в main, session-tNN или session-kNN (twine2/00, п. 5)`);
 if (hasBase && spawnSync('git', ['merge-base', '--is-ancestor', base, 'HEAD'], {cwd: root}).status !== 0)
 	err(`${branch} не продолжает ${base} — ветка от test-ci или старой ветки?`);
 
@@ -125,7 +125,8 @@ const SETS = [
 	[/^src\/dialogs\/passage-edit\//, 'src/dialogs/passage-edit'],
 	[/^src\/electron\//, 'src/electron'],
 	[/^src\/store\//, 'src/store'],
-	[/^public\/locales\//, 'src/dialogs/signaly']
+	[/^public\/locales\//, 'src/dialogs/signaly'],
+	[/^konstruktor\//, 'konstruktor']
 ];
 
 if (push) {

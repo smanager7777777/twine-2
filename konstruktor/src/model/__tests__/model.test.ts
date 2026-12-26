@@ -3,7 +3,7 @@ import {chaptersOf, readChapters, writeChapters} from '../chapters';
 import {condCode, parseCond, writeCond} from '../cond';
 import {addBranch, duplicatePart, insertPart, movePart, pathAt, removeBranch, removePart, setBranchExpr, stepPart} from '../edit';
 import {actionPhrase, condPhrase, emptyDict, partHint, partName} from '../names';
-import {codeBits, linkOf, Part, partAt, parseParts, rawOf, walk} from '../parts';
+import {codeBits, linkOf, Part, partAt, parseParts, rawOf, walk, writeBoxHead} from '../parts';
 import {setupFor} from '../satisfy';
 import {isScreen, readTwee, writePassage, writeTwee} from '../story-file';
 
@@ -50,7 +50,12 @@ describe('разбор экрана на детали', () => {
 		expect(join(text, parseParts(text))).toBe(text);
 	});
 
-	it('стиль в атрибутах — код, рамка с классом и именем — деталь', () => {
+	it('рамка: вид, имя, отступ и размер — деталь; прочий стиль — код', () => {
+		const part = parseParts('<div class="t-mid" style="padding-top:0.5em;font-size:1.4em">a</div>')[0];
+
+		expect(part).toMatchObject({cls: 't-mid', pad: 0.5, size: 1.4, type: 'box'});
+		expect(writeBoxHead(part)).toBe('<div class="t-mid" style="padding-top:0.5em;font-size:1.4em">');
+		expect(writeBoxHead(parseParts('<div class="t-mid" style="padding-top:0">a</div>')[0])).toBe('<div class="t-mid" style="padding-top:0">');
 		expect(parseParts('<div style="top:1px">a</div>')[0].type).toBe('code');
 		expect(parseParts('<div class="t-mid" id="x">a</div>')[0]).toMatchObject({type: 'box', cls: 't-mid', id: 'x'});
 	});
@@ -152,6 +157,14 @@ describe('показ и проба', () => {
 		expect(annotate(room, {'1._.1._.0': 'if0'}).text).toContain('Дверь открыта.');
 		expect(annotate('<<sg-sound "a.mp3" volume 9>><<set $x to 1>><<goto "Б">>').text).toBe('<<set $x to 1>>');
 		expect(choiceFor('1._.1._.0.if1.0')).toEqual({'1._.1._.0': 'if1'});
+	});
+
+	it('системы и кучи рисуются внутри «Файлов борта» — между ними нет меток', () => {
+		const a = annotate('<<sg-bridge title "А">>\n<<sg-systems title "Б">>\n<<sg-system "В" var "$v">>\n<</sg-systems>>\n<<sg-heaps sec 9>>\n<<sg-heap "Г" text "т">>\n<</sg-heaps>>\nТекст');
+
+		expect(a.text).toMatch(/^<span class="kk" data-kk="0"><<sg-bridge[^]*<<sg-systems[^]*<<sg-heaps[^]*<\/sg-heaps>><\/span>\n<span class="kk kk-in" data-kk="6">Текст/);
+		expect(a.inside).toEqual([{owner: '0', path: '2', selector: '.sg-bridge-part:nth-child(2)'}]);
+		expect(annotate('<<sg-systems title "Б">>\n<</sg-systems>>').text).toContain('data-kk="0"');
 	});
 
 	it('что поставить, чтобы деталь была видна', () => {

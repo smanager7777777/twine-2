@@ -18,7 +18,7 @@ import {useDict} from './dict';
 import {addBranch, Edited, removeBranch, replacePart, setBranchExpr} from './model/edit';
 import {actionPhrase, boxNames, boxTitle, condPhrase, partName, plainText} from './model/names';
 import {parseCond} from './model/cond';
-import {linkOf, Part, partAt, rawOf} from './model/parts';
+import {linkOf, Part, partAt, rawOf, writeBoxHead} from './model/parts';
 
 /* ----- Списки для форм: один раз на изменение остальной игры, а не на каждую букву ----- */
 
@@ -219,14 +219,13 @@ export const Properties: React.FC<PropertiesProps> = props => {
 			break;
 		case 'box': {
 			const slot = part.slots![0];
-			const head = (cls: string, id: string | undefined) =>
-				`<${part.tag}${cls ? ` class="${cls}"` : ''}${id ? ` id="${id}"` : ''}>${text.slice(slot.from, slot.to)}</${part.tag}>`;
+			const change = (patch: Partial<Part>) => write(`${writeBoxHead({...part, ...patch})}${text.slice(slot.from, slot.to)}</${part.tag}>`);
 
 			body = (
 				<>
 					<ChoiceField
 						label="Вид"
-						onChange={cls => write(head(cls, part.id))}
+						onChange={cls => change({cls})}
 						options={[{label: 'Простая рамка', value: ''}, ...(lists.boxes.some(b => b.value === part.cls) || !part.cls ? [] : [{label: boxTitle(part.cls), value: part.cls}]), ...lists.boxes]}
 						value={part.cls ?? ''}
 					/>
@@ -248,10 +247,17 @@ export const Properties: React.FC<PropertiesProps> = props => {
 							)}
 						</div>
 					)}
+					{part.tag === 'div' && (
+						<>
+							<CheckField label="Свой отступ сверху" onChange={on => change({pad: on ? 1 : undefined})} value={part.pad !== undefined} />
+							{part.pad !== undefined && <RangeField label="Отступ" max={10} min={0} onChange={pad => change({pad})} step={0.1} unit="строк" value={part.pad} />}
+							<RangeField label="Размер текста" max={300} min={50} onChange={n => change({size: n === 100 ? undefined : n / 100})} step={5} unit="%" value={Math.round((part.size ?? 1) * 100)} />
+						</>
+					)}
 					<TextField
 						hint="Нужно, если действие «Заменить текст на месте» меняет то, что здесь написано. Латиницей."
 						label="Имя места"
-						onChange={id => write(head(part.cls ?? '', id.replace(/[^\w-]/g, '') || undefined))}
+						onChange={id => change({id: id.replace(/[^\w-]/g, '') || undefined})}
 						value={part.id ?? ''}
 					/>
 				</>

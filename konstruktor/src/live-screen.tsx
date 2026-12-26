@@ -73,6 +73,9 @@ export const LiveScreen: React.FC<LiveScreenProps> = props => {
 	/** Тексты, которые сейчас во фрейме. */
 	const shown = React.useRef(new Map<string, string>());
 	const annotated = React.useMemo(() => annotate(passage.text, choice), [choice, passage.text]);
+	const insideRef = React.useRef(annotated.inside);
+
+	insideRef.current = annotated.inside;
 
 	latest.current = props;
 
@@ -122,6 +125,15 @@ export const LiveScreen: React.FC<LiveScreenProps> = props => {
 			return;
 		}
 
+		// Блоки внутри соседа движок перерисовывает сам — метка ставится заново.
+		insideRef.current.forEach(x => {
+			const el = doc.querySelector(`[data-kk="${x.owner}"] ${x.selector}`);
+
+			if (el && el.getAttribute('data-kk') !== x.path) {
+				el.setAttribute('data-kk', x.path);
+			}
+		});
+
 		const area = doc.getElementById('passages')?.getBoundingClientRect();
 
 		if (area && area.width > 100) {
@@ -150,7 +162,8 @@ export const LiveScreen: React.FC<LiveScreenProps> = props => {
 		}
 
 		const texts = new Map(story.passages.map(p => [p.name, p.id === passage.id ? annotated.text : p.text]));
-		let same = sugar.State.passage === passage.name;
+		const moved = sugar.State.passage !== passage.name;
+		let same = !moved;
 
 		texts.forEach((text, name) => {
 			if (shown.current.get(name) !== text) {
@@ -165,7 +178,12 @@ export const LiveScreen: React.FC<LiveScreenProps> = props => {
 		});
 		if (!same) {
 			win.kkScreen = passage.name;
-			sugar.Engine.play(passage.name, true);
+			// Другой экран — настоящий переход (часть блоков помнит, где стоит); тот же — просто заново.
+			if (moved) {
+				sugar.Engine.play(passage.name);
+			} else {
+				sugar.Engine.show();
+			}
 			win.scrollTo(0, 0);
 		}
 		measure();
@@ -203,10 +221,12 @@ export const LiveScreen: React.FC<LiveScreenProps> = props => {
 		doc.addEventListener(
 			'error',
 			ev => {
-				const img = ev.target as HTMLImageElement;
+				const target = ev.target as HTMLImageElement;
+				const img = (target?.tagName === 'SOURCE' ? target.parentElement : target) as HTMLImageElement;
 
-				if (img?.tagName === 'IMG' && img.closest('.passage')) {
-					img.alt = `Нет файла: ${decodeURI(img.getAttribute('src') ?? '')}`;
+				if ((img?.tagName === 'IMG' || img?.tagName === 'VIDEO') && img.closest('.passage')) {
+					img.alt = `Нет файла: ${decodeURI(target.getAttribute('src') ?? '')}`;
+					img.title = img.alt;
 					img.classList.add('kk-missing');
 					measure();
 				}
@@ -442,8 +462,8 @@ export const LiveScreen: React.FC<LiveScreenProps> = props => {
 				{rects.hover && hover !== selected && <div className="kk-hover" style={place(rects.hover, 2)} />}
 				{rects.selected && part && (
 					<div className="kk-selected" style={place(rects.selected, 3)}>
-						<button aria-label="Перетащить деталь" className="kk-handle" onPointerDown={dragStart} title="Перетащить на другое место" type="button">
-							⠿ {partName(part)}
+						<button aria-label="Перетащить деталь" className="kk-handle" onPointerDown={dragStart} title={`${partName(part)}: перетащить на другое место`} type="button">
+							⠿
 						</button>
 					</div>
 				)}

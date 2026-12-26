@@ -66,6 +66,7 @@ const Welcome: React.FC<{project: Project}> = ({project}) => {
 				</>
 			)}
 			{project.error && <p className="kk-notice">{project.error}</p>}
+			<p className="kk-empty">Пробная версия {process.env.VITE_APP_VERSION}</p>
 		</div>
 	);
 };
@@ -183,7 +184,7 @@ export const Workspace: React.FC = () => {
 };
 
 const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) => {
-	const {dispatch, stories} = useStoriesContext();
+	const {dispatch} = useStoriesContext();
 	const {chooseGameFolder, gameFolder} = useGameFolder();
 	const chapters = React.useMemo(() => chaptersOf(story.passages), [story.passages]);
 	const [name, setName] = React.useState(() => chapters[0]?.items[0] ?? '');

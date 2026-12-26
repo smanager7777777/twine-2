@@ -9,7 +9,12 @@ export interface Annotated {
 	text: string;
 	/** Какая ветка показана у каждого условия: адрес → ключ. */
 	shown: Record<string, string>;
+	/** Блоки, которые движок рисует внутри соседа (системы — правая половина «Файлов борта»): где их искать. */
+	inside: Array<{owner: string; path: string; selector: string}>;
 }
+
+/** Эти блоки встают в соседний «Файлы борта» — метка между ними ломает связь. */
+const joins: Partial<Record<string, string>> = {heaps: '', systems: '.sg-bridge-part:nth-child(2)'};
 
 /** Ветка, которую показать, если автор не выбрал: «иначе», а если его нет — первая. */
 export function defaultBranch(part: Part) {
@@ -21,9 +26,27 @@ const lineMarkup = /^(?:!{1,6}|[*#>]+|-{4,}|\|)/m;
 
 export function annotate(text: string, choice: Record<string, string> = {}): Annotated {
 	const shown: Record<string, string> = {};
-	const write = (parts: Part[], base: string): string =>
-		parts
+	const inside: Annotated['inside'] = [];
+	/** Последняя деталь-сосед «Файлов борта» после детали i, если она есть. */
+	const lastJoined = (parts: Part[], i: number) => {
+		let last = i;
+
+		for (let k = i + 1; k < parts.length && (parts[k].type === 'gap' || (parts[k].type === 'block' && parts[k].block! in joins)); k++) {
+			if (parts[k].type !== 'gap') {
+				last = k;
+			}
+		}
+		return last;
+	};
+	const write = (parts: Part[], base: string): string => {
+		let skipTo = -1;
+
+		return parts
 			.map((part, i) => {
+				if (i <= skipTo) {
+					return '';
+				}
+
 				const path = base ? `${base}.${i}` : String(i);
 				const raw = rawOf(text, part);
 				const mark = (inner: string, more = '') => `<span class="kk${more}" data-kk="${path}">${inner}</span>`;
@@ -59,6 +82,15 @@ export function annotate(text: string, choice: Record<string, string> = {}): Ann
 					case 'value':
 						return mark(raw, ' kk-in');
 					case 'block':
+						if (part.block === 'bridge') {
+							skipTo = lastJoined(parts, i);
+							for (let k = i + 1; k <= skipTo; k++) {
+								if (parts[k].type !== 'gap' && joins[parts[k].block!]) {
+									inside.push({owner: path, path: base ? `${base}.${k}` : String(k), selector: joins[parts[k].block!]!});
+								}
+							}
+							return mark(text.slice(part.from, parts[skipTo].to));
+						}
 						// Тревога закрывает весь экран: при правке — рамкой на своём месте.
 						return part.block === 'alarm' ? mark(`<div class="kk-alarm">${write(part.slots?.[0]?.parts ?? [], `${path}._`)}</div>`) : mark(raw);
 					default:
@@ -66,8 +98,10 @@ export function annotate(text: string, choice: Record<string, string> = {}): Ann
 				}
 			})
 			.join('');
+	};
+	const written = write(parseParts(text), '');
 
-	return {text: write(parseParts(text), ''), shown};
+	return {inside, shown, text: written};
 }
 
 /** Какие ветки надо показать, чтобы деталь с этим адресом была видна. */

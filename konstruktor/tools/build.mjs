@@ -5,6 +5,7 @@ import fs from 'fs';
 import path from 'path';
 import {rolldown} from 'rolldown';
 import {build} from 'vite';
+import {version} from './version.mjs';
 
 const root = path.resolve(path.dirname(process.argv[1]), '..');
 const out = path.join(root, 'build/app/konstruktor/electron');
@@ -15,12 +16,11 @@ for (const name of ['main', 'preload']) {
 	await bundle.write({codeSplitting: false, file: path.join(out, `${name}.js`), format: 'cjs'});
 }
 
-const {version} = JSON.parse(fs.readFileSync(path.join(root, 'version.json'), 'utf8'));
 
 // Программа самодостаточна: node_modules в установщик не нужны.
 fs.writeFileSync(
 	path.join(root, 'build/package.json'),
-	JSON.stringify({name: 'konstruktor-signaly', productName: 'Конструктор СИГНАЛЫ', version, description: 'Конструктор игры СИГНАЛЫ', author: 'smanager7777777', license: 'GPL-3.0', main: 'app/konstruktor/electron/main.js'}, null, 2)
+	JSON.stringify({name: 'konstruktor-signaly', productName: 'Конструктор СИГНАЛЫ', version: version(), description: 'Конструктор игры СИГНАЛЫ', author: 'smanager7777777', license: 'GPL-3.0', main: 'app/konstruktor/electron/main.js'}, null, 2)
 );
 if (!process.argv.includes('--main')) {
 	await build({configFile: path.join(root, 'vite.config.mts'), logLevel: 'warn'});

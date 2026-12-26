@@ -760,7 +760,8 @@
 				"roomcode": "Compartment QR button",
 				"synth": "Synthesis in the scene",
 				"letters": "Письма игроков (печатаются на экране)",
-				"ink": "«Цвета» (ответы на телефонах)"
+				"ink": "«Цвета» (ответы на телефонах)",
+				"order": "Ordered lock"
 			},
 			"image": {
 				"title": "Image",
@@ -1539,7 +1540,6 @@
 				"add": "+ Раунд"
 			},
 			"order": {
-				"name": "Ordered lock",
 				"title": "Ordered lock",
 				"hint": "Buttons the players press in a set order. A mistake starts over. Rows are in the order they stand on the screen.",
 				"line": "Correct order:",
@@ -1837,7 +1837,8 @@
 					"lt": "less than",
 					"ge": "at least"
 				},
-				"personalHint": "The centre keeps the value (personal — «Variables» window → «Each has their own»)."
+				"personalHint": "The centre keeps the value (personal — «Variables» window → «Each has their own»).",
+				"clear": "Remove the condition"
 			},
 			"states": {
 				"title": "States",

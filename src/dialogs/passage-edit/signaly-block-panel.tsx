@@ -47,7 +47,7 @@ import {knownVariables} from '../../util/signaly/signaly-variables';
 import {findLinks} from '../../util/signaly/signaly-actions';
 import {findAudioInit} from '../../util/signaly/signaly-sounds';
 import {LinkActionsForm} from './signaly-link-actions-form';
-import {CondListsContext, useCondLists} from './signaly-logic-form';
+import {CondListsContext, ExprField, useCondLists} from './signaly-logic-form';
 import {AccessForm} from './signaly-access-form';
 import {EventForm} from './signaly-event-form';
 import {ArticleForm} from './signaly-article-form';
@@ -992,6 +992,7 @@ export const SignalyBlockPanel: React.FC<SignalyBlockPanelProps> = props => {
 						passages={passages}
 						sheets={storySheets(story.passages)}
 						tasks={game.tasks ?? []}
+						variables={knownVariables(story.passages)}
 						write={write}
 					/>
 				);
@@ -1019,7 +1020,7 @@ export const SignalyBlockPanel: React.FC<SignalyBlockPanelProps> = props => {
 						<h5 className="signaly-block-subtitle">{l('bridge.when')}</h5>
 						<p className="signaly-field-hint">{l('bridge.whenHint')}</p>
 						{docSecOrder.map(n => (
-							<TextField key={n} label={names[n - 1]} onChange={opt(`when${n}`)} value={str(`when${n}`)} />
+							<ExprField key={n} label={names[n - 1]} onChange={opt(`when${n}`)} value={str(`when${n}`)} variables={knownVariables(story.passages)} />
 						))}
 					</>
 				);

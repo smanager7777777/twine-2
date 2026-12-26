@@ -11,7 +11,8 @@ import {PickOption, ScreenBlock, Value} from '../../util/signaly/signaly-screen-
 import {CheckField, ChoiceField, RangeField, TextField} from '../signaly-appearance/signaly-appearance-fields';
 import {ColorInput} from '../signaly-app/signaly-app-fields';
 import {EventField} from '../signaly-app/signaly-event-field';
-import {CondListsContext} from './signaly-logic-form';
+import {KnownVariable} from '../../util/signaly/signaly-variables';
+import {CondListsContext, ExprField} from './signaly-logic-form';
 
 export interface BoardFormProps {
 	block: ScreenBlock;
@@ -22,6 +23,7 @@ export interface BoardFormProps {
 	/** Экспресс Т18: коды — красные листы (id и подпись). */
 	sheets?: Array<{id: string; name: string}>;
 	tasks: AppGame[];
+	variables: KnownVariable[];
 	write: (next: Omit<ScreenBlock, 'from' | 'to'>) => void;
 }
 
@@ -40,7 +42,7 @@ const words = (v: Value | undefined) =>
 		.filter(Boolean);
 
 /** Строка систем: задания отмечаются, экран — из списка. */
-export const BoardForm: React.FC<BoardFormProps> = ({block, blocks, names, passages, sheets = [], tasks, write}) => {
+export const BoardForm: React.FC<BoardFormProps> = ({block, blocks, names, passages, sheets = [], tasks, variables, write}) => {
 	const {t} = useTranslation();
 	const systems = block.type === 'systems';
 	const l = (key: string, options?: Record<string, unknown>) => t(`signaly.blocks.${systems ? 'systems' : 'heaps'}.${key}`, options);
@@ -94,7 +96,7 @@ export const BoardForm: React.FC<BoardFormProps> = ({block, blocks, names, passa
 								]}
 								value={String(o.values.goto ?? '')}
 							/>
-							{text(o, i, 'urgent', true)}
+							<ExprField hint={l('urgentHint')} label={l('urgent')} onChange={x => setRow(i, 'urgent', x.trim() === '' ? undefined : x)} value={String(o.values.urgent ?? '')} variables={variables} />
 							{tasks.length > 0 && <div className="signaly-field-label">{l('tasks')}</div>}
 							{tasks.map(g => {
 								const ids = words(o.values.tasks);

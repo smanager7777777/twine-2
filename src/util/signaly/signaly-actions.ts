@@ -888,9 +888,11 @@ function parseScreen(piece: string): Action | undefined {
 		const head = findScreenMusic(piece);
 
 		if (head && head.extra.length === 0 && head.from === 0 && head.to === piece.length) {
-			const {from, to, ...music} = head;
-
-			return {type: 'screenmusic', music, raw: piece};
+			return {
+				type: 'screenmusic',
+				music: {delay: head.delay, now: head.now, fade: head.fade, play: head.play, target: head.target, after: head.after, rise: head.rise, extra: []},
+				raw: piece
+			};
 		}
 	}
 	return undefined;
