@@ -320,7 +320,7 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 			setTrying({
 				part: from === undefined ? '' : partName(partAt(parts, from)!),
 				screen: passage.name,
-				setup: from === undefined ? emptySetup() : setupFor(parts, from),
+				setup: from === undefined ? emptySetup() : setupFor(parts, from, text),
 				story
 			});
 		}

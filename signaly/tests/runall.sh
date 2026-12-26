@@ -72,6 +72,8 @@ game queue-play $T $M $PW /tmp/run/shots
 game day-play $T $M $PW /tmp/run/shots
 # Конструктор-02 (движок 66): детали вместо кода — запись, «как будто пришло», «каждый раз заново», «один раз», «после видео», отметки, музыка.
 game details-play $T $M $PW
+# Конструктор-03 (движок 67): список сообщений, шкала, бегущий список имён, слово по номеру, «плитка мигает, когда».
+game details2-play $T $M $PW
 game first-play $T $M $PW ""
 game list-play $T $M $PW ""
 game hack-play $T $M $PW ""

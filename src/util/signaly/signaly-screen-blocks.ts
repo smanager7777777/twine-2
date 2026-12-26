@@ -71,9 +71,13 @@ export type BlockType =
 	| 'synth'
 	| 'letters'
 	| 'ink'
-	| 'order';
+	| 'order'
+	| 'messages'
+	| 'scale'
+	| 'names'
+	| 'nth';
 export type CaseKind = 'case' | 'wrong';
-type PartKind = CaseKind | 'step' | 'state' | 'row' | 'win' | 'fail' | 'miss' | 'opt' | 'system' | 'heap' | 'cascade-row' | 'finale-row' | 'decision-row' | 'ink-row' | 'room' | 'order-row' | 'done' | 'slip';
+type PartKind = CaseKind | 'step' | 'state' | 'row' | 'win' | 'fail' | 'miss' | 'opt' | 'system' | 'heap' | 'cascade-row' | 'finale-row' | 'decision-row' | 'ink-row' | 'room' | 'order-row' | 'done' | 'slip' | 'message' | 'scale-row' | 'nth-row';
 export type Value = string | number | boolean;
 export type Values = Record<string, Value | undefined>;
 
@@ -111,7 +115,12 @@ export const blockMacros: Record<BlockType, string> = {
 	letters: 'sg-letters',
 	ink: 'sg-ink',
 	// Конструктор-01: замок по порядку — кнопки нажимают в заданном порядке.
-	order: 'sg-order'
+	order: 'sg-order',
+	// Конструктор-03: сообщения с QR-кодом; шкала от события или начала главы; бегущий список имён; слово по номеру в переменной.
+	messages: 'sg-messages',
+	scale: 'sg-scale',
+	names: 'sg-names',
+	nth: 'sg-nth'
 };
 
 const partMacros: Record<PartKind, string> = {
@@ -133,11 +142,14 @@ const partMacros: Record<PartKind, string> = {
 	room: 'sg-room',
 	'order-row': 'sg-order-row',
 	done: 'sg-order-done',
-	slip: 'sg-order-slip'
+	slip: 'sg-order-slip',
+	message: 'sg-message',
+	'scale-row': 'sg-scale-row',
+	'nth-row': 'sg-nth-row'
 };
 
 /** Блоки со строками options: чем пишется строка. */
-const optionParts = {pick: 'opt', systems: 'system', heaps: 'heap', cascade: 'cascade-row', finale: 'finale-row', decision: 'decision-row', ink: 'ink-row', rooms: 'room', order: 'order-row'} as const;
+const optionParts = {pick: 'opt', systems: 'system', heaps: 'heap', cascade: 'cascade-row', finale: 'finale-row', decision: 'decision-row', ink: 'ink-row', rooms: 'room', order: 'order-row', messages: 'message', scale: 'scale-row', nth: 'nth-row'} as const;
 const hasOptions = (type: string): type is keyof typeof optionParts => type in optionParts;
 
 export const blockTypes = Object.keys(blockMacros) as BlockType[];
@@ -352,7 +364,7 @@ const specs: Record<BlockType | PartKind, ArgSpec> = {
 	// Экспресс Т15 (06, 890, 892, 916, 917): «Системы» — плитка: var — 0 не открыта, 1 сломана, 2 работает; goto — экран; tasks — id
 	// заданий через запятую; urgent — условие частого мигания. Кучи и находки (423, 886, 890 (3)) — строки раздела sec мостика.
 	systems: {pos: [], keys: {title: 'string', columns: 'number'}, flags: [], container: true},
-	system: {pos: ['label'], keys: {var: 'string', goto: 'string', tasks: 'string', urgent: 'string'}, flags: [], container: false},
+	system: {pos: ['label'], keys: {var: 'string', goto: 'string', tasks: 'string', urgent: 'string', blink: 'string'}, flags: [], container: false},
 	heaps: {pos: [], keys: {sec: 'number', button: 'string', seconds: 'number'}, flags: [], container: true},
 	heap: {
 		pos: ['label'],
@@ -606,6 +618,18 @@ const specs: Record<BlockType | PartKind, ArgSpec> = {
 	// <<sg-order-row "Надпись" номер>> (0 — лишняя кнопка), <<sg-order-done>>действия, <<sg-order-slip>>действия при ошибке.
 	order: {pos: [], keys: {ok: 'string', bad: 'string', form: 'string', kind: 'string', columns: 'number'}, flags: [], container: true},
 	'order-row': {pos: ['label', 'step'], keys: {}, flags: [], container: false},
+	// Конструктор-03: <<sg-messages head "НОВЫЕ" hint "Нажмите…" none "Пусто." whom "КОМУ: " seconds 30 [gap]>>, строки <<sg-message
+	// "Номер" to "Кому" code "QR" on "событие" off "событие">>; строк нет — те, что заданы на другом экране.
+	messages: {pos: [], keys: {head: 'string', hint: 'string', none: 'string', whom: 'string', seconds: 'number'}, flags: ['gap'], container: true},
+	message: {pos: ['name'], keys: {to: 'string', code: 'string', on: 'string', off: 'string'}, flags: [], container: false},
+	// <<sg-scale "Название" unit " %" max 100>>, строки <<sg-scale-row after "событие" from 3 to 60 speed 0.35>> или chapter 3.
+	scale: {pos: ['label'], keys: {unit: 'string', max: 'number'}, flags: [], container: true},
+	'scale-row': {pos: [], keys: {after: 'string', chapter: 'number', from: 'number', to: 'number', speed: 'number'}, flags: [], container: false},
+	// <<sg-names columns 3 height 15 every 70>>имена, каждое с новой строки<</sg-names>>
+	names: {pos: [], keys: {columns: 'number', height: 'number', every: 'number'}, flags: [], container: true},
+	// <<sg-nth var "$номер" none "нет такого">>, строки <<sg-nth-row "Слово">> — по порядку: 1, 2, 3…
+	nth: {pos: [], keys: {var: 'string', none: 'string'}, flags: [], container: true},
+	'nth-row': {pos: ['label'], keys: {}, flags: [], container: false},
 	done: {pos: [], keys: {}, flags: [], container: false},
 	slip: {pos: [], keys: {}, flags: [], container: false},
 	win: {pos: [], keys: {}, flags: [], container: false},
@@ -856,7 +880,7 @@ function writeArgs(values: Values, extra: string[], spec: ArgSpec) {
 
 /* ----- Поиск блоков в тексте ----- */
 
-const openRe = /<<(sg-(?:image|video|alarm|dialog|code|place|timer|chain|articles|list|hack|camera|pick|volume|radio|ambient|published|bridge|systems|heaps|cascade|finale|decision|rooms|roomcode|synth|letters|ink|order)|include)(?=[\s>])/g;
+const openRe = /<<(sg-(?:image|video|alarm|dialog|code|place|timer|chain|articles|list|hack|camera|pick|volume|radio|ambient|published|bridge|systems|heaps|cascade|finale|decision|rooms|roomcode|synth|letters|ink|order|messages|scale|names|nth)|include)(?=[\s>])/g;
 
 function macroType(name: string): BlockType | undefined {
 	return blockTypes.find(type => blockMacros[type] === name);
@@ -979,7 +1003,7 @@ export function findBlocks(text: string): ScreenBlock[] {
 					miss: parts.find(part => part.kind === 'slip')?.content ?? ''
 				};
 			} else if (hasOptions(type)) {
-				block.options = parseCases(content, /<<sg-(opt|system|heap|cascade-row|finale-row|decision-row|ink-row|room)(?=[\s>])/g).map(({values, extra}) => ({values, extra}));
+				block.options = parseCases(content, /<<sg-(opt|system|heap|cascade-row|finale-row|decision-row|ink-row|room|message|scale-row|nth-row)(?=[\s>])/g).map(({values, extra}) => ({values, extra}));
 			} else if (type === 'hack') {
 				const parts = (parseCases(content, /<<sg-hack-(win|fail|miss)(?=[\s>])/g) as unknown) as Array<{
 					kind: keyof HackActions;
@@ -1147,6 +1171,19 @@ export function newBlock(type: BlockType): Omit<ScreenBlock, 'from' | 'to'> {
 				options: [1, 2, 3].map(step => ({values: {label: `Кнопка ${step}`, step}, extra: []})),
 				hack: {win: '', fail: '', miss: ''}
 			};
+		case 'messages':
+			return {
+				type,
+				values: {head: 'НОВЫЕ СООБЩЕНИЯ', hint: 'Нажмите на сообщение и отсканируйте код.', none: 'Новых сообщений нет.', whom: 'КОМУ: '},
+				extra: [],
+				options: [{values: {name: 'Сообщение 1'}, extra: []}]
+			};
+		case 'scale':
+			return {type, values: {label: 'Готово', unit: ' %'}, extra: [], options: [{values: {after: '', from: 0, to: 100, speed: 1}, extra: []}]};
+		case 'names':
+			return {type, values: {columns: 3, height: 15, every: 70}, extra: [], content: '\nПервый\nВторой\nТретий\n'};
+		case 'nth':
+			return {type, values: {var: ''}, extra: [], options: ['Первое', 'Второе', 'Третье'].map(label => ({values: {label}, extra: []}))};
 		case 'timer':
 			return {type, values: {name: 'Таймер', minutes: 5, seconds: 0}, extra: []};
 		case 'chain':

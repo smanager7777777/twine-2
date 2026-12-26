@@ -58,6 +58,9 @@
 // - Конструктор-02 (движок 66): детали вместо кода — <<sg-record "id">> (файл телефонов — раскрыт для всех), <<sg-got "событие" send>>
 //   (сделать вид, что пришло), setup.phoneNew("event", "имя") (каждый раз заново), <<sg-net event "имя" once>> (один раз за игру),
 //   <<sg-after-video "Экран" event "имя">> и рамка sg-video-text, <<sg-mark "Список" "строка">> и setup.marked("Список"), setup.musicOn();
+// - Конструктор-03 (движок 67): детали вместо кода — список сообщений <<sg-messages>> (номер, код, когда появляется и пропадает) и
+//   setup.messages(), шкала <<sg-scale>> (растёт или убывает со временем от события или начала главы), бегущий список имён
+//   <<sg-names>>, слово по номеру <<sg-nth>>, setup.ch() — номер главы, у плитки системы — blink "условие" (мигает, когда);
 // - Конструктор-01 (движок 65): замок по порядку <<sg-order>> — кнопки нажимают в заданном порядке;
 // - сессия 31 (движок 28, этап Т1 приложения): сеть с телефонами игроков — модуль signaly-net-module.ts
 //   (окно «Сеть» Ctrl+Shift+N и огонёк в углу), действие <<sg-net …>> «Телефонам: …», условие
@@ -98,7 +101,7 @@ import {tipBase} from './signaly-tip';
 const glitchBase = [...glitchRules(defaultGlitch, ':where(.glitchy)'), glitchKeyframes].join('\n');
 
 /** Версия движка. Увеличивать при каждом изменении кода ниже. */
-export const signalyEngineVersion = 66;
+export const signalyEngineVersion = 67;
 
 export const signalyEngineStart =
 	'/* ===== СИГНАЛЫ: движок терминала — не редактировать вручную ===== */';
@@ -3508,6 +3511,329 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		}
 	});
 
+	/* ----- Конструктор-03 (движок 67): детали вместо кода ----- */
+
+	// Номер главы: setup.ch() gte 2. Центра нет — первая.
+	setup.ch = revealChapter;
+
+	// Строки детали со всех экранов истории: они нужны и там, где самой детали нет (мигает плитка, время события).
+	var detailCollect = null;
+
+	function detailRows(macro, row) {
+		var out = [];
+		var found = '';
+		var re = new RegExp('<<' + row + '(?=[\\s>])(?:"(?:\\\\.|[^"\\\\])*"|\'(?:\\\\.|[^\'\\\\])*\'|[^>"\'])*>>', 'g');
+
+		Story.filter(function (p) {
+			return p.text.indexOf('<<' + row) !== -1;
+		}).forEach(function (p) {
+			found += (p.text.match(re) || []).join('');
+		});
+		if (found) {
+			detailCollect = out;
+			try {
+				new Wikifier(document.createDocumentFragment(), '<<' + macro + '>>' + found + '<</' + macro + '>>');
+			} catch (e) {
+				console.error('СИГНАЛЫ: строки «' + macro + '»', e);
+			} finally {
+				detailCollect = null;
+			}
+		}
+		return out;
+	}
+
+	function inBody(box) {
+		return document.body.contains(box);
+	}
+
+	// «Список сообщений» — <<sg-messages head "НОВЫЕ" hint "Нажмите…" none "Пусто." whom "КОМУ: " seconds 30 [gap]>> со строками
+	// <<sg-message "Номер" to "Кому" code "QR" on "событие" off "событие">>: строка видна с события on до события off; нажали —
+	// QR-код на весь экран. Строк нет — показываются те, что заданы на другом экране. Меняется сам. gap — пустая строка после
+	// списка, пока он не пуст. setup.messages() — сколько новых во всех списках истории.
+	var messageAll = null;
+	var messageBoxes = [];
+
+	function messageRows() {
+		if (!messageAll || preview) {
+			messageAll = detailRows('sg-messages', 'sg-message');
+		}
+		return messageAll;
+	}
+
+	function messagesNew(rows) {
+		return rows.filter(function (r) {
+			return (!r.on || setup.phone('event', r.on) > 0) && !(r.off && setup.phone('event', r.off) > 0);
+		});
+	}
+
+	function messagesDraw(box) {
+		var a = box.sgArgs;
+		var rows = box.sgRows.length ? box.sgRows : messageRows();
+		var list = preview ? rows : messagesNew(rows);
+		var stamp = JSON.stringify(list);
+
+		if (box.sgStamp === stamp) {
+			return;
+		}
+		box.sgStamp = stamp;
+		box.innerHTML = '';
+		if (!list.length) {
+			if (a.none) {
+				$(box).wiki(String(a.none));
+			}
+			return;
+		}
+		if (a.head) {
+			$('<strong class="sg-messages-head"></strong>').text(String(a.head)).appendTo(box);
+			$(box).append('<br><br>');
+		}
+		list.forEach(function (r) {
+			var cell = document.createElement('span');
+			var name = String(r.name === undefined ? '' : r.name);
+
+			$(cell).wiki('<<link "—">><</link>>');
+			$(cell).find('a').text(name).on('click', function () {
+				if (r.code) {
+					qrShow(String(r.code), name + (r.to ? ' · ' + String(a.whom === undefined ? '' : a.whom) + String(r.to).toUpperCase() : ''), Number(a.seconds) || 30);
+				}
+			});
+			$(box).append(cell.childNodes).append('<br>');
+		});
+		if (a.hint) {
+			$(box).append('<br>').wiki(String(a.hint));
+		}
+		if (a.gap) {
+			$(box).append('<br><br>');
+		}
+	}
+
+	Macro.add('sg-messages', {
+		tags: ['sg-message'],
+		handler: function () {
+			var box = document.createElement('span');
+			var rows = this.payload.slice(1).map(function (part) {
+				return blockArgs({args: part.args}, ['name'], ['to', 'code', 'on', 'off'], []);
+			});
+
+			if (detailCollect) {
+				detailCollect.push.apply(detailCollect, rows);
+				return;
+			}
+			box.className = 'sg-messages';
+			box.sgArgs = blockArgs(this, [], ['head', 'hint', 'none', 'whom', 'seconds'], ['gap']);
+			box.sgRows = rows;
+			messageBoxes.push(box);
+			messagesDraw(box);
+			this.output.appendChild(box);
+		}
+	});
+	setup.messages = function () {
+		return messagesNew(messageRows()).length;
+	};
+	setup.signaly.messageRows = messageRows;
+
+	// «Шкала» — <<sg-scale "Название" unit " %" max 100>> со строками <<sg-scale-row after "событие" from 3 to 60 speed 0.35>> или
+	// <<sg-scale-row chapter 3 from 60 to 96 speed 0.24>>: с этого мига число идёт от from к to (вниз — тоже), меняясь на speed за
+	// минуту. Действует последняя из начавшихся строк. Ни одна не началась — стоит на начале первой.
+	var scaleAll = null;
+	var scaleBoxes = [];
+
+	// Когда событие пришло впервые ($sgSince) — по часам терминала.
+	function eventSince(name) {
+		var key = netNorm(name);
+		var since;
+
+		if (!key || !(setup.phone('event', key) > 0)) {
+			return 0;
+		}
+		since = varObject('sgSince');
+		if (!since[key]) {
+			since[key] = Date.now();
+			saveVars();
+		}
+		return since[key];
+	}
+
+	function scaleMinutes(row) {
+		var N = window.SgTermNet;
+		var ch = Math.round(Number(row.chapter)) || 0;
+		var at;
+
+		if (!ch) {
+			at = eventSince(row.after);
+			return at ? (Date.now() - at) / 60000 : -1;
+		}
+		if (revealChapter() < ch) {
+			return -1;
+		}
+		at = N && N.state && N.state.chapter ? Number(N.state.chapter.at) : 0;
+		return at ? Math.max(0, (N.now() - at) / 60000) : 0;
+	}
+
+	function scaleValue(rows) {
+		var from = Number(rows.length && rows[0].from) || 0;
+		var value = from;
+
+		rows.forEach(function (row) {
+			var min = preview ? 0 : scaleMinutes(row);
+			var a = Number(row.from) || 0;
+			var b = Number(row.to) || 0;
+			var go = Math.abs(Number(row.speed) || 0) * min;
+
+			// предпросмотр — посередине первой строки: шкалу видно
+			if (preview) {
+				value = row === rows[0] ? Math.round((a + b) / 2) : value;
+			} else if (min >= 0) {
+				value = Math.round(a <= b ? Math.min(b, a + go) : Math.max(b, a - go));
+			}
+		});
+		return value;
+	}
+
+	function scaleDraw(box) {
+		var a = box.sgArgs;
+		var value = scaleValue(box.sgRows);
+		var max = Number(a.max) || 100;
+
+		if (box.sgValue === value) {
+			return;
+		}
+		box.sgValue = value;
+		box.firstChild.textContent = (a.label ? String(a.label) + ': ' : '') + value + String(a.unit === undefined ? '' : a.unit);
+		box.lastChild.firstChild.style.width = Math.max(0, Math.min(100, value / max * 100)) + '%';
+	}
+
+	Macro.add('sg-scale', {
+		tags: ['sg-scale-row'],
+		handler: function () {
+			var box = document.createElement('span');
+			var rows = this.payload.slice(1).map(function (part) {
+				return blockArgs({args: part.args}, [], ['after', 'chapter', 'from', 'to', 'speed'], []);
+			});
+
+			if (detailCollect) {
+				detailCollect.push.apply(detailCollect, rows);
+				return;
+			}
+			box.className = 'sg-scale';
+			box.innerHTML = '<span class="sg-scale-text"></span><div class="sg-scale-bar"><div></div></div>';
+			box.sgArgs = blockArgs(this, ['label'], ['unit', 'max'], []);
+			box.sgRows = rows;
+			scaleBoxes.push(box);
+			scaleDraw(box);
+			this.output.appendChild(box);
+		}
+	});
+
+	// «Бегущий список имён» — <<sg-names columns 3 height 15 every 70>>имена, каждое с новой строки<</sg-names>>: новые появляются
+	// сверху, по кругу.
+	var namesMax = 60;
+
+	Macro.add('sg-names', {
+		tags: null,
+		handler: function () {
+			var a = blockArgs(this, [], ['columns', 'height', 'every'], []);
+			var names = this.payload[0].contents.split('\n').map(function (x) {
+				return x.trim();
+			}).filter(Boolean);
+			var box = document.createElement('div');
+			var i = 0;
+
+			function add() {
+				var row = document.createElement('div');
+
+				row.textContent = names[i++ % names.length];
+				box.insertBefore(row, box.firstChild);
+				while (box.children.length > namesMax) {
+					box.lastChild.remove();
+				}
+			}
+
+			box.className = 'sg-names';
+			box.style.columnCount = String(Math.max(1, Math.round(Number(a.columns)) || 3));
+			box.style.height = (Number(a.height) || 15) + 'em';
+			this.output.appendChild(box);
+			if (!names.length) {
+				return;
+			}
+			if (preview) {
+				names.slice(0, namesMax).forEach(add);
+				return;
+			}
+
+			// Экран рисуется не сразу; ушли с него — остановиться.
+			var seen = false;
+			var wait = 0;
+			var timer = setInterval(function () {
+				if (inBody(box)) {
+					seen = true;
+					add();
+				} else if (seen || ++wait > 200) {
+					clearInterval(timer);
+				}
+			}, Math.max(20, Number(a.every) || 70));
+		}
+	});
+
+	// «Слово по номеру» — <<sg-nth var "$номер" none "нет такого">> со строками <<sg-nth-row "Слово">>: в переменной 1 — первая строка,
+	// 2 — вторая… Меняется само.
+	var nthBoxes = [];
+
+	function nthDraw(box) {
+		var name = String(box.sgArgs['var'] || '');
+		var n = Math.round(Number(name && State.getVar(/^[$_]/.test(name) ? name : '$' + name))) || (preview ? 1 : 0);
+		var row = box.sgRows[n - 1];
+		var word = String(row && row.label !== undefined ? row.label : box.sgArgs.none === undefined ? '' : box.sgArgs.none);
+
+		if (box.sgWord !== word) {
+			box.sgWord = word;
+			box.innerHTML = '';
+			$(box).wiki(word);
+		}
+	}
+
+	Macro.add('sg-nth', {
+		tags: ['sg-nth-row'],
+		handler: function () {
+			var box = document.createElement('span');
+
+			box.className = 'sg-nth';
+			box.sgArgs = blockArgs(this, [], ['var', 'none'], []);
+			box.sgRows = this.payload.slice(1).map(function (part) {
+				return blockArgs({args: part.args}, ['label'], [], []);
+			});
+			nthBoxes.push(box);
+			nthDraw(box);
+			this.output.appendChild(box);
+		}
+	});
+
+	function detailsTick() {
+		messageBoxes = messageBoxes.filter(inBody);
+		messageBoxes.forEach(messagesDraw);
+		scaleBoxes = scaleBoxes.filter(inBody);
+		scaleBoxes.forEach(scaleDraw);
+		nthBoxes = nthBoxes.filter(inBody);
+		nthBoxes.forEach(nthDraw);
+		if (preview || !started || restoring) {
+			return;
+		}
+		// время события шкалы — с его прихода, а не с первого показа экрана
+		scaleAll = scaleAll || detailRows('sg-scale', 'sg-scale-row');
+		scaleAll.forEach(function (row) {
+			if (!row.chapter && row.after) {
+				eventSince(row.after);
+			}
+		});
+	}
+
+	setInterval(detailsTick, 500);
+	engineStyle.textContent +=
+		'.sg-messages-head { animation: sg-system-blink 2.4s infinite; }\n' +
+		':where(.sg-scale-bar) { border: 1px solid; height: 1.4em; margin: 0.5em 0; }\n' +
+		':where(.sg-scale-bar > div) { background: currentColor; height: 100%; }\n' +
+		':where(.sg-names) { font-size: 0.8em; opacity: 0.8; overflow: hidden; }\n';
+
 	var prevPassage = '';
 
 	$(document).on(':passageinit', function () {
@@ -4648,10 +4974,11 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 
 	/* ----- «Системы» плитками (Экспресс Т15, движок 44; 06, 890 (4), 892, 916, 917) ----- */
 
-	// <<sg-systems title "СИСТЕМЫ" columns 2>><<sg-system "Название" var "$имя" goto "Экран" tasks "t1,t2" urgent "условие">>…<</sg-systems>>
+	// <<sg-systems title "СИСТЕМЫ" columns 2>><<sg-system "Название" var "$имя" goto "Экран" tasks "t1,t2" urgent "условие" blink "условие">>…<</sg-systems>>
 	// сразу после <<sg-bridge>> — правая часть мостика, иначе — сам по себе. Значение переменной: пусто или 0 — не открыта (серая),
 	// 1 — требует ремонта (красная), 2 и другое — работает. Работает, а в этой главе есть незакрытые задания с ней — жёлтая, иначе —
-	// зелёная. Открыто задание — плитка медленно мигает; красная с верным urgent — мигает часто; у серой — белый шум.
+	// зелёная. Открыто задание — плитка медленно мигает; красная с верным urgent — мигает часто; у серой — белый шум. Верно условие
+	// blink — медленно мигает любая (Конструктор-03).
 	function systemTask(t) {
 		var st = netState();
 		var ch = revealChapter();
@@ -4703,14 +5030,19 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			String(value) === '1' ? 'broken' :
 			kinds.some(Boolean) ? 'task' : 'ok';
 
-		if (state === 'broken' && row.urgent && !preview) {
+		var yes = function (expr) {
 			try {
-				urgent = !!Scripting.evalTwineScript(String(row.urgent));
+				return !!Scripting.evalTwineScript(String(expr));
 			} catch (e) {
-				console.error('СИГНАЛЫ: условие «срочно» системы «' + row.label + '»', e);
+				console.error('СИГНАЛЫ: условие плитки «' + row.label + '»', e);
+				return false;
 			}
+		};
+
+		if (state === 'broken' && row.urgent && !preview) {
+			urgent = yes(row.urgent);
 		}
-		return {name: String(row.label || ''), state: state, blink: urgent ? 'fast' : state !== 'closed' && kinds.indexOf('open') !== -1 ? 'slow' : '', go: String(row['goto'] || '')};
+		return {name: String(row.label || ''), state: state, blink: urgent ? 'fast' : (state !== 'closed' && kinds.indexOf('open') !== -1) || (row.blink && !preview && yes(row.blink)) ? 'slow' : '', go: String(row['goto'] || '')};
 	}
 
 	function systemsDraw(box, systems) {
@@ -4757,7 +5089,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			box.sgSystems = {
 				args: blockArgs(this, [], ['title', 'columns'], []),
 				rows: this.payload.slice(1).map(function (part) {
-					return blockArgs({args: part.args}, ['label'], ['var', 'goto', 'tasks', 'urgent'], []);
+					return blockArgs({args: part.args}, ['label'], ['var', 'goto', 'tasks', 'urgent', 'blink'], []);
 				})
 			};
 			bridgeRender(box);

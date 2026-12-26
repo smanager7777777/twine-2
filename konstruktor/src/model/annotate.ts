@@ -3,7 +3,7 @@
 // Действия (звук, переход, событие телефонам) при правке не выполняются; у «показывать по условию»
 // видна одна ветка — выбранная.
 
-import {Part, parseParts, rawOf} from './parts';
+import {blockOf, Part, parseParts, rawOf, walk} from './parts';
 
 export interface Annotated {
 	text: string;
@@ -37,6 +37,19 @@ export function annotate(text: string, choice: Record<string, string> = {}): Ann
 			}
 		}
 		return last;
+	};
+	/** Строки «Списка сообщений», заданные в другом варианте этого же экрана: сам вариант при правке не показан. */
+	const messageRows = () => {
+		const rows: string[] = [];
+
+		walk(parseParts(text), part => {
+			if (part.type === 'block' && part.block === 'messages' && blockOf(text, part)?.options?.length) {
+				const raw = rawOf(text, part);
+
+				rows.push(raw.slice(raw.indexOf('<<sg-message '), raw.lastIndexOf('<</')));
+			}
+		});
+		return rows.join('');
 	};
 	const write = (parts: Part[], base: string): string => {
 		let skipTo = -1;
@@ -90,6 +103,9 @@ export function annotate(text: string, choice: Record<string, string> = {}): Ann
 								}
 							}
 							return mark(text.slice(part.from, parts[skipTo].to));
+						}
+						if (part.block === 'messages' && !raw.includes('<<sg-message ')) {
+							return mark(raw.replace(/<<\/sg-messages>>$/, end => messageRows() + end));
 						}
 						// Тревога закрывает весь экран: при правке — рамкой на своём месте.
 						return part.block === 'alarm' ? mark(`<div class="kk-alarm">${write(part.slots?.[0]?.parts ?? [], `${path}._`)}</div>`) : mark(raw);

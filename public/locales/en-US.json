@@ -761,7 +761,11 @@
 				"synth": "Synthesis in the scene",
 				"letters": "Письма игроков (печатаются на экране)",
 				"ink": "«Цвета» (ответы на телефонах)",
-				"order": "Ordered lock"
+				"order": "Ordered lock",
+				"messages": "Message list (with QR code)",
+				"scale": "Scale (grows or falls)",
+				"names": "Running list of names",
+				"nth": "Word by number"
 			},
 			"image": {
 				"title": "Image",
@@ -1258,7 +1262,9 @@
 				"urgentHint": "A SugarCube condition: a red tile blinks fast. Empty — does not blink.",
 				"tasks": "Related tasks",
 				"newRow": "System {{n}}",
-				"add": "+ System"
+				"add": "+ System",
+				"blink": "Blinks when",
+				"blinkHint": "The tile blinks slowly while the condition holds. Empty — only because of tasks."
 			},
 			"heaps": {
 				"title": "Finds with codes",
@@ -1565,6 +1571,88 @@
 				},
 				"kind": "Colour and style",
 				"columns": "Columns"
+			},
+			"messages": {
+				"title": "Message list",
+				"hint": "Messages that appear on the screen by themselves. A click shows the QR code full screen: the addressee scans it. The “remove” event takes the row away.",
+				"head": "List heading",
+				"note": "Note under the list",
+				"none": "When there is nothing new",
+				"noneHint": "Empty — show nothing.",
+				"rows": "Messages",
+				"row": "Message {{n}}",
+				"newRow": "Message {{n}}",
+				"add": "+ Message",
+				"name": "Number or name",
+				"to": "To",
+				"code": "Code",
+				"codeHint": "It becomes the QR code; empty — a click shows nothing. What it opens on the phone is set in “Codes”.",
+				"on": "Appears on event",
+				"onHint": "Empty — visible at once.",
+				"off": "Disappears on event",
+				"offHint": "Empty — it stays.",
+				"elsewhere": "No rows here — the ones from another place are shown: {{screens}}. Add a message to give this place its own list.",
+				"here": "another variant of this screen",
+				"nowhere": "No screen has messages yet.",
+				"look": "Look",
+				"whom": "Before the name under the QR code",
+				"whomHint": "For example “TO: ”.",
+				"seconds": "QR code stays for",
+				"s": "s",
+				"gap": "Empty line after the list",
+				"gapHint": "Only while the list is not empty."
+			},
+			"scale": {
+				"title": "Scale",
+				"hint": "A number and a bar that change over time: grow or fall. Counting starts with an event or a chapter. There may be several rows: the last one that has started is used.",
+				"label": "Label",
+				"unit": "After the number",
+				"unitHint": "For example “ %”. The leading space matters.",
+				"max": "The bar is full at",
+				"maxHint": "Usually 100.",
+				"rows": "How it changes",
+				"row": "Row {{n}}",
+				"newRow": "Row {{n}}",
+				"add": "+ Row",
+				"start": "Starts",
+				"starts": {
+					"event": "on an event",
+					"chapter": "with a chapter"
+				},
+				"after": "Event",
+				"chapter": "Chapter",
+				"from": "From",
+				"stop": "To",
+				"toHint": "Less than “From” — the scale falls.",
+				"speed": "Change per minute",
+				"speedHint": "Fractions are fine: 0.35.",
+				"grows": "Grows from {{from}} to {{to}} in {{min}} min.",
+				"falls": "Falls from {{from}} to {{to}} in {{min}} min.",
+				"still": "Stands still."
+			},
+			"names": {
+				"title": "Running list of names",
+				"hint": "Names quickly appear at the top one after another, in a loop, while the screen is open.",
+				"list": "Names",
+				"listHint": "One per line.",
+				"columns": "Columns",
+				"height": "Height",
+				"lines": "lines",
+				"every": "A new name every",
+				"everyHint": "Less is faster. 1000 ms is one per second.",
+				"ms": "ms"
+			},
+			"nth": {
+				"title": "Word by number",
+				"hint": "The variable is 1 — the first word is shown, 2 — the second, and so on. Changes by itself.",
+				"var": "The number is in",
+				"none": "If there is no such number",
+				"noneHint": "Empty — nothing.",
+				"rows": "Words in order",
+				"row": "Number {{n}}",
+				"newRow": "Word {{n}}",
+				"add": "+ Word",
+				"label": "Word"
 			}
 		},
 		"drag": {
@@ -1796,7 +1884,8 @@
 					"phone": "Came from a phone",
 					"personal": "Employee's personal variable",
 					"marks": "List of marks",
-					"music": "Music"
+					"music": "Music",
+					"messages": "Message list"
 				},
 				"screen": "Screen",
 				"visitOps": {
@@ -1856,7 +1945,11 @@
 					"on": "is playing",
 					"off": "is not playing"
 				},
-				"phoneNewHint": "For events only: fires on every new arrival, even if it came before."
+				"phoneNewHint": "For events only: fires on every new arrival, even if it came before.",
+				"messagesOps": {
+					"on": "has new ones",
+					"off": "has nothing new"
+				}
 			},
 			"states": {
 				"title": "States",
@@ -3254,7 +3347,15 @@
 				"games": "mini-games",
 				"tasks": "tasks",
 				"shared": "shared variables",
-				"termWins": "terminal “in N min” windows"
+				"termWins": "terminal “in N min” windows",
+				"rooms": "compartments",
+				"res": "substances",
+				"boxes": "boxes",
+				"deps": "addictions",
+				"bags": "luggage items",
+				"trips": "expeditions",
+				"psy": "psychological tests",
+				"speeches": "phone speeches"
 			},
 			"publish": "Publish package (.sgpack)",
 			"publishHint": "Checks the story first, then builds the package into the game folder.",

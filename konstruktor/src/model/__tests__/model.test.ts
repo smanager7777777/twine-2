@@ -217,6 +217,36 @@ describe('детали Конструктора-02', () => {
 	});
 });
 
+describe('детали Конструктора-03', () => {
+	const rows = '<<sg-message "1-А" to "Второй" code "42" on "msg-1">>\n';
+	const post = `<<if setup.ch() gte 3>><<sg-messages head "А" gap>>\n<</sg-messages>><<else>><<sg-messages head "Б">>\n${rows}<</sg-messages>><</if>>`;
+	const scale = '<<sg-scale "Готово">>\n<<sg-scale-row after "go" from 0 to 9 speed 1>>\n<<sg-scale-row chapter 2 from 9 to 0 speed 1>>\n<</sg-scale>>';
+
+	it('экран из них — без кода; условие в плитке тоже проверяется', () => {
+		[post, scale, '<<sg-names columns 2>>\nПервый\n<</sg-names>>', '<<sg-nth var "$n">>\n<<sg-nth-row "Раз">>\n<</sg-nth>>', '<<if setup.messages() is 0>>тихо<</if>>'].forEach(t => expect([t, codeBits(t)]).toEqual([t, []]));
+		expect(codeBits('<<sg-systems>>\n<<sg-system "А" blink "setup.messages() gt 0">>\n<</sg-systems>>')).toEqual([]);
+		expect(codeBits('<<sg-systems>>\n<<sg-system "А" blink "setup.x()">>\n<</sg-systems>>')).toHaveLength(1);
+	});
+
+	it('фразы и названия', () => {
+		expect(condPhrase(parseCond('setup.ch() gte 2 and setup.messages() gt 0'), emptyDict)).toBe('идёт глава не меньше 2 и есть новые сообщения');
+		expect(condPhrase(parseCond('setup.messages() is 0'), emptyDict)).toBe('новых сообщений нет');
+		expect(partName(parseParts(scale)[0])).toBe('Шкала');
+	});
+
+	it('при правке видны и строки, заданные в другом варианте этого экрана', () => {
+		expect(annotate(post, {'0': 'if0'}).text).toContain(`<<sg-messages head "А" gap>>\n${rows}<</sg-messages>>`);
+		expect(annotate(post, {'0': 'else'}).text).toContain(`<<sg-messages head "Б">>\n${rows}<</sg-messages>>`);
+		expect(annotate('<<sg-messages>>\n<</sg-messages>>').text).toBe('<span class="kk" data-kk="0"><<sg-messages>>\n<</sg-messages>></span>');
+	});
+
+	it('проба детали: сообщения пришли, событие шкалы — тоже', () => {
+		expect(setupFor(parseParts(post), '0.else.0', post)).toMatchObject({messages: true, unknown: []});
+		expect(setupFor(parseParts(scale), '0', scale).got).toEqual({'event|go|': 1});
+		expect(setupFor(parseParts('<<if setup.messages() is 0>>тихо<</if>>'), '0.if0.0').messages).toBe(false);
+	});
+});
+
 describe('файл истории', () => {
 	const file = `:: StoryTitle\nПроба\n\n\n:: StoryData\n{"ifid":"X","start":"А"}\n\n\n:: StoryScript [script]\nvar a = 1;\n\n\n:: Б [t-black] {"position":"0,0","size":"100,100"}\nТекст Б\n\n\n:: А {"position":"100,0","size":"100,100"}\n\\:: не заголовок\n\n\n:: Коды [sg-codes] {"position":"0,100","size":"100,100"}\nx\n`;
 	const all = () => readTwee(file).passages.filter(p => !['StoryTitle', 'StoryData', 'StoryScript'].includes(p.name));

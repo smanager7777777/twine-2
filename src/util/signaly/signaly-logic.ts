@@ -20,6 +20,7 @@
 //   пришло снова             setup.phoneNew("event", "имя")  (Конструктор-02: каждый раз заново — в условии события)
 //   список отметок           setup.marked("Список") gte 3  (Конструктор-02; setup.marked("Список", "строка") gt 0 — отмечена строка)
 //   играет музыка            setup.musicOn()  (не играет — not …)
+//   есть новые сообщения     setup.messages() gt 0  (Конструктор-03: сколько новых в «Списках сообщений»; нет — is 0)
 //   значение: число заходов  <<= setup.visits("Экран")>>, сколько отмечено — <<= setup.marked("Список")>>
 // Что формы не понимают (сложное условие, <<elseif>>), остаётся как есть.
 
@@ -38,9 +39,10 @@ export type CondOp = 'on' | 'off' | 'eq' | 'ne' | 'gt' | 'lt' | 'ge' | 'new';
  * Что проверяет строка (шаг 3.5): undefined — переменную; visits — заходы на
  * экран (on — был, off — не был, ge — не меньше N раз, eq — ровно N раз);
  * entered — сотрудник ввёл код таблицы (on — ввёл, off — не ввёл); Конструктор-02: marks — список отметок (имя — в
- * list, строка — в item: on, off; без строки — сколько отмечено: op и value), music — играет музыка (on, off).
+ * list, строка — в item: on, off; без строки — сколько отмечено: op и value), music — играет музыка (on, off);
+ * Конструктор-03: messages — есть новые в «Списке сообщений» (on, off).
  */
-export type CondKind = 'visits' | 'entered' | 'phone' | 'personal' | 'marks' | 'music';
+export type CondKind = 'visits' | 'entered' | 'phone' | 'personal' | 'marks' | 'music' | 'messages';
 /** phone (сессия 31): что пришло с телефона — код или фраза голосом, событие. */
 export type PhoneWhat = 'code' | 'event';
 
@@ -116,6 +118,7 @@ const phoneNewRe = new RegExp(`^setup\\.phoneNew\\(\\s*${str}\\s*,\\s*${str}\\s*
 const markedRe = new RegExp(
 	`^setup\\.marked\\(\\s*${str}\\s*(?:,\\s*${str}\\s*)?\\)\\s+(gte|gt|isnot|is|eq|neq|lt|===|==|!==|!=|>=|>|<)\\s+(\\d+)$`
 );
+const messagesRe = /^setup\.messages\(\s*\)\s+(?:(gt|>)|(?:is|eq|===|==))\s+0$/;
 const musicOnRe = /^(not\s+|!\s*)?setup\.musicOn\(\s*\)$/;
 // Сессия 40 (Т31-3 А): личная сотрудника — sgPersonal("hacks", "3") gte 2, «за N мин» — sgPersonalWin("hacks", "3", 5) gte 2.
 const personalCondRe = new RegExp(
@@ -280,6 +283,12 @@ function parseSpecial(part: string): Cond | undefined {
 		return {name: '', kind: 'marks', list, item, op, value: n};
 	}
 
+	const msg = messagesRe.exec(part);
+
+	if (msg) {
+		return {name: '', kind: 'messages', op: msg[1] ? 'on' : 'off'};
+	}
+
 	const mus = musicOnRe.exec(part);
 
 	if (mus) {
@@ -364,6 +373,9 @@ function writeSpecial(c: Cond) {
 		const op = c.op === 'on' || c.op === 'off' || c.op === 'new' ? 'ge' : c.op;
 
 		return `setup.marked(${literal(c.list ?? '')}) ${opWrite[op]} ${Math.max(0, Math.round(Number(c.value) || 0))}`;
+	}
+	if (c.kind === 'messages') {
+		return `setup.messages() ${c.op === 'off' ? 'is' : 'gt'} 0`;
 	}
 	if (c.kind === 'music') {
 		return c.op === 'off' ? 'not setup.musicOn()' : 'setup.musicOn()';

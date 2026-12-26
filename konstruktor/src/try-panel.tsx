@@ -60,6 +60,14 @@ setup.kkTry = function () {
 		N.state = N.state || {};
 		N.state.chapter = {n: s.chapter};
 	}
+	if (s.messages) {
+		// пришли все сообщения истории, и ни одно ещё не прочли
+		setup.signaly.messageRows().forEach(function (r) {
+			if (r.on) {
+				v.sgNet.got['event|' + String(r.on).toLowerCase().replace(/ё/g, 'е').replace(/\\s+/g, ' ').trim() + '|'] = 1;
+			}
+		});
+	}
 };`;
 	const first = {...story.passages[0], id: 'kk-try', name: startName, tags: ['nobr'], text: `<<run setup.kkTry()>><<goto ${JSON.stringify(screen)}>>`};
 

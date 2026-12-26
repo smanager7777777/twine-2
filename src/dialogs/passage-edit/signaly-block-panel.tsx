@@ -56,6 +56,7 @@ import {findScreenMusic, setScreenMusic} from '../../util/signaly/signaly-music'
 import {radioTag, readRadios} from '../../util/signaly/signaly-radio';
 import {HackForm} from './signaly-hack-form';
 import {OrderForm} from './signaly-order-form';
+import {DetailForm, messageSources} from './signaly-detail-form';
 import {ListForm} from './signaly-list-form';
 import {accessTag, findAccess, setAccess} from '../../util/signaly/signaly-access';
 import {
@@ -138,15 +139,16 @@ export const AreaField: React.FC<{
 	hint?: string;
 	label: string;
 	onChange: (value: string) => void;
+	rows?: number;
 	value: string;
-}> = ({hint, label, onChange, value}) => (
+}> = ({hint, label, onChange, rows = 3, value}) => (
 	<div className="signaly-field">
 		<label className="signaly-field-label">
 			{label}
 			<textarea
 				className="signaly-text signaly-area"
 				onChange={e => onChange(e.target.value)}
-				rows={3}
+				rows={rows}
 				value={value}
 			/>
 		</label>
@@ -1109,6 +1111,15 @@ export const SignalyBlockPanel: React.FC<SignalyBlockPanelProps> = props => {
 						write={write}
 					/>
 				);
+				break;
+
+			case 'messages':
+			case 'scale':
+			case 'names':
+			case 'nth':
+				// Конструктор-03.
+				title = l(`${block.type}.title`);
+				body = <DetailForm block={block} current={passage.name} sources={messageSources(story.passages)} variables={knownVariables(story.passages)} write={write} />;
 				break;
 
 			case 'camera': {

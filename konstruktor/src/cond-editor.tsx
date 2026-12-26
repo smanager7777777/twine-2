@@ -9,7 +9,7 @@ import {CompareOp, CondNode, parseCond, writeCond} from './model/cond';
 import {condPhrase} from './model/names';
 import {useDict} from './dict';
 
-type Kind = 'event' | 'eventnew' | 'marks' | 'music' | 'code' | 'var' | 'chapter' | 'screen' | 'visits' | 'entered' | 'personal' | 'digit' | 'group' | 'raw';
+type Kind = 'event' | 'eventnew' | 'marks' | 'music' | 'messages' | 'code' | 'var' | 'chapter' | 'screen' | 'visits' | 'entered' | 'personal' | 'digit' | 'group' | 'raw';
 
 const kinds: Array<[Kind, string]> = [
 	['event', 'пришло событие'],
@@ -23,6 +23,7 @@ const kinds: Array<[Kind, string]> = [
 	['personal', 'личное значение сотрудника'],
 	['marks', 'отмечено в списке'],
 	['music', 'играет музыка'],
+	['messages', 'есть новые сообщения'],
 	['digit', 'последняя цифра числа'],
 	['group', 'несколько условий вместе']
 ];
@@ -88,6 +89,8 @@ function fresh(kind: Kind, variables: KnownVariable[], screens: string[], lists:
 			return {cond: {code: '', kind: 'phone', name: '', op: 'new', person: '', phone: 'event'}, kind: 'simple'};
 		case 'marks':
 			return {cond: {item: '', kind: 'marks', list: lists[0] ?? '', name: '', op: 'ge', value: 1}, kind: 'simple'};
+		case 'messages':
+			return {cond: {kind: 'messages', name: '', op: 'on'}, kind: 'simple'};
 		case 'music':
 			return {cond: {kind: 'music', name: '', op: 'on'}, kind: 'simple'};
 		case 'visits':
@@ -204,6 +207,8 @@ const Row: React.FC<{node: CondNode; onChange: (n: CondNode) => void; variables:
 					<Pick label="От кого" onChange={person => set({person})} options={[['', 'от любого'], ...people]} value={c.person ?? ''} />
 					{c.op !== 'new' && times}
 				</>
+			) : c.kind === 'messages' ? (
+				<Pick label="Новые" onChange={op => set({op: op as Cond['op']})} options={[['on', 'есть'], ['off', 'нет']]} value={c.op} />
 			) : c.kind === 'music' ? (
 				<Pick label="Играет" onChange={op => set({op: op as Cond['op']})} options={[['on', 'играет'], ['off', 'не играет']]} value={c.op} />
 			) : c.kind === 'marks' ? (

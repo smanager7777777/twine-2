@@ -53,7 +53,7 @@ function useL(): L {
 }
 
 /** Выбор переменной: из окна «Переменные» и найденные в тексте. */
-const VariableChoice: React.FC<{
+export const VariableChoice: React.FC<{
 	label: string;
 	name: string;
 	onChange: (name: string) => void;
@@ -259,6 +259,9 @@ const SpecialRow: React.FC<{cond: Cond; onChange: (c: Partial<Cond>) => void}> =
 			</>
 		);
 	}
+	if (c.kind === 'messages') {
+		return choice(l('cond.op'), c.op, (['on', 'off'] as const).map(op => ({label: l(`cond.messagesOps.${op}`), value: op})), op => onChange({op: op as CondOp}));
+	}
 	if (c.kind === 'music') {
 		return choice(l('cond.op'), c.op, (['on', 'off'] as const).map(op => ({label: l(`cond.musicOps.${op}`), value: op})), op => onChange({op: op as CondOp}));
 	}
@@ -445,6 +448,8 @@ export const CondRows: React.FC<{
 				? {name: '', kind: 'phone', phone: 'code', code: '', person: '', op: 'on'}
 				: kind === 'music'
 				? {name: '', kind: 'music', op: 'on'}
+				: kind === 'messages'
+				? {name: '', kind: 'messages', op: 'on'}
 				: kind === 'marks'
 				? {name: '', kind: 'marks', list: lists.marks?.[0]?.list ?? '', item: '', op: 'ge', value: 1}
 				: kind === 'personal'
@@ -452,7 +457,7 @@ export const CondRows: React.FC<{
 				: {name: variables[0]?.name ?? 'x', op: 'on'}
 		);
 	};
-	const kinds = ['var', 'visits', 'entered', 'phone', 'personal', 'marks', 'music'];
+	const kinds = ['var', 'visits', 'entered', 'phone', 'personal', 'marks', 'music', 'messages'];
 
 	return (
 		<>

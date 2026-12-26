@@ -173,6 +173,6 @@ describe('строка событий: сообщения с телефонов'
 
 	it('движок: команда одна, версия', () => {
 		expect(signalyEngineBlock().split("Macro.add('sg-phones'")).toHaveLength(2);
-		expect(signalyEngineVersion).toBe(66);
+		expect(signalyEngineVersion).toBe(67);
 	});
 });

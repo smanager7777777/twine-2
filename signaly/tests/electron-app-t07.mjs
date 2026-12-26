@@ -140,7 +140,7 @@ await appWin().locator('.signaly-app-pending').waitFor({timeout: 15000});
 await appWin().getByRole('button', {name: 'Загрузить в историю'}).click();
 await win.waitForFunction(() => document.querySelector('.signaly-app-message')?.textContent.includes('Загружено'), null, {timeout: 15000});
 await win.waitForTimeout(2500);
-check('пакет загружен, движок 66', passageText('Приложение').includes('<<app-general>>') && storyFile().includes('Версия движка: 66'));
+check('пакет загружен, движок 67', passageText('Приложение').includes('<<app-general>>') && storyFile().includes('Версия движка: 67'));
 check('в истории: «ОпубСраз», снятая отметка, «объявление цикла», «редакция того же»',
 	blockMore(stories[0].title).pub === 'now' && blockMore(stories[1].title).pub === 'no' && blockMore(plain[0].title).cycle === true &&
 	blockMore(plain[1].title).revOf === plain[0].id,
@@ -205,7 +205,7 @@ const visible = await items.evaluateAll(list => list.map(el => {
 }));
 
 await win.screenshot({path: shot('menu')});
-check('меню «Добавить блок»: 33 пункта, все видны и нажимаются', visible.length === 33 && visible.every(Boolean), JSON.stringify(visible));
+check('меню «Добавить блок»: 37 пунктов, все видны и нажимаются', visible.length === 37 && visible.every(Boolean), JSON.stringify(visible));
 await win.locator('.menu-button-menu').getByText('Раскрытие (опубликованные файлы)', {exact: true}).click();   // Терминал-08: не по персонажам (860)
 await win.waitForTimeout(1800);
 check('блок вставлен', passageText('Admin').includes('<<sg-published columns 1 headings>>'), passageText('Admin').slice(-300));

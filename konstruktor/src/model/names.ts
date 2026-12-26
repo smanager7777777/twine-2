@@ -39,7 +39,7 @@ export const boxNames: Record<string, string> = {
 	't-more': 'Подробности',
 	't-two': 'В два столбца',
 	'n8-blink': 'Мигающая надпись',
-	'n9-list': 'Список сообщений',
+	'n9-list': 'Строки списком',
 	'n9a-field': 'Поле для кода',
 	'center-text': 'По центру',
 	'side-text': 'Справа'
@@ -75,7 +75,11 @@ export const blockNames: Record<BlockType, string> = {
 	synth: 'Синтезатор',
 	letters: 'Письма игроков',
 	ink: 'Игра «Цвета»',
-	order: 'Замок по порядку'
+	order: 'Замок по порядку',
+	messages: 'Список сообщений',
+	scale: 'Шкала',
+	names: 'Бегущий список имён',
+	nth: 'Слово по номеру'
 };
 
 const cut = (s: string, n = 46) => {
@@ -140,7 +144,7 @@ export function partHint(text: string, part: Part, dict: Dict): string {
 		case 'block': {
 			const v = blockOf(text, part)?.values ?? {};
 
-			return cut(String(v.title ?? v.src ?? v.label ?? v.passage ?? v.id ?? v.view ?? v.name ?? ''));
+			return cut(String(v.title ?? v.src ?? v.label ?? v.head ?? v.var ?? v.passage ?? v.id ?? v.view ?? v.name ?? ''));
 		}
 		case 'do':
 			return cut((part.actions ?? []).map(a => actionPhrase(a, dict).what).join('; '), 60);
@@ -181,6 +185,8 @@ function simplePhrase(c: Cond, dict: Dict): string {
 			return c.item
 				? `в списке «${c.list}» ${c.op === 'off' ? 'не отмечено' : 'отмечено'} «${c.item}»`
 				: `в списке «${c.list}» отмечено ${compare[(c.op === 'on' || c.op === 'off' || c.op === 'new' ? 'ge' : c.op) as CompareOp].replace('=', 'ровно')} ${n}`;
+		case 'messages':
+			return c.op === 'off' ? 'новых сообщений нет' : 'есть новые сообщения';
 		case 'music':
 			return c.op === 'off' ? 'музыка не играет' : 'играет музыка';
 		case 'personal':

@@ -180,7 +180,11 @@ const addable: Array<BlockType | 'kr2' | 'states' | 'value' | 'tiles'> = [
 	'roomcode',
 	'synth',
 	'letters',
-	'ink'
+	'ink',
+	'messages',
+	'scale',
+	'names',
+	'nth'
 ];
 
 /** Пункты «Эффект» (шаг 2.1, ответ 5А); lines — появление строк по очереди. */

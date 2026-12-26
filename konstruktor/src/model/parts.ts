@@ -562,7 +562,7 @@ export function codeBits(text: string, parts = parseParts(text)): CodeBit[] {
 			// Условия в полях блока: «срочно, когда», «раздел открыт, когда».
 			[block?.values ?? {}, ...(block?.options ?? []).map(o => o.values)].forEach(values =>
 				Object.entries(values).forEach(([key, value]) => {
-					if (/^(?:when\d+|urgent)$/.test(key) && typeof value === 'string' && value) {
+					if (/^(?:when\d+|urgent|blink)$/.test(key) && typeof value === 'string' && value) {
 						bits.push(...condCode(parseCond(value)).map(code => ({kind: 'условие в поле блока', code, path})));
 					}
 				})

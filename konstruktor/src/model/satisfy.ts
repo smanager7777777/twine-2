@@ -2,7 +2,7 @@
 // (или неверным). Нужно, чтобы открыть экран сразу в том состоянии, где видна выбранная деталь.
 
 import {CompareOp, CondNode, parseCond} from './cond';
-import {Part, partAt} from './parts';
+import {blockOf, Part, partAt} from './parts';
 
 export interface Setup {
 	vars: Record<string, string | number | boolean | Record<string, boolean>>;
@@ -13,6 +13,8 @@ export interface Setup {
 	chapter?: number;
 	/** Отметки: список → строки. */
 	marks: Record<string, string[]>;
+	/** Конструктор-03: есть ли новые в «Списках сообщений» (события ставит сама проба). */
+	messages?: boolean;
 	/** Условия, которые сами поставить не смогли. */
 	unknown: string[];
 }
@@ -57,6 +59,8 @@ export function satisfy(node: CondNode, want: boolean, s: Setup): Setup {
 			} else if (c.kind === 'marks') {
 				// Одна строка — её саму, «сколько отмечено» — столько же безымянных отметок.
 				s.marks[c.list ?? ''] = c.item ? (count ? [c.item] : []) : Array.from({length: Math.max(0, count)}, (_, i) => `проба ${i + 1}`);
+			} else if (c.kind === 'messages') {
+				s.messages = (c.op === 'on') === want;
 			} else if (c.kind === 'music') {
 				s.vars.sgMusic = want === (c.op === 'on') ? {playing: true} : {playing: false};
 			} else if (c.kind) {
@@ -77,7 +81,7 @@ export function satisfy(node: CondNode, want: boolean, s: Setup): Setup {
 }
 
 /** Что поставить, чтобы деталь по этому адресу была видна. */
-export function setupFor(parts: Part[], path: string): Setup {
+export function setupFor(parts: Part[], path: string, text = ''): Setup {
 	const s = emptySetup();
 	const steps = path.split('.');
 
@@ -93,6 +97,21 @@ export function setupFor(parts: Part[], path: string): Setup {
 		if (slots[at].expr !== undefined) {
 			satisfy(parseCond(slots[at].expr!), true, s);
 		}
+	}
+
+	// Сама деталь тоже ждёт событий: без них список пуст, а шкала стоит.
+	const part = partAt(parts, path);
+
+	if (part?.block === 'messages') {
+		s.messages = s.messages ?? true;
+	} else if (part?.block === 'scale' && text) {
+		(blockOf(text, part)?.options ?? []).forEach(o => {
+			const event = String(o.values.after ?? '');
+
+			if (event) {
+				s.got[`event|${event}|`] = Math.max(1, s.got[`event|${event}|`] ?? 1);
+			}
+		});
 	}
 	return s;
 }

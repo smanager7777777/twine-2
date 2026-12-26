@@ -60,6 +60,20 @@ const screens = `
 <<sg-event-do>><<sg-mark "Звонки" "первый">><<sg-net event "heard" once>><</sg-event-do>>
 
 
+:: Почта {"position":"600,3000","size":"100,100"}
+<<if setup.messages() gt 0>>Есть новое.<<else>>Тихо.<</if>>
+<<sg-messages head "НОВЫЕ" hint "Нажмите на номер." none "Пусто." whom "КОМУ: ">>
+<<sg-message "1-А" to "Второй" code "0042" on "msg-1" off "read-1">>
+<</sg-messages>>
+
+
+:: Насосная {"position":"700,3000","size":"100,100"}
+Сломано: <<sg-nth var "$kkPump">>
+<<sg-nth-row "НАСОС">>
+<<sg-nth-row "ШЛЮЗ">>
+<</sg-nth>>
+
+
 :: Главы [sg-chapters] {"position":"0,3000","size":"100,100"}
 /* Главы и порядок экранов — меняются в программе «Конструктор СИГНАЛЫ» */
 # Проба
@@ -68,6 +82,8 @@ const screens = `
 Е: дверь
 Пост
 Е: звонок
+Почта
+Насосная
 `;
 const source = fs.readFileSync('signaly/tests/test-terminal/test-terminal.twee', 'utf8').replace(/\r\n/g, '\n').replace(/\s*$/, '\n') + screens;
 
@@ -243,6 +259,46 @@ await win.locator('.kk-card').first().click();
 await props.getByLabel('Какой экран открыть').selectOption('Шлюз');
 check('«После видео — экран» — из каталога и списка', await saved(() => passage('Пост').includes('<<sg-after-video "Шлюз">>')), passage('Пост'));
 await shot('4б-детали');
+
+/* ----- Детали Конструктора-03: список сообщений, шкала, бегущий список имён, слово по номеру ----- */
+await win.locator('.kk-screen', {hasText: 'Почта'}).click();
+await live.locator('.sg-messages a').first().waitFor();
+check('список сообщений виден при правке целиком', /НОВЫЕ[^]*1-А[^]*Нажмите на номер/.test(await live.locator('.sg-messages').innerText()), await live.innerText());
+await tree('Список сообщений').click();
+check('сообщение — строкой в форме', (await props.getByLabel('Кому').inputValue()) === 'Второй' && (await props.getByLabel('Появляется, когда пришло событие').inputValue()) === 'msg-1');
+await props.getByText('+ Сообщение').click();
+await props.getByLabel('Номер или название').nth(1).fill('2-Б');
+await props.getByLabel('Появляется, когда пришло событие').nth(1).fill('msg-2');
+check('второе сообщение — в файле и на экране', (await saved(() => passage('Почта').includes('<<sg-message "2-Б" on "msg-2">>'))) && (await live.locator('.sg-messages a').count()) === 2, passage('Почта'));
+await shot('4в-сообщения');
+await win.locator('.kk-tools .kk-main').click();
+await game.locator('.sg-messages a').nth(1).waitFor();
+check('проба детали: сообщения уже пришли, условие «есть новые» верно', (await game.innerText()).includes('Есть новое.'), await game.innerText());
+await game.locator('.sg-messages a').first().click();
+check('проба: нажали — QR-код и кому', (await win.frameLocator('iframe[title="Проба терминала"]').locator('.sg-qr-name').innerText()) === '1-А · КОМУ: ВТОРОЙ');
+await win.getByText('Вернуться к правке').click();
+await tree('Показывать по условию').click();
+check('условие — фразой и из списка', (await props.locator('.kk-phrase').first().innerText()).includes('есть новые сообщения') && (await props.getByLabel('Что проверить').first().inputValue()) === 'messages');
+for (const [find, ready] of [['шкала', '.sg-scale-bar'], ['бегущий', '.sg-names']]) {
+	await win.locator('.kk-crumbs button').first().click();
+	await win.getByText('Добавить деталь').click();
+	await win.getByLabel('Найти деталь').fill(find);
+	await win.locator('.kk-card').first().click();
+	await live.locator(ready).first().waitFor();
+}
+check('шкала и бегущий список — из каталога на экран', await saved(() => passage('Почта').includes('<<sg-scale "Готово" unit " %">>') && passage('Почта').includes('<<sg-names columns 3 height 15 every 70>>')), passage('Почта'));
+await tree('Шкала').click();
+await props.getByLabel('Событие').fill('go');
+await props.getByLabel('От', {exact: true}).fill('80');
+await props.getByLabel('До', {exact: true}).fill('0');
+await props.getByLabel('На сколько меняется за минуту').fill('0,5');
+check('шкала: дробное число через запятую, словами — «убывает»', (await saved(() => passage('Почта').includes('<<sg-scale-row after "go" from 80 to 0 speed 0.5>>'))) && (await win.getByTestId('scale-line').innerText()).trim() === 'Убывает с 80 до 0 — за 160 мин.', passage('Почта'));
+await shot('4г-шкала');
+await win.locator('.kk-screen', {hasText: 'Насосная'}).click();
+await tree('Слово по номеру').click();
+await props.getByText('+ Слово').click();
+check('слово по номеру: третье слово', await saved(() => passage('Насосная').includes('<<sg-nth-row "Слово 3">>')), passage('Насосная'));
+check('экраны с новыми деталями — без счётчика «кодом»', (await win.locator('.kk-screen', {hasText: 'Почта'}).locator('.kk-code-dot').count()) === 0 && (await win.locator('.kk-screen', {hasText: 'Насосная'}).locator('.kk-code-dot').count()) === 0);
 
 /* ----- Экран: переименовать, новый ----- */
 await win.locator('.kk-screen', {hasText: 'Коридор'}).click();

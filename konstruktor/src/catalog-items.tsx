@@ -41,6 +41,10 @@ const blockArt: Partial<Record<BlockType, React.ReactNode>> = {
 	video: [frame(16, 10, 64, 40), <path d="M42 21v18l16-9z" fill={G} key="p" />],
 	code: [line(16, 14, 40), frame(16, 24, 40, 14), word(24, 35, '4815', G, 9, 'start'), <rect fill={A} height={14} key="b" rx={1.5} width={20} x={60} y={24} />],
 	order: [word(20, 20, '1', A, 9), line(30, 14, 44, G, 5), word(20, 34, '2', A, 9), line(30, 28, 36, G, 5), word(20, 48, '3', A, 9), line(30, 42, 40, G, 5)],
+	messages: [line(14, 12, 44, A, 4), line(14, 22, 26, G), line(14, 30, 30, G), line(14, 38, 24, G), frame(58, 20, 24, 24), ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => <rect fill={i % 2 ? D : G} height={4} key={`q${i}`} width={4} x={61.5 + (i % 3) * 6.5} y={23.5 + Math.floor(i / 3) * 6.5} />)],
+	scale: [word(48, 26, '37 %', G, 15), frame(14, 34, 68, 12), <rect fill={A} height={12} key="b" width={26} x={14} y={34} />],
+	names: [0, 1, 2].flatMap(c => [0, 1, 2, 3, 4].map(r => line(14 + c * 24, 10 + r * 9, 12 + ((c * 5 + r * 7) % 8), r ? D : G))),
+	nth: [word(26, 36, '2', A, 20), word(46, 35, '→', G, 12), line(58, 18, 24), line(58, 28, 24, G, 5), line(58, 40, 24)],
 	hack: [word(48, 20, 'Б7#КОД%4', D, 9), word(48, 33, '%А#СЕТЬ1', D, 9), word(48, 46, '9ПУЛЬТ#Ж', G, 9), frame(28, 38, 36, 10, A)],
 	pick: [frame(18, 22, 28, 16), word(32, 33, 'ВКЛ', G, 9), word(64, 33, '⟳', A, 16)],
 	camera: [frame(14, 8, 68, 44), <path d="M48 30a8 8 0 1 0 .01 0" fill="none" key="p" stroke={G} strokeWidth={1.5} />, <circle cx={76} cy={14} fill="#e33" key="c" r={2.5} />],
@@ -73,6 +77,10 @@ const about: Partial<Record<BlockType, string>> = {
 	video: 'Ролик из папки игры: сам, по кругу, с кнопками или без.',
 	code: 'Игроки вводят код: на каждый верный — свой ответ и действия.',
 	order: 'Кнопки, которые надо нажать в верном порядке. Ошибка — сначала.',
+	messages: 'Появляются сами по событию. Нажали — QR-код для того, кому пишут.',
+	scale: 'Число и полоса, которые растут или убывают со временем: от события или от начала главы.',
+	names: 'Имена быстро бегут одно за другим — перечень, поиск совпадений.',
+	nth: 'В переменной 1 — первое слово, 2 — второе. Например, какая система сломалась.',
 	hack: 'Терминал взлома: найти слово среди мусора, попытки и время.',
 	pick: 'Кнопка, которая по кругу меняет значение: ВЫКЛ → ВКЛ.',
 	camera: 'Камера ноутбука, камеры телефонов и ролики — каналами.',
@@ -103,7 +111,8 @@ const about: Partial<Record<BlockType, string>> = {
 const groups: Array<[string, BlockType[]]> = [
 	['Картинки и видео', ['image', 'video', 'chain', 'camera']],
 	['Задания для игроков', ['code', 'order', 'hack', 'pick', 'timer', 'synth', 'ink', 'decision']],
-	['Корабль и файлы', ['systems', 'rooms', 'roomcode', 'heaps', 'bridge', 'published', 'list', 'articles', 'letters', 'finale']],
+	['Корабль и файлы', ['systems', 'rooms', 'roomcode', 'heaps', 'bridge', 'published', 'messages', 'list', 'articles', 'letters', 'finale']],
+	['Меняется само', ['scale', 'names', 'nth']],
 	['Звук', ['radio', 'ambient', 'volume']],
 	['Поверх экрана', ['alarm', 'cascade', 'place', 'include']]
 ];

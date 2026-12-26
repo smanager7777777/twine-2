@@ -97,6 +97,7 @@ export const BoardForm: React.FC<BoardFormProps> = ({block, blocks, names, passa
 								value={String(o.values.goto ?? '')}
 							/>
 							<ExprField hint={l('urgentHint')} label={l('urgent')} onChange={x => setRow(i, 'urgent', x.trim() === '' ? undefined : x)} value={String(o.values.urgent ?? '')} variables={variables} />
+							<ExprField hint={l('blinkHint')} label={l('blink')} onChange={x => setRow(i, 'blink', x.trim() === '' ? undefined : x)} value={String(o.values.blink ?? '')} variables={variables} />
 							{tasks.length > 0 && <div className="signaly-field-label">{l('tasks')}</div>}
 							{tasks.map(g => {
 								const ids = words(o.values.tasks);
