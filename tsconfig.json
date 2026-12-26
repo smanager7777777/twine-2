@@ -17,5 +17,5 @@
 		"target": "ESNext",
 		"types": ["jest", "vite/client"]
 	},
-	"include": ["src"]
+	"include": ["src", "konstruktor/src", "konstruktor/tools/*.ts"]
 }

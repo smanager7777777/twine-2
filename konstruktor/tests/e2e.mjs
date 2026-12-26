@@ -1,0 +1,238 @@
+// Проверка программы «Конструктор СИГНАЛЫ» целиком (Electron): открыть, выбрать, править на месте, добавить,
+// переставить, отменить, попробовать, сохранить; чужая правка файла; папка копий.
+// Запуск: node konstruktor/tools/build.mjs && LC_ALL=C.UTF-8 xvfb-run -a -s "-screen 0 1920x1080x24" node konstruktor/tests/e2e.mjs [playwright]
+//   SHOT=<папка> — снимки. История — «Тест терминала» и несколько нейтральных экранов: текстов игры здесь нет.
+import {createRequire} from 'module';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+
+const require = createRequire(path.resolve('package.json'));
+const {_electron: electron} = require(process.argv[2] || 'playwright');
+const home = fs.mkdtempSync(path.join(os.tmpdir(), 'konstruktor-e2e-'));
+const conf = path.join(home, '.config', 'Конструктор СИГНАЛЫ');
+const file = path.join(home, 'Проба.twee');
+const results = [];
+const check = (name, ok, extra = '') => {
+	results.push(!!ok);
+	console.log(`${ok ? 'OK  ' : 'FAIL'} ${name} ${ok ? '' : String(extra).slice(0, 1200)}`);
+};
+const screens = `
+
+:: Шлюз {"position":"100,3000","size":"100,100"}
+<div class="t-head">ШЛЮЗ</div><div class="t-box"><<if $kkDoor is 1>>ОТКРЫТО<<else>>''ЗАКРЫТО''
+
+Нажимайте по порядку.
+
+<<sg-order ok "Дальше." bad "Сначала.">>
+<<sg-order-row "Третья" 3>>
+<<sg-order-row "Первая" 1>>
+<<sg-order-row "Вторая" 2>>
+<<sg-order-done>><<set $kkDoor to 1>><<sg-net event "door-open">><<goto "Шлюз">>
+<</sg-order>><</if>></div>
+
+[[Дальше|Коридор]]
+<<link "Сигнал">><<sg-net event "beep">><</link>>
+
+
+:: Коридор [t-black] {"position":"200,3000","size":"100,100"}
+Простой текст коридора.
+
+<<for _i to 0; _i lt 2; _i++>>код<</for>>
+
+
+:: Е: дверь [sg-event] {"position":"300,3000","size":"100,100"}
+<<sg-event setup.phone("event", "from-phone") gt 0>>
+<<sg-event-do>><<set $kkDoor to 1>><</sg-event-do>>
+<<goto "Коридор">>
+
+
+:: Главы [sg-chapters] {"position":"0,3000","size":"100,100"}
+/* Главы и порядок экранов — меняются в программе «Конструктор СИГНАЛЫ» */
+# Проба
+Шлюз
+Коридор
+Е: дверь
+`;
+const source = fs.readFileSync('signaly/tests/test-terminal/test-terminal.twee', 'utf8').replace(/\s*$/, '\n') + screens;
+
+fs.mkdirSync(conf, {recursive: true});
+fs.mkdirSync(path.join(home, 'Documents'), {recursive: true});
+fs.writeFileSync(path.join(home, '.config', 'user-dirs.dirs'), 'XDG_DOCUMENTS_DIR="$HOME/Documents"\n');
+fs.writeFileSync(file, source);
+fs.writeFileSync(path.join(conf, 'recent.json'), JSON.stringify([file]));
+
+const app = await electron.launch({
+	args: ['--no-sandbox', 'konstruktor/build/app/konstruktor/electron/main.js'],
+	env: {...process.env, HOME: home, LC_ALL: 'C.UTF-8', XDG_CONFIG_HOME: path.join(home, '.config')},
+	executablePath: process.env.ELECTRON_BIN || require('electron')
+});
+const win = await app.firstWindow();
+const errors = [];
+
+win.on('pageerror', e => errors.push(String(e.stack)));
+win.setDefaultTimeout(20000);
+await win.setViewportSize({height: 980, width: 1900});
+
+const read = () => fs.readFileSync(file, 'utf8');
+const passage = name => read().split(/^:: /m).find(p => p.startsWith(`${name} `)) ?? '';
+const saved = async test => {
+	for (let i = 0; i < 100; i++) {
+		if (test()) {
+			return true;
+		}
+		await win.waitForTimeout(100);
+	}
+	return false;
+};
+const live = win.frameLocator('iframe[title="Экран терминала"]').locator('.passage');
+const tree = name => win.locator('.kk-tree-row', {hasText: name});
+const props = win.getByTestId('properties');
+const shot = async name => process.env.SHOT && win.screenshot({path: path.join(process.env.SHOT, `${name}.png`)});
+const wait = ms => win.waitForTimeout(ms);
+
+/* ----- Открыть ----- */
+await win.click('.kk-recent');
+await live.locator('.sg-order').waitFor();
+check('история открыта: главы слева, первый экран — в центре', (await win.locator('.kk-chapter-name').first().innerText()).startsWith('Проба') && (await win.locator('.kk-title h1').innerText()) === 'Шлюз');
+await wait(1500);
+check('открыли и ничего не меняли — файл тот же до буквы', read() === source);
+check('копия файла — в папке «Копии»', fs.readdirSync(path.join(home, 'Documents/Конструктор СИГНАЛЫ/Копии/Проба')).length === 1);
+check('счётчик «кодом» у экрана со вставкой', (await win.locator('.kk-screen', {hasText: 'Коридор'}).locator('.kk-code-dot').innerText()) === '1');
+await shot('1-открыто');
+
+/* ----- Выбрать щелчком, поправить на месте ----- */
+await live.locator('.t-head').click();
+await wait(300);
+check('щелчок по экрану выбирает деталь', (await win.locator('.kk-crumbs [aria-current="true"]').innerText()).includes('Заголовок'), await win.locator('.kk-crumbs').innerText());
+await live.locator('.t-head .kk').dblclick();
+await win.keyboard.type('ШЛЮЗ НОМЕР ДВА');
+await live.locator('.t-box').first().click({position: {x: 5, y: 5}});
+await win.keyboard.press('Escape');
+check('правка текста на месте — в файле', await saved(() => passage('Шлюз').includes('<div class="t-head">ШЛЮЗ НОМЕР ДВА</div>')), passage('Шлюз'));
+check('остальной файл не тронут', read().replace('ШЛЮЗ НОМЕР ДВА', 'ШЛЮЗ') === source);
+await wait(300);
+await live.locator('a', {hasText: 'Дальше'}).last().dblclick();
+await win.keyboard.type('Вперёд');
+await win.keyboard.press('Enter');
+check('надпись кнопки — на месте', await saved(() => passage('Шлюз').includes('[[Вперёд|Коридор]]')), passage('Шлюз'));
+
+/* ----- «Замок по порядку»: четвёртая кнопка и другой порядок ----- */
+await tree('Замок по порядку').click();
+await props.getByText('Добавить кнопку').click();
+await props.getByLabel('Надпись').nth(3).fill('Четвёртая');
+check('четвёртая кнопка видна на экране', await live.locator('.sg-order a', {hasText: 'Четвёртая'}).isVisible());
+await props.getByLabel('Нажимать').nth(3).selectOption('1');
+check('новый порядок — фразой', (await win.getByTestId('order-line').innerText()).includes('Четвёртая → Вторая → Третья → Первая'), await win.getByTestId('order-line').innerText());
+check('порядок — в файле', await saved(() => passage('Шлюз').includes('<<sg-order-row "Четвёртая" 1>>') && passage('Шлюз').includes('<<sg-order-row "Первая" 4>>')), passage('Шлюз'));
+await shot('2-замок');
+
+/* ----- Попробовать ----- */
+await win.locator('.kk-tools .kk-main').click();
+
+const game = win.frameLocator('iframe[title="Проба терминала"]').locator('.passage');
+
+await game.locator('.sg-order a').first().waitFor();
+await wait(400);
+await game.locator('.sg-order a', {hasText: 'Третья'}).click();
+check('проба: ошибка — «сначала»', (await game.locator('.sg-order-note').innerText()) === 'Сначала.');
+for (const name of ['Четвёртая', 'Вторая', 'Третья']) {
+	await game.locator('.sg-order a', {hasText: name}).click();
+}
+check('проба: верно — «дальше»', (await game.locator('.sg-order-note').innerText()) === 'Дальше.');
+await game.locator('.sg-order a', {hasText: 'Первая'}).click();
+await game.getByText('ОТКРЫТО').waitFor();
+check('проба: замок открылся, событие ушло телефонам', (await win.locator('.kk-log').innerText()).includes('door-open'), await win.locator('.kk-log').innerText());
+await win.getByLabel('Событие с телефона').fill('from-phone');
+await win.getByText('Прислать', {exact: true}).click();
+await game.getByText('Простой текст коридора.').waitFor();
+check('проба: событие с телефона открыло экран', true);
+await shot('3-проба');
+await win.getByText('Вернуться к правке').click();
+check('проба файла не меняет', !read().includes('Проба конструктора'));
+
+/* ----- Каталог, перестановка, отмена ----- */
+await win.locator('.kk-crumbs button').first().click();
+await win.getByText('Добавить деталь').click();
+await win.getByLabel('Найти деталь').fill('замок');
+check('каталог ищет', (await win.locator('.kk-card').count()) === 1);
+await win.getByLabel('Найти деталь').fill('поле для кода');
+await win.locator('.kk-card').first().click();
+await live.locator('input').first().waitFor();
+check('деталь из каталога — на экране и в файле', await saved(() => passage('Шлюз').includes('<<sg-code')), passage('Шлюз'));
+await win.locator('.kk-tools').getByText('Убрать').click();
+check('убрали', await saved(() => !passage('Шлюз').includes('<<sg-code')), passage('Шлюз'));
+await win.getByLabel('Отменить').click();
+check('отменили — вернулось', await saved(() => passage('Шлюз').includes('<<sg-code')));
+await win.getByLabel('Вернуть').click();
+check('вернули — убрано', await saved(() => !passage('Шлюз').includes('<<sg-code')));
+
+await tree('Кнопка').filter({hasText: 'Сигнал'}).click();
+await wait(300);
+
+const handle = await win.locator('.kk-handle').boundingBox();
+const frame = await win.locator('iframe[title="Экран терминала"]').boundingBox();
+const target = await live.locator('.t-head').boundingBox();
+
+await win.mouse.move(handle.x + 10, handle.y + 10);
+await win.mouse.down();
+await win.mouse.move(target.x + 20, target.y + 30, {steps: 5});
+await win.mouse.move(target.x + 20, target.y + 2, {steps: 5});
+check('при перетаскивании видно, куда встанет', await win.locator('.kk-drop').isVisible(), JSON.stringify({frame, target}));
+await win.mouse.up();
+check('перетащили кнопку наверх', await saved(() => passage('Шлюз').indexOf('<<link "Сигнал">>') < passage('Шлюз').indexOf('ШЛЮЗ НОМЕР ДВА')), passage('Шлюз'));
+
+/* ----- Условие и событие ----- */
+await tree('Показывать по условию').click();
+check('условие — фразой', (await props.locator('.kk-phrase').first().innerText()).includes('= 1'), await props.locator('.kk-phrase').first().innerText());
+await props.getByText('Показать на экране').first().click();
+check('другая ветка видна на экране', await live.getByText('ОТКРЫТО').isVisible());
+await props.getByLabel('Что проверить').first().selectOption('event');
+await props.getByLabel('Событие').first().fill('alarm-go');
+check('условие выбрано из списков', await saved(() => passage('Шлюз').includes('<<if setup.phone("event", "alarm-go") gt 0>>')), passage('Шлюз'));
+
+await win.locator('.kk-events .kk-chapter-name').first().click();
+await win.locator('.kk-screen', {hasText: 'Е: дверь'}).click();
+
+const board = win.getByTestId('event-board');
+
+check('событие — фразой «когда → что → кому»', /Когда пришло событие «from-phone» → \$?.*→ терминал → открыть экран «Коридор»/.test(await board.locator('.kk-event-phrase').innerText()), await board.locator('.kk-event-phrase').innerText());
+await board.getByLabel('Добавить сюда действие').selectOption('goto');
+await board.getByLabel('На какой экран').selectOption('Шлюз');
+check('действие добавлено', await saved(() => passage('Е: дверь').includes('<<goto "Шлюз">>')), passage('Е: дверь'));
+await shot('4-событие');
+
+/* ----- Экран: переименовать, новый ----- */
+await win.locator('.kk-screen', {hasText: 'Коридор'}).click();
+await win.getByText('Переименовать', {exact: true}).click();
+await win.getByLabel('Название экрана').fill('Длинный коридор');
+await win.getByText('Готово').click();
+check('переименован: ссылки и главы — следом', await saved(() => read().includes('[[Вперёд|Длинный коридор]]') && /# Проба\nШлюз\nДлинный коридор/.test(read()) && read().includes(':: Длинный коридор [t-black]')), passage('Главы'));
+await win.getByLabel('Новый экран в «Проба»').click();
+await win.getByLabel('Как назвать экран?').fill('Архив');
+await win.getByText('Готово').click();
+await live.getByText('Новый экран').waitFor();
+check('новый экран открыт и записан', await saved(() => passage('Архив').includes('Новый экран')));
+
+/* ----- Чужая правка файла ----- */
+fs.writeFileSync(file, read().replace('Простой текст коридора.', 'Чужая правка.'));
+await live.getByText('Новый экран').dblclick();
+await win.keyboard.type('Моя правка');
+await win.keyboard.press('Escape');
+await win.getByText('Файл изменился снаружи').waitFor();
+check('чужая правка замечена, файл не затёрт', read().includes('Чужая правка.') && !read().includes('Моя правка'));
+await win.getByText('Моё — то, что на экране').click();
+check('записано моё, чужое — в копиях', (await saved(() => read().includes('Моя правка'))) && fs.readdirSync(path.join(home, 'Documents/Конструктор СИГНАЛЫ/Копии/Проба')).some(n => n.includes('чужая правка')));
+
+/* ----- Окна Twine ----- */
+await win.getByText('Вся игра').click();
+await win.locator('.kk-windows').getByText('Переменные').click();
+check('окно Twine открывается здесь же', await win.getByRole('dialog').first().isVisible());
+await shot('5-окно');
+await win.keyboard.press('Escape');
+
+check('ошибок в программе нет', errors.length === 0, errors.join('\n'));
+await app.close();
+fs.rmSync(home, {force: true, recursive: true});
+console.log(`${results.filter(Boolean).length} из ${results.length}`);
+process.exit(results.every(Boolean) ? 0 : 1);

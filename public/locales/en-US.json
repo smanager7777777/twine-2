@@ -1537,6 +1537,34 @@
 				"audio": "Голос произносит слово",
 				"noSound": "Без голоса",
 				"add": "+ Раунд"
+			},
+			"order": {
+				"name": "Ordered lock",
+				"title": "Ordered lock",
+				"hint": "Buttons the players press in a set order. A mistake starts over. Rows are in the order they stand on the screen.",
+				"line": "Correct order:",
+				"row": "Button {{n}}",
+				"up": "Up",
+				"down": "Down",
+				"remove": "Remove the button",
+				"label": "Label",
+				"step": "Press it",
+				"stepN": "number {{n}}",
+				"extra": "Decoy: pressing it is a mistake",
+				"add": "Add a button",
+				"newLabel": "Button {{n}}",
+				"ok": "Right, but not finished yet: show",
+				"bad": "A mistake: show",
+				"done": "When it opens",
+				"slip": "When they make a mistake",
+				"look": "Look",
+				"form": "Buttons",
+				"forms": {
+					"link": "As links",
+					"button": "As buttons"
+				},
+				"kind": "Colour and style",
+				"columns": "Columns"
 			}
 		},
 		"drag": {
@@ -1908,7 +1936,11 @@
 				"back": "Return to the previous screen",
 				"music": "Music",
 				"net": "To phones: …",
-				"personal": "Personal variable"
+				"personal": "Personal variable",
+				"goto": "Go to a screen",
+				"qr": "Show a QR code",
+				"replace": "Replace text in place",
+				"screenmusic": "Screen music"
 			},
 			"add": "Add action",
 			"addChoose": "Choose…",
@@ -2194,6 +2226,20 @@
 				"person": "Employee number",
 				"selfHint": "The terminal asks for the personal code to know who entered. The centre keeps the value; without a connection the addition waits.",
 				"hint": "The centre keeps the value; without a connection the addition waits. In conditions — sgPersonal(\"name\", \"3\")."
+			},
+			"gotoScreen": "Which screen",
+			"gotoChoose": "Choose a screen…",
+			"qr": {
+				"code": "Code",
+				"choose": "Choose a code…",
+				"noCodes": "No codes yet: add them in the Codes window.",
+				"title": "Caption above the code",
+				"seconds": "Seconds to show"
+			},
+			"replace": {
+				"place": "Place on the screen",
+				"placeHint": "Name of the frame or line whose text changes (Latin letters).",
+				"text": "New text"
 			}
 		},
 		"keys": {

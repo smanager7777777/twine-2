@@ -43,7 +43,8 @@ import {
 	TextField
 } from '../signaly-appearance/signaly-appearance-fields';
 import {AreaField} from './signaly-block-panel';
-import {CondListsContext, CondRows} from './signaly-logic-form';
+import {CondEditorContext, CondListsContext, CondRows} from './signaly-logic-form';
+import {ScreenMusicFields} from './signaly-screen-music-form';
 
 type L = (key: string, options?: Record<string, unknown>) => string;
 
@@ -283,8 +284,12 @@ export const actionTypes: ActionType[] = [
 	'if',
 	'delay',
 	'back',
+	'goto',
 	'music',
+	'screenmusic',
 	'net',
+	'qr',
+	'replace',
 	'personal',
 	'code'
 ];
@@ -381,6 +386,7 @@ export const ActionList: React.FC<ActionListProps> = props => {
 	const {t} = useTranslation();
 	const l: L = (key, options) => t(`signaly.actions.${key}`, options);
 	const lists = React.useContext(CondListsContext);
+	const CondEditor = React.useContext(CondEditorContext);
 	const units = (key: string) => t(`signaly.appearance.units.${key}`);
 	const setActions = onChange;
 	const change = (index: number, action: Action) =>
@@ -784,7 +790,9 @@ export const ActionList: React.FC<ActionListProps> = props => {
 
 		return (
 			<>
-				{parsed && parsed.conds.length > 0 ? (
+				{CondEditor ? (
+					<CondEditor expr={a.expr} onChange={expr => edit(index, a, {expr})} variables={variables} />
+				) : parsed && parsed.conds.length > 0 ? (
 					<CondRows
 						conds={parsed.conds}
 						join={parsed.join}
@@ -864,6 +872,35 @@ export const ActionList: React.FC<ActionListProps> = props => {
 				return <NetActionFields action={a} codes={codes} l={l} onChange={patch => edit(index, a, patch)} />;
 			case 'personal':
 				return <PersonalActionFields action={a} codes={codes} l={l} onChange={patch => edit(index, a, patch)} />;
+			case 'goto':
+				return passageChoice(l('gotoScreen'), a.passage, passage => edit(index, a, {passage}), l('gotoChoose'));
+			case 'qr':
+				return (
+					<>
+						<ChoiceField
+							hint={lists.codes.length ? undefined : l('qr.noCodes')}
+							label={l('qr.code')}
+							onChange={code => edit(index, a, {code, title: a.title || (lists.codes.find(c => c.code === code)?.label ?? '')})}
+							options={[
+								{label: l('qr.choose'), value: ''},
+								...lists.codes.map(c => ({label: c.label ? `${c.label} — ${c.code}` : c.code, value: c.code})),
+								...(a.code && !lists.codes.some(c => c.code === a.code) ? [{label: a.code, value: a.code}] : [])
+							]}
+							value={a.code}
+						/>
+						<TextField label={l('qr.title')} onChange={title => edit(index, a, {title})} value={a.title} />
+						<RangeField label={l('qr.seconds')} max={300} min={5} onChange={seconds => edit(index, a, {seconds})} unit={units('seconds')} value={a.seconds} />
+					</>
+				);
+			case 'replace':
+				return (
+					<>
+						<TextField hint={l('replace.placeHint')} label={l('replace.place')} onChange={place => edit(index, a, {place: place.replace(/[^\w-]/g, '')})} value={a.place} />
+						<AreaField label={l('replace.text')} onChange={text => edit(index, a, {text})} value={a.text} />
+					</>
+				);
+			case 'screenmusic':
+				return <ScreenMusicFields head={a.music} write={patch => edit(index, a, {music: {...a.music, ...patch}})} />;
 			case 'stop':
 				return (
 					<TextField

@@ -1,0 +1,705 @@
+// Конструктор СИГНАЛЫ: рабочее окно — слева главы и экраны, в центре живой экран, справа настройки детали.
+
+import * as React from 'react';
+import {SignalyAnnounceButton} from '../../src/dialogs/signaly-announce';
+import {SignalyAppButton} from '../../src/dialogs/signaly-app';
+import {SignalyAppearanceButton} from '../../src/dialogs/signaly-appearance';
+import {SignalyBusyButton} from '../../src/dialogs/signaly-busy';
+import {SignalyCheckButton} from '../../src/dialogs/signaly-check';
+import {SignalyCodesButton} from '../../src/dialogs/signaly-codes';
+import {SignalyEventsButton} from '../../src/dialogs/signaly-events';
+import {SignalyGamesButton} from '../../src/dialogs/signaly-games';
+import {SignalyKeysButton} from '../../src/dialogs/signaly-keys';
+import {SignalyKindsButton} from '../../src/dialogs/signaly-kinds';
+import {SignalyMusicButton} from '../../src/dialogs/signaly-music';
+import {SignalyRadioButton} from '../../src/dialogs/signaly-radio';
+import {SignalySoundsButton} from '../../src/dialogs/signaly-sounds';
+import {SignalyTasksButton} from '../../src/dialogs/signaly-tasks';
+import {SignalyTickerButton} from '../../src/dialogs/signaly-ticker';
+import {SignalyVariablesButton} from '../../src/dialogs/signaly-variables';
+import {ChoiceField} from '../../src/dialogs/signaly-appearance/signaly-appearance-fields';
+import {Story, updatePassage, useStoriesContext} from '../../src/store/stories';
+import {useGameFolder} from '../../src/store/use-game-folder';
+import {writeLink} from '../../src/util/signaly/signaly-actions';
+import {folderToFileUrl} from '../../src/util/signaly/signaly-preview';
+import {bridge} from './bridge';
+import {Catalog} from './catalog';
+import {CatalogItem} from './catalog-items';
+import {DictContext, makeDict} from './dict';
+import {PartTree, ScreenList, slotOf} from './left-column';
+import {LiveScreen} from './live-screen';
+import {annotate, choiceFor} from './model/annotate';
+import {Chapter, chaptersName, chaptersOf, chaptersTag, writeChapters} from './model/chapters';
+import {duplicatePart, Edited, insertPart, movePart, pathAt, removePart, replacePart, stepPart} from './model/edit';
+import {boxTitle, partName} from './model/names';
+import {codeBits, linkOf, partAt, parseParts} from './model/parts';
+import {emptySetup, Setup, setupFor} from './model/satisfy';
+import {isEvent, isScreen} from './model/story-file';
+import {EventBoard, Properties, useFormLists} from './properties';
+import {Project, useProject} from './project';
+import {TryPanel} from './try-panel';
+
+/* ----- Пока ничего не открыто ----- */
+
+const Welcome: React.FC<{project: Project}> = ({project}) => {
+	const [recent, setRecent] = React.useState<string[]>([]);
+
+	React.useEffect(() => {
+		bridge().recent().then(setRecent);
+	}, []);
+
+	return (
+		<div className="kk-welcome">
+			<h1>Конструктор СИГНАЛЫ</h1>
+			<p>Откройте файл истории (.twee) — тот же, что открывает «Twine СИГНАЛЫ 2». Правки сразу записываются в этот файл, прежний вид остаётся в папке копий.</p>
+			<button className="kk-button kk-main" onClick={() => project.open()} type="button">
+				Открыть историю…
+			</button>
+			{recent.length > 0 && (
+				<>
+					<h2>Недавние</h2>
+					{recent.map(path => (
+						<button className="kk-recent" key={path} onClick={() => project.open(path)} title={path} type="button">
+							<b>{path.split(/[\\/]/).pop()}</b> <span>{path}</span>
+						</button>
+					))}
+				</>
+			)}
+			{project.error && <p className="kk-notice">{project.error}</p>}
+		</div>
+	);
+};
+
+/** Окошко с одним вопросом: имя экрана или главы. */
+const AskName: React.FC<{label: string; onClose: () => void; onDone: (name: string) => void; start: string; taken: string[]}> = ({label, onClose, onDone, start, taken}) => {
+	const [name, setName] = React.useState(start);
+	const clean = name.trim();
+	const bad = clean !== start && taken.includes(clean) ? 'Такое название уже есть.' : /[[\]|<>]|->|<-/.test(clean) ? 'Без знаков [ ] | < >.' : '';
+
+	return (
+		<div className="kk-shade" onMouseDown={e => e.target === e.currentTarget && onClose()}>
+			<form
+				className="kk-ask"
+				onKeyDown={e => e.key === 'Escape' && onClose()}
+				onSubmit={e => {
+					e.preventDefault();
+					if (clean && !bad) {
+						onDone(clean);
+					}
+				}}
+			>
+				<label>
+					{label}
+					<input autoFocus className="kk-input" onChange={e => setName(e.target.value)} onFocus={e => e.target.select()} value={name} />
+				</label>
+				{bad && <p className="kk-notice">{bad}</p>}
+				<div className="kk-row">
+					<button className="kk-button kk-main" disabled={!clean || !!bad} type="submit">
+						Готово
+					</button>
+					<button className="kk-button" onClick={onClose} type="button">
+						Отмена
+					</button>
+				</div>
+			</form>
+		</div>
+	);
+};
+
+/* ----- Настройки экрана целиком ----- */
+
+const ScreenProps: React.FC<{
+	chapters: Chapter[];
+	onChapter: (name: string) => void;
+	onCopy: () => void;
+	onDelete: () => void;
+	onRename: () => void;
+	onSelect: (path: string) => void;
+	onStart: () => void;
+	onTags: (tags: string[]) => void;
+	passage: Story['passages'][number];
+	story: Story;
+}> = ({chapters, onChapter, onCopy, onDelete, onRename, onSelect, onStart, onTags, passage, story}) => {
+	const looks = [['t-black', 'Чёрный'], ['t-red', 'Красный'], ['t-blue', 'Синий']].filter(([tag]) => story.stylesheet.includes(`data-tags~="${tag}"`));
+	const look = passage.tags.find(t => looks.some(l => l[0] === t)) ?? '';
+	const bits = codeBits(passage.text);
+	const from = story.passages.filter(p => p.id !== passage.id && isScreen(p) && [`|${passage.name}]`, `[[${passage.name}]`, `"${passage.name}"`].some(s => p.text.includes(s))).map(p => p.name);
+
+	return (
+		<div className="kk-props" data-testid="screen-properties">
+			<div className="kk-row">
+				<button className="kk-button" onClick={onRename} type="button">
+					Переименовать
+				</button>
+				<button className="kk-button" onClick={onCopy} type="button">
+					Сделать копию
+				</button>
+				<button className="kk-button" onClick={onDelete} type="button">
+					Удалить
+				</button>
+			</div>
+			<ChoiceField label="Глава" onChange={onChapter} options={chapters.map(c => ({label: c.name, value: c.name}))} value={chapters.find(c => c.items.includes(passage.name))?.name ?? ''} />
+			{!isEvent(passage) && looks.length > 0 && (
+				<ChoiceField
+					label="Цвет экрана"
+					onChange={tag => onTags([...(tag ? [tag] : []), ...passage.tags.filter(t => !looks.some(l => l[0] === t))])}
+					options={[{label: 'Обычный', value: ''}, ...looks.map(([value, label]) => ({label, value}))]}
+					value={look}
+				/>
+			)}
+			{!isEvent(passage) &&
+				(story.startPassage === passage.id ? (
+					<p className="kk-empty">С этого экрана начинается игра.</p>
+				) : (
+					<button className="kk-link" onClick={onStart} type="button">
+						Начинать игру с этого экрана
+					</button>
+				))}
+			<div className="signaly-field">
+				<span className="signaly-field-label">Осталось кодом: {bits.length || 'ничего'}</span>
+				{bits.map((bit, i) => (
+					<button className="kk-inner" key={i} onClick={() => onSelect(bit.path)} type="button">
+						{bit.kind} <span>{bit.code.replace(/\s+/g, ' ').slice(0, 70)}</span>
+					</button>
+				))}
+			</div>
+			<div className="signaly-field">
+				<span className="signaly-field-label">Сюда ведут</span>
+				<p className="signaly-field-hint">{from.length ? from.join(', ') : 'Пока ни один экран.'}</p>
+			</div>
+		</div>
+	);
+};
+
+/* ----- Рабочее окно ----- */
+
+type Ask = {label: string; start: string; taken: string[]; done: (name: string) => void};
+
+export const Workspace: React.FC = () => {
+	const {dispatch, stories} = useStoriesContext();
+	const project = useProject(stories, dispatch);
+
+	return project.story ? <Editor key={project.story.id} project={project} story={project.story} /> : <Welcome project={project} />;
+};
+
+const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) => {
+	const {dispatch, stories} = useStoriesContext();
+	const {chooseGameFolder, gameFolder} = useGameFolder();
+	const chapters = React.useMemo(() => chaptersOf(story.passages), [story.passages]);
+	const [name, setName] = React.useState(() => chapters[0]?.items[0] ?? '');
+	const passage = story.passages.find(p => p.name === name) ?? story.passages.find(isScreen);
+	const [selected, setSelected] = React.useState<string>();
+	const [branches, setBranches] = React.useState<Record<string, string>>({});
+	const [adding, setAdding] = React.useState<string>();
+	const [ask, setAsk] = React.useState<Ask>();
+	const [trying, setTrying] = React.useState<{part: string; screen: string; setup: Setup; story: Story}>();
+	const [windows, setWindows] = React.useState(false);
+	const [whole, setWhole] = React.useState(false);
+	const props = React.useRef<HTMLDivElement>(null);
+	const folder = gameFolder(story.id);
+	const text = passage?.text ?? '';
+	const parts = React.useMemo(() => parseParts(text), [text]);
+	const part = selected === undefined ? undefined : partAt(parts, selected);
+
+	// Формы справа берут из истории только списки; текст этого экрана им не нужен —
+	// поэтому на каждую букву они не пересчитываются.
+	const formStory = React.useRef(story);
+
+	if (formStory.current !== story) {
+		const old = formStory.current;
+		const rest = (s: Story) => s.passages.filter(p => p.id !== passage?.id);
+		const a = rest(old);
+		const b = rest(story);
+
+		if (a.length !== b.length || a.some((p, i) => p !== b[i]) || old.script !== story.script || old.stylesheet !== story.stylesheet) {
+			formStory.current = story;
+		}
+	}
+
+	const lists = useFormLists(formStory.current);
+	const dict = React.useMemo(() => makeDict(formStory.current), [formStory.current]); // eslint-disable-line
+	const code = React.useMemo(() => {
+		const out: Record<string, number> = {};
+
+		story.passages.filter(isScreen).forEach(p => (out[p.name] = countCode(p.text)));
+		return out;
+	}, [story.passages]);
+	const codeTotal = Object.values(code).filter(n => n > 0).length;
+	const choice = React.useMemo(() => ({...branches, ...(selected === undefined ? {} : choiceFor(selected))}), [branches, selected]);
+	const shown = React.useMemo(() => annotate(text, choice).shown, [choice, text]);
+
+	/* ----- Правки ----- */
+
+	const setText = (next: string) => passage && next !== text && dispatch(updatePassage(story, passage, {text: next}));
+	const apply = (edited: Edited) => {
+		setText(edited.text);
+
+		const path = pathAt(edited.text, edited.at);
+
+		setBranches(old => ({...old, ...(path === undefined ? {} : choiceFor(path))}));
+		setSelected(path);
+	};
+	/** Правка из формы: деталь остаётся выбранной, даже если разделилась. */
+	const edit = (edited: Edited) => {
+		setText(edited.text);
+		if (selected !== undefined && !partAt(parseParts(edited.text), selected)) {
+			setSelected(pathAt(edited.text, edited.at));
+		}
+	};
+	const select = (path: string | undefined) => {
+		if (path !== undefined) {
+			setBranches(old => ({...old, ...choiceFor(path)}));
+		}
+		setSelected(path);
+	};
+	const open = (next: string) => {
+		setName(next);
+		setSelected(undefined);
+		setBranches({});
+	};
+	const saveChapters = (next: Chapter[]) => {
+		const own = story.passages.find(p => p.tags.includes(chaptersTag));
+		const body = writeChapters(next);
+
+		if (own) {
+			dispatch(updatePassage(story, own, {text: body}));
+		} else {
+			dispatch({props: {height: 100, left: 0, name: chaptersName, story: story.id, tags: [chaptersTag], text: body, top: 375, width: 100}, storyId: story.id, type: 'createPassage'});
+		}
+	};
+	const freeName = (base: string) => {
+		const taken = new Set(story.passages.map(p => p.name));
+		let n = 2;
+
+		if (!taken.has(base)) {
+			return base;
+		}
+		while (taken.has(`${base} ${n}`)) {
+			n++;
+		}
+		return `${base} ${n}`;
+	};
+	const create = (screen: string, chapter: string | undefined, body: string, tags: string[] = [], after?: string) => {
+		const bottom = Math.max(0, ...story.passages.map(p => p.top)) + 125;
+
+		dispatch({props: {height: 100, left: 200, name: screen, story: story.id, tags, text: body, top: bottom, width: 100}, storyId: story.id, type: 'createPassage'});
+		if (chapter) {
+			saveChapters(
+				chapters.map(c => {
+					if (c.name !== chapter) {
+						return c;
+					}
+
+					const at = after ? c.items.indexOf(after) + 1 : c.items.length;
+
+					return {...c, items: [...c.items.slice(0, at || c.items.length), screen, ...c.items.slice(at || c.items.length)]};
+				})
+			);
+		}
+	};
+	const add = (item: CatalogItem) => {
+		const slot = adding ?? '';
+		const inside = selected !== undefined && slotOf(parts, selected) === slot && !selected.startsWith(`${slot}.`) ? undefined : selected;
+		// Рядом с выбранной деталью — сразу после неё, иначе в конец зоны.
+		const index = inside !== undefined && inside.split('.').slice(0, -1).join('.') === slot ? Number(inside.split('.').pop()) : undefined;
+		let next = index === undefined ? undefined : index + 1;
+		const list = slot ? undefined : parts;
+
+		while (next !== undefined && (list ?? listOf(parts, slot))[next]?.type === 'gap') {
+			next++;
+		}
+		if (next !== undefined && !(list ?? listOf(parts, slot))[next]) {
+			next = undefined;
+		}
+		apply(insertPart(text, slot, next, item.make()));
+		setAdding(undefined);
+	};
+	const run = (from?: string) => {
+		if (passage) {
+			setTrying({
+				part: from === undefined ? '' : partName(partAt(parts, from)!),
+				screen: passage.name,
+				setup: from === undefined ? emptySetup() : setupFor(parts, from),
+				story
+			});
+		}
+	};
+	const focusProps = () => (props.current?.querySelector('textarea, input, select') as HTMLElement | null)?.focus();
+
+	/* ----- Клавиши и меню ----- */
+
+	const command = (what: string) => {
+		switch (what) {
+			case 'open':
+				return project.open();
+			case 'save':
+				return project.saveNow();
+			case 'save-as':
+				return project.saveAs();
+			case 'copies':
+				return bridge().showCopies(project.path);
+			case 'undo':
+				return project.undo?.();
+			case 'redo':
+				return project.redo?.();
+			case 'delete':
+				return selected !== undefined && apply(removePart(text, selected));
+			case 'copy':
+				return selected !== undefined && apply(duplicatePart(text, selected));
+			case 'up':
+			case 'down':
+				return selected !== undefined && apply(stepPart(text, selected, what === 'up' ? -1 : 1));
+		}
+	};
+	const latest = React.useRef(command);
+
+	latest.current = command;
+	React.useEffect(() => {
+		const key = (e: KeyboardEvent) => {
+			const field = (e.target as HTMLElement)?.closest?.('input, textarea, select, [contenteditable]');
+			const ctrl = e.ctrlKey || e.metaKey;
+
+			if (ctrl && e.code === 'KeyZ') {
+				e.preventDefault();
+				latest.current(e.shiftKey ? 'redo' : 'undo');
+			} else if (ctrl && e.code === 'KeyY') {
+				e.preventDefault();
+				latest.current('redo');
+			} else if (!field && e.key === 'Delete') {
+				latest.current('delete');
+			} else if (!field && ctrl && e.code === 'KeyD') {
+				e.preventDefault();
+				latest.current('copy');
+			} else if (!field && e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+				e.preventDefault();
+				latest.current(e.key === 'ArrowUp' ? 'up' : 'down');
+			}
+		};
+
+		window.addEventListener('keydown', key);
+		bridge().onMenu(what => latest.current(what));
+		return () => window.removeEventListener('keydown', key);
+	}, []);
+
+	if (!passage) {
+		return <p className="kk-empty">В этой истории нет ни одного экрана.</p>;
+	}
+
+	const event = isEvent(passage);
+	// Путь к детали: от экрана внутрь, каждая ступень нажимается.
+	const crumbs: Array<{label: string; path: string | undefined}> = [{label: event ? 'Событие' : 'Экран', path: undefined}];
+
+	(selected?.split('.') ?? []).forEach((step, i, all) => {
+		if (i % 2 === 0) {
+			const path = all.slice(0, i + 1).join('.');
+			const p = partAt(parts, path);
+
+			if (p) {
+				crumbs.push({label: p.type === 'box' ? boxTitle(p.cls ?? '') : partName(p), path});
+			}
+		}
+	});
+
+	const status = {conflict: 'файл поменяла другая программа', error: 'не записалось', saved: project.savedAt ? `записано в ${project.savedAt.toLocaleTimeString('ru', {hour: '2-digit', minute: '2-digit'})}` : 'открыто', waiting: 'записываю…'}[project.state];
+
+	return (
+		<DictContext.Provider value={dict}>
+			<div className="kk-app">
+				<header className="kk-top">
+					<button className="kk-button" onClick={() => project.open()} type="button">
+						Открыть…
+					</button>
+					<div className="kk-file" title={project.path}>
+						<b>{story.name}</b>
+						<span className={`kk-status kk-${project.state}`} data-testid="status">
+							{status}
+						</span>
+					</div>
+					<button aria-label="Отменить" className="kk-button" disabled={!project.undo} onClick={project.undo} title="Отменить (Ctrl+Z)" type="button">
+						↶
+					</button>
+					<button aria-label="Вернуть" className="kk-button" disabled={!project.redo} onClick={project.redo} title="Вернуть (Ctrl+Shift+Z)" type="button">
+						↷
+					</button>
+					<span className="kk-grow" />
+					<span className="kk-where" title="Экраны и события, где что-то ещё правится только кодом">
+						Кодом: {codeTotal} из {Object.keys(code).length}
+					</span>
+					<button className="kk-button" onClick={() => chooseGameFolder(story.id)} title={folder ?? 'Папка с картинками, звуками и видео'} type="button">
+						{folder ? `Папка игры: ${folder.split(/[\\/]/).pop()}` : 'Выбрать папку игры'}
+					</button>
+					<button aria-expanded={windows} className="kk-button" onClick={() => setWindows(!windows)} type="button">
+						Вся игра {windows ? '▴' : '▾'}
+					</button>
+					<button className="kk-button kk-main" onClick={() => run()} type="button">
+						▶ Попробовать экран
+					</button>
+				</header>
+				{windows && (
+					<nav aria-label="Окна всей игры" className="kk-windows">
+						<div>
+							<h3>Коды и логика</h3>
+							<SignalyCodesButton story={story} />
+							<SignalyVariablesButton story={story} />
+							<SignalyEventsButton story={story} />
+							<SignalyKeysButton story={story} />
+						</div>
+						<div>
+							<h3>Телефоны</h3>
+							<SignalyAppButton story={story} />
+							<SignalyTasksButton story={story} />
+							<SignalyGamesButton story={story} />
+							<SignalyBusyButton story={story} />
+						</div>
+						<div>
+							<h3>Звук и объявления</h3>
+							<SignalyMusicButton story={story} />
+							<SignalyRadioButton story={story} />
+							<SignalySoundsButton story={story} />
+							<SignalyAnnounceButton story={story} />
+							<SignalyTickerButton story={story} />
+						</div>
+						<div>
+							<h3>Вид и проверка</h3>
+							<SignalyAppearanceButton story={story} />
+							<SignalyKindsButton story={story} />
+							<SignalyCheckButton story={story} />
+						</div>
+					</nav>
+				)}
+				{project.note && <div className="kk-banner">{project.note}</div>}
+				{project.state === 'conflict' && (
+					<div className="kk-banner kk-warn">
+						Файл изменился снаружи: его записала другая программа. Что оставить?{' '}
+						<button className="kk-button" onClick={() => project.resolve(true)} type="button">
+							Моё — то, что на экране
+						</button>{' '}
+						<button className="kk-button" onClick={() => project.resolve(false)} type="button">
+							То, что в файле
+						</button>{' '}
+						Второе останется в папке копий.
+					</div>
+				)}
+				{project.error && <div className="kk-banner kk-warn">Не получилось записать: {project.error}. Правки пока только здесь — «Файл → Сохранить как…».</div>}
+				<div className="kk-body">
+					<aside className="kk-left">
+						<ScreenList
+							chapters={chapters}
+							code={code}
+							current={passage.name}
+							onAdd={(chapter, isNewEvent) =>
+								setAsk({
+									done: screen => {
+										create(
+											screen,
+											chapter,
+											isNewEvent ? '<<sg-event setup.phone("event", "") gt 0>>\n<<sg-event-do>><</sg-event-do>>' : `<div class="t-head">${screen.toUpperCase()}</div>Новый экран`,
+											isNewEvent ? ['sg-event'] : []
+										);
+										open(screen);
+									},
+									label: isNewEvent ? 'Как назвать событие?' : 'Как назвать экран?',
+									start: freeName(isNewEvent ? 'Новое событие' : 'Новый экран'),
+									taken: story.passages.map(p => p.name)
+								})
+							}
+							onAddChapter={() => setAsk({done: c => saveChapters([...chapters, {items: [], name: c}]), label: 'Как назвать главу?', start: 'Новая глава', taken: chapters.map(c => c.name)})}
+							onMove={(screen, chapter, before) =>
+								saveChapters(
+									chapters.map(c => {
+										const items = c.items.filter(n => n !== screen);
+
+										if (c.name !== chapter) {
+											return {...c, items};
+										}
+
+										const at = before ? items.indexOf(before) : -1;
+
+										return {...c, items: at < 0 ? [...items, screen] : [...items.slice(0, at), screen, ...items.slice(at)]};
+									})
+								)
+							}
+							onOpen={open}
+							onRenameChapter={old =>
+								setAsk({done: next => saveChapters(chapters.map(c => (c.name === old ? {...c, name: next} : c))), label: 'Название главы', start: old, taken: chapters.map(c => c.name)})
+							}
+							passages={story.passages}
+						/>
+						<PartTree onAdd={setAdding} onDrop={(from, to, side) => apply(movePart(text, from, to, side))} onSelect={select} parts={parts} selected={selected} shown={shown} text={text} />
+					</aside>
+					<main className="kk-center">
+						<div className="kk-title">
+							<h1>{passage.name}</h1>
+							{!event && (
+								<>
+									<span className="kk-where">Щелчок — выбрать, двойной — править текст на месте</span>
+									<label className="kk-check">
+										<input checked={whole} onChange={e => setWhole(e.target.checked)} type="checkbox" /> весь экран
+									</label>
+								</>
+							)}
+						</div>
+						{event ? (
+							<EventBoard lists={lists} onText={setText} parts={parts} passage={passage} />
+						) : (
+							<LiveScreen
+								baseUrl={folder ? folderToFileUrl(folder) : undefined}
+								choice={choice}
+								onDrop={(from, to, side) => apply(movePart(text, from, to, side))}
+								onEdit={(path, raw) => edit(replacePart(text, path, raw))}
+								onLabel={(path, label) => {
+									const item = partAt(parts, path);
+									const link = item && linkOf(text, item);
+
+									if (item && link && label) {
+										edit(replacePart(text, path, writeLink({...link, label})));
+									}
+								}}
+								onPick={select}
+								onProperties={() => setTimeout(focusProps, 60)}
+								parts={parts}
+								passage={passage}
+								selected={selected}
+								story={story}
+								whole={whole}
+							/>
+						)}
+					</main>
+					<aside className="kk-right" ref={props}>
+						<nav aria-label="Где деталь" className="kk-crumbs">
+							{crumbs.map((c, i) => (
+								<button aria-current={i === crumbs.length - 1} key={i} onClick={() => select(c.path)} type="button">
+									{c.label}
+								</button>
+							))}
+						</nav>
+						{part && selected !== undefined ? (
+							<>
+								<div className="kk-tools">
+									<button className="kk-button kk-main" onClick={() => run(selected)} type="button">
+										▶ Попробовать
+									</button>
+									<button aria-label="Выше" className="kk-button" onClick={() => command('up')} title="Выше (Alt+↑)" type="button">
+										↑
+									</button>
+									<button aria-label="Ниже" className="kk-button" onClick={() => command('down')} title="Ниже (Alt+↓)" type="button">
+										↓
+									</button>
+									<button className="kk-button" onClick={() => command('copy')} title="Копия рядом (Ctrl+D)" type="button">
+										Копия
+									</button>
+									<button className="kk-button" onClick={() => command('delete')} title="Убрать (Delete)" type="button">
+										Убрать
+									</button>
+								</div>
+								<div className="kk-scroll">
+									<Properties
+										key={`${passage.id} ${selected}`}
+										lists={lists}
+										onCreateScreens={names => names.forEach(n => create(n, chapters.find(c => c.items.includes(passage.name))?.name, ''))}
+										onEdit={edit}
+										onSelect={select}
+										onShowBranch={(path, key) => setBranches(old => ({...old, [path]: key}))}
+										parts={parts}
+										passage={passage}
+										path={selected}
+										shown={shown}
+										story={formStory.current}
+									/>
+								</div>
+							</>
+						) : (
+							<div className="kk-scroll">
+								<ScreenProps
+									chapters={chapters}
+									onChapter={chapter =>
+										saveChapters(
+											chapters.map(c => ({...c, items: [...c.items.filter(n => n !== passage.name), ...(c.name === chapter ? [passage.name] : [])]}))
+										)
+									}
+									onCopy={() => {
+										const copy = freeName(`${passage.name} — копия`);
+
+										create(copy, chapters.find(c => c.items.includes(passage.name))?.name, passage.text, passage.tags, passage.name);
+										open(copy);
+									}}
+									onDelete={() => {
+										if (window.confirm(`Удалить «${passage.name}»? Вернуть можно кнопкой ↶ или из папки копий.`)) {
+											const list = chapters.find(c => c.items.includes(passage.name))?.items ?? [];
+											const near = list[list.indexOf(passage.name) + 1] ?? list[list.indexOf(passage.name) - 1] ?? '';
+
+											dispatch({passageId: passage.id, storyId: story.id, type: 'deletePassage'});
+											open(near);
+										}
+									}}
+									onRename={() =>
+										setAsk({
+											done: next => {
+												// Ссылки [[…]] обновляет хранилище Twine, переходы в командах — здесь.
+												const old = passage.name;
+
+												saveChapters(chapters.map(c => ({...c, items: c.items.map(n => (n === old ? next : n))})));
+												dispatch(updatePassage(story, passage, {name: next}, {dontUpdateOthers: false}));
+												setName(next);
+											},
+											label: 'Название экрана',
+											start: passage.name,
+											taken: story.passages.map(p => p.name)
+										})
+									}
+									onSelect={select}
+									onStart={() => dispatch({props: {startPassage: passage.id}, storyId: story.id, type: 'updateStory'})}
+									onTags={tags => dispatch(updatePassage(story, passage, {tags}))}
+									passage={passage}
+									story={story}
+								/>
+							</div>
+						)}
+					</aside>
+				</div>
+				{adding !== undefined && (
+					<Catalog onClose={() => setAdding(undefined)} onPick={add} where={adding ? `в «${ownerName(parts, adding)}»` : 'на экран'} />
+				)}
+				{ask && (
+					<AskName
+						{...ask}
+						onClose={() => setAsk(undefined)}
+						onDone={value => {
+							setAsk(undefined);
+							ask.done(value);
+						}}
+					/>
+				)}
+				{trying && <TryPanel {...trying} baseUrl={folder ? folderToFileUrl(folder) : undefined} folder={folder} onClose={() => setTrying(undefined)} />}
+			</div>
+		</DictContext.Provider>
+	);
+};
+
+const codeCache = new Map<string, number>();
+
+/** Сколько мест экрана правится только кодом; одинаковый текст второй раз не разбирается. */
+function countCode(text: string) {
+	let n = codeCache.get(text);
+
+	if (n === undefined) {
+		n = codeBits(text).length;
+		if (codeCache.size > 2000) {
+			codeCache.clear();
+		}
+		codeCache.set(text, n);
+	}
+	return n;
+}
+
+const listOf = (parts: ReturnType<typeof parseParts>, slot: string) => {
+	const steps = slot.split('.');
+
+	return partAt(parts, steps.slice(0, -1).join('.'))?.slots?.find(s => (s.key || '_') === steps[steps.length - 1])?.parts ?? [];
+};
+
+const ownerName = (parts: ReturnType<typeof parseParts>, slot: string) => {
+	const owner = partAt(parts, slot.split('.').slice(0, -1).join('.'));
+
+	return owner ? partName(owner) : 'экран';
+};

@@ -11,3 +11,5 @@ docs/en/book/*
 /playwright/.cache/
 .signaly-tools/
 signaly/tests/.app-pack/
+konstruktor/build/
+konstruktor/release/

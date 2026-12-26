@@ -138,6 +138,14 @@ export interface CondLists {
 
 export const CondListsContext = React.createContext<CondLists>({passages: [], people: [], codes: []});
 
+/**
+ * Конструктор-01: своя форма условия вместо строк CondRows — понимает скобки, «и» вместе с «или», главу.
+ * В Twine её нет (undefined) — всё по-прежнему.
+ */
+export const CondEditorContext = React.createContext<
+	React.ComponentType<{expr: string; onChange: (expr: string) => void; variables: KnownVariable[]}> | undefined
+>(undefined);
+
 function musicLists(story: Story) {
 	const folders = story.passages.filter(p => p.tags.includes(musicTag)).flatMap(p => readMusic(p.text).folders);
 

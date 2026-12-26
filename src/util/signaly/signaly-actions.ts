@@ -12,11 +12,16 @@
 //   если … то … иначе    — <<if $x is 1>>действия<<else>>действия<</if>> (шаг 3.3)
 //   через N секунд       — <<timed 8s>>действия<</timed>> (шаг 3.3)
 //   телефонам            — <<sg-net notify "Заголовок" "Текст" [to self | to "3, 5"]>> и др. (сессия 31, NetAction)
+//   перейти на экран     — <<goto "Экран">> (Конструктор-01)
+//   показать QR-код      — <<run setup.signaly.qrShow("код", "подпись", 30)>> (Конструктор-01)
+//   заменить текст       — <<replace "#место">>текст<</replace>> (Конструктор-01)
+//   музыка экрана        — <<sg-screen-music now stop>> (Конструктор-01; форма — та же, что у первой строки экрана)
 // Чего форма не понимает, остаётся строкой «код» как есть. Нетронутое действие
 // записывается дословно (raw), поэтому открыть и закрыть форму ничего не меняет.
 
 import {arg, markupSafe, parseMarkup, plain} from './signaly-link-form';
 import {findConditions} from './signaly-logic';
+import {findScreenMusic, ScreenMusic, screenMusicDefaults, writeScreenMusic} from './signaly-music';
 import {findBlocks, findClose, scanArgs, Values, writeBlockHead} from './signaly-screen-blocks';
 import {literal, parseLiteral, VarValue} from './signaly-variables';
 
@@ -218,6 +223,39 @@ export interface PersonalAction {
 	raw?: string;
 }
 
+/** Конструктор-01: перейти на экран сразу — <<goto "Экран">>. */
+export interface GotoAction {
+	type: 'goto';
+	passage: string;
+	raw?: string;
+}
+
+/** Конструктор-01: показать QR-код на терминале — его сканируют телефоном. */
+export interface QrAction {
+	type: 'qr';
+	/** Код из таблицы кодов. */
+	code: string;
+	title: string;
+	seconds: number;
+	raw?: string;
+}
+
+/** Конструктор-01: заменить текст в месте на экране — <span id="место"></span>. */
+export interface ReplaceAction {
+	type: 'replace';
+	/** Имя места без «#». */
+	place: string;
+	text: string;
+	raw?: string;
+}
+
+/** Конструктор-01: что сделать с музыкой, когда экран показан, — <<sg-screen-music …>>. */
+export interface ScreenMusicAction {
+	type: 'screenmusic';
+	music: Omit<ScreenMusic, 'from' | 'to'>;
+	raw?: string;
+}
+
 /** «Через N секунд» (шаг 3.3, ответ 7А) — <<timed>>. */
 export interface DelayAction {
 	type: 'delay';
@@ -241,6 +279,10 @@ export type Action =
 	| MusicAction
 	| NetAction
 	| PersonalAction
+	| GotoAction
+	| QrAction
+	| ReplaceAction
+	| ScreenMusicAction
 	| CodeAction;
 export type ActionType = Action['type'];
 
@@ -812,6 +854,48 @@ export function writeNetAction(action: NetAction) {
 	}
 }
 
+const quoted = `("(?:\\\\.|[^"\\\\])*"|'(?:\\\\.|[^'\\\\])*')`;
+const gotoRe = new RegExp(`^<<goto\\s+${quoted}\\s*>>$`);
+const qrRe = new RegExp(`^<<run\\s+setup\\.signaly\\.qrShow\\(\\s*${quoted}\\s*(?:,\\s*${quoted}\\s*(?:,\\s*(\\d+(?:\\.\\d+)?)\\s*)?)?\\)\\s*>>$`);
+const replaceRe = /^<<replace\s+(?:"#([\w-]+)"|'#([\w-]+)')\s*>>([^]*)<<\/replace>>$/;
+
+/** Конструктор-01: переход, QR-код, замена текста на месте, музыка экрана. */
+function parseScreen(piece: string): Action | undefined {
+	const go = gotoRe.exec(piece);
+
+	if (go) {
+		return {type: 'goto', passage: String(parseLiteral(go[1]) ?? ''), raw: piece};
+	}
+
+	const qr = qrRe.exec(piece);
+
+	if (qr) {
+		return {
+			type: 'qr',
+			code: String(parseLiteral(qr[1]) ?? ''),
+			title: qr[2] === undefined ? '' : String(parseLiteral(qr[2]) ?? ''),
+			seconds: qr[3] === undefined ? 30 : Number(qr[3]),
+			raw: piece
+		};
+	}
+
+	const place = replaceRe.exec(piece);
+
+	if (place && !/<<\/?replace[\s>]/.test(place[3])) {
+		return {type: 'replace', place: place[1] ?? place[2], text: place[3], raw: piece};
+	}
+	if (/^<<sg-screen-music[\s>]/.test(piece)) {
+		const head = findScreenMusic(piece);
+
+		if (head && head.extra.length === 0 && head.from === 0 && head.to === piece.length) {
+			const {from, to, ...music} = head;
+
+			return {type: 'screenmusic', music, raw: piece};
+		}
+	}
+	return undefined;
+}
+
 /** Одна команда (или кусок кода) внутри ссылки → действие. */
 export function parseAction(piece: string): Action {
 	return (
@@ -826,6 +910,7 @@ export function parseAction(piece: string): Action {
 		parseMusic(piece) ??
 		parseNet(piece) ??
 		parsePersonal(piece) ??
+		parseScreen(piece) ??
 		(/^<<sg-back\s*>>$/.test(piece) ? {type: 'back', raw: piece} : undefined) ?? {type: 'code', code: piece, raw: piece}
 	);
 }
@@ -979,6 +1064,14 @@ export function writeAction(action: Action): string {
 			return writeNetAction(action);
 		case 'personal':
 			return writePersonalAction(action);
+		case 'goto':
+			return `<<goto ${literal(action.passage)}>>`;
+		case 'qr':
+			return `<<run setup.signaly.qrShow(${literal(action.code)}, ${literal(action.title)}, ${Math.max(1, Math.round(action.seconds) || 30)})>>`;
+		case 'replace':
+			return `<<replace "#${action.place.replace(/[^\w-]/g, '')}">>${action.text}<</replace>>`;
+		case 'screenmusic':
+			return writeScreenMusic(action.music);
 		default:
 			return action.code;
 	}
@@ -1309,6 +1402,14 @@ export function newAction(type: ActionType, variable?: {name: string; type?: str
 			return {type: 'net', op: 'notify', a: 'ТЕРМИНАЛ', b: '', to: ''};
 		case 'personal':
 			return {type: 'personal', name: variable?.name ?? 'hacks', op: 'add', value: 1, who: ''};
+		case 'goto':
+			return {type: 'goto', passage: ''};
+		case 'qr':
+			return {type: 'qr', code: '', title: '', seconds: 30};
+		case 'replace':
+			return {type: 'replace', place: '', text: ''};
+		case 'screenmusic':
+			return {type: 'screenmusic', music: {...screenMusicDefaults, extra: []}};
 		default:
 			return {type: 'code', code: ''};
 	}

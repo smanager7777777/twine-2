@@ -9,22 +9,19 @@ import {ScreenMusic, setScreenMusic} from '../../util/signaly/signaly-music';
 import {ChoiceField, RangeField} from '../signaly-appearance/signaly-appearance-fields';
 import {CondListsContext} from './signaly-logic-form';
 
-export const ScreenMusicForm: React.FC<{
-	head: ScreenMusic;
-	text: string;
-	onText: (text: string) => void;
-	onRemove: () => void;
-}> = ({head, onRemove, onText, text}) => {
+/** Поля музыки экрана — общие для первой строки экрана и действия «Музыка экрана» (Конструктор-01). */
+export const ScreenMusicFields: React.FC<{
+	head: Omit<ScreenMusic, 'from' | 'to'>;
+	write: (patch: Partial<ScreenMusic>) => void;
+}> = ({head, write}) => {
 	const {t} = useTranslation();
 	const l = (key: string) => t(`signaly.screenMusic.${key}`);
 	const lists = React.useContext(CondListsContext);
-	const write = (patch: Partial<ScreenMusic>) => onText(setScreenMusic(text, {...head, ...patch}));
 	const s = t('signaly.appearance.units.seconds');
 	const names = head.play === 'track' ? lists.tracks ?? [] : head.play === 'folder' ? lists.folders ?? [] : [];
 
 	return (
 		<>
-			<p className="signaly-field-hint">{l('intro')}</p>
 			<RangeField label={l('delay')} max={600} min={0} onChange={delay => write({delay})} step={0.5} unit={s} value={head.delay} />
 			<ChoiceField
 				label={l('now')}
@@ -65,6 +62,23 @@ export const ScreenMusicForm: React.FC<{
 			{head.play !== '' && (
 				<RangeField hint={l('riseHint')} label={l('rise')} max={60} min={0} onChange={rise => write({rise})} step={0.5} unit={s} value={head.rise} />
 			)}
+		</>
+	);
+};
+
+export const ScreenMusicForm: React.FC<{
+	head: ScreenMusic;
+	text: string;
+	onText: (text: string) => void;
+	onRemove: () => void;
+}> = ({head, onRemove, onText, text}) => {
+	const {t} = useTranslation();
+	const l = (key: string) => t(`signaly.screenMusic.${key}`);
+
+	return (
+		<>
+			<p className="signaly-field-hint">{l('intro')}</p>
+			<ScreenMusicFields head={head} write={patch => onText(setScreenMusic(text, {...head, ...patch}))} />
 			<p className="signaly-field-hint">{l('leaveHint')}</p>
 			<button className="signaly-button" onClick={onRemove} type="button">
 				{l('remove')}

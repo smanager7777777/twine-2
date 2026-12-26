@@ -1,0 +1,91 @@
+// Конструктор СИГНАЛЫ: «Попробовать» — какие переменные и события поставить, чтобы условие стало верным
+// (или неверным). Нужно, чтобы открыть экран сразу в том состоянии, где видна выбранная деталь.
+
+import {CompareOp, CondNode, parseCond} from './cond';
+import {Part, partAt} from './parts';
+
+export interface Setup {
+	vars: Record<string, string | number | boolean>;
+	/** Что «пришло с телефонов»: «event|имя|номер» → сколько раз. */
+	got: Record<string, number>;
+	/** Заходы на экраны. */
+	visits: Record<string, number>;
+	chapter?: number;
+	/** Условия, которые сами поставить не смогли. */
+	unknown: string[];
+}
+
+export const emptySetup = (): Setup => ({vars: {}, got: {}, visits: {}, unknown: []});
+
+const number = (op: CompareOp, n: number, want: boolean): number => {
+	const need = want ? op : ({eq: 'ne', ne: 'eq', gt: 'le', lt: 'ge', ge: 'lt', le: 'gt'} as const)[op];
+
+	return need === 'ne' || need === 'gt' ? n + 1 : need === 'lt' ? n - 1 : n;
+};
+
+export function satisfy(node: CondNode, want: boolean, s: Setup): Setup {
+	switch (node.kind) {
+		case 'not':
+			return satisfy(node.item, !want, s);
+		case 'group': {
+			// Все — когда «и» верно или «или» неверно; иначе хватает одного.
+			const all = (node.join === 'and') === want;
+
+			(all ? node.items : node.items.slice(0, 1)).forEach(item => satisfy(item, want, s));
+			return s;
+		}
+		case 'var':
+			s.vars[node.name] = typeof node.value === 'number' ? number(node.op, node.value, want) : (node.op === 'eq') === want ? node.value : typeof node.value === 'boolean' ? !node.value : '';
+			return s;
+		case 'digit':
+			s.vars[node.name] = (node.op === 'eq') === want ? node.value : node.value + 1;
+			return s;
+		case 'chapter':
+			s.chapter = Math.max(1, number(node.op, node.value, want));
+			return s;
+		case 'simple': {
+			const c = node.cond;
+			const n = Number(c.value) || 0;
+			const count = c.op === 'off' ? (want ? 0 : 1) : c.op === 'on' ? (want ? 1 : 0) : number(c.op as CompareOp, n, want);
+
+			if (c.kind === 'phone') {
+				s.got[`${c.phone}|${c.code}|${c.person ?? ''}`] = Math.max(0, count);
+			} else if (c.kind === 'visits') {
+				s.visits[c.screen ?? ''] = Math.max(0, count);
+			} else if (c.kind) {
+				s.unknown.push(c.kind);
+			} else if (c.op === 'on' || c.op === 'off') {
+				s.vars[c.name] = (c.op === 'on') === want;
+			} else if (typeof c.value === 'number') {
+				s.vars[c.name] = number(c.op as CompareOp, c.value, want);
+			} else {
+				s.vars[c.name] = (c.op === 'eq') === want ? c.value! : typeof c.value === 'boolean' ? !c.value : '';
+			}
+			return s;
+		}
+		default:
+			s.unknown.push(node.kind === 'code' ? node.code : node.kind);
+			return s;
+	}
+}
+
+/** Что поставить, чтобы деталь по этому адресу была видна. */
+export function setupFor(parts: Part[], path: string): Setup {
+	const s = emptySetup();
+	const steps = path.split('.');
+
+	for (let i = 1; i < steps.length; i += 2) {
+		const slots = partAt(parts, steps.slice(0, i).join('.'))?.slots ?? [];
+		const at = slots.findIndex(x => x.key === steps[i]);
+
+		if (at < 0 || !/^(if\d+|else)$/.test(steps[i])) {
+			continue;
+		}
+		// Прошлые ветки — неверны, своя — верна. Своя ставится последней: она важнее.
+		slots.slice(0, at).forEach(x => x.expr !== undefined && satisfy(parseCond(x.expr), false, s));
+		if (slots[at].expr !== undefined) {
+			satisfy(parseCond(slots[at].expr!), true, s);
+		}
+	}
+	return s;
+}

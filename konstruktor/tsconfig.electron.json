@@ -1,0 +1,10 @@
+{
+	"extends": "../tsconfig.json",
+	"compilerOptions": {
+		"module": "CommonJS",
+		"noEmit": true,
+		"target": "es2020",
+		"types": ["node"]
+	},
+	"include": ["electron/**/*", "../src/externals.d.ts"]
+}

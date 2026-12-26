@@ -1,0 +1,50 @@
+// Конструктор СИГНАЛЫ: сборка программы из общих частей Twine — настройки, форматы, хранилище истории.
+
+import * as React from 'react';
+import useThunkReducer from 'react-hook-thunk-reducer';
+import {GlobalErrorBoundary} from '../../src/components/error';
+import {LoadingCurtain} from '../../src/components/loading-curtain/loading-curtain';
+import {DialogsContextProvider} from '../../src/dialogs';
+import {LocaleSwitcher} from '../../src/store/locale-switcher';
+import {PrefsContextProvider} from '../../src/store/prefs';
+import {StateLoader} from '../../src/store/state-loader';
+import {StoriesContext} from '../../src/store/stories';
+import {reducer} from '../../src/store/stories/reducer';
+import {StoryFormatsContextProvider} from '../../src/store/story-formats';
+import {ThemeSetter} from '../../src/store/theme-setter';
+import {UndoableStoriesContext} from '../../src/store/undoable-stories';
+import '../../src/styles/typography.css';
+import {Workspace} from './workspace';
+import './konstruktor.css';
+
+/** Одна открытая история; в файл её пишет project.ts, а не хранилище Twine. */
+const OneStoryProvider: React.FC = ({children}) => {
+	const [stories, dispatch] = useThunkReducer(reducer, []);
+	const value = React.useMemo(() => ({dispatch, stories}), [dispatch, stories]);
+
+	return (
+		<StoriesContext.Provider value={value}>
+			<UndoableStoriesContext.Provider value={value}>{children}</UndoableStoriesContext.Provider>
+		</StoriesContext.Provider>
+	);
+};
+
+export const App: React.FC = () => (
+	<GlobalErrorBoundary>
+		<PrefsContextProvider>
+			<LocaleSwitcher />
+			<ThemeSetter />
+			<StoryFormatsContextProvider>
+				<OneStoryProvider>
+					<StateLoader>
+						<React.Suspense fallback={<LoadingCurtain />}>
+							<DialogsContextProvider>
+								<Workspace />
+							</DialogsContextProvider>
+						</React.Suspense>
+					</StateLoader>
+				</OneStoryProvider>
+			</StoryFormatsContextProvider>
+		</PrefsContextProvider>
+	</GlobalErrorBoundary>
+);

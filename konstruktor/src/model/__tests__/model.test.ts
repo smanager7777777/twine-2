@@ -1,0 +1,208 @@
+import {annotate, choiceFor} from '../annotate';
+import {chaptersOf, readChapters, writeChapters} from '../chapters';
+import {condCode, parseCond, writeCond} from '../cond';
+import {addBranch, duplicatePart, insertPart, movePart, pathAt, removeBranch, removePart, setBranchExpr, stepPart} from '../edit';
+import {actionPhrase, condPhrase, emptyDict, partHint, partName} from '../names';
+import {codeBits, linkOf, Part, partAt, parseParts, rawOf, walk} from '../parts';
+import {setupFor} from '../satisfy';
+import {isScreen, readTwee, writePassage, writeTwee} from '../story-file';
+
+const room = `<div class="t-head">ШЛЮЗ</div><div class="t-room"><div class="t-photo"><<sg-image "media/img/a.jpg" width 480>></div><div class="t-about"><<if $door gte 2>>Дверь открыта.<<elseif $door is 1>>Почти.<<else>>''ЗАКРЫТО''
+
+Нажимайте по порядку.
+
+<<sg-order ok "Дальше." bad "Сначала.">>
+<<sg-order-row "Третья" 3>>
+<<sg-order-row "Первая" 1>>
+<<sg-order-row "Вторая" 2>>
+<<sg-order-done>><<set $door to 1>><<sg-net event "door">><<goto "Шлюз">>
+<</sg-order>><</if>>
+<<sg-roomcode "r1">></div></div><div class="t-foot">[[НАЗАД|Мостик]]</div>`;
+
+const join = (text: string, parts: Part[]) => parts.map(p => rawOf(text, p)).join('');
+
+describe('разбор экрана на детали', () => {
+	it('детали вместе дают текст буква в букву, на каждом уровне', () => {
+		const parts = parseParts(room);
+
+		expect(join(room, parts)).toBe(room);
+		walk(parts, part => part.slots?.forEach(s => expect(join(room, s.parts)).toBe(room.slice(s.from, s.to))));
+	});
+
+	it('узнаёт рамки, ветки, блоки и ссылки; кода не остаётся', () => {
+		const parts = parseParts(room);
+		const about = partAt(parts, '1._.1')!;
+		const lock = partAt(parts, '1._.1._.0')!;
+
+		expect(parts.map(p => p.type)).toEqual(['box', 'box', 'box']);
+		expect(about.cls).toBe('t-about');
+		expect(lock.slots!.map(s => s.key)).toEqual(['if0', 'if1', 'else']);
+		expect(lock.slots!.map(s => s.expr)).toEqual(['$door gte 2', '$door is 1', undefined]);
+		expect(partAt(parts, '1._.1._.0.else.2')!.block).toBe('order');
+		expect(partAt(parts, '2._.0')!.type).toBe('link');
+		expect(codeBits(room)).toEqual([]);
+	});
+
+	it('непонятное — вставкой кода и в счётчике', () => {
+		const text = 'Текст <<for _i range $list>>x<</for>> <<if $a.b>>y<</if>> <<run f()>>';
+
+		expect(codeBits(text).map(b => b.kind)).toEqual(['вставка <<for>>', 'условие', 'действие <<run>>']);
+		expect(join(text, parseParts(text))).toBe(text);
+	});
+
+	it('стиль в атрибутах — код, рамка с классом и именем — деталь', () => {
+		expect(parseParts('<div style="top:1px">a</div>')[0].type).toBe('code');
+		expect(parseParts('<div class="t-mid" id="x">a</div>')[0]).toMatchObject({type: 'box', cls: 't-mid', id: 'x'});
+	});
+
+	it('отступы по краям текста — отдельно, действия подряд — одной деталью', () => {
+		const text = 'Строка\n\n[[А|Б]]\n<<set $a to 1>><<goto "Б">>';
+
+		expect(parseParts(text).map(p => p.type)).toEqual(['text', 'gap', 'link', 'gap', 'do']);
+		expect(parseParts(text)[4].actions!.map(a => a.type)).toEqual(['set', 'goto']);
+	});
+});
+
+describe('условия', () => {
+	const same = [
+		'$a gte 2 and setup.phone("event", "x") gt 0',
+		'setup.ch() gte 3',
+		'$a is 1 or $b is 2 and $c is 3',
+		'($a is 1 or $b is 2) and $c is 3',
+		'$fail % 10 is 1 and $sys is 1',
+		'passage() isnot "Экран и ещё"',
+		'setup.visits("А and Б") gte 3',
+		'not (setup.ch() is 2)'
+	];
+
+	it.each(same)('%s — читается и пишется', expr => {
+		const node = parseCond(expr);
+
+		expect(condCode(node)).toEqual([]);
+		expect(parseCond(writeCond(node))).toEqual(node);
+	});
+
+	it('старшинство «и» и «или» — как в игре', () => {
+		expect(parseCond('$a or $b and $c')).toMatchObject({kind: 'group', join: 'or', items: [{kind: 'simple'}, {kind: 'group', join: 'and'}]});
+		expect(writeCond(parseCond('($a or $b) and $c'))).toBe('($a or $b) and $c');
+	});
+
+	it('фразой', () => {
+		const dict = {...emptyDict, vars: {door: 'Дверь'}, events: {go: 'Старт'}};
+
+		expect(condPhrase(parseCond('$door gte 2 and setup.phone("event", "go") gt 0'), dict)).toBe('«Дверь» не меньше 2 и пришло событие «Старт»');
+		expect(condPhrase(parseCond('setup.ch() gte 3'), dict)).toBe('идёт глава не меньше 3');
+	});
+});
+
+describe('правка деталей', () => {
+	it('перестановка: отступы на местах, остальное буква в букву', () => {
+		const text = 'А\n\n[[Б|Б]]\n[[В|В]]';
+		const moved = movePart(text, '4', '0', 'before');
+
+		expect(moved.text).toBe('[[В|В]]\n\nА\n[[Б|Б]]');
+		expect(pathAt(moved.text, moved.at)).toBe('0');
+		expect(stepPart(text, '2', 1).text).toBe('А\n\n[[В|В]]\n[[Б|Б]]');
+		expect(stepPart(text, '0', -1).text).toBe(text);
+	});
+
+	it('в другую зону', () => {
+		const text = '<div class="t-box">А</div>\n[[Б|Б]]';
+		const inside = movePart(text, '2', '0._.0', 'after');
+
+		expect(inside.text).toBe('<div class="t-box">А\n[[Б|Б]]</div>');
+		expect(pathAt(inside.text, inside.at)).toBe('0._.2');
+		expect(movePart(inside.text, '0._.2', '0', 'after').text).toBe('<div class="t-box">А</div>\n[[Б|Б]]');
+		expect(movePart(text, '0', '0._.0', 'after').text).toBe(text);
+	});
+
+	it('добавить, копия, убрать', () => {
+		const text = '<div class="t-foot">[[А|А]]</div>';
+
+		expect(insertPart(text, '0._', undefined, '[[Б|Б]]').text).toBe('<div class="t-foot">[[А|А]] · [[Б|Б]]</div>');
+		expect(insertPart('А\n', '', undefined, 'Б').text).toBe('А\nБ\n');
+		expect(insertPart('', '', undefined, 'Б')).toEqual({text: 'Б', at: 0});
+		expect(insertPart('А', '', 0, '[[Б|Б]]').text).toBe('[[Б|Б]]\nА');
+		expect(duplicatePart('[[А|А]]\nБ', '0').text).toBe('[[А|А]]\n[[А|А]]\nБ');
+		expect(removePart('А\n\n[[Б|Б]]\nВ', '2').text).toBe('А\n\nВ');
+		expect(removePart('[[Б|Б]]\nВ', '0').text).toBe('В');
+		expect(removePart('В\n[[Б|Б]]', '2').text).toBe('В');
+	});
+
+	it('ветки условия', () => {
+		const text = '<<if $a>>А<<else>>Б<</if>>';
+
+		expect(setBranchExpr(text, '0', 'if0', '$b gte 2')).toBe('<<if $b gte 2>>А<<else>>Б<</if>>');
+		expect(addBranch(text, '0', '$c', 'В')).toBe('<<if $a>>А<<elseif $c>>В<<else>>Б<</if>>');
+		expect(addBranch('<<if $a>>А<</if>>', '0', undefined, 'Б')).toBe(text);
+		expect(removeBranch('<<if $a>>А<<elseif $c>>В<<else>>Б<</if>>', '0', 'if1')).toBe(text);
+		expect(removeBranch('<<if $a>>А<<elseif $c>>В<<else>>Б<</if>>', '0', 'if0')).toBe('<<if $c>>В<<else>>Б<</if>>');
+		expect(removeBranch(text, '0', 'if0')).toBe('Б');
+		expect(removeBranch('<<if $a>>А<<else>>Б<<if $x>>1<<else>>2<</if>><</if>>', '0', 'else')).toBe('<<if $a>>А<</if>>');
+	});
+});
+
+describe('показ и проба', () => {
+	it('метки деталей; действия молчат; видна выбранная ветка', () => {
+		const a = annotate(room);
+
+		expect(a.shown).toEqual({'1._.1._.0': 'else'});
+		expect(a.text).toContain('<div class="t-about" data-kk="1._.1">');
+		expect(a.text).not.toContain('Дверь открыта.');
+		expect(annotate(room, {'1._.1._.0': 'if0'}).text).toContain('Дверь открыта.');
+		expect(annotate('<<sg-sound "a.mp3" volume 9>><<set $x to 1>><<goto "Б">>').text).toBe('<<set $x to 1>>');
+		expect(choiceFor('1._.1._.0.if1.0')).toEqual({'1._.1._.0': 'if1'});
+	});
+
+	it('что поставить, чтобы деталь была видна', () => {
+		expect(setupFor(parseParts(room), '1._.1._.0.else.2').vars).toEqual({door: 2});
+		expect(setupFor(parseParts('<<if setup.phone("event", "x") gt 0 and $a gte 3>>А<</if>>'), '0.if0.0')).toMatchObject({vars: {a: 3}, got: {'event|x|': 1}});
+	});
+});
+
+describe('фразы', () => {
+	it('деталь и действия словами', () => {
+		const text = '<<link "Пуск">><<set $a to 1>><<sg-net event "go">><<goto "Б">><</link>>';
+		const [part] = parseParts(text);
+
+		expect(partName(part)).toBe('Кнопка');
+		expect(partHint(text, part, emptyDict)).toBe('Пуск');
+		expect(linkOf(text, part)!.actions.map(a => actionPhrase(a, emptyDict))).toEqual([
+			{what: '$a = 1', whom: 'терминал'},
+			{what: 'сообщить событие «go»', whom: 'всем телефонам'},
+			{what: 'перейти на экран «Б»', whom: 'терминал'}
+		]);
+	});
+});
+
+describe('файл истории', () => {
+	const file = `:: StoryTitle\nПроба\n\n\n:: StoryData\n{"ifid":"X","start":"А"}\n\n\n:: StoryScript [script]\nvar a = 1;\n\n\n:: Б [t-black] {"position":"0,0","size":"100,100"}\nТекст Б\n\n\n:: А {"position":"100,0","size":"100,100"}\n\\:: не заголовок\n\n\n:: Коды [sg-codes] {"position":"0,100","size":"100,100"}\nx\n`;
+	const all = () => readTwee(file).passages.filter(p => !['StoryTitle', 'StoryData', 'StoryScript'].includes(p.name));
+
+	it('без правок файл тот же до буквы', () => {
+		expect(writeTwee(file, all())).toBe(file);
+		expect(all().filter(isScreen).map(p => p.name)).toEqual(['Б', 'А']);
+		expect(all()[1].text).toBe(':: не заголовок');
+	});
+
+	it('меняется только тронутое; новое — в конец; убранное — прочь', () => {
+		const next = writeTwee(file, all().map(p => (p.name === 'Б' ? {...p, text: 'Новый'} : p)));
+
+		expect(next.replace('Новый', 'Текст Б')).toBe(file);
+		expect(readTwee(writeTwee(file, [...all(), {...all()[0], name: 'В', text: 'в'}])).passages.map(p => p.name)).toEqual(['StoryTitle', 'StoryData', 'StoryScript', 'Б', 'А', 'Коды', 'В']);
+		expect(readTwee(writeTwee(file, all().slice(1))).passages.some(p => p.name === 'Б')).toBe(false);
+		expect(readTwee(writeTwee(file, all(), {StoryScript: 'var b;'})).passages[2].text).toBe('var b;');
+		expect(writePassage(all()[0])).toBe(all()[0].raw);
+	});
+
+	it('главы: записанные, остальное — отдельно', () => {
+		const text = writeChapters([{name: 'Пролог', items: ['А', 'Нет такого']}]);
+
+		expect(readChapters(text)).toEqual([{name: 'Пролог', items: ['А', 'Нет такого']}]);
+		expect(chaptersOf([...all(), {...all()[0], name: 'Главы', tags: ['sg-chapters'], text}])).toEqual([
+			{name: 'Пролог', items: ['А']},
+			{name: 'Без главы', items: ['Б']}
+		]);
+		expect(chaptersOf(all())).toEqual([{name: 'Экраны', items: ['Б', 'А']}]);
+	});
+});

@@ -70,9 +70,10 @@ export type BlockType =
 	| 'roomcode'
 	| 'synth'
 	| 'letters'
-	| 'ink';
+	| 'ink'
+	| 'order';
 export type CaseKind = 'case' | 'wrong';
-type PartKind = CaseKind | 'step' | 'state' | 'row' | 'win' | 'fail' | 'miss' | 'opt' | 'system' | 'heap' | 'cascade-row' | 'finale-row' | 'decision-row' | 'ink-row' | 'room';
+type PartKind = CaseKind | 'step' | 'state' | 'row' | 'win' | 'fail' | 'miss' | 'opt' | 'system' | 'heap' | 'cascade-row' | 'finale-row' | 'decision-row' | 'ink-row' | 'room' | 'order-row' | 'done' | 'slip';
 export type Value = string | number | boolean;
 export type Values = Record<string, Value | undefined>;
 
@@ -108,7 +109,9 @@ export const blockMacros: Record<BlockType, string> = {
 	roomcode: 'sg-roomcode',
 	synth: 'sg-synth',
 	letters: 'sg-letters',
-	ink: 'sg-ink'
+	ink: 'sg-ink',
+	// Конструктор-01: замок по порядку — кнопки нажимают в заданном порядке.
+	order: 'sg-order'
 };
 
 const partMacros: Record<PartKind, string> = {
@@ -127,11 +130,14 @@ const partMacros: Record<PartKind, string> = {
 	'finale-row': 'sg-finale-row',
 	'decision-row': 'sg-decision-row',
 	'ink-row': 'sg-ink-row',
-	room: 'sg-room'
+	room: 'sg-room',
+	'order-row': 'sg-order-row',
+	done: 'sg-order-done',
+	slip: 'sg-order-slip'
 };
 
 /** Блоки со строками options: чем пишется строка. */
-const optionParts = {pick: 'opt', systems: 'system', heaps: 'heap', cascade: 'cascade-row', finale: 'finale-row', decision: 'decision-row', ink: 'ink-row', rooms: 'room'} as const;
+const optionParts = {pick: 'opt', systems: 'system', heaps: 'heap', cascade: 'cascade-row', finale: 'finale-row', decision: 'decision-row', ink: 'ink-row', rooms: 'room', order: 'order-row'} as const;
 const hasOptions = (type: string): type is keyof typeof optionParts => type in optionParts;
 
 export const blockTypes = Object.keys(blockMacros) as BlockType[];
@@ -596,6 +602,12 @@ const specs: Record<BlockType | PartKind, ArgSpec> = {
 		flags: [],
 		container: false
 	},
+	// Конструктор-01: <<sg-order ok "Щелчок." bad "Сначала." [form button] [kind amber] [columns 2]>>, строки
+	// <<sg-order-row "Надпись" номер>> (0 — лишняя кнопка), <<sg-order-done>>действия, <<sg-order-slip>>действия при ошибке.
+	order: {pos: [], keys: {ok: 'string', bad: 'string', form: 'string', kind: 'string', columns: 'number'}, flags: [], container: true},
+	'order-row': {pos: ['label', 'step'], keys: {}, flags: [], container: false},
+	done: {pos: [], keys: {}, flags: [], container: false},
+	slip: {pos: [], keys: {}, flags: [], container: false},
 	win: {pos: [], keys: {}, flags: [], container: false},
 	fail: {pos: [], keys: {}, flags: [], container: false},
 	miss: {pos: [], keys: {}, flags: [], container: false},
@@ -844,7 +856,7 @@ function writeArgs(values: Values, extra: string[], spec: ArgSpec) {
 
 /* ----- Поиск блоков в тексте ----- */
 
-const openRe = /<<(sg-(?:image|video|alarm|dialog|code|place|timer|chain|articles|list|hack|camera|pick|volume|radio|ambient|published|bridge|systems|heaps|cascade|finale|decision|rooms|roomcode|synth|letters|ink)|include)(?=[\s>])/g;
+const openRe = /<<(sg-(?:image|video|alarm|dialog|code|place|timer|chain|articles|list|hack|camera|pick|volume|radio|ambient|published|bridge|systems|heaps|cascade|finale|decision|rooms|roomcode|synth|letters|ink|order)|include)(?=[\s>])/g;
 
 function macroType(name: string): BlockType | undefined {
 	return blockTypes.find(type => blockMacros[type] === name);
@@ -868,7 +880,7 @@ export function findClose(text: string, name: string, from: number) {
 	return undefined;
 }
 
-function parseCases(content: string, re = /<<sg-(case|wrong)(?=[\s>])/g): CodeCase[] {
+function parseCases(content: string, re = /<<sg-(case|wrong)(?=[\s>])/g, names: Record<string, PartKind> = {}): CodeCase[] {
 	const cases: CodeCase[] = [];
 	const heads: Array<{kind: CaseKind; at: number; end: number; tokens: string[]}> = [];
 	let match: RegExpExecArray | null;
@@ -889,7 +901,7 @@ function parseCases(content: string, re = /<<sg-(case|wrong)(?=[\s>])/g): CodeCa
 	}
 	heads.forEach((head, index) => {
 		const next = index + 1 < heads.length ? heads[index + 1].at : content.length;
-		const {values, extra} = readValues(head.tokens, specs[head.kind]);
+		const {values, extra} = readValues(head.tokens, specs[names[head.kind] ?? head.kind]);
 
 		cases.push({
 			kind: head.kind,
@@ -955,6 +967,17 @@ export function findBlocks(text: string): ScreenBlock[] {
 					.filter(part => part.kind === 'state')
 					.map(({values, extra, content}) => ({values, extra, content}));
 				block.rows = parts.filter(part => part.kind === 'row').map(({values, extra}) => ({values, extra}));
+			} else if (type === 'order') {
+				const parts = (parseCases(content, /<<sg-order-(row|done|slip)(?=[\s>])/g, {row: 'order-row'}) as unknown) as Array<
+					Omit<CodeCase, 'kind'> & {kind: string}
+				>;
+
+				block.options = parts.filter(part => part.kind === 'row').map(({values, extra}) => ({values, extra}));
+				block.hack = {
+					win: parts.find(part => part.kind === 'done')?.content ?? '',
+					fail: '',
+					miss: parts.find(part => part.kind === 'slip')?.content ?? ''
+				};
 			} else if (hasOptions(type)) {
 				block.options = parseCases(content, /<<sg-(opt|system|heap|cascade-row|finale-row|decision-row|ink-row|room)(?=[\s>])/g).map(({values, extra}) => ({values, extra}));
 			} else if (type === 'hack') {
@@ -1038,6 +1061,15 @@ export function writeBlock(block: Omit<ScreenBlock, 'from' | 'to'>) {
 		const part = optionParts[block.type];
 		const lines = (block.options ?? []).map(o => `<<${partMacros[part]}${writeArgs(o.values, o.extra, specs[part])}>>\n`);
 
+		// Замок по порядку: после строк — что сделать, когда открылся и когда ошиблись.
+		if (block.type === 'order') {
+			if (block.hack?.win) {
+				lines.push(`<<${partMacros.done}>>${block.hack.win}\n`);
+			}
+			if (block.hack?.miss) {
+				lines.push(`<<${partMacros.slip}>>${block.hack.miss}\n`);
+			}
+		}
 		return `${head}\n${lines.join('')}<</${name}>>`;
 	}
 	if (block.type === 'hack') {
@@ -1106,6 +1138,14 @@ export function newBlock(type: BlockType): Omit<ScreenBlock, 'from' | 'to'> {
 				values: {corner: 'tr', x: 20, y: 20},
 				extra: [],
 				content: '<<link "Кнопка">><</link>>'
+			};
+		case 'order':
+			return {
+				type,
+				values: {ok: 'Щелчок. Дальше.', bad: 'Не тот порядок. Начните сначала.'},
+				extra: [],
+				options: [1, 2, 3].map(step => ({values: {label: `Кнопка ${step}`, step}, extra: []})),
+				hack: {win: '', fail: '', miss: ''}
 			};
 		case 'timer':
 			return {type, values: {name: 'Таймер', minutes: 5, seconds: 0}, extra: []};

@@ -55,6 +55,7 @@
 //   файла (слова duck, to); все картинки из текста экранов загружаются при запуске.
 // - этап 6, порция 2: блок «Значение» обновляется сам; раскрытие <<sg-reveal>>
 //   запоминается до новой игры ($sgRevealed); русские служебные надписи SugarCube.
+// - Конструктор-01 (движок 65): замок по порядку <<sg-order>> — кнопки нажимают в заданном порядке;
 // - сессия 31 (движок 28, этап Т1 приложения): сеть с телефонами игроков — модуль signaly-net-module.ts
 //   (окно «Сеть» Ctrl+Shift+N и огонёк в углу), действие <<sg-net …>> «Телефонам: …», условие
 //   setup.phone("code" | "event", "имя", ["номер"]) — пришло с телефона ($sgNet), переменные от пульта и итог голосования.
@@ -94,7 +95,7 @@ import {tipBase} from './signaly-tip';
 const glitchBase = [...glitchRules(defaultGlitch, ':where(.glitchy)'), glitchKeyframes].join('\n');
 
 /** Версия движка. Увеличивать при каждом изменении кода ниже. */
-export const signalyEngineVersion = 64;
+export const signalyEngineVersion = 65;
 
 export const signalyEngineStart =
 	'/* ===== СИГНАЛЫ: движок терминала — не редактировать вручную ===== */';
@@ -11912,6 +11913,89 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 	});
 
 	$(document).on(':passageinit', hackClear);
+
+	/* ----- Замок по порядку (Конструктор-01) ----- */
+
+	// <<sg-order ok "Щелчок." bad "Сначала." [form button] [kind amber] [columns 2]>> со строками
+	// <<sg-order-row "Надпись" номер>>: номер — какой по счёту её нажимают, 0 — лишняя кнопка. Кнопки
+	// стоят в том порядке, в каком записаны. Нажали последнюю верную — <<sg-order-done>>действия,
+	// ошиблись — <<sg-order-slip>>действия, и всё сначала. Счёт живёт, пока экран открыт: зашли
+	// заново — сначала. В предпросмотре нажатия считаются, но действия не выполняются.
+	Macro.add('sg-order', {
+		tags: ['sg-order-row', 'sg-order-done', 'sg-order-slip'],
+		handler: function () {
+			var a = blockArgs(this, [], ['ok', 'bad', 'form', 'kind', 'columns'], []);
+			var code = {};
+			var rows = [];
+			var tag = a.form === 'button' ? 'button' : 'link';
+			var columns = Math.max(1, Math.round(Number(a.columns)) || 1);
+			var box = document.createElement('span');
+			var list = document.createElement('span');
+			var note = document.createElement('span');
+			var step = 0;
+
+			this.payload.slice(1).forEach(function (part) {
+				if (part.name === 'sg-order-row') {
+					rows.push({label: String(part.args[0] === undefined ? '' : part.args[0]), step: Math.round(Number(part.args[1])) || 0});
+				} else {
+					code[part.name.slice('sg-order-'.length)] = trimContent(part.contents);
+				}
+			});
+
+			var steps = rows.map(function (r) {
+				return r.step;
+			}).filter(function (n) {
+				return n > 0;
+			}).sort(function (x, y) {
+				return x - y;
+			});
+
+			if (!steps.length) {
+				return;
+			}
+			box.className = 'sg-order';
+			list.className = 'sg-order-list' + (a.kind ? ' ' + String(a.kind) : '');
+			note.className = 'sg-order-note';
+			note.setAttribute('aria-live', 'polite');
+			if (columns > 1) {
+				list.style.cssText = 'display:inline-grid;gap:0.2em 1.5em;grid-template-columns:repeat(' + columns + ',auto)';
+			}
+			rows.forEach(function (row, i) {
+				var cell = document.createElement('span');
+
+				$(cell).wiki('<<' + tag + ' "—">><</' + tag + '>>');
+
+				var el = cell.querySelector('a, button');
+
+				el.textContent = row.label;
+				$(el).on('click', function () {
+					if (row.step !== steps[step]) {
+						step = 0;
+						note.textContent = a.bad === undefined ? '' : String(a.bad);
+						hackRunCode(code.slip);
+						return;
+					}
+					step++;
+					if (step < steps.length) {
+						note.textContent = a.ok === undefined ? '' : String(a.ok);
+						return;
+					}
+					step = 0;
+					note.textContent = '';
+					hackRunCode(code.done);
+				});
+				if (i && columns < 2) {
+					list.appendChild(document.createElement('br'));
+				}
+				list.appendChild(cell);
+			});
+			box.appendChild(list);
+			box.appendChild(document.createElement('br'));
+			box.appendChild(document.createElement('br'));
+			box.appendChild(note);
+			this.output.appendChild(box);
+		}
+	});
 
 	/* ----- Закрытые экраны (шаг 4.3) ----- */
 

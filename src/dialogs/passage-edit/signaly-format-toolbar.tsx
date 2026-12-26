@@ -163,6 +163,7 @@ const addable: Array<BlockType | 'kr2' | 'states' | 'value' | 'tiles'> = [
 	'list',
 	'tiles',
 	'hack',
+	'order',
 	'pick',
 	'include',
 	'volume',

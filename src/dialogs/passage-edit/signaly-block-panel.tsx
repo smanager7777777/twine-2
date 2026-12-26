@@ -55,6 +55,7 @@ import {ScreenMusicForm} from './signaly-screen-music-form';
 import {findScreenMusic, setScreenMusic} from '../../util/signaly/signaly-music';
 import {radioTag, readRadios} from '../../util/signaly/signaly-radio';
 import {HackForm} from './signaly-hack-form';
+import {OrderForm} from './signaly-order-form';
 import {ListForm} from './signaly-list-form';
 import {accessTag, findAccess, setAccess} from '../../util/signaly/signaly-access';
 import {
@@ -1086,6 +1087,24 @@ export const SignalyBlockPanel: React.FC<SignalyBlockPanelProps> = props => {
 						savedColors={savedColors}
 						variables={knownVariables(story.passages)}
 						winWidth={(readAppearance(story.stylesheet) ?? defaultAppearance).winWidth}
+						write={write}
+					/>
+				);
+				break;
+
+			case 'order':
+				// Конструктор-01.
+				title = l('order.title');
+				body = (
+					<OrderForm
+						audio={findAudioInit(story.passages.find(p => p.name === 'StoryInit')?.text ?? '').init}
+						audioFiles={media.audio}
+						block={block}
+						current={passage.name}
+						fileChoice={fileChoice}
+						kinds={kinds}
+						passages={passages}
+						variables={knownVariables(story.passages)}
 						write={write}
 					/>
 				);
