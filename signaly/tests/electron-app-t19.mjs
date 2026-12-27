@@ -236,7 +236,7 @@ await win.waitForTimeout(1500);
 const said = passageText('Объявления');
 check('объявление сохранено экраном «Объявления»', said.includes(`<<sg-announce "Проба" event "proba-end" timer 180 music pause text "Раз\\nдва" speech "${lines('speech')[0]?.id}">>`), said);
 await openSay();
-check('окно открыто снова — то же', (await sayField('Текст').inputValue()) === 'Раз\\nдва' && (await sayField('Событие').inputValue()) === 'proba-end');
+check('окно открыто снова — то же', (await say.locator('textarea').first().inputValue()) === 'Раз\nдва' && (await sayField('Событие').inputValue()) === 'proba-end');
 
 await app.close();
 console.log(results.every(Boolean) ? `ВСЁ ХОРОШО (${results.length})` : `ОШИБКИ: ${results.filter(r => !r).length} из ${results.length}`);
