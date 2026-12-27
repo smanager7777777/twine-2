@@ -23,7 +23,7 @@ export function listEdit(o: {
 	/** Записи одной группы: выше и ниже — внутри неё. */
 	group: (x: AppGame) => unknown;
 	id?: string;
-	key: 'alarms' | 'apps' | 'games' | 'glitches' | 'notices' | 'rooms' | 'rules';
+	key: 'alarms' | 'apps' | 'boxes' | 'deps' | 'games' | 'glitches' | 'notices' | 'psy' | 'res' | 'rooms' | 'rules';
 	onGame: (game: AppGame) => void;
 	onPick: (id: string) => void;
 	prefix: string;
@@ -60,7 +60,7 @@ export function listEdit(o: {
 		},
 		at,
 		copy() {
-			const made = {...JSON.parse(JSON.stringify(x)), id: uid(prefix), name: `${x!.name || 'Без названия'} — копия`};
+			const made = {...JSON.parse(JSON.stringify(x)), id: uid(prefix), ...(key === 'psy' ? {title: `${x!.title || 'Без названия'} — копия`} : {name: `${x!.name || 'Без названия'} — копия`})};
 
 			put([...list.slice(0, at + 1), made, ...list.slice(at + 1)]);
 			onPick(String(made.id));
@@ -71,7 +71,7 @@ export function listEdit(o: {
 			const next = near(1) >= 0 ? near(1) : near(-1);
 			const left = uses ? ` На него ссылаются ещё в ${uses} мест${uses % 10 === 1 && uses % 100 !== 11 ? 'е' : 'ах'} — там останется пусто.` : '';
 
-			if (window.confirm(`Удалить ${what} «${x!.name || 'без названия'}»?${left} Вернуть можно кнопкой ↶.`)) {
+			if (window.confirm(`Удалить ${what} «${x!.name || x!.title || 'без названия'}»?${left} Вернуть можно кнопкой ↶.`)) {
 				const rest = {...game, [key]: list.filter((_, k) => k !== at)};
 
 				onGame(without ? without(rest, x!) : rest);

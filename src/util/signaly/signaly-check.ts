@@ -7,6 +7,7 @@ import {parseLinks} from '../parse-links';
 import {codesTag, readCodes} from './signaly-codes';
 import {hasAppData, storyToGame} from './signaly-app';
 import {storyAppProblems} from './signaly-app-check';
+import type {ProblemRef} from './signaly-problem-at';
 import {screenMentions} from './signaly-rename';
 import {readVariables, variablesInTexts} from './signaly-variables';
 
@@ -21,6 +22,8 @@ export interface CheckProblem {
 	detail: string;
 	/** Сессия 34: у данных приложения — ошибка или предупреждение. */
 	level?: 'error' | 'warn';
+	/** КН-11: запись телефонов, у которой нашлось. */
+	ref?: ProblemRef;
 }
 
 export interface CheckPassage {
@@ -186,7 +189,7 @@ export function checkStory(input: CheckInput): CheckProblem[] {
 			}
 		});
 
-		storyAppProblems(passages, input.appFiles, input.media).forEach(p => problems.push({kind: 'app', passage: p.passage, detail: p.text, level: p.level}));
+		storyAppProblems(passages, input.appFiles, input.media).forEach(p => problems.push({kind: 'app', passage: p.passage, detail: p.text, level: p.level, ...('ref' in p && p.ref ? {ref: p.ref as ProblemRef} : {})}));
 	}
 
 	return problems;

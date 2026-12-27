@@ -9,6 +9,7 @@ import {TryStart} from './model/try-start';
 import {Setup} from './model/satisfy';
 import {WireNames, WireText, wireText} from './model/wire';
 import {LocalCenter, Link} from './net/center';
+import type {RunClock} from './run-clock';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -24,8 +25,11 @@ export interface TryRow extends WireText {
 export const tryUrl = 'ws://proba:8790';
 
 interface Hub {
+	/** Ускоренные часы страницы. */
+	clock?: RunClock;
 	/** Что видит камера телефона. */
 	camera?: () => Promise<MediaStream>;
+	onError?: (text: string) => void;
 	socket: typeof WebSocket;
 }
 
@@ -37,6 +41,16 @@ const hubs = () => ((window as any).kkTry = ((window as any).kkTry ?? {}) as Rec
  */
 export const headScript = (key: string, slot = '') => `<script>(function () {
 	var hub = window.parent.kkTry[${JSON.stringify(key)}];
+	if (hub.clock) {
+		(function (clock) {
+			var D = window.Date, sT = window.setTimeout.bind(window), sI = window.setInterval.bind(window), p0 = clock.now();
+			window.Date = class extends D { constructor() { if (arguments.length) { super(...arguments); } else { super(clock.now()); } } static now() { return Math.round(clock.now()); } };
+			window.performance.now = function () { return clock.now() - p0; };
+			window.setTimeout = function (f, ms) { return sT.apply(null, [f, (ms || 0) / clock.speed].concat([].slice.call(arguments, 2))); };
+			window.setInterval = function (f, ms) { return sI.apply(null, [f, Math.max(20, (ms || 0) / clock.speed)].concat([].slice.call(arguments, 2))); };
+			window.addEventListener('error', function (e) { hub.onError && hub.onError(String(e.message)); });
+		})(hub.clock);
+	}
 	window.WebSocket = hub.socket;
 	${slot ? `window.SG_SLOT = ${JSON.stringify(slot)}; window.SG_NET_FIND = [${JSON.stringify(tryUrl)}];` : ''}
 	['localStorage', 'sessionStorage'].forEach(function (name) {
@@ -68,6 +82,8 @@ export interface TryBase {
 	setup: Setup;
 	/** КН-07: проба задания, кода или события — что уже сделано и что открыто. */
 	start?: TryStart;
+	/** КН-11, «Прогнать главу»: что было к началу главы — ключи центра и файлы, приборы, прочитанное у каждого. */
+	past?: {files: Record<string, {apps: string[]; read: string[]; unlocked: string[]}>; state: Record<string, unknown>};
 }
 
 /** Служебное у мастера пробы: номера сообщений. */
@@ -130,7 +146,7 @@ export class TryNet {
 	 * Когда глава началась: такое же время ставится телефону — он входит в уже идущую главу. Полторы минуты назад:
 	 * раньше, чем через минуту, терминал показал бы экран «ГЛАВА N».
 	 */
-	readonly chapterAt = Date.now() - 90000;
+	readonly chapterAt: number;
 	/** Файлы, которые прежние главы уже открыли: кому (персонаж или all) → id. */
 	readonly files: Record<string, string[]>;
 	/** С какого персонажа телефон на связи. */
@@ -143,9 +159,12 @@ export class TryNet {
 		readonly base: TryBase,
 		private names: WireNames,
 		private onRow: (row: TryRow) => void,
-		private onState: () => void
+		private onState: () => void,
+		private clock?: RunClock,
+		private onMessage?: (who: string, way: 'from' | 'to', m: AppGame) => void
 	) {
-		this.center = new LocalCenter((who, way, m) => this.watch(who, way, m));
+		this.chapterAt = this.now() - 90000;
+		this.center = new LocalCenter((who, way, m) => this.watch(who, way, m), clock);
 		this.master = this.center.connect('you', () => undefined, () => undefined);
 		this.tell({t: 'hello', role: 'master', dev: 'kk-master', acc: null, name: 'Проба', epoch: null, since: 0});
 
@@ -184,6 +203,7 @@ export class TryNet {
 				logic.taskKeysOf(game, t, {}).forEach((k: {acc: string; key: string}) => this.set(k.key, {acc: k.acc, at: this.chapterAt, by: 'phone', rw: true, st: 'done'}))
 			);
 		(setup.personal ?? []).forEach(p => this.set(`var:${p.name}@${accOf(game, p.acc) ?? p.acc}`, p.value));
+		Object.entries(base.past?.state ?? {}).forEach(([key, value]) => this.set(key, value));
 		base.start?.done.forEach(id => this.finishTask(id, true));
 		Object.entries(base.start?.rooms ?? {}).forEach(([id, st]) => this.set(`room:${id}`, {at: this.chapterAt, ch: chapter, st}));
 		this.files = openedFiles(rules, chapter);
@@ -215,9 +235,9 @@ export class TryNet {
 		if (!task) {
 			return;
 		}
-		this.set(`taskopen:${id}`, {at: Date.now()});
+		this.set(`taskopen:${id}`, {at: this.now()});
 		if (task.mode === 'one' && acc) {
-			this.set(`taskasg:${id}`, {acc, at: Date.now(), by: 'master'});
+			this.set(`taskasg:${id}`, {acc, at: this.now(), by: 'master'});
 		}
 	}
 
@@ -227,9 +247,26 @@ export class TryNet {
 
 		if (task) {
 			this.logic.taskKeysOf(this.game, task, {}).forEach((k: {acc: string; key: string}) =>
-				this.set(k.key, {acc: (task.mode !== 'each' && who) || k.acc, at: past ? this.chapterAt : Date.now(), by: past ? 'phone' : 'master', ...(past ? {rw: true} : {}), st: 'done'})
+				this.set(k.key, {acc: (task.mode !== 'each' && who) || k.acc, at: past ? this.chapterAt : this.now(), by: past ? 'phone' : 'master', ...(past ? {rw: true} : {}), st: 'done'})
 			);
 		}
+	}
+
+	private now() {
+		return this.clock?.now() ?? Date.now();
+	}
+
+	/** Сообщение центру — от имени телефона, которого рядом нет («Прогнать главу»). */
+	relay(m: AppGame) {
+		const rest = {...m};
+
+		delete rest.local;
+		this.tell(rest.t === 'msg' ? {id: `kk-${++count}`, ...rest} : rest);
+	}
+
+	/** Ключ общего состояния, как его сейчас держит центр. */
+	key(name: string): any {
+		return this.center.state()[name];
 	}
 
 	private tell(m: object) {
@@ -246,7 +283,7 @@ export class TryNet {
 
 	/** Экспедиция: стадия; пусто — никто никуда не собирается. */
 	trip({id, st}: {id: string; st: string}) {
-		this.set('trip', st ? {at: Date.now(), id, st} : null);
+		this.set('trip', st ? {at: this.now(), id, st} : null);
 	}
 
 	/** Событие — будто с другого телефона. */
@@ -261,14 +298,14 @@ export class TryNet {
 
 	/** Глава началась — как с пульта мастера. */
 	startChapter(n: number) {
-		this.set('chapter', {n, at: Date.now(), force: true});
+		this.set('chapter', {n, at: this.now(), force: true});
 	}
 
 	/** Страница пробы: её «сокет» и камера. Возвращает ключ для headScript. */
-	page(who: 'phone' | 'terminal', camera?: Hub['camera']) {
+	page(who: 'phone' | 'terminal', camera?: Hub['camera'], onError?: Hub['onError']) {
 		const key = `${who}-${++count}`;
 
-		hubs()[key] = {camera, socket: this.center.socket(who)};
+		hubs()[key] = {camera, clock: this.clock, onError, socket: this.center.socket(who)};
 		this.offs.push(() => delete hubs()[key]);
 		return key;
 	}
@@ -283,6 +320,7 @@ export class TryNet {
 	}
 
 	private watch(who: string, way: 'from' | 'to', m: Record<string, any>) {
+		this.onMessage?.(who, way, m);
 		if (way === 'from' && m.t === 'hello') {
 			if (who === 'terminal') {
 				this.terminalOn = true;
@@ -370,7 +408,8 @@ const openDb = (name: string) =>
 export async function preparePhone(slot: string, pack: Uint8Array, who: string, net: TryNet) {
 	const master = who === 'master';
 	const {chapter} = net.base;
-	const files = [...new Set([...(net.files.all ?? []), ...(net.files[who] ?? [])])];
+	const past = net.base.past?.files[who];
+	const files = past?.unlocked ?? [...new Set([...(net.files.all ?? []), ...(net.files[who] ?? [])])];
 	const act = net.base.start?.act;
 	// Файл, который пробуют, уже открыт, но ещё не прочитан: вспышка и «Прочтено» — как в игре.
 	const tried = act?.kind === 'file' ? act.id : '';
@@ -388,7 +427,7 @@ export async function preparePhone(slot: string, pack: Uint8Array, who: string, 
 			{
 				account: master ? null : who,
 				// «Первый вход» (проверка камеры и звука) на этом телефоне уже был.
-				byAccount: master ? {} : {[who]: {...(act?.kind === 'item' ? {apps: [act.id]} : {}), first: true, seen: files.filter(x => x !== tried), unlocked: tried && !files.includes(tried) ? [...files, tried] : files}},
+				byAccount: master ? {} : {[who]: {...(act?.kind === 'item' ? {apps: [act.id]} : past ? {apps: past.apps, storyRead: Object.fromEntries(past.read.map(id => [id, net.chapterAt])), tabOpen: Object.fromEntries(past.read.map(id => [id, net.chapterAt]))} : {}), first: true, seen: files.filter(x => x !== tried), unlocked: tried && !files.includes(tried) ? [...files, tried] : files}},
 				chapter: Math.max(1, chapter),
 				chapterAt: chapter > 0 ? net.chapterAt : 0,
 				dev: `kk-${slot}`,

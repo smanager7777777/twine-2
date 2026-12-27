@@ -266,16 +266,88 @@ export const GeneralTab: React.FC<TabProps & {story?: Story}> = ({game, setGame,
 
 /* ----- Главы и стили ----- */
 
-export const ChaptersTab: React.FC<TabProps> = ({game, sel, setGame, setSel, table}) => {
+/** Глава: своя форма у вкладки и у окна конструктора (КН-11). */
+export const ChapterForm: React.FC<{chapters: AppGame[]; i: number; set: (patch: AppGame) => void}> = ({chapters, i, set}) => {
 	const l = usePhoneL();
 	const refs = React.useContext(AppRefsContext);
+	const c = chapters[i];
+	const theme = {...defaultTheme, ...(c.theme ?? {})};
+	const setTheme = (patch: AppGame) => set({theme: {...theme, ...patch}});
+	const colors: string[] = Array.isArray(c.colors) ? c.colors : [];
+
+	return (
+		<div className="signaly-phone-form">
+			<TextField label={l('chapters.name')} onChange={name => set({name})} value={String(c.name ?? '')} />
+			{i === 0 ? (
+				<div className="signaly-field-hint">{l('chapters.firstHint')}</div>
+			) : (
+				<>
+					<TextField hint={l('chapters.codeHint')} label={l('chapters.code')} onChange={code => set({code})} value={String(c.code ?? '')} />
+					<AreaInput label={l('chapters.message')} onChange={message => set({message})} value={c.message} />
+				</>
+			)}
+			<ChoiceField
+				hint={l('chapters.jamHint')}
+				label={l('chapters.jam')}
+				onChange={v => set({jam: Number(v)})}
+				options={['0', '1', '2', '3'].map(v => ({label: l(`chapters.jamN.${v}`), value: v}))}
+				value={String(Number(c.jam) || 0)}
+			/>
+			<ChapterFlowFields chapter={c} count={chapters.length} i={i} set={set} />
+			<h3>{l('chapters.colorsTitle')}</h3>
+			<div className="signaly-field-hint">{l('chapters.colorsHint')}</div>
+			<div className="signaly-codes-people" role="group" aria-label={l('chapters.colorsTitle')}>
+				{refs.palette.map(p => (
+					<CheckField
+						key={String(p.id)}
+						label={String(p.name)}
+						onChange={on => set({colors: on ? [...colors, p.id] : colors.filter(x => x !== p.id)})}
+						value={colors.includes(p.id)}
+					/>
+				))}
+			</div>
+			<ChoiceField hint={l('chapters.forceHint')} label={l('chapters.force')} onChange={force => set({force})} options={paletteOptions(refs.palette, l('chapters.forceNone'))} value={String(c.force ?? '')} />
+			<CheckField label={l('chapters.senderColor')} onChange={senderColor => set({senderColor})} value={!!c.senderColor} />
+			<CheckField label={l('chapters.colorReset')} onChange={colorReset => set({colorReset})} value={!!c.colorReset} />
+			<NumField hint={l('chapters.decodeHint')} label={l('chapters.decode')} max={120} onChange={decode => set({decode: Math.round(decode)})} value={Number(c.decode) || 0} />
+			<h3>{l('chapters.style')}</h3>
+			<div className="signaly-phone-sample" style={{background: theme.bg, border: `1px solid ${theme.dim}`, color: theme.text}}>
+				<div style={{background: theme.panel, color: theme.accent}}>{l('chapters.sampleName')}</div>
+				<div style={{color: theme.dim}}>{l('chapters.sampleSection')}</div>
+				<div>{l('chapters.sampleText')}</div>
+				<div style={{color: theme.accent}}>{l('chapters.sampleAccent')}</div>
+				<div style={{color: theme.warn}}>{l('chapters.sampleWarn')}</div>
+			</div>
+			{themeColors.map(k => (
+				<ColorInput key={k} label={l(`chapters.theme.${k}`)} onChange={v => setTheme({[k]: v})} value={String(theme[k])} />
+			))}
+			{(['scanlines', 'glow', 'flicker'] as const).map(k => (
+				<CheckField key={k} label={l(`chapters.theme.${k}`)} onChange={v => setTheme({[k]: v})} value={!!theme[k]} />
+			))}
+			<ChoiceField
+				label={l('chapters.font')}
+				onChange={font => setTheme({font})}
+				options={['mono', 'courier', 'sans'].map(v => ({label: l(`chapters.fonts.${v}`), value: v}))}
+				value={String(theme.font ?? 'mono')}
+			/>
+			<div className="signaly-sound-actions">
+				<button className="signaly-button" disabled={i === 0} onClick={() => set({theme: {...defaultTheme, ...(chapters[0].theme ?? {})}})} type="button">
+					{l('chapters.likeFirst')}
+				</button>
+				<button className="signaly-button" onClick={() => set({theme: {...defaultTheme}})} type="button">
+					{l('chapters.themeDefault')}
+				</button>
+			</div>
+		</div>
+	);
+};
+
+export const ChaptersTab: React.FC<TabProps> = ({game, sel, setGame, setSel, table}) => {
+	const l = usePhoneL();
 	const chapters = list(game, 'chapters');
 	const i = Math.min(sel.chapters ?? 0, chapters.length - 1);
 	const c = chapters[i];
 	const set = (patch: AppGame) => setGame({...game, chapters: chapters.map((x, k) => (k === i ? {...x, ...patch} : x))});
-	const theme = {...defaultTheme, ...(c?.theme ?? {})};
-	const setTheme = (patch: AppGame) => set({theme: {...theme, ...patch}});
-	const colors: string[] = Array.isArray(c?.colors) ? c.colors : [];
 
 	return (
 		<div className="signaly-phone-split">
@@ -301,71 +373,7 @@ export const ChaptersTab: React.FC<TabProps> = ({game, sel, setGame, setSel, tab
 				/>
 				<div className="signaly-field-hint">{l('chapters.orderHint')}</div>
 			</div>
-			{c && (
-				<div className="signaly-phone-form">
-					<TextField label={l('chapters.name')} onChange={name => set({name})} value={String(c.name ?? '')} />
-					{i === 0 ? (
-						<div className="signaly-field-hint">{l('chapters.firstHint')}</div>
-					) : (
-						<>
-							<TextField hint={l('chapters.codeHint')} label={l('chapters.code')} onChange={code => set({code})} value={String(c.code ?? '')} />
-							<AreaInput label={l('chapters.message')} onChange={message => set({message})} value={c.message} />
-						</>
-					)}
-					<ChoiceField
-						hint={l('chapters.jamHint')}
-						label={l('chapters.jam')}
-						onChange={v => set({jam: Number(v)})}
-						options={['0', '1', '2', '3'].map(v => ({label: l(`chapters.jamN.${v}`), value: v}))}
-						value={String(Number(c.jam) || 0)}
-					/>
-					<ChapterFlowFields chapter={c} count={chapters.length} i={i} set={set} />
-					<h3>{l('chapters.colorsTitle')}</h3>
-					<div className="signaly-field-hint">{l('chapters.colorsHint')}</div>
-					<div className="signaly-codes-people" role="group" aria-label={l('chapters.colorsTitle')}>
-						{refs.palette.map(p => (
-							<CheckField
-								key={String(p.id)}
-								label={String(p.name)}
-								onChange={on => set({colors: on ? [...colors, p.id] : colors.filter(x => x !== p.id)})}
-								value={colors.includes(p.id)}
-							/>
-						))}
-					</div>
-					<ChoiceField hint={l('chapters.forceHint')} label={l('chapters.force')} onChange={force => set({force})} options={paletteOptions(refs.palette, l('chapters.forceNone'))} value={String(c.force ?? '')} />
-					<CheckField label={l('chapters.senderColor')} onChange={senderColor => set({senderColor})} value={!!c.senderColor} />
-					<CheckField label={l('chapters.colorReset')} onChange={colorReset => set({colorReset})} value={!!c.colorReset} />
-					<NumField hint={l('chapters.decodeHint')} label={l('chapters.decode')} max={120} onChange={decode => set({decode: Math.round(decode)})} value={Number(c.decode) || 0} />
-					<h3>{l('chapters.style')}</h3>
-					<div className="signaly-phone-sample" style={{background: theme.bg, border: `1px solid ${theme.dim}`, color: theme.text}}>
-						<div style={{background: theme.panel, color: theme.accent}}>{l('chapters.sampleName')}</div>
-						<div style={{color: theme.dim}}>{l('chapters.sampleSection')}</div>
-						<div>{l('chapters.sampleText')}</div>
-						<div style={{color: theme.accent}}>{l('chapters.sampleAccent')}</div>
-						<div style={{color: theme.warn}}>{l('chapters.sampleWarn')}</div>
-					</div>
-					{themeColors.map(k => (
-						<ColorInput key={k} label={l(`chapters.theme.${k}`)} onChange={v => setTheme({[k]: v})} value={String(theme[k])} />
-					))}
-					{(['scanlines', 'glow', 'flicker'] as const).map(k => (
-						<CheckField key={k} label={l(`chapters.theme.${k}`)} onChange={v => setTheme({[k]: v})} value={!!theme[k]} />
-					))}
-					<ChoiceField
-						label={l('chapters.font')}
-						onChange={font => setTheme({font})}
-						options={['mono', 'courier', 'sans'].map(v => ({label: l(`chapters.fonts.${v}`), value: v}))}
-						value={String(theme.font ?? 'mono')}
-					/>
-					<div className="signaly-sound-actions">
-						<button className="signaly-button" disabled={i === 0} onClick={() => set({theme: {...defaultTheme, ...(chapters[0].theme ?? {})}})} type="button">
-							{l('chapters.likeFirst')}
-						</button>
-						<button className="signaly-button" onClick={() => set({theme: {...defaultTheme}})} type="button">
-							{l('chapters.themeDefault')}
-						</button>
-					</div>
-				</div>
-			)}
+			{c && <ChapterForm chapters={chapters} i={i} set={set} />}
 		</div>
 	);
 };

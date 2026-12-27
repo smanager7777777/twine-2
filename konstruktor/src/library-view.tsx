@@ -13,6 +13,7 @@ import {CodeTable, newEntry, TableCode} from '../../src/util/signaly/signaly-cod
 import {useDict} from './dict';
 import {OpenView} from './library';
 import {AnnounceLibrary} from './library-announce';
+import {ChaptersLibrary, NeedsLibrary, PsyLibrary} from './library-chapters';
 import {codeKey, CodesLibrary, freeCode} from './library-codes';
 import {EventsLibrary} from './library-events';
 import {FilesLibrary} from './library-files';
@@ -183,6 +184,9 @@ export const Library: React.FC<{
 					{view.kind === 'rules' && <RulesLibrary {...records} />}
 					{view.kind === 'games' && <GamesLibrary {...records} />}
 					{view.kind === 'notices' && <NoticesLibrary {...records} folder={folder} onCode={(label, data) => addCode({label}, {...data, chapter: 1})} onTryKind={(kind, id) => later(() => onTry(kind, id))} />}
+					{view.kind === 'chapters' && <ChaptersLibrary {...records} onRun={() => later(() => onView({kind: 'run'}))} onTryKind={(kind, id) => later(() => onTry(kind, id))} />}
+					{view.kind === 'needs' && <NeedsLibrary {...records} onTryKind={(kind, id) => later(() => onTry(kind, id))} />}
+					{view.kind === 'psy' && <PsyLibrary {...records} onTryKind={(kind, id) => later(() => onTry(kind, id))} />}
 					{view.kind === 'music' && <MusicLibrary {...services('music')} />}
 					{view.kind === 'radio' && <RadioLibrary {...services('radio')} />}
 					{view.kind === 'announce' && <AnnounceLibrary {...services('announce')} />}

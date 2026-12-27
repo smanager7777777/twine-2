@@ -4,6 +4,7 @@
 import type {AppGame} from './signaly-app';
 import {uid} from './signaly-app-model';
 import {depNums} from './signaly-app-needs';
+import {each} from './signaly-problem-at';
 
 const obj = (x: unknown): AppGame => (x && typeof x === 'object' ? (x as AppGame) : {});
 const plain = (x: unknown): AppGame => (Array.isArray(x) ? {} : obj(x));
@@ -160,7 +161,7 @@ export function sceneProblems(game: AppGame, err: (text: string, where: string) 
 	if (rest.on && (!rest.code || !rest.music.some((m: AppGame) => m.code))) {
 		err('Рекреация: нужны QR помещения и хотя бы один QR музыки.', s);
 	}
-	arr(game.psy).map(normPsy).forEach(t => {
+	each('psy', arr(game.psy).map(normPsy), t => {
 		if (!person(t.by)) {
 			err(`Тест «${t.title}»: не выбран ведущий.`, s);
 		}
@@ -187,8 +188,8 @@ export function sceneProblems(game: AppGame, err: (text: string, where: string) 
 	if (obj(game.theft).on && !person(obj(game.theft).boss)) {
 		warn('Кражи: не выбран капитан — снять блок с нарушителя сможет только пульт.', s);
 	}
-	arr(game.bags).map(normBag).forEach(b => !b.code && warn(`Багаж «${b.name}»: нет QR.`, s));
-	arr(game.trips).map(normTrip).forEach(t => {
+	each('bags', arr(game.bags).map(normBag), b => !b.code && warn(`Багаж «${b.name}»: нет QR.`, s));
+	each('trips', arr(game.trips).map(normTrip), t => {
 		if (!t.code) {
 			err(`Экспедиция «${t.name}»: нет QR входа.`, s);
 		}

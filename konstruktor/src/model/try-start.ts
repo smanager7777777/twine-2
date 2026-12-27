@@ -35,7 +35,7 @@ export interface TryStart {
 	/** Событие, которое пробуют. */
 	send?: string;
 	/** КН-08: что проба делает сама, когда обе стороны на связи, — и ещё раз по кнопке. */
-	act?: {id: string; kind: 'alarm' | 'file' | 'game' | 'glitch' | 'item' | 'notice' | 'rule' | 'terminal'; label: string; title: string; /** КН-09: что делает сам терминал. */ run?: string};
+	act?: {id: string; kind: 'alarm' | 'dep' | 'file' | 'game' | 'glitch' | 'item' | 'notice' | 'psy' | 'res' | 'rule' | 'terminal'; label: string; /** КН-11: кого спрашивают в тесте — код его бейджа. */ of?: string; title: string; /** КН-09: что делает сам терминал. */ run?: string};
 }
 
 export interface StartTrial {
@@ -198,6 +198,56 @@ export function recordTrial(ix: UseIndex, kind: RecordKind, id: string, home: st
 	const near = (n: unknown) => Math.min(chapters, Math.max(1, Number(n) || 1));
 
 	switch (kind) {
+		case 'dep': {
+			const x = by('deps');
+
+			return (
+				x &&
+				make(`зависимость «${x.name || id}»`, {
+					acc: x.acc || person([]),
+					act: {id, kind, label: 'Начать тягу', title: String(x.name || id)},
+					chapter: near(x.fromCh),
+					note: `Начинается сама. В пробе минута — две секунды.${ids(x.res).length ? ' Вещество уже есть: предметы, два штуки.' : ''}`,
+					title: 'Эта зависимость'
+				})
+			);
+		}
+		case 'res': {
+			const x = by('res');
+			const own = list(game.deps).find(d => ids(d.res).includes(id));
+
+			return (
+				x &&
+				make(`вещество «${x.name || id}»`, {
+					acc: own?.acc || person([]),
+					act: {id, kind, label: 'Достать', title: String(x.name || id)},
+					chapter: 1,
+					note: 'Открывается само. Принять — отсканировать свой бейдж.',
+					title: 'Это вещество',
+					ways: list(game.accounts).filter(a => a.id === (own?.acc || person([]))).map(a => ({code: badgeCode(a), kind: 'code' as const, title: 'свой бейдж', who: [String(a.id)]}))
+				})
+			);
+		}
+		case 'box': {
+			const x = by('boxes');
+
+			return x && make(`лоток «${x.name || id}»`, {chapter: 1, title: 'Этот лоток', ways: x.code ? [{code: String(x.code), kind: 'code', title: String(x.name || 'лоток'), who: []}] : []});
+		}
+		case 'psy': {
+			const x = by('psy');
+			const asked = list(game.accounts).find(a => a.id !== x?.by && (!ids(x?.who).length || ids(x?.who).includes(String(a.id))));
+
+			return (
+				x &&
+				make(`тест «${x.title || id}»`, {
+					acc: x.by || person([]),
+					act: {id, kind, label: 'Начать тест', of: asked && badgeCode(asked), title: String(x.title || id)},
+					chapter: near(x.ch),
+					note: 'Бейдж уже отсканирован: это телефон ведущего. Второй телефон в пробе не открыть.',
+					title: 'Этот тест'
+				})
+			);
+		}
 		case 'alarm':
 		case 'glitch':
 		case 'notice': {

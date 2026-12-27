@@ -148,7 +148,7 @@ export const bareScript = (text: string) => {
 	return (from < 0 || to < 0 ? text : text.slice(0, from) + text.slice(to + engineMarkers.end.length)).trim();
 };
 
-function homeOf(p: TweePassage): Home {
+export function homeOf(p: TweePassage): Home {
 	const has = (tag: string) => p.tags.includes(tag);
 
 	if (has('stylesheet') && !has('script')) {

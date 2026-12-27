@@ -5,30 +5,30 @@ import * as React from 'react';
 import {loadAppLogic} from '../../src/dialogs/signaly-busy/signaly-app-logic';
 import {makeReverseCopies} from '../../src/dialogs/signaly-reverse-copies';
 import {makeSstvImages} from '../../src/dialogs/signaly-sstv-images';
-import type {MediaKind, TwineElectronWindow} from '../../src/electron/shared';
+import type {TwineElectronWindow} from '../../src/electron/shared';
 import {Story, updatePassage, useStoriesContext} from '../../src/store/stories';
 import {formatWithNameAndVersion, loadFormatProperties, useStoryFormatsContext} from '../../src/store/story-formats';
 import {useGameFolder} from '../../src/store/use-game-folder';
 import {storyFromTwee} from '../../src/util/twee';
 import {settingsPassageOf} from '../../src/util/signaly/signaly-app';
-import {checkStory} from '../../src/util/signaly/signaly-check';
 import {musicTag, readMusic} from '../../src/util/signaly/signaly-music';
 import {radioTag, readRadios} from '../../src/util/signaly/signaly-radio';
 import {needsReverse} from '../../src/util/signaly/signaly-reverse';
 import {needsSstv, sstvTag} from '../../src/util/signaly/signaly-sstv-store';
 import {bridge} from './bridge';
+import {CheckLists, useGameCheck} from './check-view';
 import {CardPage} from './library';
 import {assemble, GameLogic, nextVersion} from './model/assemble';
-import {BuildCheck, buildCheck, BuildNote, filesWords} from './model/build-check';
-import type {Place} from './model/uses';
+import type {Place, UseIndex} from './model/uses';
 import type {Project} from './project';
 
-const mediaKinds: MediaKind[] = ['img', 'audio', 'video', 'fonts'];
 const twine = () => (window as TwineElectronWindow).twineElectron!;
 
 /** Что помнит программа о последней сборке: собрано то же самое — номер пакета прежний. */
 interface Last {
 	folder?: string;
+	/** И пакеты «до игры». */
+	intro?: boolean;
 	/** Своя папка вместо папки игры. */
 	other?: boolean;
 	stamp?: string;
@@ -52,48 +52,21 @@ interface Done {
 	copied?: {copied: number; same: number};
 	folder: string;
 	notes: string[];
+	intro: number;
+	retired: number;
 	at: string;
 }
 
-const Notes: React.FC<{notes: BuildNote[]; onOpen: (place: Place) => void}> = ({notes, onOpen}) => {
-	const [all, setAll] = React.useState(false);
-	const shown = all ? notes : notes.slice(0, 8);
-
-	return (
-		<ul className="kk-notes">
-			{shown.map((n, i) => (
-				<li key={i}>
-					{n.place ? (
-						<button className="kk-link" onClick={() => onOpen(n.place!)} type="button">
-							{n.title}
-						</button>
-					) : (
-						<b>{n.title}</b>
-					)}
-					: {n.text}
-				</li>
-			))}
-			{shown.length < notes.length && (
-				<li>
-					<button className="kk-link" onClick={() => setAll(true)} type="button">
-						ещё {notes.length - shown.length}
-					</button>
-				</li>
-			)}
-		</ul>
-	);
-};
-
 const nameOf = (path: string) => path.split(/[\\/]/).pop()!;
 
-export const BuildView: React.FC<{flush: () => void; onOpen: (place: Place) => void; onPrint: () => void; project: Project}> = ({flush, onOpen, onPrint, project}) => {
+export const BuildView: React.FC<{flush: () => void; ix: UseIndex; onOpen: (place: Place) => void; onPrint: () => void; project: Project}> = ({flush, ix, onOpen, onPrint, project}) => {
 	const story = project.story!;
 	const {dispatch} = useStoriesContext();
 	const {dispatch: formatsDispatch, formats} = useStoryFormatsContext();
 	const {chooseGameFolder, gameFolder} = useGameFolder();
 	const home = gameFolder(story.id);
 	const [last, setLast] = React.useState(() => readLast(story));
-	const [check, setCheck] = React.useState<BuildCheck>();
+	const {check} = useGameCheck(story, home, ix);
 	const [busy, setBusy] = React.useState('');
 	const [error, setError] = React.useState('');
 	const [done, setDone] = React.useState<Done>();
@@ -108,25 +81,6 @@ export const BuildView: React.FC<{flush: () => void; onOpen: (place: Place) => v
 		localStorage.setItem(lastKey(story), JSON.stringify(next));
 		setLast(next);
 	};
-
-	/* ----- Проверка: сама, как только история перестала меняться ----- */
-
-	React.useEffect(() => {
-		let cancelled = false;
-		const timer = setTimeout(async () => {
-			const [media, appFiles] = home ? await Promise.all([Promise.all(mediaKinds.map(k => twine().signalyListMedia(home, k))).then(x => x.flat()), twine().signalyListAppFiles(home)]) : [[], []];
-			const passages = story.passages.map(p => ({name: p.name, tags: p.tags, text: p.text}));
-
-			if (!cancelled) {
-				setCheck(buildCheck(checkStory({appFiles, media, passages, script: story.script, stylesheet: story.stylesheet}), passages));
-			}
-		}, 300);
-
-		return () => {
-			cancelled = true;
-			clearTimeout(timer);
-		};
-	}, [home, story]);
 
 	/* ----- Сборка ----- */
 
@@ -187,7 +141,7 @@ export const BuildView: React.FC<{flush: () => void; onOpen: (place: Place) => v
 
 			const read = async (path: string) => (home ? twine().signalyReadMedia(home, path).catch(() => undefined) : undefined);
 			// Из того же текста, что уходит в файл: зеркало из этого файла соберёт то же самое, байт в байт.
-			const make = () => assemble({appFiles, audio, format: properties.source, logic: logic as unknown as GameLogic, read, story: storyFromTwee(project.text(now))});
+			const make = () => assemble({appFiles, audio, format: properties.source, intro: !!last.intro, logic: logic as unknown as GameLogic, read, story: storyFromTwee(project.text(now))});
 			let made = await make();
 
 			// Телефоны узнают новый пакет по номеру: поменялось — номер на один больше.
@@ -203,7 +157,14 @@ export const BuildView: React.FC<{flush: () => void; onOpen: (place: Place) => v
 				throw new Error('Выберите папку.');
 			}
 
-			const [html, pack] = await bridge().writeGame(target, [{data: made.html, name: made.htmlName}, {data: made.pack, name: made.packName}]);
+			const [html, pack] = await bridge().writeGame(target, [{data: made.html, name: made.htmlName}, {data: made.pack, name: made.packName}, ...made.intro]);
+			// Пакет уже записан: прежний, который занят другой программой, сборке не помеха.
+			const retired = await bridge()
+				.retirePacks(target, made.packName)
+				.catch(() => {
+					notes.push('Прежний пакет не убрался в подпапку: он открыт другой программой. Удалите его сами.');
+					return 0;
+				});
 			let copied: Done['copied'];
 
 			if (other && home) {
@@ -216,9 +177,11 @@ export const BuildView: React.FC<{flush: () => void; onOpen: (place: Place) => v
 				copied,
 				folder: target,
 				html,
+				intro: made.intro.length,
 				notes: [...notes, ...made.problems],
 				pack,
 				put: made.put,
+				retired,
 				version: Number(made.game.version) || 0
 			});
 		} catch (e) {
@@ -260,35 +223,13 @@ export const BuildView: React.FC<{flush: () => void; onOpen: (place: Place) => v
 							Выбрать…
 						</button>
 					</label>
+					<label className="kk-check">
+						<input checked={!!last.intro} onChange={e => remember({intro: e.target.checked})} type="checkbox" /> и пакеты «до игры» — каждому свой, для чтения дома
+					</label>
 				</section>
 				<section data-testid="build-check">
 					<h3>Проверка</h3>
-					{!check ? (
-						<p>Проверяю…</p>
-					) : (
-						<>
-							<p className={bad ? 'kk-notice' : 'kk-good'}>{bad ? `Мешает: ${bad}. Собрать можно и так, но в этих местах игра сработает неправильно.` : '✓ Ошибок нет, можно собирать.'}</p>
-							{bad > 0 && <Notes notes={check.bad} onOpen={onOpen} />}
-							{check.look.length > 0 && (
-								<details>
-									<summary>Посмотрите: {check.look.length}</summary>
-									<Notes notes={check.look} onOpen={onOpen} />
-								</details>
-							)}
-							{check.files.length > 0 && (
-								<details>
-									<summary>
-										{home ? `Ещё не лежит в папке игры: ${check.files.length} (${filesWords(check.files)})` : `Папка игры не выбрана — файлов без неё: ${check.files.length}`}. Собирать это не мешает: на их месте будет тишина или пустая рамка.
-									</summary>
-									<ul className="kk-notes">
-										{check.files.slice(0, 300).map(f => (
-											<li key={f}>{f}</li>
-										))}
-									</ul>
-								</details>
-							)}
-						</>
-					)}
+					{check ? <CheckLists brief check={check} home={home} onOpen={onOpen} /> : <p>Проверяю…</p>}
 				</section>
 				<div className="kk-row">
 					<button className="kk-button kk-main" disabled={!!busy || !target} onClick={build} type="button">
@@ -321,6 +262,18 @@ export const BuildView: React.FC<{flush: () => void; onOpen: (place: Place) => v
 									<p>Перепишите его на каждый телефон игроков и на телефон мастера. Игры на телефоне ещё нет — «ЗАГРУЗИТЬ ПАКЕТ»; уже есть — мастерский код, «Загрузить другой пакет». Мастер увидит на пульте, у кого пакет старый.</p>
 								</dd>
 							</div>
+							{done.intro > 0 && (
+								<div className="kk-fact">
+									<dt>До игры</dt>
+									<dd>Папка «До игры»: пакетов — {done.intro}, по одному на персонажа. Разошлите каждому его пакет заранее; в день игры они загрузят общий.</dd>
+								</div>
+							)}
+							{done.retired > 0 && (
+								<div className="kk-fact">
+									<dt>Прежние пакеты</dt>
+									<dd>Убраны в папку «Прежние пакеты»: {done.retired}. В папке игры остался один, нужный.</dd>
+								</div>
+							)}
 							<div className="kk-fact">
 								<dt>Пульт на втором ноутбуке</dt>
 								<dd>Тот же {nameOf(done.pack)}: «Загрузить другой пакет».</dd>

@@ -5,6 +5,7 @@
 import type {AppGame, StoryPassage} from './signaly-app';
 import {baseTools, normCode, parseObject, uid, voiceNorm} from './signaly-app-model';
 import {CodeTable, readCodes} from './signaly-codes';
+import {each} from './signaly-problem-at';
 
 export const roomStatuses = ['unknown', 'locked', 'open', 'better', 'truth'];
 /** Открыт ли: 0, 1 — закрыт. Незнакомое слово — как «открыт». */
@@ -91,7 +92,7 @@ export function roomProblems(game: AppGame, err: (text: string, where: string) =
 	const opens = JSON.stringify([game.codes, game.rules, game.tasks, game.games]).includes('"type":"room"');
 	const taken = new Map<string, string>();
 
-	rooms.forEach(r => {
+	each('rooms', rooms, r => {
 		const nm = `Отсек «${r.name || '?'}»`;
 		const c = normCode(r.code);
 
@@ -112,7 +113,7 @@ export function roomProblems(game: AppGame, err: (text: string, where: string) =
 			warn(`${nm}: закрыт с начала, а открыть его нечем (действие «Отсек», статус по главе) — только с пульта или терминала.`, 'settings');
 		}
 	});
-	codes.forEach(k => {
+	each('codes', codes, k => {
 		if (k.room && !rooms.some(r => r.id === k.room)) {
 			err(`Код «${k.code || '?'}»: отсек удалён.`, 'codes');
 		}
@@ -120,7 +121,7 @@ export function roomProblems(game: AppGame, err: (text: string, where: string) =
 			warn(`Код «${k.code || '?'}»: ловушка без текста и действий.`, 'codes');
 		}
 	});
-	arr(game.apps).forEach(raw => {
+	each('apps', arr(game.apps), raw => {
 		const a = normItem(raw);
 		const nm = `Предмет «${a.name || '?'}»`;
 
@@ -138,7 +139,7 @@ export function roomProblems(game: AppGame, err: (text: string, where: string) =
 	// Две команды одного персонажа — одними словами: предмет откроется не тот.
 	const tools = toolsOf(game);
 
-	accounts.forEach(ac => {
+	each('accounts', accounts, ac => {
 		const seen = new Map<string, string>();
 
 		[

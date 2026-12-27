@@ -30,6 +30,8 @@ export interface Bridge {
 	/** Страница приложения игрока. */
 	player(): Promise<string>;
 	recent(): Promise<string[]>;
+	/** Прежние номера пакета — в подпапку «Прежние пакеты»; вернёт, сколько убрано. */
+	retirePacks(folder: string, keep: string): Promise<number>;
 	/** changed — файл поменяла другая программа; hash — записано. */
 	save(path: string, text: string, known: string, force: boolean): Promise<{changed?: boolean; hash?: string}>;
 	saveAs(path: string, text: string): Promise<{path: string; hash: string} | undefined>;

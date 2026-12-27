@@ -25,6 +25,7 @@ const groupNames: Record<QrGroup, string> = {
 	scenes: 'Сцены: багаж, шахта, рекреация'
 };
 const order: QrGroup[] = ['rooms', 'codes', 'devices', 'scenes', 'logins', 'chapters', 'master'];
+const sizes = [3, 4, 5, 6, 8, 12, 17];
 const colors: Record<string, string> = {bg: 'чёрный на зелёном', bw: 'чёрный на белом', gb: 'зелёный на чёрном'};
 
 export const PrintView: React.FC<{project: Project; story: Story}> = ({project, story}) => {
@@ -52,6 +53,8 @@ export const PrintView: React.FC<{project: Project; story: Story}> = ({project, 
 	const row = rows.find(r => r.code === current);
 	const today = new Date().toLocaleDateString('ru');
 
+	/** Отмеченным — этот размер и цвет, запомнить. */
+	const remember = () => project.setNotes({...notes, prints: {...notes.prints, ...Object.fromEntries(chosen.map(r => [r.code, {...notes.prints[r.code], scheme, size}]))}});
 	const info = (code: string, patch: PrintInfo) => project.setNotes({...notes, prints: {...notes.prints, [code]: {...notes.prints[code], ...patch}}});
 	const select = (list: PrintRow[]) => setPicked(Object.fromEntries(rows.map(r => [r.code, list.includes(r)])));
 
@@ -79,7 +82,7 @@ export const PrintView: React.FC<{project: Project; story: Story}> = ({project, 
 
 				for (const r of list) {
 					const title = [r.mark, r.title].filter(Boolean).join(' ');
-					const canvas = drawQr(document.createElement('canvas'), r.code, {bg: look.bg, caption: 'label', fg: look.fg, own: '', scheme, size: 1024}, caption ? title : '');
+					const canvas = drawQr(document.createElement('canvas'), r.code, {...(({bg, fg}) => ({bg, fg}))(qrSchemes.find(s => s.id === r.scheme) ?? look), caption: 'label', own: '', scheme: r.scheme ?? scheme, size: 1024}, caption ? title : '');
 					const blob = await new Promise<Blob | null>(ok => canvas.toBlob(ok, 'image/jpeg', 0.95));
 
 					files.push({data: new Uint8Array(await blob!.arrayBuffer()), name: `QR/${qrFileName(r.code, title)}`});
@@ -136,7 +139,7 @@ export const PrintView: React.FC<{project: Project; story: Story}> = ({project, 
 												<span className="kk-screen-name">
 													{r.mark && <b>{r.mark} </b>}
 													{r.title}
-													<small>{r.printed ? `напечатан ${r.printed}` : r.skip ? 'не печатать' : 'новый'}</small>
+													<small>{[r.size ? `${r.size} см` : '', r.scheme && r.scheme !== 'bw' ? colors[r.scheme] : ''].filter(Boolean).map(x => `${x}, `)}{r.printed ? `напечатан ${r.printed}` : r.skip ? 'не печатать' : 'новый'}</small>
 												</span>
 											</button>
 										</div>
@@ -150,9 +153,9 @@ export const PrintView: React.FC<{project: Project; story: Story}> = ({project, 
 				<CardPage note={`отмечено: ${chosen.length}`} title="QR-коды для печати">
 					<div className="kk-form-row">
 						<label>
-							Сторона кода{' '}
+							Сторона, если у кода нет своей{' '}
 							<select className="kk-input" onChange={e => setSize(Number(e.target.value))} value={size}>
-								{[3, 4, 5, 6, 8, 12, 17].map(n => (
+								{sizes.map(n => (
 									<option key={n} value={n}>
 										{n} см
 									</option>
@@ -172,6 +175,9 @@ export const PrintView: React.FC<{project: Project; story: Story}> = ({project, 
 						<label className="kk-check">
 							<input checked={caption} onChange={e => setCaption(e.target.checked)} type="checkbox" /> подписать, что это и где повесить
 						</label>
+						<button className="kk-button" disabled={!chosen.length} onClick={remember} title="На листе коды с разным размером и цветом встанут вместе" type="button">
+							Запомнить этот размер и цвет у отмеченных ({chosen.length})
+						</button>
 					</div>
 					<div className="kk-row">
 						<button className="kk-button kk-main" disabled={busy || !chosen.length} onClick={() => save('pdf', chosen)} type="button">
@@ -216,6 +222,28 @@ export const PrintView: React.FC<{project: Project; story: Story}> = ({project, 
 									</label>
 									<label className="kk-check">
 										<input checked={row.skip} onChange={e => info(row.code, {skip: e.target.checked})} type="checkbox" /> не печатать: показывает терминал или радио
+									</label>
+									<label>
+										Сторона этого кода
+										<select className="kk-input" onChange={e => info(row.code, {size: Number(e.target.value) || undefined})} value={row.size ?? ''}>
+											<option value="">как у листа — {size} см</option>
+											{sizes.map(n => (
+												<option key={n} value={n}>
+													{n} см
+												</option>
+											))}
+										</select>
+									</label>
+									<label>
+										Цвет этого кода
+										<select className="kk-input" onChange={e => info(row.code, {scheme: e.target.value || undefined})} value={row.scheme ?? ''}>
+											<option value="">как у листа — {colors[scheme]}</option>
+											{Object.keys(colors).map(id => (
+												<option key={id} value={id}>
+													{colors[id]}
+												</option>
+											))}
+										</select>
 									</label>
 									{row.printed && (
 										<button

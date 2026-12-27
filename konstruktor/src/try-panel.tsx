@@ -30,8 +30,8 @@ import {tryPack} from './try-pack';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 /** Размер экрана телефона, точек. */
-const phoneWidth = 360;
-const phoneHeight = 740;
+export const phoneWidth = 360;
+export const phoneHeight = 740;
 
 export interface Trial {
 	/** Глава слева, из которой экран: «Глава 2». */
@@ -44,6 +44,8 @@ export interface Trial {
 	setup: Setup;
 	/** КН-09: копия истории только для терминала. */
 	terminal?: Story;
+	/** КН-11: пробуют главу — она начинается сразу, как с пульта мастера. */
+	fresh?: boolean;
 	/** КН-07: пробуют задание, QR-код или событие телефонов. */
 	start?: TryStart;
 	story: Story;
@@ -51,7 +53,7 @@ export interface Trial {
 	text: string;
 }
 
-interface Loaded {
+export interface Loaded {
 	data: Uint8Array;
 	/** Пакет с умолчаниями — как его видит телефон. */
 	game: AppGame;
@@ -63,7 +65,7 @@ interface Loaded {
 let packCache: {folder?: string; loaded: Promise<Loaded>; story: Story} | undefined;
 
 /** Собранное для этой истории — до следующей правки. */
-function load(story: Story, folder?: string) {
+export function load(story: Story, folder?: string) {
 	if (packCache?.story !== story || packCache.folder !== folder) {
 		const make = async (): Promise<Loaded> => {
 			const [logic, player, pack] = await Promise.all([loadAppLogic(), bridge().player(), tryPack(story, folder)]);
@@ -84,8 +86,8 @@ let slots = 0;
 const sideNames: Record<Side, string> = {center: 'Правила', phone: 'Телефон', terminal: 'Терминал', you: 'Вы'};
 const wayNames: Record<Way['kind'], string> = {code: 'QR-код', file: 'прочитать файл', game: 'мини-игра', psy: 'психотест', rule: 'правило', task: 'задание', trip: 'экспедиция'};
 
-export const TryPanel: React.FC<Trial & {baseUrl?: string; folder?: string; onClose: () => void}> = props => {
-	const {baseUrl, chapter: chapterName, event, folder, onClose, part, screen, setup, start, story, terminal: ownStory, text} = props;
+export const TryPanel: React.FC<Trial & {baseUrl?: string; folder?: string; onClose: () => void; onHelp?: () => void}> = props => {
+	const {baseUrl, chapter: chapterName, event, folder, onClose, onHelp, part, screen, setup, start, story, terminal: ownStory, text} = props;
 	const dict = useDict();
 	const {dispatch, formats} = useStoryFormatsContext();
 	const terminal = React.useRef<HTMLIFrameElement>(null);
@@ -98,7 +100,7 @@ export const TryPanel: React.FC<Trial & {baseUrl?: string; folder?: string; onCl
 	const [error, setError] = React.useState('');
 	const [chapter, setChapter] = React.useState<number>();
 	const [who, setWho] = React.useState<string>();
-	const [run, setRun] = React.useState({fresh: false, n: 0});
+	const [run, setRun] = React.useState({fresh: !!props.fresh, n: 0});
 	const [session, setSession] = React.useState<{camera: TryCamera; html: string; net: TryNet}>();
 	const [phoneHtml, setPhoneHtml] = React.useState('');
 	const [log, setLog] = React.useState<TryRow[]>([]);
@@ -260,6 +262,13 @@ export const TryPanel: React.FC<Trial & {baseUrl?: string; folder?: string; onCl
 		}
 	}, [links, session]);
 
+	/** Две дозы вещества — тому, чей телефон открыт. */
+	const stock = (id: string) => {
+		const name = game?.res?.find((r: AppGame) => r.id === id)?.var;
+
+		name && session?.net.set(`var:${String(name).replace(/^\$/, '')}@${who}`, 2);
+	};
+
 	/** КН-08: открыть файл, запустить игру, достать предмет, сработать правилу. */
 	const act = () => {
 		const a = start?.act;
@@ -282,6 +291,25 @@ export const TryPanel: React.FC<Trial & {baseUrl?: string; folder?: string; onCl
 		}
 		if (a.kind === 'alarm' || a.kind === 'glitch' || a.kind === 'notice') {
 			p.P.doActions([a.kind === 'alarm' ? {alarm: a.id, on: true, type: 'alarm'} : a.kind === 'glitch' ? {glitch: a.id, to: 'self', type: 'glitch'} : {notice: a.id, to: 'self', type: 'notify'}]);
+			return;
+		}
+		if (a.kind === 'dep') {
+			// Минута тяги — две секунды: иначе первого напоминания ждать четверть часа.
+			(phone.current!.contentWindow as any).SG_DEP_MIN = 2;
+			(p.game().deps.find((d: AppGame) => d.id === a.id)?.res ?? []).forEach((r: string) => stock(r));
+			session.net.row('phone', {text: `началась зависимость «${a.title}»`, whom: 'у себя'});
+			p.P.doActions([{dep: a.id, op: 'start', to: 'self', type: 'dep'}]);
+			return;
+		}
+		if (a.kind === 'psy') {
+			session.net.row('phone', {text: `начат тест «${a.title}»`, whom: 'у себя'});
+			p.P.psyScan(a.id, a.of ?? '');
+			return;
+		}
+		if (a.kind === 'res') {
+			stock(a.id);
+			session.net.row('phone', {text: `в руках «${a.title}»`, whom: 'у себя'});
+			setTimeout(() => p.P.resOpen(a.id), 400);
 			return;
 		}
 		session.net.row('phone', {text: `${a.kind === 'file' ? 'открыт файл' : a.kind === 'game' ? 'запущена мини-игра' : 'в руках предмет'} «${a.title}»`, whom: 'у себя'});
@@ -492,7 +520,7 @@ export const TryPanel: React.FC<Trial & {baseUrl?: string; folder?: string; onCl
 			<div className="kk-dialog-head">
 				<h2>Проба: {start ? part : event ? `событие «${event.name}»` : part ? `${part} — «${screen}»` : `«${screen}»`}</h2>
 				{now && now !== screen && <span className="kk-where">сейчас открыт «{now}»</span>}
-				<button className="kk-button" onClick={() => setRun({fresh: false, n: run.n + 1})} type="button">
+				<button className="kk-button" onClick={() => setRun({fresh: !!props.fresh, n: run.n + 1})} type="button">
 					Сначала
 				</button>
 				<button
@@ -507,6 +535,11 @@ export const TryPanel: React.FC<Trial & {baseUrl?: string; folder?: string; onCl
 				<label className="kk-check">
 					<input checked={sound} onChange={e => setSound(e.target.checked)} type="checkbox" /> со звуком
 				</label>
+				{onHelp && (
+					<button aria-label="Справка о пробе" className="kk-button" onClick={onHelp} title="Справка о пробе" type="button">
+						?
+					</button>
+				)}
 				<button className="kk-button kk-main" onClick={onClose} type="button">
 					Вернуться к правке
 				</button>
@@ -691,7 +724,7 @@ export const TryPanel: React.FC<Trial & {baseUrl?: string; folder?: string; onCl
 };
 
 /** QR-код, который сейчас на терминале. */
-function terminalCode(frame: HTMLIFrameElement | null) {
+export function terminalCode(frame: HTMLIFrameElement | null) {
 	return frame?.contentDocument?.querySelector('.sg-qr-show')?.getAttribute('data-code') ?? '';
 }
 

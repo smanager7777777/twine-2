@@ -3,7 +3,7 @@
 
 import type {AppGame} from '../../../src/util/signaly/signaly-app';
 import {baseTools, parseObject} from '../../../src/util/signaly/signaly-app-model';
-import {QrGroup, qrList, qrMatrix} from '../../../src/util/signaly/signaly-app-qr';
+import {QrGroup, qrList, qrMatrix, qrSchemes} from '../../../src/util/signaly/signaly-app-qr';
 import type {CodeTable} from '../../../src/util/signaly/signaly-codes';
 
 /** Что известно о коде кроме него самого. */
@@ -14,6 +14,9 @@ export interface PrintInfo {
 	title?: string;
 	/** Печатать не нужно: показывает терминал, радио или другая наклейка. */
 	skip?: boolean;
+	/** КН-11: своя сторона, см, и свой цвет (qrSchemes); нет — как у листа. */
+	size?: number;
+	scheme?: string;
 }
 
 export interface PrintRow {
@@ -25,6 +28,8 @@ export interface PrintRow {
 	title: string;
 	/** Когда напечатан; '' — ещё нет. */
 	printed: string;
+	size?: number;
+	scheme?: string;
 }
 
 /** Коды глав и входа — для пульта и паспортов: на листы сами не идут. */
@@ -64,7 +69,7 @@ export function printRows(game: AppGame, table: CodeTable, known: Record<string,
 			const info = known[r.code] ?? {};
 			const title = info.title || (badges.has(r.code) ? `Бейдж: ${badges.get(r.code)}` : '') || good(named) || good(r.label) || 'Без названия';
 
-			return {code: r.code, group: r.group, mark: info.mark ?? '', printed: printed[r.code] ?? '', skip: info.skip ?? (notPaper.includes(r.group) || shown.has(r.code) || typed(r.code)), title};
+			return {code: r.code, group: r.group, mark: info.mark ?? '', printed: printed[r.code] ?? '', ...(info.size ? {size: info.size} : {}), ...(info.scheme ? {scheme: info.scheme} : {}), skip: info.skip ?? (notPaper.includes(r.group) || shown.has(r.code) || typed(r.code)), title};
 		});
 }
 
@@ -93,16 +98,16 @@ export function qrSvg(code: string, look: Pick<SheetLook, 'bg' | 'fg'>): string 
 /** Страница для печати: сколько поместится в ряд, столько и в ряду; пунктир — линии реза. */
 export function printSheet(rows: PrintRow[], look: SheetLook, title: string): string {
 	const cards = rows
-		.map(r => `<figure>${qrSvg(r.code, look)}${look.caption ? `<figcaption>${r.mark ? `<b>${esc(r.mark)}</b> ` : ''}${esc(r.title)}</figcaption>` : ''}</figure>`)
+		.map(r => `<figure${r.size && r.size !== look.size ? ` style="--s:${r.size}cm"` : ''}>${qrSvg(r.code, qrSchemes.find(s => s.id === r.scheme) ?? look)}${look.caption ? `<figcaption>${r.mark ? `<b>${esc(r.mark)}</b> ` : ''}${esc(r.title)}</figcaption>` : ''}</figure>`)
 		.join('');
 
 	return `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>${esc(title)}</title><style>
 @page{size:A4;margin:10mm}
 *{box-sizing:border-box}
 body{margin:0;font:9pt/1.2 Arial,sans-serif;color:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-main{display:flex;flex-wrap:wrap}
-figure{margin:0;width:${look.size + 0.6}cm;padding:.3cm;border:.2mm dashed #999;break-inside:avoid;text-align:center}
-svg{display:block;width:${look.size}cm;height:${look.size}cm}
+main{display:flex;flex-wrap:wrap;align-items:flex-start}
+figure{--s:${look.size}cm;margin:0;width:calc(var(--s) + .6cm);padding:.3cm;border:.2mm dashed #999;break-inside:avoid;text-align:center}
+svg{display:block;width:var(--s);height:var(--s)}
 figcaption{padding-top:1mm;height:1.1cm;overflow:hidden}
 </style></head><body><main>${cards}</main></body></html>`;
 }
