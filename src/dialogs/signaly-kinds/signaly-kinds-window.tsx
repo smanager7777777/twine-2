@@ -32,7 +32,6 @@ import {
 	demoPassageText,
 	demoStatesCss,
 	Kind,
-	Look,
 	prepareKinds,
 	SignalyKinds,
 	slugify,
@@ -40,25 +39,13 @@ import {
 	withKinds
 } from '../../util/signaly/signaly-kinds';
 import {movePlacesInTexts, withoutPlaces} from '../../util/signaly/signaly-places';
-import {
-	emptySounds,
-	KindSounds,
-	readSounds,
-	SignalySounds,
-	withSounds
-} from '../../util/signaly/signaly-sounds';
-import {playSet} from '../signaly-sounds/signaly-sound-player';
+import {emptySounds, readSounds, SignalySounds, withSounds} from '../../util/signaly/signaly-sounds';
 import {folderToFileUrl} from '../../util/signaly/signaly-preview';
-import {
-	CheckField,
-	ChoiceField,
-	TextField
-} from '../signaly-appearance/signaly-appearance-fields';
 import {
 	SignalyAppearancePreview,
 	SignalyPreviewMute
 } from '../signaly-appearance/signaly-appearance-preview';
-import {LookEditor} from './signaly-kinds-look';
+import {KindForm, KindTarget} from './signaly-kinds-form';
 import '../signaly-appearance/signaly-appearance.css';
 import './signaly-kinds.css';
 import '../signaly-sounds/signaly-sounds.css';
@@ -155,7 +142,7 @@ export const SignalyKindsWindow: React.FC<SignalyKindsWindowProps> = props => {
 	const [saved, setSaved] = React.useState(upToDate);
 	const [savedOnce, setSavedOnce] = React.useState(false);
 	const [selectedKind, setSelectedKind] = React.useState('');
-	const [target, setTarget] = React.useState<'link' | 'button' | 'sounds'>('link');
+	const [target, setTarget] = React.useState<KindTarget>('link');
 	const [newKindName, setNewKindName] = React.useState('');
 	const [screen, setScreen] = React.useState(demoId);
 	const [refresh, setRefresh] = React.useState(0);
@@ -211,23 +198,6 @@ export const SignalyKindsWindow: React.FC<SignalyKindsWindowProps> = props => {
 			...kinds,
 			kinds: kinds.kinds.map(k => (k.cls === kind.cls ? {...k, ...changes} : k))
 		});
-	}
-
-	function changeLook(look: Look) {
-		changeKind(target === 'link' ? {link: look} : {button: look});
-	}
-
-	// Звуки вида (шаг 2.2, ответ 1А): '__base__' — как у «Обычного».
-	function changeSound(which: keyof KindSounds, value: string) {
-		const current = {...(sounds.kinds[kind.cls] ?? {})};
-
-		if (value === '__base__') {
-			delete current[which];
-		} else {
-			current[which] = value;
-		}
-		setSounds({...sounds, kinds: {...sounds.kinds, [kind.cls]: current}});
-		setSaved(false);
 	}
 
 	function addKind() {
@@ -320,7 +290,6 @@ export const SignalyKindsWindow: React.FC<SignalyKindsWindowProps> = props => {
 	const passages = [...story.passages]
 		.filter(p => !p.tags.includes('script') && !p.tags.includes('stylesheet'))
 		.sort((a, b) => a.name.localeCompare(b.name, 'ru'));
-	const look = target === 'button' && !kind.buttonAsLink ? kind.button : kind.link;
 
 	return (
 		<div
@@ -416,103 +385,22 @@ export const SignalyKindsWindow: React.FC<SignalyKindsWindowProps> = props => {
 								</div>
 								<p className="signaly-field-hint">{t('signaly.kinds.addHint')}</p>
 							</section>
-							<section>
-								<h3>{kind.name}</h3>
-								<TextField
-									label={t('signaly.kinds.fields.name')}
-									onChange={name => changeKind({name})}
-									value={kind.name}
-								/>
-								<p className="signaly-field-hint">
-									{kind.cls === ''
-										? t('signaly.kinds.baseHint')
-										: t('signaly.kinds.code', {
-												code: `<span class="${kind.cls}">…</span>`,
-												count: classUseCount(kind.cls, texts)
-										  })}
-								</p>
-								{kind.cls !== '' && (
-									<button
-										className="signaly-button"
-										onClick={removeKind}
-										type="button"
-									>
-										{t('signaly.kinds.delete')}
-									</button>
-								)}
-							</section>
-							<div className="signaly-tabs" role="tablist">
-								{(['link', 'button', 'sounds'] as const).map(name => (
-									<button
-										aria-selected={target === name}
-										className="signaly-tab"
-										key={name}
-										onClick={() => setTarget(name)}
-										role="tab"
-										type="button"
-									>
-										{t(`signaly.kinds.targets.${name}`)}
-									</button>
-								))}
-							</div>
-							{target === 'button' && (
-								<CheckField
-									hint={t('signaly.kinds.hints.buttonAsLink')}
-									label={t('signaly.kinds.fields.buttonAsLink')}
-									onChange={value =>
-										changeKind({
-											buttonAsLink: value,
-											// Отключили «как у ссылок» — начинаем с того, что было видно.
-											...(value ? {} : {button: cloneLook(kind.link)})
-										})
-									}
-									value={kind.buttonAsLink}
-								/>
-							)}
-							{target === 'sounds' &&
-								(['hover', 'click'] as const).map(which => {
-									const own = sounds.kinds[kind.cls]?.[which];
-									const value = own === undefined ? (kind.cls === '' ? '' : '__base__') : own;
-									const name = value === '__base__' ? sounds.kinds['']?.[which] : value;
-
-									return (
-										<div className="signaly-sound-row" key={which}>
-											<ChoiceField
-												label={t(`signaly.sounds.kind.${which}`)}
-												onChange={v => changeSound(which, v)}
-												options={[
-													...(kind.cls === '' ? [] : [{label: t('signaly.sounds.kind.base'), value: '__base__'}]),
-													{label: t('signaly.sounds.kind.none'), value: ''},
-													...sounds.sets.map(s => ({label: s.name, value: s.name}))
-												]}
-												value={value}
-											/>
-											<button
-												className="signaly-small-button"
-												disabled={!folder || !name}
-												onClick={() => playSet(folder, sounds.sets.find(s => s.name === name))}
-												title={t('signaly.sounds.listen')}
-												type="button"
-											>
-												▶
-											</button>
-										</div>
-									);
-								})}
-							{target === 'sounds' && (
-								<p className="signaly-field-hint">
-									{sounds.sets.length ? t('signaly.sounds.kind.hint') : t('signaly.sounds.kind.noSets')}
-								</p>
-							)}
-							{target !== 'sounds' && !(target === 'button' && kind.buttonAsLink) && (
-								<LookEditor
-									key={`${kind.cls}/${target}`}
-									onChange={changeLook}
-									onSaveColor={saveColor}
-									savedColors={savedColors}
-									value={look}
-								/>
-							)}
+							<KindForm
+								folder={folder}
+								kind={kind}
+								onKind={changeKind}
+								onRemove={removeKind}
+								onSaveColor={saveColor}
+								onSounds={next => {
+									setSounds(next);
+									setSaved(false);
+								}}
+								onTarget={setTarget}
+								savedColors={savedColors}
+								sounds={sounds}
+								target={target}
+								used={classUseCount(kind.cls, texts)}
+							/>
 						</>
 				</div>
 

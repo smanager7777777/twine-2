@@ -33,16 +33,15 @@ interface Props extends TabProps {
 	probe?: (account: string, chapter: number) => void;
 }
 
-export const ScenesTab: React.FC<Props> = props => {
-	const {game, probe, setGame, story, table} = props;
+/** Поля сцен: подпись — по ключу перевода. */
+function useSceneFields(story: Story) {
 	const l = usePhoneL();
 	const refs = React.useContext(AppRefsContext);
-	const [sub, setSub] = React.useState<Sub>('duel');
 	const people = refs.accounts.map(a => ({id: a.id, name: accountLabel(a)}));
-	const free = () => randomDigits(6, usedCodes(game, table));
 	const k = (key: string, options?: Record<string, unknown>) => l(`scenes.${key}`, options);
+
 	/** Поля одного предмета настройки: пишется только тронутое. */
-	const fields = (x: AppGame, set: (patch: AppGame) => void, group: string) => ({
+	return (x: AppGame, set: (patch: AppGame) => void, group: string) => ({
 		text: (key: string, hint = false) => <TextField hint={hint ? k(`${group}.${key}Hint`) : undefined} key={key} label={k(`${group}.${key}`)} onChange={v => set({[key]: v})} value={String(x[key] ?? '')} />,
 		area: (key: string, hint = false) => <AreaInput hint={hint ? k(`${group}.${key}Hint`) : undefined} key={key} label={k(`${group}.${key}`)} onChange={v => set({[key]: v})} rows={3} value={x[key]} />,
 		num: (key: string, min = 0, hint = false) => <NumField hint={hint ? k(`${group}.${key}Hint`) : undefined} key={key} label={k(`${group}.${key}`)} min={min} onChange={v => set({[key]: Math.max(min, v)})} value={Number(x[key])} />,
@@ -57,6 +56,57 @@ export const ScenesTab: React.FC<Props> = props => {
 			</React.Fragment>
 		)
 	});
+}
+
+/** Вещи одного персонажа: контейнер и что внутри. Конструктор-09: вынесено из вкладки — форма стоит и на карточке персонажа. */
+export const BagForm: React.FC<{bag: AppGame; onRemove: () => void; set: (patch: AppGame) => void; story: Story}> = ({bag: b, children, onRemove, set, story}) => {
+	const l = usePhoneL();
+	const k = (key: string, options?: Record<string, unknown>) => l(`scenes.${key}`, options);
+	const fields = useSceneFields(story);
+	const f = fields(b, set, 'bags');
+	const button = (label: string, onClick: () => void) => (
+		<button className="signaly-button" onClick={onClick} type="button">
+			{label}
+		</button>
+	);
+
+	return (
+		<fieldset className="signaly-block-row">
+			<legend>
+				{b.name} {button(k('remove'), onRemove)}
+			</legend>
+			{children}
+			{[f.text('name'), f.text('code'), f.person('owner', 'common')]}
+			<ChapterField label={k('bags.ch')} onChange={ch => set({ch})} value={b.ch} />
+			{[f.num('n'), f.text('text')]}
+			{b.items.map((x: AppGame, j: number) => {
+				const setItem = (patch: AppGame) => set({items: b.items.map((y: AppGame, n: number) => (n === j ? {...y, ...patch} : y))});
+				const g = fields(x, setItem, 'bagItem');
+
+				return (
+					<fieldset className="signaly-block-row" key={x.id}>
+						<legend>
+							{k('bagItem.legend', {n: j + 1})} {button(k('remove'), () => set({items: b.items.filter((_: AppGame, n: number) => n !== j)}))}
+						</legend>
+						{[g.text('text'), g.who('who', true)]}
+						<ChapterField label={k('bags.ch')} onChange={ch => setItem({ch})} value={x.ch} />
+						{g.actions('actions')}
+					</fieldset>
+				);
+			})}
+			{button(k('bagItem.add'), () => set({items: [...b.items, {id: uid('bi'), who: [], ch: b.ch, text: '', actions: []}]}))}
+		</fieldset>
+	);
+};
+
+export const ScenesTab: React.FC<Props> = props => {
+	const {game, probe, setGame, story, table} = props;
+	const l = usePhoneL();
+	const refs = React.useContext(AppRefsContext);
+	const [sub, setSub] = React.useState<Sub>('duel');
+	const free = () => randomDigits(6, usedCodes(game, table));
+	const k = (key: string, options?: Record<string, unknown>) => l(`scenes.${key}`, options);
+	const fields = useSceneFields(story);
 	/** Список: изменить, убрать, добавить. */
 	const items = (key: string) => {
 		const list = listOf(game[key]);
@@ -167,35 +217,11 @@ export const ScenesTab: React.FC<Props> = props => {
 				<div className="signaly-field-hint">{k('bags.intro')}</div>
 				{bags.list.map((raw, i) => {
 					const b = normBag(raw);
-					const set = (patch: AppGame) => bags.set(i, patch);
-					const f = fields(b, set, 'bags');
 
 					return (
-						<fieldset className="signaly-block-row" key={b.id}>
-							<legend>
-								{b.name} {button(k('remove'), () => bags.remove(i, b.name))}
-							</legend>
+						<BagForm bag={b} key={b.id} onRemove={() => bags.remove(i, b.name)} set={patch => bags.set(i, patch)} story={story}>
 							{tryRow(b.items[0]?.who[0] ?? '', b.ch, k('tryCode', {code: b.code || '—'}))}
-							{[f.text('name'), f.text('code'), f.person('owner', 'common')]}
-							<ChapterField label={k('bags.ch')} onChange={ch => set({ch})} value={b.ch} />
-							{[f.num('n'), f.text('text')]}
-							{b.items.map((x: AppGame, j: number) => {
-								const setItem = (patch: AppGame) => set({items: b.items.map((y: AppGame, n: number) => (n === j ? {...y, ...patch} : y))});
-								const g = fields(x, setItem, 'bagItem');
-
-								return (
-									<fieldset className="signaly-block-row" key={x.id}>
-										<legend>
-											{k('bagItem.legend', {n: j + 1})} {button(k('remove'), () => set({items: b.items.filter((_: AppGame, n: number) => n !== j)}))}
-										</legend>
-										{[g.text('text'), g.who('who', true)]}
-										<ChapterField label={k('bags.ch')} onChange={ch => setItem({ch})} value={x.ch} />
-										{g.actions('actions')}
-									</fieldset>
-								);
-							})}
-							{button(k('bagItem.add'), () => set({items: [...b.items, {id: uid('bi'), who: [], ch: b.ch, text: '', actions: []}]}))}
-						</fieldset>
+						</BagForm>
 					);
 				})}
 				{button(k('bags.add'), () => bags.add({id: uid('bg'), name: k('bags.newName', {n: bags.list.length + 1}), code: free(), items: []}))}

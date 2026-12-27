@@ -18,6 +18,8 @@ import {
 import {CheckField, ChoiceField, ColorField, RangeField, TextField} from './signaly-appearance-fields';
 
 interface Shared {
+	/** Конструктор-09: только настройки выбранного — список у конструктора свой. */
+	bare?: boolean;
 	fonts: string[];
 	onSaveColor: (color: string) => void;
 	savedColors: string[];
@@ -96,7 +98,7 @@ export interface ScreenViewsTabProps extends Shared {
 }
 
 export const ScreenViewsTab: React.FC<ScreenViewsTabProps> = props => {
-	const {fonts, onChange, onSaveColor, onSelect, savedColors, selected, used, views} = props;
+	const {bare, fonts, onChange, onSaveColor, onSelect, savedColors, selected, used, views} = props;
 	const {t} = useTranslation();
 	const l = (key: string, options?: Record<string, unknown>) => t(`signaly.screens.${key}`, options);
 	const px = t('signaly.appearance.units.px');
@@ -142,26 +144,30 @@ export const ScreenViewsTab: React.FC<ScreenViewsTabProps> = props => {
 
 	return (
 		<>
-			<p className="signaly-field-hint">{l('intro')}</p>
-			<NamedList
-				items={views}
-				l={key => l(`list.${key}`)}
-				onAdd={() => {
-					onChange([...views, newScreenView(views, l('newName'))]);
-					onSelect(views.length);
-				}}
-				onChange={onChange}
-				onCopy={() => {
-					const next = views.slice();
+			{!bare && (
+				<>
+					<p className="signaly-field-hint">{l('intro')}</p>
+					<NamedList
+						items={views}
+						l={key => l(`list.${key}`)}
+						onAdd={() => {
+							onChange([...views, newScreenView(views, l('newName'))]);
+							onSelect(views.length);
+						}}
+						onChange={onChange}
+						onCopy={() => {
+							const next = views.slice();
 
-					next.splice(selected + 1, 0, copyNamed(views, view, l('copySuffix')));
-					onChange(next);
-					onSelect(selected + 1);
-				}}
-				onSelect={onSelect}
-				selected={selected}
-				used={used}
-			/>
+							next.splice(selected + 1, 0, copyNamed(views, view, l('copySuffix')));
+							onChange(next);
+							onSelect(selected + 1);
+						}}
+						onSelect={onSelect}
+						selected={selected}
+						used={used}
+					/>
+				</>
+			)}
 			{!view && <p className="signaly-field-hint">{l('empty')}</p>}
 			{view && (
 				<>
@@ -283,7 +289,7 @@ export interface TextStylesTabProps extends Shared {
 }
 
 export const TextStylesTab: React.FC<TextStylesTabProps> = props => {
-	const {fonts, onChange, onSaveColor, onSelect, savedColors, selected, styles, used} = props;
+	const {bare, fonts, onChange, onSaveColor, onSelect, savedColors, selected, styles, used} = props;
 	const {t} = useTranslation();
 	const l = (key: string, options?: Record<string, unknown>) => t(`signaly.textStyles.${key}`, options);
 	const style = styles[selected];
@@ -291,26 +297,30 @@ export const TextStylesTab: React.FC<TextStylesTabProps> = props => {
 
 	return (
 		<>
-			<p className="signaly-field-hint">{l('intro')}</p>
-			<NamedList
-				items={styles}
-				l={key => l(`list.${key}`)}
-				onAdd={() => {
-					onChange([...styles, newTextStyle(styles, l('newName'))]);
-					onSelect(styles.length);
-				}}
-				onChange={onChange}
-				onCopy={() => {
-					const next = styles.slice();
+			{!bare && (
+				<>
+					<p className="signaly-field-hint">{l('intro')}</p>
+					<NamedList
+						items={styles}
+						l={key => l(`list.${key}`)}
+						onAdd={() => {
+							onChange([...styles, newTextStyle(styles, l('newName'))]);
+							onSelect(styles.length);
+						}}
+						onChange={onChange}
+						onCopy={() => {
+							const next = styles.slice();
 
-					next.splice(selected + 1, 0, copyNamed(styles, style, l('copySuffix')));
-					onChange(next);
-					onSelect(selected + 1);
-				}}
-				onSelect={onSelect}
-				selected={selected}
-				used={used}
-			/>
+							next.splice(selected + 1, 0, copyNamed(styles, style, l('copySuffix')));
+							onChange(next);
+							onSelect(selected + 1);
+						}}
+						onSelect={onSelect}
+						selected={selected}
+						used={used}
+					/>
+				</>
+			)}
 			{!style && <p className="signaly-field-hint">{l('empty')}</p>}
 			{style && (
 				<>

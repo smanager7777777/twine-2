@@ -3,31 +3,20 @@
 // Настройки хранятся в пассаже «Строка событий» с тегом sg-ticker
 // (signaly-ticker.ts). Ничего не записывается в историю до «Сохранить».
 
-import {IconArrowDown, IconArrowUp, IconTrash} from '@tabler/icons';
+import {IconArrowDown, IconArrowUp} from '@tabler/icons';
 import * as React from 'react';
 import {useTranslation} from 'react-i18next';
 import {IconButton} from '../../components/control/icon-button';
 import {Story, updatePassage, useStoriesContext} from '../../store/stories';
 import {useGameFolder} from '../../store/use-game-folder';
-import {
-	defaultAppearance,
-	engineVersionIn,
-	readAppearance,
-	systemFonts,
-	withAppearance,
-	withEngine
-} from '../../util/signaly/signaly-appearance';
+import {defaultAppearance, engineVersionIn, readAppearance, withAppearance, withEngine} from '../../util/signaly/signaly-appearance';
 import {signalyEngineVersion} from '../../util/signaly/signaly-engine';
 import {freeSpot} from '../../util/signaly/signaly-keys';
-import {writeExpr} from '../../util/signaly/signaly-logic';
 import {folderToFileUrl} from '../../util/signaly/signaly-preview';
 import {
 	copyNews,
-	cycleDigits,
 	News,
 	newNews,
-	newsConds,
-	NewsRank,
 	readTicker,
 	TickerData,
 	tickerPassageName,
@@ -35,19 +24,9 @@ import {
 	tickerTag,
 	writeTicker
 } from '../../util/signaly/signaly-ticker';
-import {MarkupContext} from '../passage-edit/signaly-markup-context';
-import {knownVariables} from '../../util/signaly/signaly-variables';
-import {
-	CheckField,
-	ChoiceField,
-	ColorField,
-	RangeField,
-	TextField
-} from '../signaly-appearance/signaly-appearance-fields';
 import {SignalyAppearancePreview} from '../signaly-appearance/signaly-appearance-preview';
-import {useLists} from '../passage-edit/signaly-block-panel';
-import {CondField, CondListsContext, CondRows, useCondLists} from '../passage-edit/signaly-logic-form';
 import {saveStoryWithUpgrade} from '../signaly-upgrade';
+import {CycleForm, NewsForm, TickerLineForm, TickerPhonesForm} from './signaly-ticker-forms';
 import '../signaly-appearance/signaly-appearance.css';
 import '../signaly-kinds/signaly-kinds.css';
 import '../signaly-sounds/signaly-sounds.css';
@@ -60,12 +39,6 @@ export interface SignalyTickerWindowProps {
 }
 
 type Tab = 'news' | 'line' | 'cycle' | 'phones';
-
-function numberOf(input: string) {
-	const n = Number(input.replace(',', '.'));
-
-	return input.trim() !== '' && isFinite(n) ? n : undefined;
-}
 
 function move<T>(list: T[], from: number, to: number) {
 	const next = list.slice();
@@ -80,8 +53,6 @@ export const SignalyTickerWindow: React.FC<SignalyTickerWindowProps> = props => 
 	const l = (key: string, options?: Record<string, unknown>) => t(`signaly.ticker.${key}`, options);
 	const {dispatch, stories} = useStoriesContext();
 	const {gameFolder} = useGameFolder();
-	const {media, passages} = useLists(story);
-	const condLists = useCondLists(story);
 	const passage =
 		story.passages.find(p => p.tags.includes(tickerTag)) ?? story.passages.find(p => p.name === tickerPassageName);
 	const startScreen = story.passages.find(p => p.id === story.startPassage)?.name ?? '';
@@ -93,13 +64,7 @@ export const SignalyTickerWindow: React.FC<SignalyTickerWindowProps> = props => 
 	const [demo, setDemo] = React.useState(0);
 	const [thanksDemo, setThanksDemo] = React.useState(0);
 	const [colors, setColors] = React.useState(() => (readAppearance(story.stylesheet) ?? defaultAppearance).savedColors);
-	const variables = React.useMemo(() => knownVariables(story.passages), [story.passages]);
-	// Конструктор-05: в конструкторе значение вставляется из списка, а не командой.
-	const Markup = React.useContext(MarkupContext);
-	const values = React.useMemo(() => variables.map(v => ({label: v.label || v.name, raw: `<<= $${v.name}>>`})), [variables]);
 	const row = data.news[selected];
-	const seconds = t('signaly.appearance.units.seconds');
-	const px = t('signaly.appearance.units.px');
 	const folder = gameFolder(story.id);
 
 	function change(next: Partial<TickerData>) {
@@ -229,112 +194,6 @@ export const SignalyTickerWindow: React.FC<SignalyTickerWindowProps> = props => 
 		setSelected(row ? list.indexOf(row) : 0);
 	}
 
-	const parsed = row ? newsConds(row.expr) : undefined;
-
-	function newsForm() {
-		if (!row) {
-			return <p className="signaly-field-hint">{l('news.empty')}</p>;
-		}
-
-		const always = row.expr.trim() === '';
-		const count = (label: string, hint: string, value: number, onChange: (n: number) => void) => (
-			<TextField
-				hint={hint}
-				label={label}
-				onChange={input => {
-					const n = numberOf(input);
-
-					if (n !== undefined && n >= 0) {
-						onChange(n);
-					}
-				}}
-				value={String(value)}
-			/>
-		);
-
-		return (
-			<>
-				<TextField hint={l('news.nameHint')} label={l('news.name')} onChange={name => setRow({name})} value={row.name} />
-				{Markup ? (
-					<Markup hint={l('news.textHint')} inserts={values} label={l('news.text')} onChange={text => setRow({text})} plain value={row.text} />
-				) : (
-					<TextField hint={l('news.textHint')} label={l('news.text')} onChange={text => setRow({text})} value={row.text} />
-				)}
-				<CheckField hint={l('news.generalHint')} label={l('news.general')} onChange={general => setRow({general})} value={row.general} />
-				<h3>{l('news.when')}</h3>
-				<ChoiceField
-					label={l('news.whenChoice')}
-					onChange={value => setRow({expr: value === 'always' ? '' : `$${variables[0]?.name ?? 'x'}`})}
-					options={[
-						{label: l('news.always'), value: 'always'},
-						{label: l('news.byCond'), value: 'cond'}
-					]}
-					value={always ? 'always' : 'cond'}
-				/>
-				{!always && (
-					<CondField expr={row.expr} label="" lists={condLists} onChange={expr => setRow({expr})} variables={variables}>
-						{parsed && parsed.conds.length > 0 ? (
-							<CondListsContext.Provider value={condLists}>
-								<CondRows
-									conds={parsed.conds}
-									join={parsed.join}
-									onChange={(conds, join) => setRow({expr: writeExpr(conds, join)})}
-									variables={variables}
-								/>
-							</CondListsContext.Provider>
-						) : (
-							<>
-								<div className="signaly-field-hint">{t('signaly.logic.cond.code')}</div>
-								<TextField label={t('signaly.logic.cond.expr')} onChange={expr => setRow({expr})} value={row.expr} />
-							</>
-						)}
-					</CondField>
-				)}
-				<h3>{l('news.how')}</h3>
-				{count(l('news.minutes'), l('news.minutesHint'), row.minutes, minutes => setRow({minutes}))}
-				{count(l('news.times'), l('news.timesHint'), row.times, times => setRow({times}))}
-				<TextField
-					hint={l('news.priorityHint')}
-					label={l('news.priority')}
-					onChange={input => {
-						const n = numberOf(input);
-
-						if (n !== undefined) {
-							setRow({priority: n});
-						}
-					}}
-					value={String(row.priority)}
-				/>
-				<h3>{l('news.look')}</h3>
-				<CheckField label={l('news.ownColor')} onChange={own => setRow({color: own ? '#ff0000' : ''})} value={row.color !== ''} />
-				{row.color !== '' && (
-					<ColorField
-						label={l('news.color')}
-						onChange={color => setRow({color})}
-						onSaveColor={color => {
-							setColors([...colors, color]);
-							setSaved(false);
-						}}
-						savedColors={colors}
-						value={row.color}
-					/>
-				)}
-				<CheckField label={l('news.bold')} onChange={bold => setRow({bold})} value={row.bold} />
-				<CheckField label={l('news.italic')} onChange={italic => setRow({italic})} value={row.italic} />
-				<ChoiceField
-					label={l('news.effect')}
-					onChange={value => setRow({effect: value as News['effect']})}
-					options={[
-						{label: l('news.effects.none'), value: ''},
-						{label: l('news.effects.blink'), value: 'blink'},
-						{label: l('news.effects.glitch'), value: 'glitch'}
-					]}
-					value={row.effect}
-				/>
-			</>
-		);
-	}
-
 	function newsTab() {
 		return (
 			<>
@@ -379,318 +238,19 @@ export const SignalyTickerWindow: React.FC<SignalyTickerWindowProps> = props => 
 						{l('news.sortPriority')}
 					</button>
 				</div>
-				{newsForm()}
-			</>
-		);
-	}
-
-	function lineTab() {
-		const line = data.line;
-		const order = line.order;
-
-		return (
-			<>
-				<ChoiceField
-					hint={l('line.screenHint')}
-					label={l('line.screen')}
-					onChange={screen => setLine({screen})}
-					options={passages.map(p => ({label: p, value: p}))}
-					value={line.screen}
-				/>
-				<RangeField hint={l('line.homeHint')} label={l('line.home')} max={600} min={0} onChange={home => setLine({home})} step={10} unit={seconds} value={line.home} />
-				<CheckField label={l('line.articles')} onChange={articles => setLine({articles})} value={line.articles} />
-				<ChoiceField
-					hint={l('line.alsoHint')}
-					label={l('line.also')}
-					onChange={name => name && setLine({also: [...line.also, name]})}
-					options={[{label: l('line.alsoAdd'), value: ''}, ...passages.filter(p => p !== line.screen && !line.also.includes(p)).map(p => ({label: p, value: p}))]}
-					value=""
-				/>
-				{line.also.map(name => (
-					<div className="signaly-ticker-order" key={name}>
-						<span>{passages.includes(name) ? name : l('line.alsoLost', {name})}</span>
-						<IconButton icon={<IconTrash />} iconOnly label={l('line.alsoRemove', {name})} onClick={() => setLine({also: line.also.filter(x => x !== name)})} />
-					</div>
-				))}
-				<RangeField label={l('line.height')} max={120} min={24} onChange={height => setLine({height})} unit={px} value={line.height} />
-				<RangeField label={l('line.size')} max={60} min={10} onChange={size => setLine({size})} unit={px} value={line.size} />
-				<ChoiceField
-					label={l('line.font')}
-					onChange={font => setLine({font})}
-					options={[
-						{label: l('line.fontTerminal'), value: ''},
-						...systemFonts.map(f => ({label: f, value: f})),
-						...media.fonts.map(f => ({label: f, value: f}))
-					]}
-					value={line.font}
-				/>
-				<h3>{l('line.scroll')}</h3>
-				<RangeField hint={l('line.speedHint')} label={l('line.speed')} max={300} min={10} onChange={speed => setLine({speed})} unit={l('line.speedUnit')} value={line.speed} />
-				<RangeField hint={l('line.pauseHint')} label={l('line.pause')} max={30} min={0} onChange={pause => setLine({pause})} step={0.5} unit={seconds} value={line.pause} />
-				<h3>{l('line.changeTitle')}</h3>
-				<RangeField hint={l('line.holdHint')} label={l('line.hold')} max={60} min={1} onChange={hold => setLine({hold})} unit={seconds} value={line.hold} />
-				<ChoiceField
-					label={l('line.mode')}
-					onChange={mode => setLine({mode: mode as 'fade' | 'scroll'})}
-					options={[
-						{label: l('line.modes.fade'), value: 'fade'},
-						{label: l('line.modes.scroll'), value: 'scroll'}
-					]}
-					value={line.mode}
-				/>
-				<RangeField label={l('line.change')} max={10} min={0} onChange={changeTime => setLine({change: changeTime})} step={0.5} unit={seconds} value={line.change} />
-				<h3>{l('line.order')}</h3>
-				<p className="signaly-field-hint">{l('line.orderHint')}</p>
-				{order.map((rank: NewsRank, i) => (
-					<div className="signaly-ticker-order" key={rank}>
-						<span>
-							{i + 1}. {l(`line.ranks.${rank}`)}
-						</span>
-						<IconButton disabled={i === 0} icon={<IconArrowUp />} iconOnly label={l('up')} onClick={() => setLine({order: move(order, i, i - 1)})} />
-						<IconButton disabled={i === order.length - 1} icon={<IconArrowDown />} iconOnly label={l('down')} onClick={() => setLine({order: move(order, i, i + 1)})} />
-					</div>
-				))}
-			</>
-		);
-	}
-
-	function cycleTab() {
-		const cycle = data.cycle;
-		const setCell = (index: number, patch: Partial<TickerData['cycle']['rows'][0]>) =>
-			setCycle({rows: cycle.rows.map((r, i) => (i === index ? {...r, ...patch} : r))});
-		const setRate = (key: 'from' | 'to', index: number, input: string) => {
-			const n = numberOf(input);
-
-			if (n !== undefined && n > 0) {
-				setCycle({[key]: cycle[key].map((rate, i) => (i === index ? n : rate))});
-			}
-		};
-		const addRow = () => {
-			const last = cycle.rows[cycle.rows.length - 1];
-
-			setCycle({rows: [...cycle.rows, {progress: last ? last.progress + 1 : 0, value: last ? last.value : '00001'}]});
-		};
-
-		return (
-			<>
-				<ChoiceField
-					hint={l('cycle.variableHint')}
-					label={l('cycle.variable')}
-					onChange={variable => setCycle({variable})}
-					options={[{label: l('cycle.none'), value: ''}, ...variables.map(v => ({label: v.label ? `${v.label} ($${v.name})` : `$${v.name}`, value: v.name}))]}
-					value={cycle.variable}
-				/>
-				{cycle.variable && (
-					<>
-						<h3>{l('cycle.rows')}</h3>
-						<p className="signaly-field-hint">{l('cycle.rowsHint')}</p>
-						<div className="signaly-ticker-row">
-							<strong>{l('cycle.progress')}</strong>
-							<strong>{l('cycle.value')}</strong>
-							<span />
-						</div>
-						{cycle.rows.map((r, i) => (
-							<div className="signaly-ticker-row" key={i}>
-								<input
-									aria-label={l('cycle.progress')}
-									onChange={e => setCell(i, {progress: numberOf(e.target.value) ?? 0})}
-									type="number"
-									value={r.progress}
-								/>
-								<input
-									aria-label={l('cycle.value')}
-									onChange={e => setCell(i, {value: e.target.value.replace(/\D/g, '').slice(0, 5)})}
-									value={r.value}
-								/>
-								<IconButton
-									icon={<IconTrash />}
-									iconOnly
-									label={l('cycle.deleteRow')}
-									onClick={() => setCycle({rows: cycle.rows.filter((_, x) => x !== i)})}
-								/>
-							</div>
-						))}
-						<div className="signaly-sound-actions">
-							<button className="signaly-button" onClick={addRow} type="button">
-								{l('cycle.addRow')}
-							</button>
-						</div>
-						<h3>{l('cycle.spinTitle')}</h3>
-						<RangeField hint={l('cycle.spinHint')} label={l('cycle.spin')} max={60} min={0} onChange={spin => setCycle({spin})} step={0.5} unit={seconds} value={cycle.spin} />
-						<RangeField hint={l('cycle.gapHint')} label={l('cycle.gap')} max={10} min={0} onChange={gap => setCycle({gap})} step={0.1} unit={seconds} value={cycle.gap} />
-						<h3>{l('cycle.ratesTitle')}</h3>
-						<p className="signaly-field-hint">{l('cycle.ratesHint')}</p>
-						<div className="signaly-ticker-row signaly-ticker-rates">
-							<strong>{l('cycle.digit')}</strong>
-							<strong>{l('cycle.rateFrom')}</strong>
-							<strong>{l('cycle.rateTo')}</strong>
-						</div>
-						{Array.from({length: cycleDigits}, (_, i) => (
-							<div className="signaly-ticker-row signaly-ticker-rates" key={i}>
-								<span>{l('cycle.digitName', {n: i + 1})}</span>
-								<input
-									aria-label={l('cycle.rateFromOf', {n: i + 1})}
-									min={0.1}
-									onChange={e => setRate('from', i, e.target.value)}
-									step={1}
-									type="number"
-									value={cycle.from[i]}
-								/>
-								<input
-									aria-label={l('cycle.rateToOf', {n: i + 1})}
-									min={0.1}
-									onChange={e => setRate('to', i, e.target.value)}
-									step={1}
-									type="number"
-									value={cycle.to[i]}
-								/>
-							</div>
-						))}
-						<ChoiceField
-							hint={l('cycle.fontHint')}
-							label={l('cycle.font')}
-							onChange={font => setCycle({font})}
-							options={[
-								{label: l('cycle.fontLine'), value: 'none'},
-								...[...new Set([cycle.font, ...media.fonts])]
-									.filter(f => f && f !== 'none')
-									.map(f => ({label: f, value: f}))
-							]}
-							value={cycle.font || 'none'}
-						/>
-						<h3>{l('cycle.soundTitle')}</h3>
-						<ChoiceField
-							hint={media.audio.length === 0 ? t('signaly.blocks.noFiles') : l('cycle.soundHint')}
-							label={l('cycle.sound')}
-							onChange={sound => setCycle({sound})}
-							options={[{label: l('cycle.noSound'), value: ''}, ...media.audio.map(f => ({label: f, value: f}))]}
-							value={cycle.sound}
-						/>
-						{cycle.sound && (
-							<RangeField label={l('cycle.volume')} max={100} min={0} onChange={volume => setCycle({volume})} unit="%" value={cycle.volume} />
-						)}
-					</>
-				)}
-			</>
-		);
-	}
-
-	// Терминал-11: сообщения с телефонов — «кого ждём» и «Благодарность».
-	function phonesTab() {
-		const p = data.phones;
-		const audio = (label: string, value: string, volume: number, onFile: (f: string) => void, onVolume: (v: number) => void) => (
-			<>
-				<ChoiceField
-					hint={media.audio.length === 0 ? t('signaly.blocks.noFiles') : undefined}
-					label={label}
-					onChange={onFile}
-					options={[{label: l('cycle.noSound'), value: ''}, ...[...new Set([...(value ? [value] : []), ...media.audio])].map(f => ({label: f, value: f}))]}
-					value={value}
-				/>
-				{value && <RangeField label={l('phones.volume', {name: label})} max={100} min={0} onChange={onVolume} unit="%" value={volume} />}
-			</>
-		);
-
-		return (
-			<>
-				<h3>{l('phones.waitTitle')}</h3>
-				<CheckField hint={l('phones.waitHint')} label={l('phones.waitOn')} onChange={waitOn => setPhones({waitOn})} value={p.waitOn} />
-				{p.waitOn && <TextField label={l('phones.wait')} onChange={wait => setPhones({wait})} value={p.wait} />}
-				<h3>{l('phones.dayHead')}</h3>
-				<CheckField hint={l('phones.dayHint')} label={l('phones.dayOn')} onChange={dayOn => setPhones({dayOn})} value={p.dayOn} />
-				{p.dayOn && (
-					<>
-						<RangeField label={l('phones.chapSec')} max={60} min={1} onChange={chapSec => setPhones({chapSec})} unit={l('phones.lateUnit')} value={p.chapSec} />
-						{audio(l('phones.chapSound'), p.chapSound, p.chapVolume, chapSound => setPhones({chapSound}), chapVolume => setPhones({chapVolume}))}
-						<ChoiceField
-							hint={l('phones.interImgHint')}
-							label={l('phones.interImg')}
-							onChange={interImg => setPhones({interImg})}
-							options={[{label: l('phones.interNone'), value: ''}, ...[...new Set([...(p.interImg ? [p.interImg] : []), ...media.img])].map(f => ({label: f, value: f}))]}
-							value={p.interImg}
-						/>
-						{audio(l('phones.dayMusic'), p.dayMusic, p.dayVolume, dayMusic => setPhones({dayMusic}), dayVolume => setPhones({dayVolume}))}
-						{(['after1', 'after2'] as const).map((key, i) => (
-							<ChoiceField
-								key={key}
-								label={l('phones.after', {n: i + 1})}
-								onChange={v => setPhones({[key]: v})}
-								options={[{label: l('phones.afterNone'), value: ''}, ...story.passages.map(x => x.name).sort((x, y) => x.localeCompare(y)).map(x => ({label: x, value: x}))]}
-								value={p[key]}
-							/>
-						))}
-					</>
-				)}
-				<CheckField hint={l('phones.roomsHint')} label={l('phones.roomsOn')} onChange={roomsOn => setPhones({roomsOn})} value={p.roomsOn} />
-				<CheckField hint={l('phones.issueHint')} label={l('phones.issueOn')} onChange={issueOn => setPhones({issueOn})} value={p.issueOn} />
-				{p.issueOn && <TextField label={l('phones.issue')} onChange={issue => setPhones({issue})} value={p.issue} />}
-				{/* Экспресс Т22 (06, 418, 591): порицание на весь экран, музыка сцены. */}
-				<h3>{l('phones.busyHead')}</h3>
-				<div className="signaly-field-hint">{l('phones.busyHint')}</div>
-				<RangeField label={l('phones.busyMin')} max={60} min={1} onChange={busyMin => setPhones({busyMin})} unit={l('phones.busyUnit')} value={p.busyMin} />
-				<CheckField hint={l('phones.busyAskHint')} label={l('phones.busyAsk')} onChange={busyAsk => setPhones({busyAsk})} value={p.busyAsk} />
-				<h3>{l('phones.sceneHead')}</h3>
-				<CheckField hint={l('phones.shameHint')} label={l('phones.shameOn')} onChange={shameOn => setPhones({shameOn})} value={p.shameOn} />
-				{p.shameOn && (
-					<>
-						<TextField label={l('phones.shame')} onChange={shame => setPhones({shame})} value={p.shame} />
-						<RangeField label={l('phones.shameSec')} max={180} min={5} onChange={shameSec => setPhones({shameSec})} unit={l('phones.lateUnit')} value={p.shameSec} />
-						{audio(l('phones.shameSound'), p.shameSound, p.shameVolume, shameSound => setPhones({shameSound}), shameVolume => setPhones({shameVolume}))}
-					</>
-				)}
-				{audio(l('phones.sceneMusic'), p.sceneMusic, p.sceneVolume, sceneMusic => setPhones({sceneMusic}), sceneVolume => setPhones({sceneVolume}))}
-				<div className="signaly-field-hint">{l('phones.sceneMusicHint')}</div>
-				<h3>{l('phones.dutyHead')}</h3>
-				<CheckField hint={l('phones.dutyHint')} label={l('phones.dutyOn')} onChange={dutyOn => setPhones({dutyOn})} value={p.dutyOn} />
-				{p.dutyOn && (
-					<>
-						<TextField label={l('phones.duty')} onChange={duty => setPhones({duty})} value={p.duty} />
-						<ChoiceField
-							label={l('phones.dutyNames')}
-							onChange={x => setPhones({dutyNames: x === 'name' ? 'name' : 'prof'})}
-							options={[
-								{label: l('phones.dutyProf'), value: 'prof'},
-								{label: l('phones.dutyName'), value: 'name'}
-							]}
-							value={p.dutyNames}
-						/>
-					</>
-				)}
-				<h3>{l('phones.thanksHead')}</h3>
-				<CheckField hint={l('phones.thanksHint')} label={l('phones.thanksOn')} onChange={thanksOn => setPhones({thanksOn})} value={p.thanksOn} />
-				{p.thanksOn && (
-					<>
-						<TextField label={l('phones.thanks')} onChange={thanks => setPhones({thanks})} value={p.thanks} />
-						{audio(l('phones.signal'), p.signal, p.signalVolume, signal => setPhones({signal}), signalVolume => setPhones({signalVolume}))}
-						<TextField label={l('phones.title')} onChange={title => setPhones({title})} value={p.title} />
-						<TextField hint={l('phones.phraseHint')} label={l('phones.phrase')} onChange={phrase => setPhones({phrase})} value={p.phrase} />
-						<ChoiceField
-							label={l('phones.photo')}
-							onChange={photo => setPhones({photo: photo === 'color' ? 'color' : 'mono'})}
-							options={[
-								{label: l('phones.photoMono'), value: 'mono'},
-								{label: l('phones.photoColor'), value: 'color'}
-							]}
-							value={p.photo}
-						/>
-						<TextField label={l('phones.close')} onChange={closeText => setPhones({close: closeText})} value={p.close} />
-						<ChoiceField
-							label={l('phones.font')}
-							onChange={font => setPhones({font})}
-							options={[
-								{label: l('phones.fontDefault'), value: ''},
-								...systemFonts.map(f => ({label: f, value: f})),
-								...media.fonts.map(f => ({label: f, value: f}))
-							]}
-							value={p.font}
-						/>
-						{audio(l('phones.music'), p.music, p.musicVolume, music => setPhones({music}), musicVolume => setPhones({musicVolume}))}
-						{audio(l('phones.voice'), p.voice, p.voiceVolume, voice => setPhones({voice}), voiceVolume => setPhones({voiceVolume}))}
-						<RangeField hint={l('phones.lateHint')} label={l('phones.late')} max={300} min={0} onChange={late => setPhones({late})} unit={l('phones.lateUnit')} value={p.late} />
-						<button className="signaly-button" onClick={() => setThanksDemo(thanksDemo + 1)} type="button">
-							{l('phones.demo')}
-						</button>
-					</>
+				{row ? (
+					<NewsForm
+						onSaveColor={color => {
+							setColors([...colors, color]);
+							setSaved(false);
+						}}
+						row={row}
+						savedColors={colors}
+						set={setRow}
+						story={story}
+					/>
+				) : (
+					<p className="signaly-field-hint">{l('news.empty')}</p>
 				)}
 			</>
 		);
@@ -740,9 +300,9 @@ export const SignalyTickerWindow: React.FC<SignalyTickerWindowProps> = props => 
 						</div>
 					))}
 					{tab === 'news' && newsTab()}
-					{tab === 'line' && lineTab()}
-					{tab === 'cycle' && cycleTab()}
-					{tab === 'phones' && phonesTab()}
+					{tab === 'line' && <TickerLineForm line={data.line} set={setLine} story={story} />}
+					{tab === 'cycle' && <CycleForm cycle={data.cycle} set={setCycle} story={story} />}
+					{tab === 'phones' && <TickerPhonesForm onDemo={() => setThanksDemo(thanksDemo + 1)} phones={data.phones} set={setPhones} story={story} />}
 				</div>
 				<div className="signaly-ticker-preview">
 					<div className="signaly-ticker-preview-bar">

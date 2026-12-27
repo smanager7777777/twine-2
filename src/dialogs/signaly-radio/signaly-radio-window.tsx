@@ -21,25 +21,18 @@ import {folderToFileUrl} from '../../util/signaly/signaly-preview';
 import {musicTag, readMusic, renameJamFolder, syncJamFolders} from '../../util/signaly/signaly-music';
 import {
 	newRadioView,
-	radioFrames,
-	RadioPartColor,
-	radioPartColors,
-	radioPartFor,
 	radioPassageName,
 	radioProblems,
-	radioReady,
 	radioTag,
-	radioTypes,
 	RadioView,
 	readRadios,
 	renameRadioView,
 	writeRadios
 } from '../../util/signaly/signaly-radio';
 import {findBlocks} from '../../util/signaly/signaly-screen-blocks';
-import {useLists} from '../passage-edit/signaly-block-panel';
 import {SignalyAppearancePreview, SignalyPreviewMute} from '../signaly-appearance/signaly-appearance-preview';
-import {ButtonsField, ChoiceField, ColorField, RangeField, TextField} from '../signaly-appearance/signaly-appearance-fields';
 import {useReverseCopies} from '../signaly-reverse-copies';
+import {RadioForm} from './signaly-radio-form';
 import {pendingTemplateMusic, saveStoryWithUpgrade} from '../signaly-upgrade';
 import '../signaly-appearance/signaly-appearance.css';
 import '../signaly-kinds/signaly-kinds.css';
@@ -61,7 +54,6 @@ export const SignalyRadioWindow: React.FC<{onClose: () => void; story: Story}> =
 	const {dispatch, stories} = useStoriesContext();
 	const {gameFolder} = useGameFolder();
 	const folder = gameFolder(story.id);
-	const {media} = useLists(story);
 	const passage = story.passages.find(p => p.tags.includes(radioTag)) ?? story.passages.find(p => p.name === radioPassageName);
 	const keyRef = React.useRef(0);
 	// Шаблон ещё на старой музыке: начать с вида, который даст перенос (шаг 7.2, ответ 5А).
@@ -213,7 +205,6 @@ export const SignalyRadioWindow: React.FC<{onClose: () => void; story: Story}> =
 		return () => clearTimeout(timer);
 	}, [previewText, selected]);
 
-	const s = t('signaly.appearance.units.seconds');
 	// Помехи вида — папка раздела «Помехи» окна «Музыка» (сессия 30).
 	const jamCount = React.useMemo(() => {
 		const music = story.passages.find(ps => ps.tags.includes(musicTag));
@@ -221,139 +212,6 @@ export const SignalyRadioWindow: React.FC<{onClose: () => void; story: Story}> =
 
 		return (name: string) => catalog.folders.find(f => f.section === 'jam' && f.name === name)?.tracks.length ?? 0;
 	}, [story.passages, views]);
-
-	const audioOptions = (value: string) => [
-		{label: l('noSound'), value: ''},
-		...[...new Set([value, ...media.audio])].filter(Boolean).map(f => ({label: f, value: f}))
-	];
-
-	// Свой цвет части (сессия 29): пусто — как у элементов (внутренний каркас — как у каркаса).
-	function partColor(v: RadioView, key: RadioPartColor) {
-		if (!radioPartFor(key, v.type)) {
-			return null;
-		}
-
-		// Лампочка по умолчанию — как шкала (сессия 30, ответ 6Б).
-		const base = key === 'inner' ? v.frame : key === 'lamp' ? v.scale || v.elements : v.elements;
-
-		return (
-			<div className="signaly-radio-part" key={key}>
-				<ColorField
-					hint={v[key] ? undefined : l(key === 'inner' ? 'asFrame' : key === 'lamp' ? 'asScale' : 'asElements')}
-					label={l(`parts.${key}`)}
-					onChange={value => setView({[key]: value} as Partial<RadioView>)}
-					onSaveColor={() => {}}
-					savedColors={savedColors}
-					value={v[key] || base}
-				/>
-				{v[key] && (
-					<button className="signaly-small-button" onClick={() => setView({[key]: ''} as Partial<RadioView>)} type="button">
-						{l(key === 'inner' ? 'resetFrame' : key === 'lamp' ? 'resetScale' : 'resetElements')}
-					</button>
-				)}
-			</div>
-		);
-	}
-
-	function editor(v: RadioView) {
-		return (
-			<>
-				<TextField hint={l('nameHint')} label={l('name')} onChange={name => setView({name})} value={v.name} />
-				<ButtonsField
-					hint={l('typeHint')}
-					label={l('type')}
-					onChange={type => radioReady.includes(type as RadioView['type']) && setView({type: type as RadioView['type']})}
-					options={radioTypes.map(type => ({
-						label: l(`types.${type}`, {frame: radioFrames[type]}) + (radioReady.includes(type) ? '' : ` — ${l('later')}`),
-						value: type
-					}))}
-					value={v.type}
-				/>
-				<h3>{l('colors')}</h3>
-				<ColorField label={l('frame')} onChange={frame => setView({frame})} onSaveColor={() => {}} savedColors={savedColors} value={v.frame} />
-				<ColorField
-					hint={l('elementsHint')}
-					label={l('elements')}
-					onChange={elements => setView({elements})}
-					onSaveColor={() => {}}
-					savedColors={savedColors}
-					value={v.elements}
-				/>
-				{radioPartColors.map(key => partColor(v, key))}
-				<TextField hint={l('labelHint')} label={l('label')} onChange={label => setView({label})} value={v.label} />
-				{(v.type === 'reverse' || v.type === 'decoder') && (
-					<>
-						<h3>{l('reverseTitle')}</h3>
-						<p className="signaly-field-hint">{l('reverseHint')}</p>
-					</>
-				)}
-				{v.type === 'decoder' && (
-					<>
-						<h3>{l('decoderTitle')}</h3>
-						<p className="signaly-field-hint">{l('decoderHint')}</p>
-					</>
-				)}
-				{v.type !== 'broken' && (
-					<>
-						<h3>{l('airTitle')}</h3>
-						<p className="signaly-field-hint">{l('airHint')}</p>
-						<TextField hint={l('incomingHint')} label={l('incoming')} onChange={incoming => setView({incoming})} value={v.incoming} />
-						<RangeField
-							hint={l('catchHint')}
-							label={l('catch')}
-							max={60}
-							min={1}
-							onChange={catchTime => setView({catchTime})}
-							unit={s}
-							value={v.catchTime}
-						/>
-						<h3>{l('noiseTitle')}</h3>
-						<ChoiceField
-							hint={media.audio.length === 0 ? t('signaly.blocks.noFiles') : l('noiseHint')}
-							label={l('noise')}
-							onChange={noise => setView({noise})}
-							options={audioOptions(v.noise)}
-							value={v.noise}
-						/>
-						{v.noise !== '' && (
-							<>
-								<RangeField label={l('noiseVolume')} max={100} min={0} onChange={noiseVolume => setView({noiseVolume})} unit="%" value={v.noiseVolume} />
-								<TextField hint={l('noiseRangesHint')} label={l('noiseRanges')} onChange={noiseRanges => setView({noiseRanges})} value={v.noiseRanges} />
-							</>
-						)}
-						<h3>{l('jamsTitle')}</h3>
-						<p className="signaly-field-hint">{l('jamsMoved', {name: v.name, count: jamCount(row.was || v.name)})}</p>
-						<RangeField label={l('jamsMin')} max={50} min={0} onChange={jamsMin => setView({jamsMin})} unit="" value={v.jamsMin} />
-						<RangeField hint={l('jamsMaxHint', {files: jamCount(row.was || v.name)})} label={l('jamsMax')} max={50} min={0} onChange={jamsMax => setView({jamsMax})} unit="" value={v.jamsMax} />
-					</>
-				)}
-				{v.type === 'broken' && (
-					<>
-						<h3>{l('sparksTitle')}</h3>
-						<RangeField hint={l('sparksHint')} label={l('sparks')} max={100} min={0} onChange={sparks => setView({sparks})} unit="" value={v.sparks} />
-						<ChoiceField
-							hint={media.audio.length === 0 ? t('signaly.blocks.noFiles') : undefined}
-							label={l('sparkSound')}
-							onChange={sparkSound => setView({sparkSound})}
-							options={audioOptions(v.sparkSound)}
-							value={v.sparkSound}
-						/>
-						{v.sparkSound !== '' && (
-							<RangeField
-								label={l('sparkVolume')}
-								max={100}
-								min={0}
-								onChange={sparkVolume => setView({sparkVolume})}
-								unit="%"
-								value={v.sparkVolume}
-							/>
-						)}
-					</>
-				)}
-				<p className="signaly-field-hint">{l('used', {count: used(row.was)})}</p>
-			</>
-		);
-	}
 
 	return (
 		<div aria-label={l('title')} aria-modal="true" className="signaly-appearance-window signaly-ticker-window signaly-radio-window" role="dialog">
@@ -405,7 +263,7 @@ export const SignalyRadioWindow: React.FC<{onClose: () => void; story: Story}> =
 							{l('down')}
 						</button>
 					</div>
-					{row ? editor(row.view) : <p className="signaly-field-hint">{l('empty')}</p>}
+					{row ? <RadioForm jamCount={jamCount(row.was || row.view.name)} savedColors={savedColors} set={setView} story={story} used={used(row.was)} view={row.view} /> : <p className="signaly-field-hint">{l('empty')}</p>}
 					<p className="signaly-field-hint">{l('where', {name: passage?.name ?? radioPassageName})}</p>
 				</div>
 				<div className="signaly-ticker-preview">

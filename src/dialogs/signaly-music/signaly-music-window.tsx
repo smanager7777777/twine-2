@@ -19,7 +19,6 @@ import {Story, updatePassage, useStoriesContext} from '../../store/stories';
 import {engineVersionIn, withEngine} from '../../util/signaly/signaly-appearance';
 import {signalyEngineVersion} from '../../util/signaly/signaly-engine';
 import {freeSpot} from '../../util/signaly/signaly-keys';
-import {writeExpr} from '../../util/signaly/signaly-logic';
 import {
 	folderDepth,
 	folderInside,
@@ -41,15 +40,10 @@ import {
 	writeMusic
 } from '../../util/signaly/signaly-music';
 import {radioTag, readRadios, withoutLegacyJams} from '../../util/signaly/signaly-radio';
-import {needsReverse} from '../../util/signaly/signaly-reverse';
-import {newsConds} from '../../util/signaly/signaly-ticker';
-import {knownVariables} from '../../util/signaly/signaly-variables';
-import {CheckField, ChoiceField, RangeField, TextField} from '../signaly-appearance/signaly-appearance-fields';
-import {CondField, CondListsContext, CondRows, useCondLists} from '../passage-edit/signaly-logic-form';
-import {useLists} from '../passage-edit/signaly-block-panel';
+import {CheckField, ChoiceField, TextField} from '../signaly-appearance/signaly-appearance-fields';
 import {useReverseCopies} from '../signaly-reverse-copies';
 import {useSstvImages} from '../signaly-sstv-images';
-import {SstvShowPick} from './signaly-sstv-show';
+import {MusicSettingsForm, TrackForm} from './signaly-music-forms';
 import {pendingTemplateMusic, saveStoryWithUpgrade} from '../signaly-upgrade';
 import '../signaly-appearance/signaly-appearance.css';
 import '../signaly-kinds/signaly-kinds.css';
@@ -106,9 +100,6 @@ export const SignalyMusicWindow: React.FC<{onClose: () => void; story: Story}> =
 	const {t} = useTranslation();
 	const l = (key: string, options?: Record<string, unknown>) => t(`signaly.music.${key}`, options);
 	const {dispatch, stories} = useStoriesContext();
-	const {media} = useLists(story);
-	const condLists = useCondLists(story);
-	const variables = React.useMemo(() => knownVariables(story.passages), [story.passages]);
 	const musicPassage =
 		story.passages.find(p => p.tags.includes(musicTag)) ?? story.passages.find(p => p.name === musicPassageName);
 	// Виды радио истории: есть радио с реверсом — нужны развёрнутые копии (шаг 7.4); радио с эфиром —
@@ -130,8 +121,6 @@ export const SignalyMusicWindow: React.FC<{onClose: () => void; story: Story}> =
 	const folder = catalog.folders[selected];
 	const jamFolder = folder?.section === 'jam';
 	const orphan = jamFolder && !radioViews.some(v => v.type !== 'broken' && v.name === folder.name);
-	const s = t('signaly.appearance.units.seconds');
-	const reversing = needsReverse(radioViews);
 	const copies = useReverseCopies(story);
 	// Сессия 30: радио с декодером — картинки SSTV из помех и передач.
 	const sstv = useSstvImages(story);
@@ -144,7 +133,6 @@ export const SignalyMusicWindow: React.FC<{onClose: () => void; story: Story}> =
 	const setFolders = (folders: MusicFolder[]) => change({...catalog, folders});
 	const setFolder = (patch: Partial<MusicFolder>) =>
 		setFolders(catalog.folders.map((f, i) => (i === selected ? {...f, ...patch} : f)));
-	const radioFolders = catalog.folders.filter(f => f.section === 'radio').map(f => f.name);
 
 	// Переименовать папку: свои вложенные и передачи эфира, которые ведут в неё, — тоже.
 	function renameFolder(leaf: string) {
@@ -261,24 +249,7 @@ export const SignalyMusicWindow: React.FC<{onClose: () => void; story: Story}> =
 		}
 	}
 
-	const audioChoice = (label: string, value: string, onChange: (v: string) => void, none?: string) => (
-		<ChoiceField
-			hint={media.audio.length === 0 ? t('signaly.blocks.noFiles') : undefined}
-			label={label}
-			onChange={onChange}
-			options={[
-				...(none !== undefined ? [{label: none, value: ''}] : []),
-				...[...new Set([value, ...media.audio])].filter(Boolean).map(f => ({label: f, value: f}))
-			]}
-			value={value}
-		/>
-	);
-
 	function trackEditor(track: MusicTrack, index: number) {
-		const parsed = newsConds(track.when);
-		const air = folder.section === 'air';
-		const jam = folder.section === 'jam';
-
 		return (
 			<fieldset className="signaly-block-row" key={index}>
 				<legend>
@@ -304,103 +275,7 @@ export const SignalyMusicWindow: React.FC<{onClose: () => void; story: Story}> =
 						onClick={() => setTracks(folder.tracks.filter((_, i) => i !== index))}
 					/>
 				</legend>
-				<TextField label={l('trackName')} onChange={name => setTrack(index, {name})} value={track.name} />
-				{audioChoice(l('file'), track.src, src => setTrack(index, {src}), l('chooseFile'))}
-				{/* Сессия 41 (Т32-3 А): своя картинка в окне декодера вместо расшифрованной. */}
-				{track.src !== '' && <SstvShowPick src={track.src} story={story} />}
-				<RangeField hint={l('gainHint')} label={l('gain')} max={100} min={1} onChange={gain => setTrack(index, {gain})} unit="%" value={track.gain} />
-				{jam && (
-					<RangeField
-						hint={l('jamWidthHint')}
-						label={l('width')}
-						max={10}
-						min={0.1}
-						onChange={width => setTrack(index, {width})}
-						step={0.1}
-						unit={l('mhz')}
-						value={track.width}
-					/>
-				)}
-				{air && (
-					<>
-						<ChoiceField
-							hint={l('toHint')}
-							label={l('to')}
-							onChange={to => setTrack(index, {to})}
-							options={[
-								{label: l('toNone'), value: ''},
-								...[...new Set([...radioFolders, ...(track.to ? [track.to] : [])])].map(name => ({label: name, value: name}))
-							]}
-							value={track.to}
-						/>
-						<RangeField
-							hint={l('widthHint')}
-							label={l('width')}
-							max={10}
-							min={0.1}
-							onChange={width => setTrack(index, {width})}
-							step={0.1}
-							unit={l('mhz')}
-							value={track.width}
-						/>
-						{track.to !== '' && <TextField hint={l('textHint')} label={l('text')} onChange={text => setTrack(index, {text})} value={track.text} />}
-					</>
-				)}
-				<h4 className="signaly-block-subtitle">{air ? l('whenAir') : jam ? l('whenJam') : l('when')}</h4>
-				<CondField expr={track.when} label="" lists={condLists} onChange={when => setTrack(index, {when})} variables={variables}>
-					{parsed ? (
-						<CondListsContext.Provider value={condLists}>
-							<div className="signaly-field-hint">{l('whenHint')}</div>
-							<CondRows
-								conds={parsed.conds}
-								join={parsed.join}
-								onChange={(conds, join) => setTrack(index, {when: writeExpr(conds, join)})}
-								variables={variables}
-							/>
-						</CondListsContext.Provider>
-					) : (
-						<TextField label={t('signaly.logic.cond.expr')} onChange={when => setTrack(index, {when})} value={track.when} />
-					)}
-				</CondField>
-				{reversing && folder.section !== 'ambient' && (!air || track.to !== '') && (
-					<ChoiceField
-						hint={l('reverseHint')}
-						label={l('reverse')}
-						onChange={reverse => setTrack(index, {reverse})}
-						options={[
-							{label: l('reverseAuto'), value: ''},
-							...[...new Set([track.reverse, ...media.audio])].filter(Boolean).map(f => ({label: f, value: f}))
-						]}
-						value={track.reverse}
-					/>
-				)}
-				{!air && (
-					<CheckField
-						hint={l('preHint')}
-						label={l('pre')}
-						onChange={on => setTrack(index, on ? {pre: media.audio[0] ?? 'media/audio/'} : {pre: ''})}
-						value={track.pre !== ''}
-					/>
-				)}
-				{!air && track.pre !== '' && (
-					<>
-						{audioChoice(l('preFile'), track.pre, pre => setTrack(index, {pre}))}
-						<RangeField label={l('wait')} max={30} min={0} onChange={wait => setTrack(index, {wait})} step={0.5} unit={s} value={track.wait} />
-						<RangeField label={l('tail')} max={30} min={0} onChange={tail => setTrack(index, {tail})} step={0.5} unit={s} value={track.tail} />
-						<RangeField label={l('preVolume')} max={100} min={0} onChange={preVolume => setTrack(index, {preVolume})} unit="%" value={track.preVolume} />
-					</>
-				)}
-				{!air && (
-					<CheckField
-						hint={l('startHint')}
-						label={l('start')}
-						onChange={on => setTrack(index, {start: on ? catalog.settings.volume : undefined})}
-						value={track.start !== undefined}
-					/>
-				)}
-				{!air && track.start !== undefined && (
-					<RangeField label={l('startVolume')} max={99} min={0} onChange={start => setTrack(index, {start})} unit="" value={track.start} />
-				)}
+				<TrackForm catalog={catalog} section={folder.section} set={patch => setTrack(index, patch)} story={story} track={track} />
 			</fieldset>
 		);
 	}
@@ -427,57 +302,7 @@ export const SignalyMusicWindow: React.FC<{onClose: () => void; story: Story}> =
 				<div className="signaly-appearance-settings">
 					<p className="signaly-field-hint">{l('intro')}</p>
 					<h3>{l('general')}</h3>
-					<RangeField
-						hint={l('volumeHint')}
-						label={l('volume')}
-						max={99}
-						min={0}
-						onChange={volume => change({...catalog, settings: {...catalog.settings, volume}})}
-						unit=""
-						value={catalog.settings.volume}
-					/>
-					<RangeField
-						hint={l('spinHint')}
-						label={l('spin')}
-						max={5}
-						min={0}
-						onChange={spin => change({...catalog, settings: {...catalog.settings, spin}})}
-						step={0.1}
-						unit={s}
-						value={catalog.settings.spin}
-					/>
-					<CheckField
-						hint={l('autoHint')}
-						label={l('auto')}
-						onChange={auto => change({...catalog, settings: {...catalog.settings, auto}})}
-						value={catalog.settings.auto}
-					/>
-					{/* Экспресс Т25 (06, 525, 885): голосование телефонами по окончании плейлиста. */}
-					<RangeField
-						hint={l('voteHint')}
-						label={l('vote')}
-						max={6}
-						min={0}
-						onChange={v => change({...catalog, settings: {...catalog.settings, vote: v === 1 ? 2 : v}})}
-						unit=""
-						value={catalog.settings.vote ?? 0}
-					/>
-					{(catalog.settings.vote ?? 0) > 0 && (
-						<>
-							{!catalog.settings.auto && <div className="signaly-notice">{l('voteAuto')}</div>}
-							{catalog.folders.filter(f => f.section === 'ambient' && f.tracks.length).length < 3 && <div className="signaly-notice">{l('voteFew')}</div>}
-							<RangeField
-								label={l('voteSec')}
-								max={120}
-								min={5}
-								onChange={voteSec => change({...catalog, settings: {...catalog.settings, voteSec}})}
-								unit={s}
-								value={catalog.settings.voteSec ?? 30}
-							/>
-							<TextField label={l('voteTitle')} onChange={voteTitle => change({...catalog, settings: {...catalog.settings, voteTitle}})} value={catalog.settings.voteTitle ?? 'МУЗЫКА'} />
-							<TextField hint={l('voteChHint')} label={l('voteCh')} onChange={voteCh => change({...catalog, settings: {...catalog.settings, voteCh}})} value={catalog.settings.voteCh ?? ''} />
-						</>
-					)}
+					<MusicSettingsForm catalog={catalog} set={patch => change({...catalog, settings: {...catalog.settings, ...patch}})} />
 					{musicSections.map(section => (
 						<React.Fragment key={section}>
 							<h3>{l(`sections.${section}`)}</h3>

@@ -769,6 +769,197 @@ export function ruleLabel(x: AppGame, l: (k: string, o?: Record<string, unknown>
 	return eventLabel('rules', x, l);
 }
 
+/** Одно уведомление, авария, сбой или голосование. Конструктор-09: вынесено из вкладки — та же форма стоит в окне конструктора. */
+export const AppEventForm: React.FC<{
+	/** Новый QR-код с этими действиями: подпись и данные. */
+	addCode: (label: string, data: AppGame) => void;
+	game: AppGame;
+	set: (patch: AppGame) => void;
+	story?: Story;
+	sub: EventsSub;
+	x: AppGame;
+}> = ({addCode, game, set, story, sub, x}) => {
+	const l = usePhoneL();
+	const str = (key: string) => String(x[key] ?? '');
+	// Терминал-07 (Т67-4 б): «редакция того же» — блоки и другие события.
+	const refs = React.useContext(AppRefsContext);
+	const revOpts = revOfOptions(refs.blocks, list(game, 'notices'), String(x.id ?? ''));
+
+	switch (sub) {
+		case 'notices':
+			return (
+				<>
+					<TextField label={l('events.name')} onChange={name => set({name})} value={str('name')} />
+					<TextField label={l('notices.title')} onChange={title => set({title})} value={str('title')} />
+					<AreaInput rich label={l('notices.text')} onChange={text => set({text})} value={x.text} />
+					<AccountsField label={l('notices.to')} onChange={to => set({to})} value={x.to} />
+					<ChapterField label={l('notices.chapter')} onChange={chapter => set({chapter})} value={x.chapter} zero={l('notices.manual')} />
+					<NumField label={l('notices.minutes')} onChange={minutes => set({minutes})} value={Number(x.minutes) || 0} />
+					<div className="signaly-field-hint">{l('notices.hint')}</div>
+					{/* Сессия 40 (П-79, основа 4): событие — картинка, mp3, бегущая строка, когда уходит, архив. */}
+					<h3>{l('notices.event')}</h3>
+					{/* Сессия 41 (Т32-4 А): выбор из файлов media/app/ с предпросмотром, как у блока. */}
+					{story ? (
+						<>
+							<AppMediaPick hint={l('notices.imgHint')} label={l('notices.img')} onChange={img => set({img})} story={story} type="image" value={str('img')} />
+							<AppMediaPick hint={l('notices.mp3Hint')} label={l('notices.mp3')} onChange={mp3 => set({mp3})} story={story} type="audio" value={str('mp3')} />
+							{/* Терминал-02 (К0-б): видео в окне события. */}
+							<AppMediaPick hint={l('notices.videoHint')} label={l('notices.video')} onChange={video => set({video})} story={story} type="video" value={str('video')} />
+						</>
+					) : (
+						<>
+							<TextField hint={l('notices.imgHint')} label={l('notices.img')} onChange={img => set({img: img.trim()})} value={str('img')} />
+							<TextField hint={l('notices.mp3Hint')} label={l('notices.mp3')} onChange={mp3 => set({mp3: mp3.trim()})} value={str('mp3')} />
+						</>
+					)}
+					{str('mp3') !== '' && <CheckField hint={l('notices.playNowHint')} label={l('notices.playNow')} onChange={playNow => set({playNow})} value={!!x.playNow} />}
+					<CheckField hint={l('notices.tickerHint')} label={l('notices.ticker')} onChange={ticker => set({ticker})} value={!!x.ticker} />
+					{!!x.ticker && (
+						<>
+							<CheckField label={l('notices.open')} onChange={open => set({open})} value={x.open !== false} />
+							<NumField hint={l('notices.repeatHint')} label={l('notices.repeat')} max={99} onChange={repeat => set({repeat: Math.round(repeat)})} value={Number(x.repeat) || 0} />
+							<div className="signaly-field-label">{l('notices.leave')}</div>
+							<NumField hint={l('notices.leaveMinHint')} label={l('notices.leaveMin')} onChange={leaveMin => set({leaveMin})} value={Number(x.leaveMin) || 0} />
+							<CheckField label={l('notices.leaveOpen')} onChange={leaveOpen => set({leaveOpen})} value={!!x.leaveOpen} />
+							<CheckField label={l('notices.leaveChapter')} onChange={leaveChapter => set({leaveChapter})} value={!!x.leaveChapter} />
+							<div className="signaly-field-hint">{l('notices.leaveHint')}</div>
+						</>
+					)}
+					<CheckField hint={l('notices.saveHint')} label={l('notices.save')} onChange={save => set({save})} value={x.save !== false} />
+					{x.save !== false && <TextField hint={l('notices.folderHint')} label={l('notices.folder')} onChange={folder => set({folder})} value={str('folder')} />}
+					{/* Терминал-07 (Т67-3 а, Т67-4 б; app/05, П-131): «объявление цикла», «редакция того же». */}
+					<h3>{l('news.title')}</h3>
+					<CheckField hint={l('news.cycleHint')} label={l('news.cycle')} onChange={cycle => set({cycle: cycle || undefined})} value={!!x.cycle} />
+					<ChoiceField
+						hint={l('news.revOfHint')}
+						label={l('news.revOf')}
+						onChange={revOf => set({revOf: revOf || undefined})}
+						options={[
+							{label: l('news.revOfNone'), value: ''},
+							...revOpts.map(o => ({label: l(o.kind === 'block' ? 'news.revOfBlock' : 'news.revOfEvent', {name: o.label}), value: o.id})),
+							...(str('revOf') && !revOpts.some(o => o.id === str('revOf')) ? [{label: l('news.revOfMissing', {id: str('revOf')}), value: str('revOf')}] : [])
+						]}
+						value={str('revOf')}
+					/>
+				</>
+			);
+		case 'alarms':
+			return (
+				<>
+					<TextField label={l('events.name')} onChange={name => set({name})} value={str('name')} />
+					<TextField label={l('alarms.title')} onChange={title => set({title})} value={str('title')} />
+					<AreaInput label={l('alarms.text')} onChange={text => set({text})} value={x.text} />
+					{(['red', 'full', 'siren', 'vibrate', 'torch', 'jam'] as const).map(k => (
+						<CheckField key={k} label={l(`alarms.flag.${k}`)} onChange={v => set({[k]: v})} value={x[k] !== false} />
+					))}
+					{/* Экспресс Т23 (П-161; 06, 192). */}
+					{x.siren !== false && <NumField hint={l('alarms.sirenSecHint')} label={l('alarms.sirenSec')} onChange={sirenSec => set({sirenSec: Math.max(0, sirenSec)})} value={sirenSecOf(x)} />}
+					<div className="signaly-sound-actions">
+						<button className="signaly-button" onClick={() => addCode(l('alarms.codeOnNote', {name: x.name}), {actions: [{type: 'alarm', alarm: x.id, on: true}]})} type="button">
+							{l('alarms.addOn')}
+						</button>
+						<button className="signaly-button" onClick={() => addCode(l('alarms.codeOffNote'), {actions: [{type: 'alarm', on: false}]})} type="button">
+							{l('alarms.addOff')}
+						</button>
+					</div>
+				</>
+			);
+		case 'glitches': {
+			const fx: string[] = Array.isArray(x.fx) ? x.fx : [];
+			const kind = str('kind') || 'visual';
+
+			return (
+				<>
+					<TextField label={l('glitches.name')} onChange={name => set({name})} value={str('name')} />
+					<ChoiceField
+						label={l('glitches.state')}
+						onChange={v => set({state: v === 'true'})}
+						options={[
+							{label: l('glitches.isGlitch'), value: 'false'},
+							{label: l('glitches.isState'), value: 'true'}
+						]}
+						value={x.state ? 'true' : 'false'}
+					/>
+					<ChoiceField
+						label={l('glitches.kind')}
+						onChange={v => set({kind: v})}
+						options={['visual', 'scanner', 'fake'].map(v => ({label: l(`glitches.kinds.${v}`), value: v}))}
+						value={kind}
+					/>
+					{kind === 'visual' && (
+						<div className="signaly-codes-people" role="group" aria-label={l('glitches.fx')}>
+							{glitchEffects.map(f => (
+								<CheckField key={f} label={l(`glitches.fxN.${f}`)} onChange={on => set({fx: on ? [...fx, f] : fx.filter(y => y !== f)})} value={fx.includes(f)} />
+							))}
+						</div>
+					)}
+					<AreaInput label={l(kind === 'fake' ? 'glitches.fakeText' : 'glitches.text')} onChange={text => set({text})} rows={2} value={x.text} />
+					{kind !== 'fake' && (
+						<>
+							<NumField hint={l('glitches.secondsHint')} label={l('glitches.seconds')} onChange={seconds => set({seconds: Math.round(seconds)})} value={x.seconds == null ? 20 : Number(x.seconds) || 0} />
+							<ChoiceField
+								label={l('glitches.fix')}
+								onChange={fix => set({fix})}
+								options={['time', 'shake', 'code', 'line', 'say'].map(v => ({label: l(`glitches.fixN.${v}`), value: v}))}
+								value={str('fix') || 'time'}
+							/>
+							{/* Сверка-3 (06, 864): ловушка — пока сбой идёт, уведомления ждут. */}
+							<CheckField label={l('glitches.hush')} onChange={hush => set({hush})} value={!!x.hush} />
+							{/* Экспресс Т19 (П-154, П-155): «от проверки линии», «от фразы». */}
+							{str('fix') === 'say' && <TextField hint={l('glitches.sayHint')} label={l('glitches.say')} onChange={say => set({say})} value={str('say')} />}
+							{/* Экспресс Т27 (П-171; 06, 541): встряхнул или произнёс сам. */}
+							{(str('fix') === 'shake' || str('fix') === 'say') && (
+								<>
+									<div className="signaly-field-label">{l('glitches.fixActions')}</div>
+									<AppActions actions={x.fixActions} onChange={fixActions => set({fixActions})} self />
+								</>
+							)}
+						</>
+					)}
+					<h3>{l('glitches.random')}</h3>
+					<NumField hint={l('glitches.everyHint')} label={l('glitches.every')} onChange={every => set({every: Math.round(every)})} value={Number(x.every) || 0} />
+					<ChaptersChecks label={l('glitches.chapters')} onChange={chapters => set({chapters})} value={x.chapters} />
+					<AccountsField label={l('glitches.who')} onChange={who => set({who})} value={x.who} />
+					<div className="signaly-sound-actions">
+						<button className="signaly-button" onClick={() => addCode(String(x.name ?? ''), {actions: [{type: 'glitch', glitch: x.id, to: 'self'}]})} type="button">
+							{l('glitches.addCode')}
+						</button>
+						<button className="signaly-button" onClick={() => addCode(l('glitches.fixNote', {name: x.name}), {actions: [{type: 'fix', glitch: x.id}]})} type="button">
+							{l('glitches.addFix')}
+						</button>
+					</div>
+				</>
+			);
+		}
+		case 'rules':
+			// Сессия 35 (Т4-4 А): правила правятся в окне «События» — здесь только список.
+			return <div className="signaly-field-hint">{l('rules.inEvents')}</div>;
+		case 'votes':
+			return (
+				<>
+					<TextField label={l('events.name')} onChange={name => set({name})} value={str('name')} />
+					<TextField label={l('votes.title')} onChange={title => set({title})} value={str('title')} />
+					<StringsField
+						addLabel={l('votes.addOption')}
+						itemLabel={k => l('votes.option', {n: k + 1})}
+						label={l('votes.options')}
+						onChange={options => set({options})}
+						value={x.options}
+					/>
+					<NumField label={l('votes.seconds')} min={15} onChange={seconds => set({seconds: Math.round(seconds)})} value={Number(x.seconds) || 120} />
+					<NumField hint={l('votes.everyHint')} label={l('votes.every')} onChange={every => set({every: Math.round(every)})} value={Number(x.every) || 0} />
+					{Number(x.every) > 0 && <ChaptersChecks label={l('votes.chapters')} onChange={chapters => set({chapters})} value={x.chapters} />}
+					<TextField hint={l('votes.termHint')} label={l('votes.term')} onChange={term => set({term})} value={str('term')} />
+					{/* Экспресс Т23 (П-161; 06, 885): окно выбора сразу; итог — только на терминале. */}
+					<CheckField label={l('votes.win')} onChange={win => set({win})} value={!!x.win} />
+					<CheckField label={l('votes.quiet')} onChange={quiet => set({quiet})} value={!!x.quiet} />
+					<AccountsField label={l('votes.to')} onChange={to => set({to})} value={x.to} />
+				</>
+			);
+	}
+	return null;
+};
+
 export const EventsTab: React.FC<TabProps & {sub: EventsSub; setSub: (s: EventsSub) => void; story?: Story}> = props => {
 	const {game, sel, setGame, setSel, setSub, setTable, story, sub, table} = props;
 	const l = usePhoneL();
@@ -778,10 +969,6 @@ export const EventsTab: React.FC<TabProps & {sub: EventsSub; setSub: (s: EventsS
 	const set = (patch: AppGame) => setGame({...game, [sub]: items.map((y, k) => (k === i ? {...y, ...patch} : y))});
 	const addCode = (label: string, data: AppGame) =>
 		setTable({...table, codes: [...table.codes, phoneEntry(randomDigits(4, usedCodes(game, table)), label, data)]});
-	const str = (key: string) => String(x?.[key] ?? '');
-	// Терминал-07 (Т67-4 б): «редакция того же» — блоки и другие события.
-	const refs = React.useContext(AppRefsContext);
-	const revOpts = x ? revOfOptions(refs.blocks, list(game, 'notices'), String(x.id ?? '')) : [];
 
 	const subTabs = (
 		<div className="signaly-tabs" role="tablist">
@@ -801,184 +988,6 @@ export const EventsTab: React.FC<TabProps & {sub: EventsSub; setSub: (s: EventsS
 				{sub === 'spy' ? <SpySettings game={game} setGame={setGame} /> : <HackSettings game={game} setGame={setGame} story={story} />}
 			</>
 		);
-	}
-
-	function form() {
-		if (!x) {
-			return <div className="signaly-field-hint">{l('events.none')}</div>;
-		}
-		switch (sub) {
-			case 'notices':
-				return (
-					<>
-						<TextField label={l('events.name')} onChange={name => set({name})} value={str('name')} />
-						<TextField label={l('notices.title')} onChange={title => set({title})} value={str('title')} />
-						<AreaInput rich label={l('notices.text')} onChange={text => set({text})} value={x.text} />
-						<AccountsField label={l('notices.to')} onChange={to => set({to})} value={x.to} />
-						<ChapterField label={l('notices.chapter')} onChange={chapter => set({chapter})} value={x.chapter} zero={l('notices.manual')} />
-						<NumField label={l('notices.minutes')} onChange={minutes => set({minutes})} value={Number(x.minutes) || 0} />
-						<div className="signaly-field-hint">{l('notices.hint')}</div>
-						{/* Сессия 40 (П-79, основа 4): событие — картинка, mp3, бегущая строка, когда уходит, архив. */}
-						<h3>{l('notices.event')}</h3>
-						{/* Сессия 41 (Т32-4 А): выбор из файлов media/app/ с предпросмотром, как у блока. */}
-						{story ? (
-							<>
-								<AppMediaPick hint={l('notices.imgHint')} label={l('notices.img')} onChange={img => set({img})} story={story} type="image" value={str('img')} />
-								<AppMediaPick hint={l('notices.mp3Hint')} label={l('notices.mp3')} onChange={mp3 => set({mp3})} story={story} type="audio" value={str('mp3')} />
-								{/* Терминал-02 (К0-б): видео в окне события. */}
-								<AppMediaPick hint={l('notices.videoHint')} label={l('notices.video')} onChange={video => set({video})} story={story} type="video" value={str('video')} />
-							</>
-						) : (
-							<>
-								<TextField hint={l('notices.imgHint')} label={l('notices.img')} onChange={img => set({img: img.trim()})} value={str('img')} />
-								<TextField hint={l('notices.mp3Hint')} label={l('notices.mp3')} onChange={mp3 => set({mp3: mp3.trim()})} value={str('mp3')} />
-							</>
-						)}
-						{str('mp3') !== '' && <CheckField hint={l('notices.playNowHint')} label={l('notices.playNow')} onChange={playNow => set({playNow})} value={!!x.playNow} />}
-						<CheckField hint={l('notices.tickerHint')} label={l('notices.ticker')} onChange={ticker => set({ticker})} value={!!x.ticker} />
-						{!!x.ticker && (
-							<>
-								<CheckField label={l('notices.open')} onChange={open => set({open})} value={x.open !== false} />
-								<NumField hint={l('notices.repeatHint')} label={l('notices.repeat')} max={99} onChange={repeat => set({repeat: Math.round(repeat)})} value={Number(x.repeat) || 0} />
-								<div className="signaly-field-label">{l('notices.leave')}</div>
-								<NumField hint={l('notices.leaveMinHint')} label={l('notices.leaveMin')} onChange={leaveMin => set({leaveMin})} value={Number(x.leaveMin) || 0} />
-								<CheckField label={l('notices.leaveOpen')} onChange={leaveOpen => set({leaveOpen})} value={!!x.leaveOpen} />
-								<CheckField label={l('notices.leaveChapter')} onChange={leaveChapter => set({leaveChapter})} value={!!x.leaveChapter} />
-								<div className="signaly-field-hint">{l('notices.leaveHint')}</div>
-							</>
-						)}
-						<CheckField hint={l('notices.saveHint')} label={l('notices.save')} onChange={save => set({save})} value={x.save !== false} />
-						{x.save !== false && <TextField hint={l('notices.folderHint')} label={l('notices.folder')} onChange={folder => set({folder})} value={str('folder')} />}
-						{/* Терминал-07 (Т67-3 а, Т67-4 б; app/05, П-131): «объявление цикла», «редакция того же». */}
-						<h3>{l('news.title')}</h3>
-						<CheckField hint={l('news.cycleHint')} label={l('news.cycle')} onChange={cycle => set({cycle: cycle || undefined})} value={!!x.cycle} />
-						<ChoiceField
-							hint={l('news.revOfHint')}
-							label={l('news.revOf')}
-							onChange={revOf => set({revOf: revOf || undefined})}
-							options={[
-								{label: l('news.revOfNone'), value: ''},
-								...revOpts.map(o => ({label: l(o.kind === 'block' ? 'news.revOfBlock' : 'news.revOfEvent', {name: o.label}), value: o.id})),
-								...(str('revOf') && !revOpts.some(o => o.id === str('revOf')) ? [{label: l('news.revOfMissing', {id: str('revOf')}), value: str('revOf')}] : [])
-							]}
-							value={str('revOf')}
-						/>
-					</>
-				);
-			case 'alarms':
-				return (
-					<>
-						<TextField label={l('events.name')} onChange={name => set({name})} value={str('name')} />
-						<TextField label={l('alarms.title')} onChange={title => set({title})} value={str('title')} />
-						<AreaInput label={l('alarms.text')} onChange={text => set({text})} value={x.text} />
-						{(['red', 'full', 'siren', 'vibrate', 'torch', 'jam'] as const).map(k => (
-							<CheckField key={k} label={l(`alarms.flag.${k}`)} onChange={v => set({[k]: v})} value={x[k] !== false} />
-						))}
-						{/* Экспресс Т23 (П-161; 06, 192). */}
-						{x.siren !== false && <NumField hint={l('alarms.sirenSecHint')} label={l('alarms.sirenSec')} onChange={sirenSec => set({sirenSec: Math.max(0, sirenSec)})} value={sirenSecOf(x)} />}
-						<div className="signaly-sound-actions">
-							<button className="signaly-button" onClick={() => addCode(l('alarms.codeOnNote', {name: x.name}), {actions: [{type: 'alarm', alarm: x.id, on: true}]})} type="button">
-								{l('alarms.addOn')}
-							</button>
-							<button className="signaly-button" onClick={() => addCode(l('alarms.codeOffNote'), {actions: [{type: 'alarm', on: false}]})} type="button">
-								{l('alarms.addOff')}
-							</button>
-						</div>
-					</>
-				);
-			case 'glitches': {
-				const fx: string[] = Array.isArray(x.fx) ? x.fx : [];
-				const kind = str('kind') || 'visual';
-
-				return (
-					<>
-						<TextField label={l('glitches.name')} onChange={name => set({name})} value={str('name')} />
-						<ChoiceField
-							label={l('glitches.state')}
-							onChange={v => set({state: v === 'true'})}
-							options={[
-								{label: l('glitches.isGlitch'), value: 'false'},
-								{label: l('glitches.isState'), value: 'true'}
-							]}
-							value={x.state ? 'true' : 'false'}
-						/>
-						<ChoiceField
-							label={l('glitches.kind')}
-							onChange={v => set({kind: v})}
-							options={['visual', 'scanner', 'fake'].map(v => ({label: l(`glitches.kinds.${v}`), value: v}))}
-							value={kind}
-						/>
-						{kind === 'visual' && (
-							<div className="signaly-codes-people" role="group" aria-label={l('glitches.fx')}>
-								{glitchEffects.map(f => (
-									<CheckField key={f} label={l(`glitches.fxN.${f}`)} onChange={on => set({fx: on ? [...fx, f] : fx.filter(y => y !== f)})} value={fx.includes(f)} />
-								))}
-							</div>
-						)}
-						<AreaInput label={l(kind === 'fake' ? 'glitches.fakeText' : 'glitches.text')} onChange={text => set({text})} rows={2} value={x.text} />
-						{kind !== 'fake' && (
-							<>
-								<NumField hint={l('glitches.secondsHint')} label={l('glitches.seconds')} onChange={seconds => set({seconds: Math.round(seconds)})} value={x.seconds == null ? 20 : Number(x.seconds) || 0} />
-								<ChoiceField
-									label={l('glitches.fix')}
-									onChange={fix => set({fix})}
-									options={['time', 'shake', 'code', 'line', 'say'].map(v => ({label: l(`glitches.fixN.${v}`), value: v}))}
-									value={str('fix') || 'time'}
-								/>
-								{/* Сверка-3 (06, 864): ловушка — пока сбой идёт, уведомления ждут. */}
-								<CheckField label={l('glitches.hush')} onChange={hush => set({hush})} value={!!x.hush} />
-								{/* Экспресс Т19 (П-154, П-155): «от проверки линии», «от фразы». */}
-								{str('fix') === 'say' && <TextField hint={l('glitches.sayHint')} label={l('glitches.say')} onChange={say => set({say})} value={str('say')} />}
-								{/* Экспресс Т27 (П-171; 06, 541): встряхнул или произнёс сам. */}
-								{(str('fix') === 'shake' || str('fix') === 'say') && (
-									<>
-										<div className="signaly-field-label">{l('glitches.fixActions')}</div>
-										<AppActions actions={x.fixActions} onChange={fixActions => set({fixActions})} self />
-									</>
-								)}
-							</>
-						)}
-						<h3>{l('glitches.random')}</h3>
-						<NumField hint={l('glitches.everyHint')} label={l('glitches.every')} onChange={every => set({every: Math.round(every)})} value={Number(x.every) || 0} />
-						<ChaptersChecks label={l('glitches.chapters')} onChange={chapters => set({chapters})} value={x.chapters} />
-						<AccountsField label={l('glitches.who')} onChange={who => set({who})} value={x.who} />
-						<div className="signaly-sound-actions">
-							<button className="signaly-button" onClick={() => addCode(String(x.name ?? ''), {actions: [{type: 'glitch', glitch: x.id, to: 'self'}]})} type="button">
-								{l('glitches.addCode')}
-							</button>
-							<button className="signaly-button" onClick={() => addCode(l('glitches.fixNote', {name: x.name}), {actions: [{type: 'fix', glitch: x.id}]})} type="button">
-								{l('glitches.addFix')}
-							</button>
-						</div>
-					</>
-				);
-			}
-			case 'rules':
-				// Сессия 35 (Т4-4 А): правила правятся в окне «События» — здесь только список.
-				return <div className="signaly-field-hint">{l('rules.inEvents')}</div>;
-			case 'votes':
-				return (
-					<>
-						<TextField label={l('events.name')} onChange={name => set({name})} value={str('name')} />
-						<TextField label={l('votes.title')} onChange={title => set({title})} value={str('title')} />
-						<StringsField
-							addLabel={l('votes.addOption')}
-							itemLabel={k => l('votes.option', {n: k + 1})}
-							label={l('votes.options')}
-							onChange={options => set({options})}
-							value={x.options}
-						/>
-						<NumField label={l('votes.seconds')} min={15} onChange={seconds => set({seconds: Math.round(seconds)})} value={Number(x.seconds) || 120} />
-						<NumField hint={l('votes.everyHint')} label={l('votes.every')} onChange={every => set({every: Math.round(every)})} value={Number(x.every) || 0} />
-						{Number(x.every) > 0 && <ChaptersChecks label={l('votes.chapters')} onChange={chapters => set({chapters})} value={x.chapters} />}
-						<TextField hint={l('votes.termHint')} label={l('votes.term')} onChange={term => set({term})} value={str('term')} />
-						{/* Экспресс Т23 (П-161; 06, 885): окно выбора сразу; итог — только на терминале. */}
-						<CheckField label={l('votes.win')} onChange={win => set({win})} value={!!x.win} />
-						<CheckField label={l('votes.quiet')} onChange={quiet => set({quiet})} value={!!x.quiet} />
-						<AccountsField label={l('votes.to')} onChange={to => set({to})} value={x.to} />
-					</>
-				);
-		}
 	}
 
 	return (
@@ -1002,7 +1011,9 @@ export const EventsTab: React.FC<TabProps & {sub: EventsSub; setSub: (s: EventsS
 						selected={i}
 					/>
 				</div>
-				<div className="signaly-phone-form">{form()}</div>
+				<div className="signaly-phone-form">
+					{x ? <AppEventForm addCode={addCode} game={game} set={set} story={story} sub={sub} x={x} /> : <div className="signaly-field-hint">{l('events.none')}</div>}
+				</div>
 			</div>
 			{sub === 'notices' && <TickerSettings game={game} setGame={setGame} />}
 		</>
@@ -1010,7 +1021,7 @@ export const EventsTab: React.FC<TabProps & {sub: EventsSub; setSub: (s: EventsS
 };
 
 /** Сессия 40 (П-79, основа 4): бегущая строка — под шапкой; лента последних K событий по кругу; реклама по расписанию. */
-const TickerSettings: React.FC<{game: AppGame; setGame: (g: AppGame) => void}> = ({game, setGame}) => {
+export const TickerSettings: React.FC<{game: AppGame; setGame: (g: AppGame) => void}> = ({game, setGame}) => {
 	const l = usePhoneL();
 	const refs = React.useContext(AppRefsContext);
 	const tk: AppGame = {...tickerDefaults, ...(game.ticker && typeof game.ticker === 'object' ? game.ticker : {})};

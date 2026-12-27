@@ -10,6 +10,8 @@ import {ButtonsField, CheckField, ChoiceField, ColorField, RangeField, TextField
 import {NamedList} from './signaly-screens-tabs';
 
 export interface FirstWaysTabProps {
+	/** Конструктор-09: только настройки выбранного — список у конструктора свой. */
+	bare?: boolean;
 	onChange: (ways: FirstWay[]) => void;
 	onSaveColor: (color: string) => void;
 	onSelect: (index: number) => void;
@@ -23,7 +25,7 @@ export interface FirstWaysTabProps {
 }
 
 export const FirstWaysTab: React.FC<FirstWaysTabProps> = props => {
-	const {onChange, onSaveColor, onSelect, savedColors, selected, sounds, used, ways} = props;
+	const {bare, onChange, onSaveColor, onSelect, savedColors, selected, sounds, used, ways} = props;
 	const {t} = useTranslation();
 	const l = (key: string, options?: Record<string, unknown>) => t(`signaly.first.${key}`, options);
 	const way = ways[selected];
@@ -36,26 +38,30 @@ export const FirstWaysTab: React.FC<FirstWaysTabProps> = props => {
 
 	return (
 		<>
-			<p className="signaly-field-hint">{l('intro')}</p>
-			<NamedList
-				items={ways}
-				l={key => l(`list.${key}`)}
-				onAdd={() => {
-					onChange([...ways, newFirstWay(ways, l('newName'))]);
-					onSelect(ways.length);
-				}}
-				onChange={onChange}
-				onCopy={() => {
-					const next = ways.slice();
+			{!bare && (
+				<>
+					<p className="signaly-field-hint">{l('intro')}</p>
+					<NamedList
+						items={ways}
+						l={key => l(`list.${key}`)}
+						onAdd={() => {
+							onChange([...ways, newFirstWay(ways, l('newName'))]);
+							onSelect(ways.length);
+						}}
+						onChange={onChange}
+						onCopy={() => {
+							const next = ways.slice();
 
-					next.splice(selected + 1, 0, copyNamed(ways, way, l('copySuffix')));
-					onChange(next);
-					onSelect(selected + 1);
-				}}
-				onSelect={onSelect}
-				selected={selected}
-				used={used}
-			/>
+							next.splice(selected + 1, 0, copyNamed(ways, way, l('copySuffix')));
+							onChange(next);
+							onSelect(selected + 1);
+						}}
+						onSelect={onSelect}
+						selected={selected}
+						used={used}
+					/>
+				</>
+			)}
 			{!way && <p className="signaly-field-hint">{l('empty')}</p>}
 			{way && (
 				<>
