@@ -46,7 +46,7 @@ import {
 } from '../signaly-appearance/signaly-appearance-fields';
 import {SignalyAppearancePreview} from '../signaly-appearance/signaly-appearance-preview';
 import {useLists} from '../passage-edit/signaly-block-panel';
-import {CondListsContext, CondRows, useCondLists} from '../passage-edit/signaly-logic-form';
+import {CondField, CondListsContext, CondRows, useCondLists} from '../passage-edit/signaly-logic-form';
 import {saveStoryWithUpgrade} from '../signaly-upgrade';
 import '../signaly-appearance/signaly-appearance.css';
 import '../signaly-kinds/signaly-kinds.css';
@@ -271,22 +271,25 @@ export const SignalyTickerWindow: React.FC<SignalyTickerWindowProps> = props => 
 					]}
 					value={always ? 'always' : 'cond'}
 				/>
-				{!always &&
-					(parsed && parsed.conds.length > 0 ? (
-						<CondListsContext.Provider value={condLists}>
-							<CondRows
-								conds={parsed.conds}
-								join={parsed.join}
-								onChange={(conds, join) => setRow({expr: writeExpr(conds, join)})}
-								variables={variables}
-							/>
-						</CondListsContext.Provider>
-					) : (
-						<>
-							<div className="signaly-field-hint">{t('signaly.logic.cond.code')}</div>
-							<TextField label={t('signaly.logic.cond.expr')} onChange={expr => setRow({expr})} value={row.expr} />
-						</>
-					))}
+				{!always && (
+					<CondField expr={row.expr} label="" lists={condLists} onChange={expr => setRow({expr})} variables={variables}>
+						{parsed && parsed.conds.length > 0 ? (
+							<CondListsContext.Provider value={condLists}>
+								<CondRows
+									conds={parsed.conds}
+									join={parsed.join}
+									onChange={(conds, join) => setRow({expr: writeExpr(conds, join)})}
+									variables={variables}
+								/>
+							</CondListsContext.Provider>
+						) : (
+							<>
+								<div className="signaly-field-hint">{t('signaly.logic.cond.code')}</div>
+								<TextField label={t('signaly.logic.cond.expr')} onChange={expr => setRow({expr})} value={row.expr} />
+							</>
+						)}
+					</CondField>
+				)}
 				<h3>{l('news.how')}</h3>
 				{count(l('news.minutes'), l('news.minutesHint'), row.minutes, minutes => setRow({minutes}))}
 				{count(l('news.times'), l('news.timesHint'), row.times, times => setRow({times}))}

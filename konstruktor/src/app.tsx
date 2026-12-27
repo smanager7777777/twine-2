@@ -13,8 +13,10 @@ import {reducer} from '../../src/store/stories/reducer';
 import {StoryFormatsContextProvider} from '../../src/store/story-formats';
 import {ThemeSetter} from '../../src/store/theme-setter';
 import {UndoableStoriesContext} from '../../src/store/undoable-stories';
+import {CondEditorContext} from '../../src/dialogs/passage-edit/signaly-logic-form';
 import {MarkupContext} from '../../src/dialogs/passage-edit/signaly-markup-context';
 import '../../src/styles/typography.css';
+import {CondEditor} from './cond-editor';
 import {MarkupField} from './markup-field';
 import {Workspace} from './workspace';
 import './konstruktor.css';
@@ -41,9 +43,11 @@ export const App: React.FC = () => (
 					<StateLoader>
 						<React.Suspense fallback={<LoadingCurtain />}>
 							<MarkupContext.Provider value={MarkupField}>
-								<DialogsContextProvider>
-									<Workspace />
-								</DialogsContextProvider>
+								<CondEditorContext.Provider value={CondEditor}>
+									<DialogsContextProvider>
+										<Workspace />
+									</DialogsContextProvider>
+								</CondEditorContext.Provider>
 							</MarkupContext.Provider>
 						</React.Suspense>
 					</StateLoader>

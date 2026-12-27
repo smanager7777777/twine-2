@@ -30,7 +30,7 @@ import {freeSpot} from '../../util/signaly/signaly-keys';
 import {findAudioInit} from '../../util/signaly/signaly-sounds';
 import {knownVariables} from '../../util/signaly/signaly-variables';
 import {CheckField, ChoiceField, TextField} from '../signaly-appearance/signaly-appearance-fields';
-import {CondListsContext, CondRows, useCondLists} from '../passage-edit/signaly-logic-form';
+import {CondField, CondListsContext, CondRows, useCondLists} from '../passage-edit/signaly-logic-form';
 import {enteredCodes, parseExpr, writeExpr} from '../../util/signaly/signaly-logic';
 import {lockTag} from '../../util/signaly/signaly-access';
 import {ActionList} from '../passage-edit/signaly-action-list';
@@ -375,18 +375,20 @@ export const SignalyCodesWindow: React.FC<SignalyCodesWindowProps> = props => {
 				/>
 				{entry.when !== '' && (
 					<>
-						<CondListsContext.Provider value={condLists}>
-							{whenRows ? (
-								<CondRows
-									conds={whenRows.conds}
-									join={whenRows.join}
-									onChange={(conds, join) => setEntry({when: writeExpr(conds, join)})}
-									variables={variables}
-								/>
-							) : (
-								<TextField label={t('signaly.logic.cond.expr')} onChange={when => setEntry({when})} value={entry.when} />
-							)}
-						</CondListsContext.Provider>
+						<CondField expr={entry.when} label="" lists={condLists} onChange={when => setEntry({when})} variables={variables}>
+							<CondListsContext.Provider value={condLists}>
+								{whenRows ? (
+									<CondRows
+										conds={whenRows.conds}
+										join={whenRows.join}
+										onChange={(conds, join) => setEntry({when: writeExpr(conds, join)})}
+										variables={variables}
+									/>
+								) : (
+									<TextField label={t('signaly.logic.cond.expr')} onChange={when => setEntry({when})} value={entry.when} />
+								)}
+							</CondListsContext.Provider>
+						</CondField>
 						<ChoiceField
 							label={l('lock')}
 							onChange={lock => setEntry({lock})}

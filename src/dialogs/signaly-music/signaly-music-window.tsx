@@ -45,7 +45,7 @@ import {needsReverse} from '../../util/signaly/signaly-reverse';
 import {newsConds} from '../../util/signaly/signaly-ticker';
 import {knownVariables} from '../../util/signaly/signaly-variables';
 import {CheckField, ChoiceField, RangeField, TextField} from '../signaly-appearance/signaly-appearance-fields';
-import {CondListsContext, CondRows, useCondLists} from '../passage-edit/signaly-logic-form';
+import {CondField, CondListsContext, CondRows, useCondLists} from '../passage-edit/signaly-logic-form';
 import {useLists} from '../passage-edit/signaly-block-panel';
 import {useReverseCopies} from '../signaly-reverse-copies';
 import {useSstvImages} from '../signaly-sstv-images';
@@ -347,19 +347,21 @@ export const SignalyMusicWindow: React.FC<{onClose: () => void; story: Story}> =
 					</>
 				)}
 				<h4 className="signaly-block-subtitle">{air ? l('whenAir') : jam ? l('whenJam') : l('when')}</h4>
-				{parsed ? (
-					<CondListsContext.Provider value={condLists}>
-						<div className="signaly-field-hint">{l('whenHint')}</div>
-						<CondRows
-							conds={parsed.conds}
-							join={parsed.join}
-							onChange={(conds, join) => setTrack(index, {when: writeExpr(conds, join)})}
-							variables={variables}
-						/>
-					</CondListsContext.Provider>
-				) : (
-					<TextField label={t('signaly.logic.cond.expr')} onChange={when => setTrack(index, {when})} value={track.when} />
-				)}
+				<CondField expr={track.when} label="" lists={condLists} onChange={when => setTrack(index, {when})} variables={variables}>
+					{parsed ? (
+						<CondListsContext.Provider value={condLists}>
+							<div className="signaly-field-hint">{l('whenHint')}</div>
+							<CondRows
+								conds={parsed.conds}
+								join={parsed.join}
+								onChange={(conds, join) => setTrack(index, {when: writeExpr(conds, join)})}
+								variables={variables}
+							/>
+						</CondListsContext.Provider>
+					) : (
+						<TextField label={t('signaly.logic.cond.expr')} onChange={when => setTrack(index, {when})} value={track.when} />
+					)}
+				</CondField>
 				{reversing && folder.section !== 'ambient' && (!air || track.to !== '') && (
 					<ChoiceField
 						hint={l('reverseHint')}

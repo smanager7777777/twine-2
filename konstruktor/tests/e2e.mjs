@@ -476,6 +476,19 @@ await win.locator('.kk-windows').getByText('Переменные').click();
 check('окно Twine открывается здесь же', await win.getByRole('dialog').first().isVisible());
 await shot('5-окно');
 await win.keyboard.press('Escape');
+await win.getByRole('dialog').first().waitFor({state: 'detached'});
+if (!(await win.locator('.kk-windows').isVisible())) {
+	await win.getByText('Вся игра').click();
+}
+await win.locator('.kk-windows').getByText('Строка событий').click();
+{
+	const ticker = win.getByRole('dialog').first();
+
+	await ticker.locator('.signaly-kinds-item').first().click();
+	await ticker.getByLabel('Показывать', {exact: true}).selectOption('cond');
+	await ticker.getByLabel('Что проверить').first().selectOption('not');
+	check('условие в окне «Строка событий» — теми же списками, текст — без команд', (await ticker.locator('.kk-phrase').first().innerText()).includes('не пришло событие') && (await ticker.locator('.kk-rich').count()) === 1 && !(await ticker.innerText()).includes('<<'), await ticker.innerText());
+}
 
 check('ошибок в программе нет', errors.length === 0, errors.join('\n'));
 await app.close();

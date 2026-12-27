@@ -20,6 +20,8 @@ import {
 	readAnnounces,
 	writeAnnounces
 } from '../../util/signaly/signaly-announce';
+import {knownVariables} from '../../util/signaly/signaly-variables';
+import {CondField, useCondLists} from '../passage-edit/signaly-logic-form';
 import {readSettings, settingsPassageOf, storyToGame} from '../../util/signaly/signaly-app';
 import {eventHints} from '../../util/signaly/signaly-app-late';
 import {engineVersionIn, withEngine} from '../../util/signaly/signaly-appearance';
@@ -27,7 +29,7 @@ import {signalyEngineVersion} from '../../util/signaly/signaly-engine';
 import {freeSpot} from '../../util/signaly/signaly-keys';
 import {CheckField, ChoiceField, RangeField, TextField} from '../signaly-appearance/signaly-appearance-fields';
 import {EventField} from '../signaly-app/signaly-event-field';
-import {useLists} from '../passage-edit/signaly-block-panel';
+import {AreaField, useLists} from '../passage-edit/signaly-block-panel';
 import {saveStoryWithUpgrade} from '../signaly-upgrade';
 import '../signaly-appearance/signaly-appearance.css';
 import '../signaly-kinds/signaly-kinds.css';
@@ -39,6 +41,8 @@ export const SignalyAnnounceWindow: React.FC<{onClose: () => void; story: Story}
 	const l = (key: string, options?: Record<string, unknown>) => t(`signaly.announce.${key}`, options);
 	const {dispatch, stories} = useStoriesContext();
 	const {media, passages} = useLists(story);
+	const condLists = useCondLists(story);
+	const variables = React.useMemo(() => knownVariables(story.passages), [story.passages]);
 	const passage = story.passages.find(p => p.tags.includes(announceTag)) ?? story.passages.find(p => p.name === announcePassageName);
 	const [rows, setRows] = React.useState<Announce[]>(() => readAnnounces(passage?.text ?? ''));
 	const [gap, setGap] = React.useState(() => readAnnounceGap(passage?.text ?? ''));
@@ -193,7 +197,11 @@ export const SignalyAnnounceWindow: React.FC<{onClose: () => void; story: Story}
 							<h3>{l('whenHead')}</h3>
 							<ChoiceField label={l('start')} onChange={v => set({start: v as Announce['start']})} options={announceStarts.map(value => ({label: l(`starts.${value}`), value}))} value={row.start} />
 							{row.start === 'event' && <EventField hint={l('eventHint')} hints={hints} label={l('event')} onChange={v => set({event: v})} value={row.event} />}
-							{row.start === 'when' && text('when', true)}
+							{row.start === 'when' && (
+								<CondField expr={row.when} label={l('when')} lists={condLists} onChange={when => set({when})} variables={variables}>
+									{text('when', true)}
+								</CondField>
+							)}
 							{row.start === 'chapter' && (
 								<>
 									{num('chapter')}
@@ -203,7 +211,8 @@ export const SignalyAnnounceWindow: React.FC<{onClose: () => void; story: Story}
 							{row.start === 'manual' && <p className="signaly-field-hint">{l('manualHint', {name: row.name})}</p>}
 							{row.start !== 'manual' && num('delay', true)}
 							<h3>{l('whatHead')}</h3>
-							{text('text', true)}
+							{/* Конструктор-05: в поле — обычные строки; в истории перенос по-прежнему записан знаками «\n». */}
+							<AreaField label={l('text')} onChange={v => set({text: v.replace(/\n/g, '\\n')})} value={row.text.replace(/\\n/g, '\n')} />
 							<ChoiceField label={l('view')} onChange={v => set({view: v as Announce['view']})} options={announceViews.map(value => ({label: l(`views.${value}`), value}))} value={row.view} />
 							<ChoiceField
 								hint={media.audio.length === 0 ? t('signaly.blocks.noFiles') : undefined}

@@ -460,6 +460,22 @@ export const ExprField: React.FC<{hint?: string; label: string; onChange: (expr:
 	);
 };
 
+/**
+ * Конструктор-05: условие целиком в окне («Строка событий», «Коды», «Музыка», «Объявления»). В конструкторе — его списками,
+ * какой бы сложности оно ни было; в Twine — children: строками, а чего строки не понимают — выражением.
+ */
+export const CondField: React.FC<{expr: string; label: string; lists: CondLists; onChange: (expr: string) => void; variables: KnownVariable[]}> = ({children, expr, label, lists, onChange, variables}) => {
+	const Editor = React.useContext(CondEditorContext);
+
+	return Editor ? (
+		<CondListsContext.Provider value={lists}>
+			<ExprField label={label} onChange={onChange} value={expr} variables={variables} />
+		</CondListsContext.Provider>
+	) : (
+		<>{children}</>
+	);
+};
+
 /** Строки условий: переменная, «включена / равна / …», значение; «все / хотя бы одно». */
 export const CondRows: React.FC<{
 	conds: Cond[];

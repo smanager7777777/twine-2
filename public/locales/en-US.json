@@ -6403,7 +6403,6 @@
 			"manualHint": "Put into a link, a code or an event: <<sg-say \"{{name}}\">>. The command also repeats an announcement.",
 			"whatHead": "What is heard and seen",
 			"text": "Text",
-			"textHint": "A line break is \\n.",
 			"view": "Where the text is",
 			"views": {
 				"big": "full screen",
