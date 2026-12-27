@@ -3,9 +3,10 @@ import {spawnSync} from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import {fileURLToPath} from 'url';
 import {rolldown} from 'rolldown';
 
-const here = path.dirname(new URL(import.meta.url).pathname);
+const here = path.dirname(fileURLToPath(import.meta.url));
 // Окон здесь нет: переводы интерфейса не грузятся, вместо фразы — её имя.
 const noWindows = {
 	load: id => (id === '\0i18n' ? 'export const i18n = {t: key => key};' : undefined),
