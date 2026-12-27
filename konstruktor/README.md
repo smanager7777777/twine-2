@@ -12,6 +12,8 @@
 | `src/properties.tsx`, `cond-editor.tsx` | правый столбец; блоки, кнопки и эффекты правят формы Twine из `src/dialogs/passage-edit` |
 | `src/catalog-items.tsx` | каталог деталей с картинками |
 | `src/library-view.tsx`, `library-files.tsx`, `library-tasks.tsx`, `library-people.tsx`, `library-items.tsx`, `library-codes.tsx`, `library-rules.tsx`, `library-events.tsx` | окна вверху: список, карточка словами, форма Twine (`items` — предметы и отсеки, `rules` — правила и мини-игры); общее — `library.tsx`, черновик записи — `use-draft.ts`, списки внутри «Приложения» — `use-list.ts` |
+| `src/library-music.tsx`, `library-announce.tsx`, `library-news.tsx`, `library-looks.tsx`, `library-notices.tsx` | «Музыка» и «Радио», «Объявления», «Строка событий», «Оформление», «Уведомления»; общее — `library-service.tsx`, прослушать звук — `listen.tsx` |
+| `src/model/services.ts`, `styles.ts`, `event-chapter.ts` | общие списки терминала (запись без чужих правок, реклама «по очереди»); стили истории — настройками; в какой главе случается событие |
 | `src/phone-field.tsx`, `src/phone-dom.ts` | текст телефона так, как его видит игрок: кнопки «Ж», «К», «З», заголовки, плашки; разметка приложения ↔ строки поля. В формы Twine приходит через `PhoneRichContext` |
 | `src/model/uses.ts`, `phone-phrases.ts`, `try-start.ts` | «где используется»; действия, условия и карточки телефона словами; проба любой записи телефона |
 | `src/places.tsx` | места без своего окна в конструкторе (вкладки «Приложения», объявления, музыка…) — окном Twine на нужной записи |

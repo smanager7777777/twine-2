@@ -151,8 +151,20 @@ export function retune(news: News[]): News[] {
 
 /* ----- Чего ждёт условие ----- */
 
-/** События телефонов, которые названы в условии. */
-export const eventsOf = (expr: string): string[] => [...new Set([...expr.matchAll(/setup\.phone(?:New)?\(\s*"event"\s*,\s*"((?:\\.|[^"\\])*)"/g)].map(m => m[1].replace(/\\(.)/g, '$1')))];
+/** События телефонов, которых условие ждёт: «ещё не пришло» — не считается. */
+export function eventsOf(expr: string): string[] {
+	const out = new Set<string>();
+	const walk = (node: CondNode) => {
+		if (node.kind === 'group') {
+			node.items.forEach(walk);
+		} else if (node.kind === 'simple' && node.cond.kind === 'phone' && node.cond.phone === 'event' && node.cond.op !== 'off' && node.cond.code) {
+			out.add(node.cond.code);
+		}
+	};
+
+	expr.trim() && walk(parseCond(expr));
+	return [...out];
+}
 
 /** Глава, названная в условии прямо; нет — undefined. */
 export const chapterIn = (expr: string): number | undefined => {

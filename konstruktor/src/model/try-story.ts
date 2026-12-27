@@ -56,7 +56,12 @@ setup.kkTry = function () {
 	var norm = function (x) { return String(x === undefined ? '' : x).trim().toLowerCase().replace(/ё/g, 'е').replace(/\\s+/g, ' '); };
 	Object.assign(v, s.vars);
 	v.sgNet = v.sgNet || {};
-	v.sgNet.got = Object.assign(v.sgNet.got || {}, s.got);
+	v.sgNet.got = v.sgNet.got || {};
+	// Имена игра помнит маленькими буквами: «msg-B» — как «msg-b».
+	Object.keys(s.got).forEach(function (key) {
+		var k = key.split('|');
+		v.sgNet.got[k[0] + '|' + norm(k[1]) + '|' + norm(k[2])] = s.got[key];
+	});
 	v.sgVisits = Object.assign(v.sgVisits || {}, s.visits);
 	Object.keys(s.marks).forEach(function (list) {
 		var key = norm(list);

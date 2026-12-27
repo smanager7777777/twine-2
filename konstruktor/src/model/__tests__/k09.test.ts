@@ -99,6 +99,7 @@ describe('Где используется и глава', () => {
 		expect(eventChapter(ix, 'late-on')).toBe(2);
 		expect(exprChapter(ix, 'setup.ch() is 1 and setup.phone("event", "gate-on") gt 0')).toBe(1);
 		expect(eventsOf('setup.phone("event", "gate-on") gt 0 and setup.phoneNew("event", "x")')).toEqual(['gate-on', 'x']);
+		expect(eventsOf('setup.phone("event", "msg-1") gt 0 and not (setup.phone("event", "read-1") gt 0)')).toEqual(['msg-1']);
 		expect(announceChapter(ix, readAnnounces(announces)[0])).toBe(2);
 	});
 });

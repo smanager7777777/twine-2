@@ -409,7 +409,7 @@ export function serviceTrial(ix: UseIndex, kind: ServiceKind, id: string, home: 
 				{
 					screen: data.line.screen || home,
 					setup,
-					terminal: {...story, passages: story.passages.map(p => (p.tags.includes(service.tag) ? {...p, text: service.write(p.text, {...data, news: [{...n, expr}]})} : p))}
+					terminal: {...story, passages: story.passages.map(p => (p.tags.includes(service.tag) ? {...p, text: service.write(p.text, {...data, news: [{...n, expr}], phones: {...data.phones, issueOn: false, roomsOn: false, waitOn: false}})} : p))}
 				}
 			);
 		}
