@@ -7,6 +7,7 @@ import type {AppTab} from '../../src/dialogs/signaly-app/signaly-app-tabs';
 import {SignalyAppWindow} from '../../src/dialogs/signaly-app/signaly-app-window';
 import {SignalyBusyWindow} from '../../src/dialogs/signaly-busy/signaly-busy-window';
 import {SignalyKeysWindow} from '../../src/dialogs/signaly-keys/signaly-keys-window';
+import {SignalyVariablesWindow} from '../../src/dialogs/signaly-variables/signaly-variables-window';
 import {Story} from '../../src/store/stories';
 import {Place} from './model/uses';
 
@@ -22,6 +23,9 @@ export const PlaceWindow: React.FC<{onClose: () => void; place: OutPlace; story:
 		default:
 			if (place.name === 'keys') {
 				return createPortal(<SignalyKeysWindow onClose={onClose} story={story} />, document.body);
+			}
+			if (place.name === 'variables') {
+				return createPortal(<SignalyVariablesWindow onClose={onClose} story={story} />, document.body);
 			}
 			return createPortal(<SignalyBusyWindow onClose={onClose} story={story} />, document.body);
 	}

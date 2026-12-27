@@ -2,20 +2,12 @@
 // и кто его ждёт. Само событие отдельно не хранится: его имя пишут там, где присылают и где ждут, — отсюда туда и попадают.
 
 import * as React from 'react';
-import type {AppGame} from '../../src/util/signaly/signaly-app';
-import {eventHints} from '../../src/util/signaly/signaly-app-late';
 import {useDict} from './dict';
 import {Fact, GroupList, Row, UseList} from './library';
 import {normName} from './model/phone-side';
+import {isLost} from './model/unfinished';
 import {eventsIn, Place, Use, UseIndex, usesOf} from './model/uses';
 import {goodName} from './model/wire';
-
-/** Имена, которые шлёт само приложение (победа, поезд, письма…): отправителя в игре у них нет, и это не ошибка. */
-const ownKeys = new Set(['own', 'taskDone', 'taskOpen', 'yes', 'no']);
-
-export function appSends(game: AppGame): Set<string> {
-	return new Set(eventHints(game).filter(h => !ownKeys.has(h.key)).map(h => normName(h.name)));
-}
 
 interface Known {
 	name: string;
@@ -35,10 +27,9 @@ export const EventsLibrary: React.FC<{
 	const dict = useDict();
 	const [search, setSearch] = React.useState('');
 	const q = search.trim().toLowerCase();
-	const own = React.useMemo(() => appSends(ix.game), [ix]);
 	const all = React.useMemo(() => ix.events.map(name => split(name, usesOf(ix, {kind: 'event', name}))), [ix]);
 	const about = (name: string) => goodName(dict.events[name]);
-	const lost = (e: Known) => (!e.sends.length && !own.has(normName(e.name)) ? 'Его никто не присылает' : '');
+	const lost = (e: Known) => (isLost(ix, e.name) ? 'Его никто не присылает' : '');
 	const row = (e: Known): Row => ({
 		bad: lost(e),
 		id: e.name,

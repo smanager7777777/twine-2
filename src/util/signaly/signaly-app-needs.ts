@@ -5,6 +5,7 @@
 import type {AppGame} from './signaly-app';
 import {normCode, uid, voiceNorm} from './signaly-app-model';
 import {normLine} from './signaly-app-spyhack';
+import {each} from './signaly-problem-at';
 
 const obj = (x: unknown): AppGame => (x && typeof x === 'object' ? (x as AppGame) : {});
 const arr = (x: unknown): AppGame[] => (Array.isArray(x) ? x : []);
@@ -259,7 +260,7 @@ export function needProblems(game: AppGame, err: (text: string, where: string) =
 			warn('Фильтр: у грубых слов нет ответа — они не срабатывают.', s);
 		}
 	}
-	arr(game.tasks).forEach(raw => {
+	each('tasks', arr(game.tasks), raw => {
 		const t = {...raw, ...normPerf(raw)} as AppGame;
 		const nm = `Задание «${raw.title || '?'}»`;
 
@@ -298,7 +299,7 @@ export function needProblems(game: AppGame, err: (text: string, where: string) =
 			});
 		}
 	});
-	arr(game.deps).forEach(raw => {
+	each('deps', arr(game.deps), raw => {
 		const d = normDep(raw);
 		const nm = `Зависимость «${d.name}»`;
 
@@ -317,7 +318,7 @@ export function needProblems(game: AppGame, err: (text: string, where: string) =
 		}
 		[d.glitch2, d.glitch3].forEach(g => g && !has(game.glitches, g) && err(`${nm}: сбой не найден (удалён?).`, s));
 	});
-	arr(game.res).forEach(r => {
+	each('res', arr(game.res), r => {
 		if (!variable(r.var)?.personal) {
 			err(`Вещество «${r.name || '?'}»: «сколько у персонажа» — нужна личная переменная${r.var ? ` («${r.var}» — не личная)` : ''}.`, s);
 		}
@@ -339,7 +340,7 @@ export function needProblems(game: AppGame, err: (text: string, where: string) =
 			err('Шкафчик: не выбран медик — выдать никто не сможет.', s);
 		}
 	}
-	arr(game.boxes).forEach(b => !b.code && warn(`Ящик «${b.name || '?'}»: нет QR.`, s));
+	each('boxes', arr(game.boxes), b => !b.code && warn(`Ящик «${b.name || '?'}»: нет QR.`, s));
 }
 
 /** Звуки зависимостей — «Проверка» смотрит, есть ли файлы. */

@@ -19,6 +19,7 @@ import type {AppGame} from './signaly-app';
 import {mPairOf} from './signaly-app-story';
 import {normPerf} from './signaly-app-needs';
 import {packWays} from './signaly-app-ways';
+import {each} from './signaly-problem-at';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -386,7 +387,7 @@ export function taskProblems(
 	const byId = (id: string) => T.find((x: AppGame) => x.id === id);
 	const accIds = (Array.isArray(game.accounts) ? game.accounts : []).map((a: AppGame) => String(a.id));
 
-	T.forEach((t: AppGame) => {
+	each('tasks', T, (t: AppGame) => {
 		const nm = `«${t.title}»`;
 
 		t.after.forEach((id: string) => {
@@ -459,7 +460,8 @@ export function taskProblems(
 		['apps', a => `прибор «${a.name || '?'}»`],
 		['tasks', x => `награда задания «${x.title || '?'}»`]
 	];
-	const bad: string[] = [];
+	const bad = new Set<string>();
+	const broken: Array<{i: number; key: string; label: string; x: AppGame}> = [];
 	const walk = (o: unknown, label: string) => {
 		if (Array.isArray(o)) {
 			o.forEach(x => walk(x, label));
@@ -471,16 +473,23 @@ export function taskProblems(
 
 		const a = o as AppGame;
 
-		if (a.type === 'task' && a.task && !byId(a.task) && !bad.includes(label)) {
-			bad.push(label);
+		if (a.type === 'task' && a.task && !byId(a.task) && !bad.has(label)) {
+			bad.add(label);
 		}
 		Object.keys(a).forEach(k => a[k] && typeof a[k] === 'object' && walk(a[k], label));
 	};
 
 	if (T.length || JSON.stringify([game.codes, game.rules, game.games, game.apps]).includes('"type":"task"')) {
-		where.forEach(([key, name]) => (Array.isArray(game[key]) ? game[key] : []).forEach((x: AppGame) => x && walk(x, name(x))));
+		where.forEach(([key, name]) => each(key, (Array.isArray(game[key]) ? game[key] : []) as AppGame[], (x, i) => {
+			const was = bad.size;
+
+			x && walk(x, name(x));
+			if (bad.size > was) {
+				broken.push({i, key, label: name(x), x});
+			}
+		}));
 	}
-	bad.forEach(label => err(`Действие «Задание» ведёт на удалённое задание: ${label}.`));
+	broken.forEach(({i, key, label, x}) => each(key, [x], () => err(`Действие «Задание» ведёт на удалённое задание: ${label}.`), () => ({id: x.id, index: i})));
 	if (game.taskBoss && !accIds.includes(String(game.taskBoss))) {
 		err('Задания: назначающий — удалённый персонаж.');
 	}
@@ -509,7 +518,7 @@ export function dayProblems(
 	const ideo = normIdeo(game.ideo);
 
 	if (T.length) {
-		T.forEach(t => {
+		each('tasks', T, t => {
 			if (taskNeedsMin(accIds, t)) {
 				err(`Задание «${t.title}»: личное и открывается не с начала главы, а «не позже» не задано — может не открыться и держать «конец дня». Поставьте «не позже» или «необязательно».`, {task: t.id});
 			}
@@ -517,13 +526,13 @@ export function dayProblems(
 
 		const blocks = list(game.blocks);
 
-		blocks.forEach(b => {
+		each('blocks', blocks, b => {
 			if (!fileNeedsMin(blocks, b)) {
 				return;
 			}
 			err(`Файл «${b.title || '?'}»: открывается не сразу, а «не позже» не задано — может не прийти и держать «конец дня». Поставьте «не позже» или «необязательно».`, {block: String(b.id)});
 		});
-		accounts.forEach(a => {
+		each('accounts', accounts, a => {
 			if (!a.num) {
 				warn(`Персонаж «${a.name || '?'}» без номера: в строке «кого ждём» вместо номера будет «?».`);
 			}
@@ -535,7 +544,7 @@ export function dayProblems(
 	const chapters = list(game.chapters).length;
 
 	// П52 (Т85-2 б): награда — у самого задания.
-	special.forEach(t => {
+	each('tasks', special, t => {
 		if (!t.actions.length && t.id !== th.task) {
 			warn(`Особое задание «${t.title}»: награды нет (действия награды у задания пусты).`, {task: t.id});
 		}
@@ -543,7 +552,7 @@ export function dayProblems(
 	if (oldIdeoRewards(ideo)) {
 		warn('Особые задания: заданы прежние награды «за первое / за следующее» — они выдаются сверх наград самих заданий. Перенесите их в награды заданий и удалите.');
 	}
-	T.forEach(t => {
+	each('tasks', T, t => {
 		if (t.till > chapters) {
 			warn(`Задание «${t.title}»: действует до главы ${t.till}, а её нет.`, {task: t.id});
 		}

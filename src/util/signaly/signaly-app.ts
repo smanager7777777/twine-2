@@ -680,8 +680,9 @@ export function storyToGame(
 
 	const files = new Map<string, string>();
 
+	// Описания «что сюда положить» (.txt) лежат рядом с файлами, но игрокам не достаются (Конструктор-11).
 	appFiles.forEach(path => {
-		if (path.startsWith(appMediaDir)) {
+		if (path.startsWith(appMediaDir) && !/\.txt$/i.test(path)) {
 			files.set(path.slice(appMediaDir.length), path);
 		}
 	});

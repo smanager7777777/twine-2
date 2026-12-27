@@ -209,8 +209,8 @@ describe('«Проверка» — как taskProblems приложения', ()
 		const list = appProblems({masterCode: '123456', tasks: [{id: 't1', title: 'А', open: 'event', opt: true}]});
 
 		expect(list.filter(p => p.text.startsWith('Задание'))).toEqual([
-			{level: 'error', text: 'Задание «А»: открывается по событию, но событие не указано.', where: 'settings'},
-			{level: 'warn', text: expect.stringContaining('нечем выполнить'), where: 'settings'}
+			{level: 'error', ref: {id: 't1', index: 0, kind: 'tasks'}, text: 'Задание «А»: открывается по событию, но событие не указано.', where: 'settings'},
+			{level: 'warn', ref: {id: 't1', index: 0, kind: 'tasks'}, text: expect.stringContaining('нечем выполнить'), where: 'settings'}
 		]);
 	});
 });

@@ -16,12 +16,15 @@ import {hasModule, moduleOwners, normHack, normSpy, normWave} from './signaly-ap
 import {dayProblems, normIdeo, taskProblems} from './signaly-app-tasks';
 import {readTicker} from './signaly-ticker';
 import {chapterVoices, docSecDefaults, docSecNameless, docSecOf, looksLikeM, mPairOf, mTwin, remindVoices, storyDocSec} from './signaly-app-story';
+import {each, problemAt, ProblemRef} from './signaly-problem-at';
 
 export interface AppProblem {
 	level: 'error' | 'warn';
 	text: string;
 	/** Где поправить: пассаж «Коды», «Приложение» или блок (имя пассажа). */
 	where: 'codes' | 'settings' | string;
+	/** КН-11: у какой записи нашлось — для перехода к ней. */
+	ref?: ProblemRef;
 }
 
 const arr = (x: unknown): AppGame[] => (Array.isArray(x) ? x : []);
@@ -40,8 +43,9 @@ export function appProblems(
 ): AppProblem[] {
 	const out: AppProblem[] = [];
 	const seen = new Map<string, string>();
-	const err = (text: string, where = 'codes') => out.push({level: 'error', text, where});
-	const warn = (text: string, where = 'codes') => out.push({level: 'warn', text, where});
+	const add = (level: AppProblem['level'], text: string, where: string) => out.push({level, text, where, ...(problemAt() ? {ref: problemAt()} : {})});
+	const err = (text: string, where = 'codes') => add('error', text, where);
+	const warn = (text: string, where = 'codes') => add('warn', text, where);
 	/** cond — у кода есть условие и «как неверный»: такие же коды с условиями — не повтор (Сверка-3, как SG.problems). */
 	const claim = (code: unknown, what: string, where: string, app?: string, cond = false) => {
 		const c = (app ? app + '|' : '') + norm(code);
@@ -71,7 +75,7 @@ export function appProblems(
 	}
 	claim(game.masterCode, 'мастерский код', 'settings');
 	claim(game.settingsCode ?? '0000', 'код настроек игрока', 'settings');
-	chapters.forEach((c, i) => {
+	each('chapters', chapters, (c, i) => {
 		const name = String(c.name ?? `Глава ${i + 1}`);
 
 		if (i > 0 && !norm(c.code)) {
@@ -82,14 +86,14 @@ export function appProblems(
 	if (!accounts.length) {
 		warn('Нет ни одного персонажа приложения (окно «Коды» → «Сотрудники» → «Персонаж приложения на телефоне»)');
 	}
-	accounts.forEach(a => {
+	each('accounts', accounts, a => {
 		if (!norm(a.login)) {
 			err(`У персонажа «${a.name || '?'}» нет кода входа`);
 		}
 		claim(a.login, `вход «${a.name || '?'}»`, 'codes');
 	});
 	// Терминал-11 (П-142; как SG.problems): код бейджа ни с чем не совпадает.
-	accounts.forEach(a => claim(badgeCode(a), `бейдж «${a.name || '?'}»`, 'codes'));
+	each('accounts', accounts, a => claim(badgeCode(a), `бейдж «${a.name || '?'}»`, 'codes'));
 	// Терминал-05 (П40): голос проверки звука — меньше трёх записей приложение не берёт (синтез речи).
 	const checkRec = (Array.isArray(game.soundCheck) ? game.soundCheck : []).slice(0, 9).filter(f => norm(f)).length;
 
@@ -106,7 +110,7 @@ export function appProblems(
 
 	const voiceSeen = new Set<string>();
 
-	codes.forEach(c => {
+	each('codes', codes, c => {
 		const label = String(c.note || c.comment || c.code || (c.voice ? `«${c.voice}»` : '?'));
 		const vn = voiceNorm(String(c.voice ?? ''));
 		// Терминал-13 (К4-а): «прибор» — и три основных предмета ИНВ (look, use, spec)
@@ -174,7 +178,7 @@ export function appProblems(
 	// Сессия 35 (Т4-3): правило «общая переменная» без такой переменной (как SG.problems приложения).
 	const shared = arr(game.shared);
 
-	rules.forEach(r => {
+	each('rules', rules, r => {
 		if (r.on === 'var' && !shared.some(v => v.name === String(r.var ?? '').replace(/^\$/, ''))) {
 			err(`Правило «${r.name || r.var || '?'}»: общей переменной «${r.var ?? ''}» нет`, 'settings');
 		}
@@ -182,7 +186,7 @@ export function appProblems(
 	// Сессия 36: условие «когда» у кода (Т4-5) и показатели шапки (Т4-6) — без такой переменной.
 	const hasShared = (name: unknown) => shared.some(v => v.name === String(name ?? '').replace(/^\$/, ''));
 
-	codes.forEach(c =>
+	each('codes', codes, c =>
 		arr(c.when).forEach(w => {
 			if (!hasShared(w.var)) {
 				err(`Код «${c.note || c.code || c.voice || '?'}»: в условии «когда» общей переменной «${w.var ?? ''}» нет`, 'codes');
@@ -217,7 +221,7 @@ export function appProblems(
 			err(`Предел общей переменной «${x.var}»: наименьшее больше наибольшего`, 'settings');
 		}
 	});
-	rules.forEach(r => {
+	each('rules', rules, r => {
 		if (r.on !== 'limit') {
 			return;
 		}
@@ -238,8 +242,8 @@ export function appProblems(
 		}
 	};
 
-	blocks.forEach(b => arr(b.items).forEach(it => it.type === 'text' && varsIn(it.text, `Блок «${b.title || '?'}»`, blockPassage(String(b.id)))));
-	codes.forEach(c => {
+	each('blocks', blocks, b => arr(b.items).forEach(it => it.type === 'text' && varsIn(it.text, `Блок «${b.title || '?'}»`, blockPassage(String(b.id)))));
+	each('codes', codes, c => {
 		const label = String(c.comment || c.note || c.code || c.voice || '?');
 
 		[c.answer, c.whenText, ...arr(c.answers), ...arr(c.variants).map(v => v.answer)].forEach(t => varsIn(t, `Код «${label}»`, 'codes'));
@@ -249,13 +253,13 @@ export function appProblems(
 	arr(game.header?.info).forEach(s => varsIn(`${s.title ?? ''} ${s.text ?? ''}`, `Шапка, раздел «${s.title || '?'}»`, 'settings'));
 	const revTarget = (id: string) => blocks.some(x => String(x.id) === id) || arr(game.notices).some(x => String(x.id) === id);
 
-	arr(game.notices).forEach(n => {
+	each('notices', arr(game.notices), n => {
 		if (n.revOf && (String(n.revOf) === String(n.id) || !revTarget(String(n.revOf)))) {
 			err(`Уведомление «${n.name || n.title || '?'}»: «редакция того же» — нет блока или события ${n.revOf}`, 'settings');
 		}
 	});
-	arr(game.notices).forEach(n => varsIn(`${n.title ?? ''} ${n.text ?? ''}`, `Уведомление «${n.name || n.title || '?'}»`, 'settings'));
-	blocks.forEach(b => {
+	each('notices', arr(game.notices), n => varsIn(`${n.title ?? ''} ${n.text ?? ''}`, `Уведомление «${n.name || n.title || '?'}»`, 'settings'));
+	each('blocks', blocks, b => {
 		const name = String(b.title || '(без названия)');
 		const where = blockPassage(String(b.id));
 
@@ -336,7 +340,7 @@ export function appProblems(
 		}
 	});
 	// Терминал-03 (поля П35, Т51-5): записи у глав; общие записи — прежнее место (голос — только из записей главы).
-	chapters.forEach((c, n) => {
+	each('chapters', chapters, (c, n) => {
 		chapterVoices(c).forEach((f, i) => {
 			if (files && !files.has(f)) {
 				err(`Глава «${c.name || n + 1}», голосовое напоминание${i ? ` (запись ${i + 1})` : ''}: нет файла ${f}`, 'settings');
@@ -346,7 +350,7 @@ export function appProblems(
 	if (remindVoices(game.story ?? {}).length) {
 		warn('Сюжетные файлы: общие записи голосового напоминания — голос звучит только из записей главы; «Раздать главам» во вкладке «Сюжетные файлы»', 'settings');
 	}
-	apps.forEach(a => {
+	each('apps', apps, a => {
 		if (!a.start && !ways.app.has(String(a.id))) {
 			warn(`Прибор «${a.name}» закрыт, но ни один код его не открывает — и ни задание, ни правило, ни прочитанный файл не выдаёт.`, 'settings');
 		}
@@ -362,10 +366,10 @@ export function appProblems(
 			}
 		});
 
-	accounts.forEach(a => items(a.items, `Профиль «${a.name || '?'}»`, 'codes'));
+	each('accounts', accounts, a => items(a.items, `Профиль «${a.name || '?'}»`, 'codes'));
 
 	// Терминал-01 (К0, П25, П29, П30): мини-игры — как SG.problems приложения (окно «Мини-игры»).
-	arr(game.games).forEach(raw => {
+	each('games', arr(game.games), raw => {
 		const x = normGame(raw);
 		const name = `Мини-игра «${x.name}»`;
 		const pairs = arr(x.pairs).filter(p => p.ok && p.no);
@@ -463,7 +467,7 @@ export function appProblems(
 		const own = moduleOwners(game, 'spy').who;
 		const spykind = JSON.stringify([...codes, ...rules]).includes('"spykind"');
 
-		accounts.forEach(a => {
+		each('accounts', accounts, a => {
 			claim(a.spyCode, `код прослушки «${a.name || '?'}»`, 'codes');
 			arr(a.spyCodes).forEach(xc => {
 				const kinds = spyKindKeys.filter(k => xc[k]);
@@ -500,20 +504,20 @@ export function appProblems(
 			}
 		});
 	}
-	blocks.forEach(b => items(b.items, `Блок «${b.title || '?'}»`, blockPassage(String(b.id))));
+	each('blocks', blocks, b => items(b.items, `Блок «${b.title || '?'}»`, blockPassage(String(b.id))));
 	// Терминал-09 (К6-а): задания — как taskProblems приложения (П47).
 	taskProblems(game, text => err(text, 'settings'), text => warn(text, 'settings'));
 	// Терминал-11 (П-143, П-144): «конец дня», номера, особые задания и «Благодарность».
 	const refWhere = (ref?: {block?: string}) => (ref?.block ? blockPassage(ref.block) : 'settings');
 
 	// Экспресс Т16 (П53, П54): ход главы и награда на двоих — как problems приложения.
-	chapters.forEach((raw, i) => {
+	each('chapters', chapters, (raw, i) => {
 		const f = normFlow(raw, i, chapters.length);
 		const nm = `Глава «${raw.name || i + 1}»`;
 
 		if (f.limit > 0) {
-			arr(game.tasks).forEach(t => (Number(t.chapter) || 1) === i + 1 && Number(t.openMin) > f.limit && err(`${nm}: «не позже» у задания «${t.title}» (${t.openMin} мин) — после предела главы (${f.limit} мин).`, 'tasks'));
-			blocks.forEach(b => b.story && b.chapter !== 0 && (Number(b.chapter) || 1) === i + 1 && Number(b.openMin) > f.limit && err(`${nm}: «не позже» у файла «${b.title || '?'}» — после предела главы.`, 'blocks'));
+			each('tasks', arr(game.tasks), t => (Number(t.chapter) || 1) === i + 1 && Number(t.openMin) > f.limit && err(`${nm}: «не позже» у задания «${t.title}» (${t.openMin} мин) — после предела главы (${f.limit} мин).`, 'tasks'));
+			each('blocks', blocks, b => b.story && b.chapter !== 0 && (Number(b.chapter) || 1) === i + 1 && Number(b.openMin) > f.limit && err(`${nm}: «не позже» у файла «${b.title || '?'}» — после предела главы.`, 'blocks'));
 		}
 		if (f.inter.on && !f.pause) {
 			warn(`${nm}: интерлюдия есть, а паузы после дня нет — начинать её придётся сразу после «день завершён».`, 'chapters');
@@ -525,7 +529,7 @@ export function appProblems(
 			warn(`${nm}, интерлюдия: нет ни одной темы для разговора.`, 'chapters');
 		}
 	});
-	arr(game.tasks).forEach(t =>
+	each('tasks', arr(game.tasks), t =>
 		arr(t.actions).forEach(a => {
 			if (!a.cmp) {
 				return;
@@ -548,7 +552,7 @@ export function appProblems(
 	[...needFiles(game), ...sceneFiles(game), ...lateFiles(game)].forEach(f => files && !files.has(f.file) && err(`${f.what}: нет файла ${f.file}`, 'settings'));
 	dayProblems(game, (text, ref) => err(text, refWhere(ref)), (text, ref) => warn(text, refWhere(ref)));
 	// П49 (как SG.problems): перекос влияния считают телефоны, только когда есть назначающий.
-	rules.forEach(r => {
+	each('rules', rules, r => {
 		if (r.on === 'skew' && !game.taskBoss) {
 			warn(`Правило «${r.name || '?'}» (перекос влияния): в «Задания» не выбран назначающий — влияние не считается, правило не сработает`, 'settings');
 		}
@@ -583,6 +587,7 @@ export function storyAppProblems(passages: StoryPassage[], appFiles?: string[], 
 	const list = appProblems(built.game, files, id => names.get(id) ?? settings, terminalOpens(passages, arr(built.game.blocks))).map(p => ({
 		level: p.level,
 		text: p.text,
+		...(p.ref ? {ref: p.ref} : {}),
 		passage: p.where === 'codes' ? codes : p.where === 'settings' ? settings : p.where
 	}));
 

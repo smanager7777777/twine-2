@@ -26,7 +26,37 @@ export interface RunOptions {
 	length: number;
 	/** Во сколько раз задания в жизни дольше указанного (Т29; claude/27, раздел 0 — в 1,5–2 раза). */
 	slow: number;
+	/** КН-11: прогон на настоящих терминале и телефоне идёт по следам этого — что было к началу главы и кто что сделал. */
+	onStart?: (chapter: number, start: RunStart) => void;
+	onAct?: (act: RunAct) => void;
 }
+
+/** Состояние игры к началу главы. */
+export interface RunStart {
+	/** Минута «сейчас» прогона, мс: от неё считаются времена в st. */
+	now: number;
+	/** Ключи центра: переменные, задания, отсеки. */
+	st: Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+	/** Какие события уже были и сколько раз. */
+	heard: Record<string, number>;
+	phones: Array<{apps: string[]; id: string; read: string[]; unlocked: string[]}>;
+}
+
+/** Чем закрыто задание: код, действия (победа в мини-игре, условие правила), событие, величина. */
+export interface RunWay {
+	actions?: AppGame[];
+	code?: AppGame;
+	event?: string;
+	set?: {key: string; value: unknown};
+}
+
+/** Одно дело прогона, по порядку. at — минута главы. */
+export type RunAct =
+	| {at: number; kind: 'begin' | 'end'; acc: string; step: RunStep; code?: AppGame; way?: RunWay}
+	/** Что телефон acc сказал центру ('' — сделает любой телефон в сети). */
+	| {at: number; kind: 'send'; acc: string; msg: AppGame}
+	/** Событие терминала по списку автора. */
+	| {at: number; kind: 'plan'; row: PlanRow};
 
 export const runDefaults = {taskMin: 8, slow: 1, readSpeed: 680, findEvery: 10, length: 240};
 
@@ -106,11 +136,11 @@ export interface ChapterRun {
 	events: RunEvent[];
 	people: RunPerson[];
 	/** Файлы главы, не дошедшие до тех, кому назначены: название и персонажи. */
-	lost: Array<{title: string; who: string[]}>;
+	lost: Array<{id?: string; title: string; who: string[]}>;
 	/** Файлы и задания, которые открыл только срок «не позже»; only — в пакете их ничто другое и не открывает (Т29: это план, а не сбой). */
 	late: Array<{title: string; at: number; kind: 'file' | 'task'; only?: boolean}>;
 	/** Задания, которые так и не открылись, не нашли исполнителя или не выполнены. */
-	undone: Array<{title: string; why: 'closed' | 'nobody' | 'time'}>;
+	undone: Array<{id?: string; title: string; why: 'closed' | 'nobody' | 'time'}>;
 	/** Задания, закрытые заглушкой. */
 	stubs: string[];
 	/** События, которых никто в пакете не посылает: в прогоне их «присылает терминал». */
@@ -330,6 +360,7 @@ export function runChapters(SG: AppLogic, source: AppGame, options: Partial<RunO
 	const planned = (n: number) => plan.some(r => r.ch === n);
 	const planDone = new Set<PlanRow>();
 	const heard = new Set<string>();
+	const heardAll: Record<string, number> = {};
 	const closers = closersOf(game);
 	// Чем, кроме срока, открываются файлы и задания
 	const fileWays = SG.packWays({...game, blocks: blocks.map(b => ({...b, openMin: 0}))}).block;
@@ -388,8 +419,13 @@ export function runChapters(SG: AppLogic, source: AppGame, options: Partial<RunO
 		}
 	}
 
+	/** Что телефон говорит центру — для прогона вживую. */
+	const say = (acc: string, msg: AppGame) => o.onAct?.({acc, at: at(), kind: 'send', msg});
+	const sayEvent = (acc: string, name: string) => say(acc, {body: {name}, kind: 'event', t: 'msg', to: ['all']});
+
 	function fireEvent(name: string) {
 		heard.add(name);
+		heardAll[name] = (heardAll[name] ?? 0) + 1;
 		plan.filter(r => r.ch === ch && r.after === name).forEach(planLater);
 		rules.filter(r => r.on === 'event' && r.event === name && inChapter(r)).forEach(fire);
 	}
@@ -451,6 +487,7 @@ export function runChapters(SG: AppLogic, source: AppGame, options: Partial<RunO
 
 			// не успело до конца своей главы — уже не случится
 			if (r.ch === ch) {
+				o.onAct?.({at: at(), kind: 'plan', row: r});
 				if (r.takes > 0) {
 					run.events.push({at: at(), title: r.title || r.event, to: at() + r.takes, who: r.who});
 				} else {
@@ -533,7 +570,10 @@ export function runChapters(SG: AppLogic, source: AppGame, options: Partial<RunO
 
 		list(x.local).forEach(a => phone(p, String(a.kind), a.body ?? {}, cause));
 		if (!own) {
-			list(x.net).forEach(m => send(m, cause));
+			list(x.net).forEach(m => {
+				say(p.id, m);
+				send(m, cause);
+			});
 		}
 	}
 
@@ -545,6 +585,9 @@ export function runChapters(SG: AppLogic, source: AppGame, options: Partial<RunO
 	function complete(t: AppGame, key: string, acc: string, by: string, how = 'done') {
 		if (closed(key)) {
 			return;
+		}
+		if (!by) {
+			say(acc, {key, t: 'set', value: {acc, at: now, by: 'phone', rw: true, st: how}});
 		}
 		setKey(key, {st: how, acc, at: now, by});
 		if (by === 'stub') {
@@ -586,7 +629,7 @@ export function runChapters(SG: AppLogic, source: AppGame, options: Partial<RunO
 	 * Т29: игрок закончил задание — случается всё, что даёт его выполнение в игре: код, который его закрывает (со всем, что открывает
 	 * и посылает), мини-игра, условие правила. Нечем — задание просто закрыто.
 	 */
-	function finishTask(p: Phone, t: AppGame, key: string) {
+	function finishTask(p: Phone, t: AppGame, key: string, ended: (way: RunWay) => void) {
 		const mates = t.mode === 'team' ? list(SG.taskParts(game, t, st)).map(id => phoneOf(String(id))!).filter(x => x && x !== p) : [];
 		const ways = closers.of(t);
 		const can = (c: AppGame) => SG.allowed(list(c.who), p.id) && (Number(c.chapter) || 1) <= ch;
@@ -597,6 +640,17 @@ export function runChapters(SG: AppLogic, source: AppGame, options: Partial<RunO
 			.map(c => ({c, n: cost(c)}))
 			.sort((a, b) => a.n - b.n)[0]?.c;
 
+		const r = code || ways.lists.length ? undefined : ways.rules.find(x => inChapter(x) && (!x.acc || x.acc === p.id) && x.accs.every((l: string[]) => !l.length || l.includes(p.id)));
+		let own: {key: string; value: unknown} | undefined;
+
+		if (r?.on === 'var' && !r.win && ['', '=', '>=', '<=', '>', '<'].includes(String(r.op ?? ''))) {
+			const name = String(r.var).replace(/^\$/, '');
+			const personal = list(game.shared).find(v => v.name === name)?.personal;
+			const n = Number(r.value);
+
+			own = {key: `var:${name}${personal ? `@${p.id}` : ''}`, value: r.op === '>' ? n + 1 : r.op === '<' ? n - 1 : isFinite(n) && r.value !== '' ? n : r.value};
+		}
+		ended(code ? {code} : ways.lists.length ? {actions: ways.lists[0]} : r?.on === 'event' ? {event: String(r.event)} : own ? {set: own} : r ? {actions: list(r.actions)} : {});
 		heard.clear();
 		if (code) {
 			used.add(code.id);
@@ -612,22 +666,19 @@ export function runChapters(SG: AppLogic, source: AppGame, options: Partial<RunO
 			act(p, ways.lists[0]);
 			mates.forEach(m => act(m, ways.lists[0], '', true));
 		} else {
-			const r = ways.rules.find(x => inChapter(x) && (!x.acc || x.acc === p.id) && x.accs.every((l: string[]) => !l.length || l.includes(p.id)));
-
 			if (r?.on === 'event') {
+				sayEvent(p.id, String(r.event));
 				fireEvent(String(r.event));
-			} else if (r?.on === 'var' && !r.win && ['', '=', '>=', '<=', '>', '<'].includes(String(r.op ?? ''))) {
-				const name = String(r.var).replace(/^\$/, '');
-				const personal = list(game.shared).find(v => v.name === name)?.personal;
-				const n = Number(r.value);
-
-				setKey(`var:${name}${personal ? `@${p.id}` : ''}`, r.op === '>' ? n + 1 : r.op === '<' ? n - 1 : isFinite(n) && r.value !== '' ? n : r.value);
+			} else if (own) {
+				say(p.id, {t: 'set', ...own});
+				setKey(own.key, own.value);
 			} else if (r) {
 				act(p, list(r.actions));
 			}
 		}
 		complete(t, key, p.id, '');
 		if (t.doneEvent && !heard.has(String(t.doneEvent))) {
+			sayEvent(p.id, String(t.doneEvent));
 			fireEvent(String(t.doneEvent));
 		}
 	}
@@ -665,7 +716,10 @@ export function runChapters(SG: AppLogic, source: AppGame, options: Partial<RunO
 					const pick = list(SG.taskChoice(game, t, st, ch, false, null)).slice(0, t.picks);
 
 					if (pick.length) {
-						setKey(`taskasg:${t.id}`, {at: now, by: 'auto', acc: pick[0], ...(pick.length > 1 ? {accs: pick} : {})});
+						const asg = {at: now, by: 'auto', acc: pick[0], ...(pick.length > 1 ? {accs: pick} : {})};
+
+						say('', {key: `taskasg:${t.id}`, t: 'set', value: asg});
+						setKey(`taskasg:${t.id}`, asg);
 						more = true;
 					}
 				}
@@ -759,6 +813,7 @@ export function runChapters(SG: AppLogic, source: AppGame, options: Partial<RunO
 			if (done.kind === 'file') {
 				const b = blocks.find(x => x.id === done.id)!;
 
+				o.onAct?.({acc: p.id, at: at(), kind: 'end', step: done});
 				p.read[b.id] = 1;
 				act(p, list(b.readActions));
 			} else if (done.kind === 'task') {
@@ -767,7 +822,7 @@ export function runChapters(SG: AppLogic, source: AppGame, options: Partial<RunO
 
 				// «вместе» — когда своё сделали все участники
 				if (parts.every(id => (phoneOf(id)?.spent[t.id] ?? 0) >= minutes(t))) {
-					finishTask(p, t, done.key);
+					finishTask(p, t, done.key, way => o.onAct?.({acc: p.id, at: at(), kind: 'end', step: done, way}));
 				}
 			}
 			system();
@@ -798,6 +853,7 @@ export function runChapters(SG: AppLogic, source: AppGame, options: Partial<RunO
 			p.now = s;
 			p.idleSince = -1;
 			run.steps.push(s);
+			o.onAct?.({acc: p.id, at: at(), kind: 'begin', step: s});
 		};
 
 		if (files.length) {
@@ -811,6 +867,7 @@ export function runChapters(SG: AppLogic, source: AppGame, options: Partial<RunO
 			const t = todo[0];
 
 			if (SG.taskStatus(game, t, p.id, st, ch) === 'offer') {
+				say(p.id, {key: `taskans:${t.id}@${p.id}`, t: 'set', value: {ok: true, at: now}});
 				setKey(`taskans:${t.id}@${p.id}`, {ok: true, at: now});
 			}
 			begin('task', t, Math.max(1, minutes(t) - (p.spent[t.id] ?? 0)), SG.taskKey(t.id, t.mode === 'each' ? p.id : ''));
@@ -823,12 +880,13 @@ export function runChapters(SG: AppLogic, source: AppGame, options: Partial<RunO
 			const clear = !list(SG.dayTasks(game, st, ch, p.id)).length && !list(SG.dayFiles(game, stateOf(p), p.read)).length;
 
 			if (clear && now - p.idleSince >= (Number(SG.infCfg(game).idle) || 0) * minute) {
+				say(p.id, {key: `idle:${p.id}`, t: 'set', value: {ch, at: now}});
 				setKey(`idle:${p.id}`, {ch, at: now});
 			}
 		}
 		if (o.findEvery > 0 && now >= p.findAt) {
 			for (const f of findsOf()) {
-				const go = f.event ? () => fireEvent(f.event!) : tryCode(p, f.code!);
+				const go = f.event ? () => (sayEvent(p.id, f.event!), fireEvent(f.event!)) : tryCode(p, f.code!);
 
 				if (go) {
 					used.add(f.id);
@@ -836,6 +894,8 @@ export function runChapters(SG: AppLogic, source: AppGame, options: Partial<RunO
 					run.steps.push({acc: p.id, from: at(), to: at() + 1, kind: 'find', id: f.id, title: f.event ?? codeTitle(f.code!)});
 					if (f.event) {
 						run.outerAt[f.event] = at();
+					} else {
+						o.onAct?.({acc: p.id, at: at(), code: f.code, kind: 'end', step: run.steps[run.steps.length - 1]});
 					}
 					go();
 					system();
@@ -878,6 +938,12 @@ export function runChapters(SG: AppLogic, source: AppGame, options: Partial<RunO
 				.map(title)
 		};
 		run.outer = outerEvents().filter(name => !used.has(`event:${name}`));
+		o.onStart?.(ch, {
+			heard: {...heardAll},
+			now,
+			phones: phones.map(p => ({apps: p.apps.slice(), id: p.id, read: Object.keys(p.read), unlocked: p.unlocked.slice()})),
+			st: JSON.parse(JSON.stringify(st))
+		});
 		phones.forEach(p => {
 			p.now = null;
 			p.findAt = start + o.findEvery * minute;
@@ -960,7 +1026,7 @@ export function runChapters(SG: AppLogic, source: AppGame, options: Partial<RunO
 
 				// «Кому» пусто — находка: достаточно, что она попала хоть к кому-то
 				if (who.length ? without.length : without.length === phones.length) {
-					run.lost.push({title: title(b), who: who.length ? without : []});
+					run.lost.push({id: String(b.id), title: title(b), who: who.length ? without : []});
 				}
 				if (lateFiles[b.id] !== undefined) {
 					run.late.push({title: title(b), at: lateFiles[b.id], kind: 'file', ...(fileWays[b.id] ? {} : {only: true})});
@@ -982,7 +1048,7 @@ export function runChapters(SG: AppLogic, source: AppGame, options: Partial<RunO
 						run.optional.push(title(t));
 						return;
 					}
-					run.undone.push({title: title(t), why: !could ? 'closed' : t.mode === 'one' && !SG.taskAssignees(game, t, st).length ? 'nobody' : 'time'});
+					run.undone.push({id: String(t.id), title: title(t), why: !could ? 'closed' : t.mode === 'one' && !SG.taskAssignees(game, t, st).length ? 'nobody' : 'time'});
 				}
 			});
 		run.late.sort((a, b) => a.at - b.at);

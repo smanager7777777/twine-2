@@ -6,10 +6,11 @@ import {AnnounceForm} from '../../src/dialogs/signaly-announce/signaly-announce-
 import {RangeField} from '../../src/dialogs/signaly-appearance/signaly-appearance-fields';
 import {Announce, announceGapDefault, announceShort, newAnnounce, renameAnnounces} from '../../src/util/signaly/signaly-announce';
 import {CardPage, chapterTitle, Fact, Group, Pick, Shell, Tools, UseList} from './library';
-import {Causes, lostEvents, nearIn, renamedOne, ServiceProps, settingsKey, shortWhen, swapped, useCondWords, useHandle, useSafeName} from './library-service';
+import {Causes, nearIn, renamedOne, ServiceProps, settingsKey, shortWhen, swapped, useCondWords, useHandle, useSafeName} from './library-service';
 import {Listen} from './listen';
 import {announceChapter, announceEvents} from './model/event-chapter';
 import {announceService, rowKeys} from './model/services';
+import {announceBad} from './model/unfinished';
 import {usesOf} from './model/uses';
 import {useServiceDraft} from './use-draft';
 
@@ -67,14 +68,7 @@ export const AnnounceLibrary: React.FC<ServiceProps> = p => {
 		onPick(made.name);
 	};
 	const add = (chapter: number) => insert({...newAnnounce(free('Новое объявление')), ...(chapter ? {chapter, start: 'chapter' as const} : {start: 'manual' as const})}, list.length);
-	const bad = (x: Announce) =>
-		(x.start === 'event' && !x.event.trim()) || (x.start === 'when' && !x.when.trim())
-			? 'Не выбрано, когда ему звучать'
-			: !x.text.trim() && !x.audio && !x.speech && !x.timer
-			? 'Пустое: нет ни текста, ни записи'
-			: lostEvents(ix, x.start === 'event' ? `setup.phone("event", ${JSON.stringify(x.event)})` : x.start === 'when' ? x.when : '').length
-			? 'Событие, которого оно ждёт, никто не присылает'
-			: undefined;
+	const bad = (x: Announce) => announceBad(ix, x);
 	const when = (x: Announce, full = false) => {
 		const late = x.delay ? `через ${x.delay} мин ` : '';
 

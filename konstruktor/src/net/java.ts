@@ -91,6 +91,9 @@ const text = (v: any) => (typeof v === 'number' ? String.fromCharCode(v) : v);
 /** «Поток» центра спит один раз за вызов: второй сон прерывается, и цикл из Java делает ровно один шаг (tick в center.ts). */
 let slept = false;
 
+/** Часы центра: в пробе — настоящие, в «Прогнать главу» — ускоренные (run-clock.ts). */
+export const javaTime = {now: () => Date.now()};
+
 export const J = {
 	Arrays_asList: (...v: any[]) => v,
 	Boolean_FALSE: () => false,
@@ -233,7 +236,7 @@ export const J = {
 	String_substring: (s: string, from: number, to?: number) => need(s).slice(from, to),
 	String_toLowerCase: (s: string) => need(s).toLowerCase(),
 	String_trim: (s: string) => need(s).replace(/^[\0- ]+|[\0- ]+$/g, ''), // eslint-disable-line no-control-regex
-	System_currentTimeMillis: () => Date.now(),
+	System_currentTimeMillis: () => Math.round(javaTime.now()),
 	Thread_setDaemon: () => undefined,
 	Thread_sleep: () => {
 		slept = !slept;

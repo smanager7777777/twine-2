@@ -14,9 +14,10 @@ import {folderDepth, folderInside, folderLeaf, folderParent, folderSections, jam
 import {folderToFileUrl} from '../../src/util/signaly/signaly-preview';
 import {newRadioView, radioTag, RadioView, readRadios, renameRadioView, writeRadios} from '../../src/util/signaly/signaly-radio';
 import {CardPage, Fact, Group, Pick, Shell, Tools, UseList} from './library';
-import {Causes, lostEvents, renamedOne, ServiceProps, settingsKey, shortWhen, swapped, useCondWords, useHandle, useSafeName} from './library-service';
+import {Causes, renamedOne, ServiceProps, settingsKey, shortWhen, swapped, useCondWords, useHandle, useSafeName} from './library-service';
 import {Listen} from './listen';
 import {eventsOf, musicService, radioService, rowKeys, writeService} from './model/services';
+import {trackBad} from './model/unfinished';
 import {usesOf} from './model/uses';
 import {useServiceDraft} from './use-draft';
 
@@ -158,7 +159,7 @@ export const MusicLibrary: React.FC<ServiceProps> = p => {
 		setSearch('');
 		onPick(name);
 	};
-	const bad = (x: MusicTrack) => (!x.src ? 'Файл не выбран' : lostEvents(ix, x.when).length ? 'Событие, которого он ждёт, никто не присылает' : undefined);
+	const bad = (x: MusicTrack) => trackBad(ix, x);
 	const shown = (f: MusicFolder, x: MusicTrack) => (!only || f.section === only) && (!q || `${x.name} ${x.src} ${f.name} ${x.text}`.toLowerCase().includes(q));
 	const groups: Group[] = [
 		{key: 'all', plain: true, rows: [{id: settingsKey, note: `громкость ${catalog.settings.volume}${catalog.settings.vote ? ', голосование включено' : ''}`, title: 'Громкость и голосование'}], title: 'Настройки'},

@@ -30,8 +30,8 @@ import {tryPack} from './try-pack';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 /** Размер экрана телефона, точек. */
-const phoneWidth = 360;
-const phoneHeight = 740;
+export const phoneWidth = 360;
+export const phoneHeight = 740;
 
 export interface Trial {
 	/** Глава слева, из которой экран: «Глава 2». */
@@ -51,7 +51,7 @@ export interface Trial {
 	text: string;
 }
 
-interface Loaded {
+export interface Loaded {
 	data: Uint8Array;
 	/** Пакет с умолчаниями — как его видит телефон. */
 	game: AppGame;
@@ -63,7 +63,7 @@ interface Loaded {
 let packCache: {folder?: string; loaded: Promise<Loaded>; story: Story} | undefined;
 
 /** Собранное для этой истории — до следующей правки. */
-function load(story: Story, folder?: string) {
+export function load(story: Story, folder?: string) {
 	if (packCache?.story !== story || packCache.folder !== folder) {
 		const make = async (): Promise<Loaded> => {
 			const [logic, player, pack] = await Promise.all([loadAppLogic(), bridge().player(), tryPack(story, folder)]);
@@ -691,7 +691,7 @@ export const TryPanel: React.FC<Trial & {baseUrl?: string; folder?: string; onCl
 };
 
 /** QR-код, который сейчас на терминале. */
-function terminalCode(frame: HTMLIFrameElement | null) {
+export function terminalCode(frame: HTMLIFrameElement | null) {
 	return frame?.contentDocument?.querySelector('.sg-qr-show')?.getAttribute('data-code') ?? '';
 }
 

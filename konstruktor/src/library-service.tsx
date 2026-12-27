@@ -6,13 +6,12 @@ import type {AppGame} from '../../src/util/signaly/signaly-app';
 import {Story} from '../../src/store/stories';
 import {useDict} from './dict';
 import {UseList} from './library';
-import {appSends} from './library-events';
 import type {LibraryHandle} from './library-view';
 import {parseCond} from './model/cond';
 import {condPhrase} from './model/names';
 import type {PhoneNames} from './model/phone-phrases';
-import {normName} from './model/phone-side';
 import {eventsOf} from './model/services';
+import {isLost} from './model/unfinished';
 import {Place, UseIndex, usesOf} from './model/uses';
 import type {Draft} from './use-draft';
 
@@ -110,7 +109,7 @@ export const Causes: React.FC<{events: string[]; ix: UseIndex; names: PhoneNames
 		{events.map(name => (
 			<div key={name}>
 				<UseList
-					empty={lostEvents(ix, `setup.phone("event", ${JSON.stringify(name)})`).length ? 'Никто: ни экран, ни код, ни правило его не присылают.' : 'Присылает само приложение на телефоне.'}
+					empty={isLost(ix, name) ? 'Никто: ни экран, ни код, ни правило его не присылают.' : 'Присылает само приложение на телефоне.'}
 					onOpen={onOpen}
 					title={`Кто присылает ${names.event(name)}`}
 					uses={usesOf(ix, {kind: 'event', name}).filter(u => u.sends && !(skip && 'id' in u.place && 'id' in skip && u.place.kind === skip.kind && u.place.id === skip.id))}
@@ -122,13 +121,3 @@ export const Causes: React.FC<{events: string[]; ix: UseIndex; names: PhoneNames
 		))}
 	</>
 );
-
-const appEvents = new WeakMap<UseIndex, Set<string>>();
-
-/** События условия, которых никто не присылает (и само приложение тоже). */
-export function lostEvents(ix: UseIndex, expr: string): string[] {
-	const own = appEvents.get(ix) ?? appSends(ix.game);
-
-	appEvents.set(ix, own);
-	return eventsOf(expr).filter(name => name && !own.has(normName(name)) && !usesOf(ix, {kind: 'event', name}).some(u => u.sends));
-}

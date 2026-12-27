@@ -4,7 +4,6 @@ import * as React from 'react';
 import {SignalyAppButton} from '../../src/dialogs/signaly-app';
 import {PhoneRichContext, PhoneWordsContext} from '../../src/dialogs/signaly-app/signaly-phone-words';
 import {SignalyBusyButton} from '../../src/dialogs/signaly-busy';
-import {SignalyCheckButton} from '../../src/dialogs/signaly-check';
 import {SignalyKeysButton} from '../../src/dialogs/signaly-keys';
 import {SignalySoundsButton} from '../../src/dialogs/signaly-sounds';
 import {SignalyVariablesButton} from '../../src/dialogs/signaly-variables';
@@ -22,11 +21,13 @@ import {screenTag} from '../../src/util/signaly/signaly-screens';
 import {bridge} from './bridge';
 import {BuildView} from './build-view';
 import {Catalog} from './catalog';
+import {CheckView} from './check-view';
 import {CatalogItem} from './catalog-items';
 import {DictContext, makeDict} from './dict';
 import {PartTree, ScreenList, slotOf} from './left-column';
 import {OpenView, PageKind} from './library';
 import {PassageEvents} from './library-events';
+import {FindView} from './find-view';
 import {Library, LibraryHandle, TryKind} from './library-view';
 import {LiveScreen} from './live-screen';
 import {annotate, choiceFor} from './model/annotate';
@@ -45,6 +46,7 @@ import {PrintView} from './print-view';
 import {OutPlace, ownTabs, PlaceWindow} from './places';
 import {EventBoard, Properties, useFormLists} from './properties';
 import {Project, useProject} from './project';
+import {RunView} from './run-view';
 import {TakeView} from './take-view';
 import {eventTrial, Trial, TryPanel} from './try-panel';
 
@@ -235,7 +237,7 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 	const last = React.useRef<Record<string, string | undefined>>({});
 	const props = React.useRef<HTMLDivElement>(null);
 	const folder = gameFolder(story.id);
-	const page = (['build', 'print', 'take'] as PageKind[]).includes(view.kind as PageKind);
+	const page = (['build', 'check', 'find', 'help', 'print', 'run', 'take'] as PageKind[]).includes(view.kind as PageKind);
 	/** Что взято из файла агента — строкой вверху, пока не прочитано. */
 	const [taken, setTaken] = React.useState('');
 	const text = passage?.text ?? '';
@@ -443,6 +445,8 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 			case 'news':
 			case 'radio':
 				return show({id: to.id, kind: to.kind});
+			case 'window':
+				return to.name === 'looks' ? show({kind: 'looks'}) : setPlace(to);
 			default:
 				setPlace(to);
 		}
@@ -516,7 +520,11 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 			case 'copies':
 				return bridge().showCopies(project.path);
 			case 'build':
+			case 'check':
+			case 'find':
+			case 'help':
 			case 'print':
+			case 'run':
 			case 'take':
 				return show({kind: what});
 			case 'undo':
@@ -613,6 +621,15 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 					<button aria-current={view.kind === 'take'} className="kk-button" onClick={() => command('take')} title="Сравнить с файлом, который прислал агент, и взять из него новое" type="button">
 						Взять новое…
 					</button>
+					<button aria-current={view.kind === 'find'} className="kk-button" onClick={() => command('find')} title="По всей игре: экраны, файлы, задания, коды… (Ctrl+F)" type="button">
+						Найти и заменить
+					</button>
+					<button aria-current={view.kind === 'check'} className="kk-button" onClick={() => command('check')} title="Все ошибки и недоделки игры — со ссылками" type="button">
+						Проверка
+					</button>
+					<button aria-current={view.kind === 'run'} className="kk-button" onClick={() => command('run')} title="Программа сама проходит главу и показывает, где остановилось" type="button">
+						Прогнать главу
+					</button>
 					<button aria-current={view.kind === 'build'} className="kk-button" onClick={() => command('build')} title="Терминал и пакет для телефонов (Ctrl+B)" type="button">
 						Собрать игру
 					</button>
@@ -648,10 +665,6 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 							<h3>Звук</h3>
 							<SignalySoundsButton story={story} />
 						</div>
-						<div>
-							<h3>Проверка</h3>
-							<SignalyCheckButton story={story} />
-						</div>
 					</nav>
 				)}
 				{project.note && <div className="kk-banner">{project.note}</div>}
@@ -678,7 +691,10 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 				{project.error && <div className="kk-banner kk-warn">{project.error}</div>}
 				{page && (
 					<div className="kk-body">
-						{view.kind === 'build' && <BuildView flush={() => library.current?.flush()} onOpen={openPlace} onPrint={() => show({kind: 'print'})} project={project} />}
+						{view.kind === 'build' && <BuildView flush={() => library.current?.flush()} ix={uses} onOpen={openPlace} onPrint={() => show({kind: 'print'})} project={project} />}
+						{view.kind === 'check' && <CheckView home={folder} ix={uses} onBuild={() => show({kind: 'build'})} onOpen={openPlace} onRun={() => show({kind: 'run'})} story={story} />}
+						{view.kind === 'find' && <FindView ix={uses} onOpen={openPlace} story={story} />}
+						{view.kind === 'run' && <RunView baseUrl={folder ? folderToFileUrl(folder) : undefined} folder={folder} ix={uses} onOpen={openPlace} story={story} />}
 						{view.kind === 'print' && <PrintView project={project} story={story} />}
 						{view.kind === 'take' && (
 							<TakeView

@@ -7,8 +7,8 @@ import {Place, Use} from './model/uses';
 
 export type LibraryView = 'announce' | 'codes' | 'events' | 'files' | 'games' | 'items' | 'looks' | 'music' | 'news' | 'notices' | 'people' | 'radio' | 'rooms' | 'rules' | 'tasks';
 
-/** Дела со всей игрой: собрать, напечатать, взять новое. */
-export type PageKind = 'build' | 'print' | 'take';
+/** Дела со всей игрой: проверить, прогнать, найти и заменить, собрать, напечатать, взять новое, справка. */
+export type PageKind = 'build' | 'check' | 'find' | 'help' | 'print' | 'run' | 'take';
 
 /** Что открыто вверху: экраны, одна из библиотек или дело со всей игрой. */
 export interface OpenView {

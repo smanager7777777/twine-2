@@ -10,11 +10,12 @@ import {copyNews, News, newNews, tickerProblems, tickerTag, writeTicker} from '.
 import {folderToFileUrl} from '../../src/util/signaly/signaly-preview';
 import {updateStory, useStoriesContext} from '../../src/store/stories';
 import {CardPage, chapterTitle, Fact, Group, Shell, Tools} from './library';
-import {Causes, lostEvents, nearIn, ServiceProps, shortWhen, swapped, useCondWords, useHandle, useSafeName} from './library-service';
+import {Causes, nearIn, ServiceProps, shortWhen, swapped, useCondWords, useHandle, useSafeName} from './library-service';
 import {useDict} from './dict';
 import {exprChapter} from './model/event-chapter';
 import {plainText} from './model/names';
 import {eventsOf, retune, rowKeys, tickerService, turnGroup, turnMinutes, turnOf, withoutTurn, withTurn} from './model/services';
+import {newsBad} from './model/unfinished';
 import {useServiceDraft} from './use-draft';
 
 const settings: Array<['cycle' | 'line' | 'phones', string, string]> = [
@@ -60,8 +61,7 @@ export const NewsLibrary: React.FC<ServiceProps> = p => {
 	const groupOf = (x: News) => turnGroup(x.expr) ?? `глава ${chapterOf(x)}`;
 	const shown = (x: News) => !q || `${x.name} ${text(x)} ${x.expr}`.toLowerCase().includes(q);
 	const tuned = retune(news);
-	const bad = (x: News, i: number) =>
-		!x.text.trim() ? 'Текста нет — показывать нечего' : tuned[i] !== x ? 'Очередь рекламы сбита: показывается не вся' : lostEvents(ix, x.expr).length ? 'Событие, которого она ждёт, никто не присылает' : undefined;
+	const bad = (x: News, i: number) => newsBad(ix, x, tuned[i] === x);
 	const titles = (Array.isArray(game.chapters) ? game.chapters : []).map((c: {name?: string}, i: number) => ({n: i + 1, name: c.name}));
 	const place = (n: number) => (n ? chapterTitle(titles, n) : 'в любой главе');
 	const insert = (made: News, after: number) => {

@@ -12,6 +12,7 @@ import {CardPage, chapterTitle, Fact, Group, PhoneText, Phrases, Pick, Shell, To
 import type {RecordsProps} from './library-view';
 import {ruleChapter, ruleWhen} from './model/phone-phrases';
 import {normName} from './model/phone-side';
+import {ruleBad} from './model/unfinished';
 import {usesOf} from './model/uses';
 import {listEdit} from './use-list';
 
@@ -60,7 +61,7 @@ export const RulesLibrary: React.FC<RecordsProps> = p => {
 		rows: ed.list
 			.filter(r => ruleChapter(r) === n && (!q || words.get(r)?.includes(q)) && (!start || startOf(r) === start) && about(r))
 			.map(r => ({
-				bad: actionsOf(r).length ? undefined : 'Правило ничего не делает: действий нет',
+				bad: ruleBad(r),
 				id: String(r.id),
 				note: when(r).replace(/, только в главе \d$/, ''),
 				title: String(r.name || 'Без названия').replace(new RegExp(`^глава ${n}: `, 'i'), '')

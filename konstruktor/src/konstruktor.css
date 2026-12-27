@@ -2031,3 +2031,178 @@ body {
 	gap: 10px 22px;
 	margin-bottom: 8px;
 }
+
+/* ----- Проверка, поиск, прогон главы (КН-11) ----- */
+
+.kk-notes {
+	list-style: none;
+	padding-left: 0;
+}
+
+.kk-page .kk-notes {
+	max-height: none;
+}
+
+[data-testid='build'] .kk-notes {
+	max-height: 320px;
+}
+
+.kk-note {
+	background: none;
+	border: 0;
+	border-radius: var(--corner-round);
+	color: inherit;
+	display: grid;
+	font: inherit;
+	gap: 0 12px;
+	grid-template-columns: minmax(180px, 280px) 1fr;
+	padding: 5px 8px;
+	text-align: left;
+	width: 100%;
+}
+
+button.kk-note:not(:disabled) {
+	cursor: pointer;
+}
+
+button.kk-note:not(:disabled):hover,
+button.kk-note:focus-visible {
+	background: var(--kk-hover, rgba(80, 140, 255, 0.12));
+}
+
+button.kk-note:not(:disabled) > b {
+	text-decoration: underline;
+	text-decoration-thickness: 1px;
+	text-underline-offset: 3px;
+}
+
+.kk-note > * {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.kk-find {
+	align-items: end;
+	display: grid;
+	gap: 8px 14px;
+	grid-template-columns: 1fr 1fr auto;
+}
+
+.kk-find label:not(.kk-check) {
+	display: grid;
+	gap: 4px;
+}
+
+.kk-find .kk-where {
+	grid-column: 1 / -1;
+}
+
+.kk-found h3 {
+	margin: 18px 0 6px;
+}
+
+.kk-found-item {
+	border-top: 1px solid var(--kk-line);
+	padding: 6px 0;
+}
+
+.kk-found-row {
+	align-items: start;
+	display: flex;
+	gap: 6px;
+}
+
+.kk-found-row > input {
+	flex: none;
+	margin-top: 9px;
+}
+
+.kk-found-row .kk-note {
+	grid-template-columns: 150px 1fr;
+}
+
+.kk-found-row small {
+	color: var(--kk-dim, #777);
+	padding-top: 2px;
+}
+
+.kk-found-row mark {
+	background: #ffd95e;
+	border-radius: 3px;
+	color: #1a1a1a;
+	padding: 0 1px;
+}
+
+.kk-found-row em {
+	color: var(--kk-dim, #777);
+}
+
+.kk-run {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 8px;
+	min-height: 0;
+	min-width: 0;
+	padding: 10px 14px;
+}
+
+.kk-run-head {
+	align-items: center;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 12px;
+}
+
+.kk-run-head h1 {
+	font-size: 20px;
+	margin: 0 8px 0 0;
+}
+
+.kk-run-head .kk-input {
+	width: auto;
+}
+
+.kk-run-clock {
+	font-variant-numeric: tabular-nums;
+}
+
+.kk-run-pages {
+	display: flex;
+	flex: 3;
+	gap: 14px;
+	min-height: 0;
+}
+
+.kk-run-pages .kk-live {
+	flex: 1;
+}
+
+.kk-run-pages .kk-phone {
+	flex: 0 0 24%;
+}
+
+.kk-run-pages iframe {
+	pointer-events: none;
+}
+
+.kk-run-below {
+	display: grid;
+	flex: 2;
+	gap: 14px;
+	grid-template-columns: 1fr 1fr;
+	min-height: 0;
+}
+
+.kk-run-below > section {
+	min-height: 0;
+	overflow: auto;
+}
+
+.kk-run-below h3 {
+	margin: 4px 0;
+}
+
+.kk-run-below .kk-notes {
+	max-height: none;
+}

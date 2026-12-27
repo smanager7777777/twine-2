@@ -4,6 +4,7 @@
 
 import type {AppGame} from './signaly-app';
 import {uid} from './signaly-app-model';
+import {each} from './signaly-problem-at';
 
 const obj = (x: unknown): AppGame => (x && typeof x === 'object' ? (x as AppGame) : {});
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -318,7 +319,7 @@ export function lateProblems(game: AppGame, err: Say, warn: Say, blockPassage: (
 			}
 		});
 	}
-	tablets.forEach(({b, t: tab}) => {
+	each('blocks', tablets.map(x => ({...x, id: x.b.id})), ({b, t: tab}) => {
 		const nm = `Файл в планшете «${b.title || '?'}»`;
 		const where = blockPassage(String(b.id));
 		const who = arr(b.who);

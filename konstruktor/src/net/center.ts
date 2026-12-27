@@ -2,7 +2,7 @@
 // вместо Wi-Fi — функции: терминал и телефон пробы получают «сокет» отсюда и наружу не выходят, какой бы адрес у них ни стоял.
 
 import {SgCenter} from './center-java';
-import {Conn, SgJson} from './java';
+import {Conn, javaTime, SgJson} from './java';
 
 /** Что прошло через центр: from — кто прислал центру, to — кому центр отдал. */
 export type Watch = (who: string, way: 'from' | 'to', message: Record<string, any>) => void; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -16,10 +16,14 @@ export class LocalCenter {
 	private core = new SgCenter(null) as any; // eslint-disable-line @typescript-eslint/no-explicit-any
 	private timer: ReturnType<typeof setInterval> | undefined;
 
-	constructor(private watch?: Watch) {
+	/** speed — во сколько раз быстрее идут часы (now — их время). */
+	constructor(private watch?: Watch, private clock?: {now: () => number; speed: number}) {
+		if (clock) {
+			javaTime.now = () => clock.now();
+		}
 		this.core.running = true;
 		// Шаг часов центра — как в «потоке» Java: раз в полсекунды (сон в java.ts прерывает цикл после одного шага).
-		this.timer = setInterval(() => this.core.running && this.core.tickLoop$(), 500);
+		this.timer = setInterval(() => this.core.running && this.core.tickLoop$(), Math.max(20, 500 / (clock?.speed ?? 1)));
 	}
 
 	connect(who: string, onText: (json: string) => void, onClose: () => void): Link {
@@ -117,6 +121,9 @@ export class LocalCenter {
 
 	stop() {
 		clearInterval(this.timer);
+		if (this.clock) {
+			javaTime.now = () => Date.now();
+		}
 		this.core.running = false;
 		for (const conn of [...this.core.conns]) {
 			conn.close$();

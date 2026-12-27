@@ -9,6 +9,7 @@ import {newItem} from '../../src/util/signaly/signaly-app-model';
 import {CardPage, Fact, Group, PhoneText, Phrases, Pick, Shell, Tools, UseList} from './library';
 import type {RecordsProps} from './library-view';
 import {Listen} from './listen';
+import {noticeBad, noticeItself} from './model/unfinished';
 import {usesOf} from './model/uses';
 import {listEdit, listIn} from './use-list';
 import {settingsKey} from './library-service';
@@ -42,14 +43,8 @@ export const NoticesLibrary: React.FC<RecordsProps & {folder?: string; onCode: (
 		edit(k).add({...newItem[k](), name: about[k].made});
 	};
 	const usesFor = (k: Kind, item: AppGame) => usesOf(ix, {id: String(item.id), kind: about[k].one});
-	/** Сам телефон или мастер: глава и минуты у уведомления, «случайно раз в…» у сбоя. */
-	const itself = (k: Kind, item: AppGame) => (k === 'notices' ? Number(item.chapter) > 0 : k === 'glitches' ? Number(item.every) > 0 : false);
-	const bad = (k: Kind, item: AppGame) =>
-		k !== 'alarms' && k !== 'glitches' && ![item.title, item.text, item.img, item.mp3, item.video].some(v => String(v ?? '').trim())
-			? 'Пустое: показывать нечего'
-			: !itself(k, item) && !usesFor(k, item).some(u => !/^(убирает|снимает|новая)/.test(u.how))
-			? 'Никто не вызывает: ни код, ни правило, ни задание'
-			: undefined;
+	const itself = noticeItself;
+	const bad = (k: Kind, item: AppGame) => noticeBad(ix, k, item);
 	const effects = (item: AppGame) =>
 		(item.kind || 'visual') === 'visual' ? (Array.isArray(item.fx) ? item.fx : []).map((f: string) => l(`glitches.fxN.${f}`)).join(', ') || 'эффекты не выбраны' : l(`glitches.kinds.${item.kind}`);
 	const flags = (item: AppGame) =>

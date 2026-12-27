@@ -18,7 +18,7 @@ export type Place =
 	| {kind: RecordKind | ServiceKind | 'code' | 'event' | 'task'; id: string}
 	/** Вкладка окна «Приложение»: раздел и номер в списке. */
 	| {kind: 'app'; tab: string; index: number}
-	| {kind: 'window'; name: 'busy' | 'keys'};
+	| {kind: 'window'; name: 'busy' | 'keys' | 'looks' | 'variables'};
 
 export interface Use {
 	/** Что это: «Экран», «Правило», «QR-код». */
@@ -229,9 +229,15 @@ const roots: Record<string, {what: string; title?: (x: AppGame) => unknown; plac
 	tools: {place: h => ({id: h.path[0] ?? 'look', kind: 'item'}), title: () => 'главный предмет', what: 'Предмет'},
 	rules: {place: h => ({id: String(h.item.id), kind: 'rule'}), what: 'Правило'},
 	tasks: {place: h => ({id: String(h.item.id), kind: 'task'}), what: 'Задание'},
+	res: {place: h => ({index: h.index, kind: 'app', tab: 'res'}), title: x => x.name, what: 'Вещество'},
+	speeches: {place: h => ({index: h.index, kind: 'app', tab: 'scenes'}), title: x => x.name, what: 'Речь'},
+	votes: {place: h => ({index: h.index, kind: 'app', tab: 'events/votes'}), what: 'Голосование'},
 	termPlan: {place: () => ({kind: 'window', name: 'busy'}), title: x => [`глава ${x.ch || 1}`, clean(x.title)].filter(Boolean).join(', '), what: 'Карта занятости'},
 	trips: {place: () => ({index: 0, kind: 'app', tab: 'scenes'}), title: x => x.name, what: 'Экспедиция'}
 };
+
+/** Место записи пакета: по разделу, самой записи и её номеру («Проверка»). */
+export const placeOf = (root: string, item: AppGame, index: number): Place | undefined => roots[root]?.place({index, item, key: '', owner: item, path: [], root, value: ''});
 
 const titleOf = (h: Hit) => {
 	const root = roots[h.root];

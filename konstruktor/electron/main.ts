@@ -310,6 +310,8 @@ function initMenu() {
 					{click: send('save-as'), label: 'Сохранить как…'},
 					{type: 'separator'},
 					{click: send('take'), label: 'Взять новое из файла агента…'},
+					{click: send('check'), label: 'Проверка…'},
+					{click: send('run'), label: 'Прогнать главу…'},
 					{accelerator: 'CmdOrCtrl+B', click: send('build'), label: 'Собрать игру…'},
 					{click: send('print'), label: 'QR-коды для печати…'},
 					{type: 'separator'},
@@ -327,7 +329,9 @@ function initMenu() {
 					{label: 'Вырезать', role: 'cut'},
 					{label: 'Копировать', role: 'copy'},
 					{label: 'Вставить', role: 'paste'},
-					{label: 'Выделить всё', role: 'selectAll'}
+					{label: 'Выделить всё', role: 'selectAll'},
+					{type: 'separator'},
+					{accelerator: 'CmdOrCtrl+F', click: send('find'), label: 'Найти и заменить…'}
 				]
 			},
 			{
