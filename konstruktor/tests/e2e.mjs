@@ -594,7 +594,7 @@ check('записано моё, чужое — в копиях', (await saved(()
 
 	// Проба: код сразу к месту, задание выполняется им.
 	await nav('Задания');
-	await win.locator('.kk-tools .kk-main').filter({visible: true}).click();
+	await win.locator('.kk-tools .kk-main >> visible=true').click();
 
 	const phone = () => win.locator('iframe[title="Проба телефона"]').elementHandle().then(e => e?.contentFrame());
 	const until = async test => {
@@ -624,13 +624,13 @@ check('записано моё, чужое — в копиях', (await saved(()
 
 	check('событие: кто присылает и кто ждёт', /Кто присылает 1\s*QR-код[^]*Вентиль[^]*Кто ждёт[^]*Е: вентиль/.test(await event.innerText()), await event.innerText());
 	await event.getByRole('button', {name: /Е: вентиль/}).click();
-	check('щелчок — событие терминала, внизу — кто его присылает', (await win.locator('.kk-title h1').filter({visible: true}).innerText()) === 'Е: вентиль' && /Событие «valve-open»[^]*Вентиль[^]*присылает его/.test(await win.getByTestId('event-board').innerText()), await win.getByTestId('event-board').innerText());
+	check('щелчок — событие терминала, внизу — кто его присылает', (await win.locator('.kk-title h1 >> visible=true').innerText()) === 'Е: вентиль' && /Событие «valve-open»[^]*Вентиль[^]*присылает его/.test(await win.getByTestId('event-board').innerText()), await win.getByTestId('event-board').innerText());
 
 	// Отмена общая: задание удалено — вернулось.
 	await nav('Задания');
 	await row('Проверить насос').click();
 	win.once('dialog', d => d.accept());
-	await win.locator('.kk-tools').filter({visible: true}).getByText('Удалить').click();
+	await win.locator('.kk-tools >> visible=true').getByText('Удалить').click();
 	check('задание удалено', await saved(() => !tasks().some(l => l.includes('Проверить насос'))));
 	await win.getByLabel('Отменить').click();
 	check('отмена вернула задание', await saved(() => tasks().some(l => l.includes('Проверить насос'))));
