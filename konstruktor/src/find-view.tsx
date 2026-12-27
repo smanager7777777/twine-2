@@ -128,7 +128,7 @@ export const FindView: React.FC<{ix: UseIndex; onOpen: (place: Place) => void; s
 					<label className="kk-check">
 						<input checked={whole} onChange={e => setWhole(e.target.checked)} type="checkbox" /> только слово целиком
 					</label>
-					{!exact && now && <span className="kk-where">Большие буквы останутся большими: «РЕАКТОР» → «КОТЁЛ», «Реактор» → «Котёл».</span>}
+					{!exact && now && <span className="kk-where">Большие буквы останутся большими: «НАСОС» → «КОТЁЛ», «Насос» → «Котёл».</span>}
 				</section>
 				{bad && <p className="kk-notice">{bad}</p>}
 				{done && (

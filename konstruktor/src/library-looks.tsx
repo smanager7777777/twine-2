@@ -20,6 +20,7 @@ import {CardPage, Fact, Group, Shell, UseList} from './library';
 import {ServiceProps, useHandle} from './library-service';
 import {LiveScreen} from './live-screen';
 import {choiceFor} from './model/annotate';
+import {homeOf} from './model/home';
 import {parseParts, Part, partAt} from './model/parts';
 import {isEvent, isScreen} from './model/story-file';
 import {addBox, addStyle, canAdd, dropStyle, fontWords, removeBox, renameBox, ruleView, setStyle, StyleField, StyleItem, styleItems} from './model/styles';
@@ -277,7 +278,7 @@ export const LooksLibrary: React.FC<ServiceProps> = p => {
 
 	const [demo, setDemo] = React.useState(0);
 	const [sampleName, setSampleName] = React.useState<Record<string, string>>({});
-	const home = screens.find(x => /<<sg-bridge\b/.test(x.text)) ?? screens[0];
+	const home = screens.find(x => x.name === homeOf(story)) ?? screens[0];
 	const chosen = screens.find(x => x.name === sampleName[id ?? '']) ?? users[0] ?? home;
 	/** Заготовку ещё нигде не поставили — показать её на главном экране. */
 	const sample = React.useMemo(() => {

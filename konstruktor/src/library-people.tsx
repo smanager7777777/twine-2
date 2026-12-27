@@ -3,8 +3,8 @@
 
 import * as React from 'react';
 import {PersonForm, withoutPerson, withPerson} from '../../src/dialogs/signaly-codes/signaly-code-form';
-import type {AppGame} from '../../src/util/signaly/signaly-app';
-import {badgeCode, parseObject, randomDigits, uid} from '../../src/util/signaly/signaly-app-model';
+import {AppGame, jsonText} from '../../src/util/signaly/signaly-app';
+import {badgeCode, newAccount, parseObject, randomDigits, uid} from '../../src/util/signaly/signaly-app-model';
 import {normBag} from '../../src/util/signaly/signaly-app-scenes';
 import {BagForm} from '../../src/dialogs/signaly-app/signaly-app-scenes-tab';
 import {usedCodes} from '../../src/dialogs/signaly-app/signaly-app-tabs';
@@ -29,10 +29,13 @@ export const PeopleLibrary: React.FC<RecordsProps> = p => {
 	const phone = React.useMemo(() => parseObject(man?.phone), [man?.phone]);
 	const accountOf = (num: string) => refs.accounts.find(a => a.num === num);
 	const acc = man && accountOf(man.id);
-	const title = man && (acc?.name || String(phone?.name ?? '') || `Сотрудник ${man.id}`);
+	const title = man && (acc?.name || String(phone?.name ?? '') || `Персонаж ${man.id}`);
 	const problems = React.useMemo(() => codeProblems(table, (key, options) => i18n.t(key, options) as string), [table]);
 	const add = () => {
-		const made = newPerson(table.people);
+		const person = newPerson(table.people);
+		const account: AppGame = {...newAccount(usedCodes(ix.game, table)), name: `Персонаж ${person.id}`};
+		// Сразу с телефоном и кодом входа. Без «прогресса»: эта величина терминала нигде не заведена.
+		const made = {...person, phone: jsonText(account), variable: ''};
 
 		setSearch('');
 		onTable({...table, people: [...table.people, made]});
@@ -193,7 +196,7 @@ export const PeopleLibrary: React.FC<RecordsProps> = p => {
 				{
 					key: 'people',
 					rows: table.people
-						.map(p => ({id: p.id, note: `№ ${p.id}${parseObject(p.phone)?.profession ? ` · ${parseObject(p.phone)!.profession}` : ''}`, title: accountOf(p.id)?.name || `Сотрудник ${p.id}`}))
+						.map(p => ({id: p.id, note: `№ ${p.id}${parseObject(p.phone)?.profession ? ` · ${parseObject(p.phone)!.profession}` : ''}`, title: accountOf(p.id)?.name || `Персонаж ${p.id}`}))
 						.filter(r => !q || `${r.title} ${r.note}`.toLowerCase().includes(q)),
 					title: 'Персонажи'
 				}

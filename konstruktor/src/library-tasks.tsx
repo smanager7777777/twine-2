@@ -48,7 +48,8 @@ export const TasksLibrary: React.FC<TasksProps> = ({defs, game, id, ix, names, o
 	const chapters = [...new Set([...refs.chapters.map(c => c.n), ...tasks.map(taskChapter)])].sort((a, b) => a - b);
 
 	const add = (chapter: number) => {
-		const made = newTask(chapter);
+		// Назначающего в игре нет — выбрать одного некому: задание каждому.
+		const made: AppGame = {...newTask(chapter), ...(ix.game.taskBoss ? {} : {mode: 'each'})};
 
 		made.title = 'Новое задание';
 		setSearch('');

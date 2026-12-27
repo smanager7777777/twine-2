@@ -1,6 +1,7 @@
 // Картинки справки (КН-11): открывает собранную программу на нейтральной истории («Тест терминала» и несколько примеров), заходит в
 // каждое окно и отмечает цифрами то, что описано в src/help-pages.ts. Поменялся вид окна — запустить снова и собрать программу:
 //   node konstruktor/tools/build.mjs && LC_ALL=C.UTF-8 xvfb-run -a -s "-screen 0 1920x1080x24" node konstruktor/tools/help-shots.mjs [окно …]
+//   … help-shots.mjs образцы — картинки образцов экранов (src/samples/<id>.webp): каждый ставится на экран и снимается, как есть.
 // Код 1 — чего-то из описанного на экране нет.
 import {createRequire} from 'module';
 import fs from 'fs';
@@ -11,7 +12,9 @@ import {buildTs} from './run-ts.mjs';
 const require = createRequire(path.resolve('package.json'));
 const {_electron: electron} = require('playwright');
 const {helpPages} = require(await buildTs('../src/help-pages.ts'));
+const {samples} = require(await buildTs('../src/model/samples.ts'));
 const only = process.argv.slice(2);
+const takeSamples = only.includes('образцы');
 const out = 'konstruktor/src/help';
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'konstruktor-help-'));
 const conf = path.join(home, '.config', 'Конструктор СИГНАЛЫ');
@@ -109,6 +112,30 @@ const open = {
 		await nav('Экраны');
 		await win.locator('.kk-tree-row').nth(2).click();
 	},
+	new: async () => {
+		await nav('Экраны');
+		await app.evaluate(({BrowserWindow}) => BrowserWindow.getAllWindows()[0].webContents.send('k-menu', 'new'));
+		await win.getByLabel('Как она называется').fill('Старый маяк');
+		await win.waitForTimeout(500);
+	},
+	own: async () => {
+		await nav('Экраны');
+		for (const [row, name] of [[/^Рамка с текстом/, 'Рамка с кнопкой'], [/^Заголовок/, 'Шапка']]) {
+			await win.locator('.kk-tree-row', {hasText: row}).first().click();
+			await win.waitForTimeout(500);
+			await win.getByRole('button', {name: 'Сохранить как свою'}).click();
+			await win.getByLabel('Как назвать деталь?').fill(name);
+			await win.getByRole('button', {exact: true, name: 'Готово'}).click();
+			await win.waitForTimeout(500);
+		}
+		await win.getByRole('button', {exact: true, name: 'Добавить деталь'}).click();
+		await win.locator('.kk-own').nth(1).waitFor();
+	},
+	samples: async () => {
+		await nav('Экраны');
+		await win.getByLabel('Новый экран в «Глава 1»').click();
+		await win.locator('.kk-new-screen .kk-card').nth(1).click();
+	},
 	start: () => nav('Экраны'),
 	take: () => top('Взять новое'),
 	try: async () => {
@@ -124,7 +151,53 @@ const open = {
 };
 let bad = 0;
 
-for (const p of helpPages.filter(x => !only.length || only.includes(x.id))) {
+/** PNG → WebP нужной ширины; cut — оставить столько от высоты сверху. */
+const toWebp = (png, width, cut = 1) =>
+	win.evaluate(
+		async ([data, width, cut]) => {
+			const img = new Image();
+
+			img.src = `data:image/png;base64,${data}`;
+			await img.decode();
+			const c = document.createElement('canvas');
+			const high = Math.round(img.height * cut);
+
+			c.width = width;
+			c.height = Math.round((high * width) / img.width);
+			const g = c.getContext('2d');
+
+			g.imageSmoothingQuality = 'high';
+			g.drawImage(img, 0, 0, img.width, high, 0, 0, c.width, c.height);
+			return c.toDataURL('image/webp', 0.82).split(',')[1];
+		},
+		[png.toString('base64'), width, cut]
+	);
+
+if (takeSamples) {
+	fs.mkdirSync('konstruktor/src/samples', {recursive: true});
+	// На новой игре: у неё те же рамки и шрифт, что увидит автор.
+	await open.new();
+	await win.getByRole('button', {exact: true, name: 'Создать'}).click();
+	await win.locator('.kk-file', {hasText: 'Старый маяк'}).waitFor();
+	await win.frameLocator('iframe[title="Экран терминала"]').locator('.t-mid').waitFor();
+	// Название пустого экрана становится его заголовком.
+	const title = s => (s.id === 'empty' ? 'Заголовок' : `Образец ${s.id}`);
+
+	for (const s of samples) {
+		await win.getByLabel('Новый экран в «Глава 1»').click();
+		await win.locator('.kk-new-screen .kk-card', {has: win.getByText(s.name, {exact: true})}).click();
+		await win.getByLabel('Как назвать экран?').fill(title(s));
+		await win.getByRole('button', {exact: true, name: 'Готово'}).click();
+		await win.locator('.kk-title h1', {hasText: title(s)}).waitFor();
+		await win.waitForTimeout(1800);
+
+		const webp = await toWebp(await win.locator('.kk-live-screen').screenshot(), 400, 0.625);
+
+		fs.writeFileSync(`konstruktor/src/samples/${s.id}.webp`, Buffer.from(webp, 'base64'));
+		console.log(s.id, Math.round(webp.length * 0.75 / 1024), 'КБ');
+	}
+}
+for (const p of takeSamples ? [] : helpPages.filter(x => !only.length || only.includes(x.id))) {
 	if (open[p.id]) {
 		await open[p.id]();
 	} else {
@@ -164,29 +237,19 @@ for (const p of helpPages.filter(x => !only.length || only.includes(x.id))) {
 	bad += missed.length;
 	missed.forEach(at => console.log(`  нет на экране «${p.title}»: ${at}`));
 
-	const png = (await win.screenshot()).toString('base64');
+	const png = await win.screenshot();
 
 	await win.evaluate(() => document.querySelectorAll('.help-mark').forEach(x => x.remove()));
-	const webp = await win.evaluate(async data => {
-		const img = new Image();
-
-		img.src = `data:image/png;base64,${data}`;
-		await img.decode();
-		const c = document.createElement('canvas');
-
-		c.width = 1200;
-		c.height = Math.round((img.height * 1200) / img.width);
-		const g = c.getContext('2d');
-
-		g.imageSmoothingQuality = 'high';
-		g.drawImage(img, 0, 0, c.width, c.height);
-		return c.toDataURL('image/webp', 0.82).split(',')[1];
-	}, png);
+	const webp = await toWebp(png, 1200);
 
 	fs.writeFileSync(`${out}/${p.id}.webp`, Buffer.from(webp, 'base64'));
 	console.log(p.id, Math.round(webp.length * 0.75 / 1024), 'КБ', bad ? `(пропусков всего: ${bad})` : '');
 	if (p.id === 'try') {
 		await win.getByRole('button', {name: 'Вернуться к правке'}).click();
+	} else if (p.id === 'new' || p.id === 'samples') {
+		await win.getByRole('button', {exact: true, name: 'Отмена'}).click();
+	} else if (p.id === 'own') {
+		await win.getByLabel('Закрыть каталог').click();
 	} else if (p.id === 'whole') {
 		await top('Вся игра');
 	} else if (p.id === 'run') {

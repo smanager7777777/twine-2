@@ -4,6 +4,7 @@
 import * as React from 'react';
 import {BlockType, newBlock, writeBlock} from '../../src/util/signaly/signaly-screen-blocks';
 import {blockNames} from './model/names';
+import {decisionBlock} from './model/samples';
 
 export interface CatalogItem {
 	id: string;
@@ -12,7 +13,8 @@ export interface CatalogItem {
 	about: string;
 	group: string;
 	art: React.ReactNode;
-	make: () => string;
+	/** game — чтобы в новой детали сразу были персонажи этой игры. */
+	make: (game?: {people: string[]}) => string;
 }
 
 /* ----- Картинки: терминал в миниатюре, 96×60 ----- */
@@ -96,7 +98,7 @@ const about: Partial<Record<BlockType, string>> = {
 	place: 'Кнопка в углу или в точном месте экрана.',
 	roomcode: 'Код отсека: его сканируют телефоном.',
 	rooms: 'Список отсеков: закрыт, открыт, что известно.',
-	systems: 'Плитки систем корабля: работает, сломано, срочно.',
+	systems: 'Плитки мест и систем: работает, сломано, срочно.',
 	heaps: 'Плитки находок, которые открываются по ходу игры.',
 	bridge: 'Файлы по разделам — то, что раскрыто для всех.',
 	list: 'Список, где каждая строка меняет вид: повреждено, пароль, открыто.',
@@ -117,13 +119,20 @@ const about: Partial<Record<BlockType, string>> = {
 const groups: Array<[string, BlockType[]]> = [
 	['Картинки и видео', ['image', 'video', 'chain', 'camera']],
 	['Задания для игроков', ['code', 'order', 'hack', 'pick', 'timer', 'synth', 'ink', 'decision']],
-	['Корабль и файлы', ['systems', 'rooms', 'roomcode', 'heaps', 'bridge', 'published', 'messages', 'inbox', 'list', 'articles', 'letters', 'finale']],
+	['Места, файлы и записи', ['systems', 'rooms', 'roomcode', 'heaps', 'bridge', 'published', 'messages', 'inbox', 'list', 'articles', 'letters', 'finale']],
 	['Меняется само', ['scale', 'names', 'nth', 'silence', 'pulse']],
 	['Звук', ['radio', 'ambient', 'volume']],
 	['Поверх экрана', ['alarm', 'cascade', 'place', 'include']]
 ];
 
 const box = (cls: string, inner: string) => `<div class="${cls}">${inner}</div>`;
+
+/** С чего деталь начинается: персонажи — этой игры, строк — столько, чтобы было видно, как она работает. */
+const start = (type: BlockType, people: string[]) => {
+	const made = newBlock(type);
+
+	return type === 'decision' ? decisionBlock(people) : writeBlock(type === 'cascade' ? {...made, options: made.options?.slice(0, 3)} : made);
+};
 
 export const catalog: CatalogItem[] = [
 	{id: 'text', name: 'Текст', about: 'Обычный текст: жирный, курсив, мельче, другим цветом.', group: 'Текст и кнопки', art: [line(14, 14, 68, G), line(14, 24, 60, G), line(14, 34, 64, G), line(14, 44, 30, G)], make: () => 'Новый текст'},
@@ -140,7 +149,7 @@ export const catalog: CatalogItem[] = [
 	{id: 'videotext', name: 'Текст вместо видео', about: 'Виден, только если файла видео ещё нет: столько, сколько его читать.', group: 'Картинки и видео', art: [frame(12, 10, 72, 40, D), line(20, 20, 52, G), line(20, 30, 44), line(20, 40, 50)], make: () => box('sg-video-text', 'Что происходит в видео.')},
 	{id: 'marked', name: 'Сколько отмечено', about: 'Число отметок в списке: «нашли 3 из 8». Отмечает действие «Отметить в списке».', group: 'Логика', art: [word(26, 24, '✓', A, 14), word(26, 40, '✓', A, 14), line(40, 18, 16), line(40, 34, 16), word(74, 38, '2', G, 24)], make: () => '<span class="sg-value"><<= setup.marked("Нашли")>></span>'},
 	...groups.flatMap(([group, types]) =>
-		types.map((type): CatalogItem => ({id: type, name: blockNames[type], about: about[type] ?? '', group, art: blockArt[type] ?? [word(48, 36, '?', D, 18)], make: () => writeBlock(newBlock(type))}))
+		types.map((type): CatalogItem => ({id: type, name: blockNames[type], about: about[type] ?? '', group, art: blockArt[type] ?? [word(48, 36, '?', D, 18)], make: game => start(type, game?.people ?? [])}))
 	)
 ].map(item => ({...item, art: <Art>{item.art}</Art>}));
 

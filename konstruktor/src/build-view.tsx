@@ -18,6 +18,7 @@ import {needsSstv, sstvTag} from '../../src/util/signaly/signaly-sstv-store';
 import {bridge} from './bridge';
 import {CheckLists, useGameCheck} from './check-view';
 import {CardPage} from './library';
+import type {AppGame} from '../../src/util/signaly/signaly-app';
 import {assemble, GameLogic, nextVersion} from './model/assemble';
 import type {Place, UseIndex} from './model/uses';
 import type {Project} from './project';
@@ -47,6 +48,8 @@ const digest = async (text: string) => [...new Uint8Array(await crypto.subtle.di
 interface Done {
 	html: string;
 	pack: string;
+	/** Чем входят: мастерский код и коды персонажей. */
+	keys: {master: string; people: Array<{login: string; name: string}>};
 	version: number;
 	put: number;
 	copied?: {copied: number; same: number};
@@ -178,6 +181,10 @@ export const BuildView: React.FC<{flush: () => void; ix: UseIndex; onOpen: (plac
 				folder: target,
 				html,
 				intro: made.intro.length,
+				keys: {
+					master: String(made.game.masterCode ?? ''),
+					people: (Array.isArray(made.game.accounts) ? made.game.accounts : []).map((a: AppGame) => ({login: String(a.login ?? ''), name: String(a.name || 'Без имени')})).filter((a: {login: string}) => a.login)
+				},
 				notes: [...notes, ...made.problems],
 				pack,
 				put: made.put,
@@ -259,7 +266,40 @@ export const BuildView: React.FC<{flush: () => void; ix: UseIndex; onOpen: (plac
 								<dt>Телефоны</dt>
 								<dd>
 									<b>{nameOf(done.pack)}</b> — версия {done.version}, картинок и звуков внутри: {done.put}
-									<p>Перепишите его на каждый телефон игроков и на телефон мастера. Игры на телефоне ещё нет — «ЗАГРУЗИТЬ ПАКЕТ»; уже есть — мастерский код, «Загрузить другой пакет». Мастер увидит на пульте, у кого пакет старый.</p>
+									<p>
+										Перепишите его на каждый телефон игроков и на телефон мастера. Приложения на телефоне ещё нет — сначала установите его, один раз для всех игр:{' '}
+										<a href="https://github.com/smanager7777777/signaly-app/releases/latest" rel="noreferrer" target="_blank">
+											файл signaly-….apk
+										</a>
+										. Игры на телефоне ещё нет — «ЗАГРУЗИТЬ ПАКЕТ»; уже есть — мастерский код, «Загрузить другой пакет». Мастер увидит на пульте, у кого пакет старый.
+									</p>
+								</dd>
+							</div>
+							<div className="kk-fact">
+								<dt>Коды входа</dt>
+								<dd data-testid="build-keys">
+									{done.keys.master && (
+										<p>
+											Мастерский код — <b>{done.keys.master}</b>
+										</p>
+									)}
+									{done.keys.people.map((a, i) => (
+										<React.Fragment key={i}>
+											{i > 0 && ' · '}
+											{a.name} — <b>{a.login}</b>
+										</React.Fragment>
+									))}
+								</dd>
+							</div>
+							<div className="kk-fact">
+								<dt>Соединить</dt>
+								<dd>
+									<ol>
+										<li>Все устройства — в одной сети Wi-Fi: роутер или точка доступа на телефоне мастера. Интернет не нужен.</li>
+										<li>Телефон мастера: мастерский код → «Пульт мастера (сеть)» → «Запустить центр на этом телефоне». Появится QR «СЕТЬ».</li>
+										<li>Телефоны игроков: «СКАНЕР QR» → QR «СЕТЬ», потом — код входа персонажа.</li>
+										<li>Терминал: Ctrl+Shift+N → «QR КАМЕРОЙ» или адрес с пульта мастера → «ПОДКЛЮЧИТЬ».</li>
+									</ol>
 								</dd>
 							</div>
 							{done.intro > 0 && (
@@ -275,8 +315,8 @@ export const BuildView: React.FC<{flush: () => void; ix: UseIndex; onOpen: (plac
 								</div>
 							)}
 							<div className="kk-fact">
-								<dt>Пульт на втором ноутбуке</dt>
-								<dd>Тот же {nameOf(done.pack)}: «Загрузить другой пакет».</dd>
+								<dt>Пульт мастера на втором ноутбуке</dt>
+								<dd>Если он есть: тот же {nameOf(done.pack)}, «Загрузить другой пакет».</dd>
 							</div>
 							{done.notes.length > 0 && (
 								<div className="kk-fact">

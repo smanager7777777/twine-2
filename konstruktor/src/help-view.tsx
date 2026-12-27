@@ -51,7 +51,7 @@ export const HelpView: React.FC<{id: HelpId; onBack?: () => void; onPick: (id: H
 								← Вернуться
 							</button>
 						)}
-						{onWindow && !['safe', 'start', 'try', 'whole'].includes(id) && (
+						{onWindow && !['new', 'own', 'safe', 'samples', 'start', 'try', 'whole'].includes(id) && (
 							<button className="kk-link" onClick={() => onWindow(id)} type="button">
 								Открыть это окно
 							</button>

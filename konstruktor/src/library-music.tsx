@@ -24,7 +24,7 @@ import {useServiceDraft} from './use-draft';
 const sectionNames: Record<MusicSection, string> = {air: 'Эфир', ambient: 'Атмосфера', jam: 'Помехи', radio: 'Радио'};
 const sectionWords: Record<MusicSection, string> = {
 	air: 'передачи, которые ловят шкалой радио',
-	ambient: 'фоновая музыка корабля',
+	ambient: 'фоновая музыка',
 	jam: 'помехи на шкале этого радио',
 	radio: 'каталог радио'
 };

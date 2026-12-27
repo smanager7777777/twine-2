@@ -150,7 +150,7 @@ export const AnnounceLibrary: React.FC<ServiceProps> = p => {
 			center={
 				card || (
 					<CardPage testId="announce-card" title={id === settingsKey ? 'Общее для всех объявлений' : 'Объявления'}>
-						<p className="kk-empty">Голос корабля и текст на терминале. Каждое звучит один раз за игру, по очереди. Выберите слева или добавьте новое.</p>
+						<p className="kk-empty">Голос и текст на терминале. Каждое звучит один раз за игру, по очереди. Выберите слева или добавьте новое.</p>
 						{id === settingsKey && (
 							<dl className="kk-facts kk-wide">
 								<Fact label="Голосом">{gap ? `короткие — не чаще раза в ${gap} мин: остальные за это время — только текстом` : 'все, без счёта'}</Fact>

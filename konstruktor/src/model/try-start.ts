@@ -10,6 +10,7 @@ import type {Story} from '../../../src/store/stories';
 import {parseCond} from './cond';
 import {announceChapter, announceEvents, exprChapter} from './event-chapter';
 import {parseParts} from './parts';
+import {deskScreens} from './home';
 import {emptySetup, satisfy, Setup, setupFor} from './satisfy';
 import {announceService, eventsOf, musicService, radioService, Service, tickerService, withoutTurn} from './services';
 import {partOf, RecordKind, ServiceKind, Use, UseIndex, usesOf} from './uses';
@@ -102,7 +103,7 @@ export function taskTrial(ix: UseIndex, id: string, home: string): StartTrial | 
 	}
 	return {
 		// На терминале нужнее экран, который задание ждёт, чем плитка на главном.
-		screen: screenFor(uses, home, ['Пульт']),
+		screen: screenFor(uses, home, deskScreens(ix.passages)),
 		setup,
 		start: {
 			acc: ids(task.who)[0] ?? (list(game.accounts)[0]?.id as string | undefined),
@@ -139,7 +140,7 @@ export function codeTrial(ix: UseIndex, id: string, home: string): StartTrial | 
 	list(code.when).forEach(w => meet(w, setup, game, acc ?? ''));
 	return {
 		// Экран, который только упоминает код (каскад, находки), сам начал бы свою сцену — он не нужен.
-		screen: screenFor(usesOf(ix, {code: String(code.code ?? ''), id, kind: 'code'}).filter(u => /показывает|взломе/.test(u.how)), home, ['Пульт']),
+		screen: screenFor(usesOf(ix, {code: String(code.code ?? ''), id, kind: 'code'}).filter(u => /показывает|взломе/.test(u.how)), home, deskScreens(ix.passages)),
 		setup,
 		start: {
 			acc,
@@ -162,7 +163,7 @@ export function eventStart(ix: UseIndex, name: string, home: string): StartTrial
 	const guess = /глава (\d)/i.exec(uses.map(u => u.title).join(' '));
 
 	return {
-		screen: screenFor(uses.filter(u => !u.sends), home, ['Пульт']),
+		screen: screenFor(uses.filter(u => !u.sends), home, deskScreens(ix.passages)),
 		setup: emptySetup(),
 		start: {
 			acc: ways.flatMap(w => w.who)[0],
@@ -371,7 +372,7 @@ export function recordTrial(ix: UseIndex, kind: RecordKind, id: string, home: st
 					note: 'Срабатывает само, без своего условия: видно, что оно делает.',
 					title: 'Это правило'
 				},
-				screenFor(sent, home, ['Пульт'])
+				screenFor(sent, home, deskScreens(ix.passages))
 			);
 		}
 	}

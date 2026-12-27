@@ -1,6 +1,7 @@
 // Конструктор СИГНАЛЫ: детали, условия и действия — словами. Отсюда берут названия список деталей,
 // заголовки справа и фразы «когда → что сделать → кому».
 
+import {firstBoxes} from './first-game';
 import {Action} from '../../../src/util/signaly/signaly-actions';
 import {Cond} from '../../../src/util/signaly/signaly-logic';
 import {BlockType} from '../../../src/util/signaly/signaly-screen-blocks';
@@ -41,21 +42,19 @@ export const boxNames: Record<string, string> = {
 	'sg-video-text': 'Текст вместо видео',
 	't-more': 'Подробности',
 	't-two': 'В два столбца',
-	'n8-in': 'Проявляется плавно',
-	'n8-sym': 'Крупный знак',
-	'n8-blink': 'Мигающая надпись',
-	'n9-list': 'Строки списком',
-	'n9a-field': 'Поле для кода',
-	'n9-sub': 'Текст вместо видео',
-	'n9-text': 'Текст мельче',
-	'n9-warn': 'Предупреждение',
-	n9a: 'Рамка поуже',
-	'n9a-say': 'Рамка поуже, текст крупнее',
-	'n9a-titles': 'Титры',
-	'n9a-code': 'Код крупно',
-	'n9a-note': 'Примечание внизу',
+	't-cols': 'Два столбца рядом',
+	't-list': 'Строки списком',
+	't-say': 'Крупнее, в середине',
+	't-code': 'Код крупно',
+	't-field': 'Поле для кода',
+	't-titles': 'Титры, по центру',
+	't-note': 'Примечание внизу',
+	't-sign': 'Очень крупно',
+	't-in': 'Проявляется плавно',
+	't-blink': 'Мигающая надпись',
 	'center-text': 'По центру',
-	'side-text': 'Справа'
+	'side-text': 'Справа',
+	...firstBoxes
 };
 
 export const blockNames: Record<BlockType, string> = {
@@ -77,7 +76,7 @@ export const blockNames: Record<BlockType, string> = {
 	radio: 'Радио',
 	ambient: 'Каталог атмосферы',
 	published: 'Раскрытые файлы',
-	bridge: 'Файлы борта',
+	bridge: 'Файлы для всех',
 	systems: 'Плитки систем',
 	heaps: 'Плитки: ящик и кучи',
 	cascade: 'Каскад поломок',

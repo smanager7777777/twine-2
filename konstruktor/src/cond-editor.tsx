@@ -19,8 +19,8 @@ const kinds: Array<[Kind, string]> = [
 	['chapter', 'идёт глава'],
 	['visits', 'были на экране'],
 	['screen', 'сейчас открыт экран'],
-	['entered', 'сотрудник ввёл код'],
-	['personal', 'личное значение сотрудника'],
+	['entered', 'персонаж ввёл код'],
+	['personal', 'личное значение персонажа'],
 	['marks', 'отмечено в списке'],
 	['music', 'играет музыка'],
 	['messages', 'есть новые сообщения'],
@@ -281,13 +281,13 @@ const Row: React.FC<{node: CondNode; onChange: (n: CondNode) => void; variables:
 				</>
 			) : c.kind === 'entered' ? (
 				<>
-					<Pick label="Сотрудник" onChange={person => set({person})} options={people} value={c.person ?? ''} />
+					<Pick label="Персонаж" onChange={person => set({person})} options={people} value={c.person ?? ''} />
 					<Hinted label="Код" list={lists.codes.map((x): [string, string] => [x.code, x.label])} onChange={code => set({code})} value={c.code ?? ''} />
 					<Pick label="Ввёл" onChange={op => set({op: op as Cond['op']})} options={[['on', 'ввёл'], ['off', 'не вводил']]} value={c.op} />
 				</>
 			) : (
 				<>
-					<Pick label="Сотрудник" onChange={person => set({person})} options={people} value={c.person ?? ''} />
+					<Pick label="Персонаж" onChange={person => set({person})} options={people} value={c.person ?? ''} />
 					<Pick label="Переменная" onChange={name => set({name})} options={(lists.personal ?? []).map((n): [string, string] => [n, dict.vars[n] ?? n])} value={c.name} />
 					<Pick label="Сравнить" onChange={op => set({op: op as Cond['op']})} options={compare.filter(o => o[0] !== 'le')} value={c.op} />
 					<Num label="Число" onChange={n => set({value: n})} value={Number(c.value) || 0} />

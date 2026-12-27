@@ -178,6 +178,93 @@ async function copyMedia(from: string, to: string) {
 	return count;
 }
 
+/* ----- Новая игра и свои детали (КН-12) ----- */
+
+const ownFolder = () => join(app.getPath('documents'), appName);
+const ownPartsFile = () => join(ownFolder(), 'Свои детали.json');
+/** Имя папки и файла: без знаков, которых не любит Windows, без точек и пробелов по краям. */
+const fileName = (name: string) => {
+	const clean = name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').replace(/^[. ]+|[. ]+$/g, '').slice(0, 80).trim();
+
+	return !clean || /^(con|prn|aux|nul|com\d|lpt\d)$/i.test(clean) ? 'Новая игра' : clean;
+};
+
+/** Папка игры: файл истории и место для картинок, звуков и видео. */
+async function createGame(parent: string, name: string, text: string) {
+	if (typeof parent !== 'string' || !isAbsolute(parent) || typeof text !== 'string') {
+		throw new Error('Папка не выбрана.');
+	}
+
+	const title = fileName(String(name));
+	let folder = join(parent, title);
+
+	// Такая папка уже есть и в ней что-то лежит — рядом, с номером: чужое не трогаем.
+	for (let n = 2; ((await readdir(folder).catch(() => [])) as string[]).length; n++) {
+		folder = join(parent, `${title} ${n}`);
+	}
+	for (const kind of ['app', 'audio', 'fonts', 'img', 'video']) {
+		await mkdirp(join(folder, 'media', kind));
+	}
+
+	// Цифры таймера — шрифтом DSEG7 (SIL OFL): без него табло обычным шрифтом, а «Проверка» просила бы файл.
+	for (const name of ['DSEG7Classic-Regular.woff2', 'DSEG-LICENSE.txt']) {
+		await writeFile(join(folder, 'media', 'fonts', name), await readFile(resolve(__dirname, 'fonts', name)));
+	}
+
+	const path = join(folder, `${title}.twee`);
+
+	await safeWrite(path, text);
+	return {folder, path};
+}
+
+function initNewIpc() {
+	ipcMain.handle('k-games-folder', () => join(ownFolder(), 'Игры'));
+	ipcMain.handle('k-choose-folder', async (event, start?: string) => {
+		const result = await dialog.showOpenDialog(win!, {defaultPath: typeof start === 'string' ? start : undefined, properties: ['openDirectory', 'createDirectory'], title: 'Где хранить игру'});
+
+		return result.canceled ? undefined : result.filePaths[0];
+	});
+	ipcMain.handle('k-new-game', (event, parent: string, name: string, text: string) => createGame(parent, name, text));
+	// Кусок окна картинкой — «Сохранить как свою».
+	ipcMain.handle('k-capture', async (event, rect: {height: number; width: number; x: number; y: number}) => {
+		const r = Object.fromEntries((['height', 'width', 'x', 'y'] as const).map(k => [k, Math.max(0, Math.round(Number(rect?.[k]) || 0))])) as typeof rect;
+
+		if (!win || r.width < 2 || r.height < 2) {
+			return undefined;
+		}
+
+		// Вид → «Крупнее»: точки окна и точки страницы тогда разные.
+		const zoom = win.webContents.getZoomFactor();
+		const image = await win.webContents.capturePage(Object.fromEntries(Object.entries(r).map(([k, v]) => [k, Math.round(v * zoom)])) as typeof r);
+		const size = image.getSize();
+		const k = Math.min(1, 360 / Math.max(1, size.width), 260 / Math.max(1, size.height));
+
+		return image.isEmpty() ? undefined : `data:image/jpeg;base64,${image.resize({quality: 'best', width: Math.max(1, Math.round(size.width * k))}).toJPEG(82).toString('base64')}`;
+	});
+	ipcMain.handle('k-own-read', () => readFile(ownPartsFile(), 'utf8').catch(() => ''));
+	ipcMain.handle('k-own-write', async (event, text: string) => {
+		await mkdirp(ownFolder());
+		await safeWrite(ownPartsFile(), String(text));
+	});
+
+	const filters = [{extensions: ['json'], name: 'Свои детали (.json)'}];
+
+	ipcMain.handle('k-own-export', async (event, text: string) => {
+		const result = await dialog.showSaveDialog(win!, {defaultPath: join(app.getPath('documents'), 'Детали для другой игры.json'), filters, title: 'Сохранить свои детали в файл'});
+
+		if (result.canceled || !result.filePath) {
+			return undefined;
+		}
+		await safeWrite(result.filePath, String(text));
+		return result.filePath;
+	});
+	ipcMain.handle('k-own-import', async () => {
+		const result = await dialog.showOpenDialog(win!, {filters, properties: ['openFile'], title: 'Взять свои детали из файла'});
+
+		return result.canceled || !result.filePaths[0] ? undefined : readFile(result.filePaths[0], 'utf8');
+	});
+}
+
 /** Лист для печати: страница без окна → PDF. */
 async function makePdf(folder: string, name: string, html: string) {
 	const page = new BrowserWindow({show: false, webPreferences: {javascript: false, sandbox: true}});
@@ -335,6 +422,7 @@ function initMenu() {
 			{
 				label: 'Файл',
 				submenu: [
+					{accelerator: 'CmdOrCtrl+N', click: send('new'), label: 'Новая игра…'},
 					{accelerator: 'CmdOrCtrl+O', click: send('open'), label: 'Открыть историю…'},
 					{accelerator: 'CmdOrCtrl+S', click: send('save'), label: 'Сохранить'},
 					{click: send('save-as'), label: 'Сохранить как…'},
@@ -393,6 +481,7 @@ app.whenReady().then(async () => {
 		['save-story-html', 'delete-story', 'rename-story'].forEach(name => ipcMain.removeAllListeners(name));
 		initStoryIpc();
 		initGameIpc();
+		initNewIpc();
 		initMenu();
 		createWindow();
 	} catch (error) {

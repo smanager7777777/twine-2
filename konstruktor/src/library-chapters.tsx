@@ -225,7 +225,7 @@ export const NeedsLibrary: React.FC<Props> = p => {
 						<UseList empty="Больше ни с чем не связано." onOpen={onOpen} title="Где используется" uses={uses} />
 					</CardPage>
 				) : id === '#cabinet' ? (
-					<CardPage note="общий на корабль" testId="need-card" title={cab.name || 'Медицинский шкаф'}>
+					<CardPage note="общий на всех" testId="need-card" title={cab.name || 'Медицинский шкаф'}>
 						{cab.on ? (
 							<dl className="kk-facts kk-wide">
 								<Fact label="Внутри">{cab.res ? resName(cab.res) : 'не выбрано'}</Fact>

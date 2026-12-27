@@ -6,6 +6,7 @@ import path from 'path';
 import {rolldown} from 'rolldown';
 import {build} from 'vite';
 import {version} from './version.mjs';
+import {plainAll} from './words.mjs';
 
 const root = path.resolve(path.dirname(process.argv[1]), '..');
 const out = path.join(root, 'build/app/konstruktor/electron');
@@ -16,6 +17,8 @@ for (const name of ['main', 'preload']) {
 	await bundle.write({codeSplitting: false, file: path.join(out, `${name}.js`), format: 'cjs'});
 }
 
+// Шрифт цифр таймера: программа кладёт его в папку новой игры.
+fs.cpSync(path.join(root, 'fonts'), path.join(out, 'fonts'), {recursive: true});
 
 // Программа самодостаточна: node_modules в установщик не нужны.
 fs.writeFileSync(
@@ -40,6 +43,6 @@ if (!process.argv.includes('--main')) {
 		return to;
 	};
 
-	fs.writeFileSync(file, JSON.stringify(over(JSON.parse(fs.readFileSync(file, 'utf8')), JSON.parse(fs.readFileSync(path.join(root, 'locales/ru.json'), 'utf8')))));
+	fs.writeFileSync(file, JSON.stringify(over(plainAll(JSON.parse(fs.readFileSync(file, 'utf8'))), JSON.parse(fs.readFileSync(path.join(root, 'locales/ru.json'), 'utf8')))));
 }
 console.log(`собрано: ${path.relative(process.cwd(), path.join(root, 'build'))}`);

@@ -269,8 +269,23 @@ export const TryPanel: React.FC<Trial & {baseUrl?: string; folder?: string; onCl
 		name && session?.net.set(`var:${String(name).replace(/^\$/, '')}@${who}`, 2);
 	};
 
+	/** Окна, которые телефон показал сам («НОВОЕ ЗАДАНИЕ»), — закрыть: пробуемое ждало бы за ними. Вопросы игроку не трогаем. */
+	const clearPhone = async () => {
+		for (let i = 0; i < 6; i++) {
+			const buttons = [...(phone.current?.contentDocument?.querySelectorAll('#dlg.on .dlg-btns .btn') ?? [])] as HTMLElement[];
+			const last = buttons[buttons.length - 1];
+
+			if (!last || !/^(ЗАКРЫТЬ|ПОНЯТНО)$/i.test(last.textContent!.trim())) {
+				return;
+			}
+			last.click();
+			// Кнопка окна срабатывает через 30 мс, следующее окно — следом.
+			await new Promise(done => setTimeout(done, 150));
+		}
+	};
+
 	/** КН-08: открыть файл, запустить игру, достать предмет, сработать правилу. */
-	const act = () => {
+	const act = async () => {
 		const a = start?.act;
 		const p = player();
 
@@ -289,6 +304,7 @@ export const TryPanel: React.FC<Trial & {baseUrl?: string; folder?: string; onCl
 		if (!p?.P || who === 'master') {
 			return;
 		}
+		await clearPhone();
 		if (a.kind === 'alarm' || a.kind === 'glitch' || a.kind === 'notice') {
 			p.P.doActions([a.kind === 'alarm' ? {alarm: a.id, on: true, type: 'alarm'} : a.kind === 'glitch' ? {glitch: a.id, to: 'self', type: 'glitch'} : {notice: a.id, to: 'self', type: 'notify'}]);
 			return;

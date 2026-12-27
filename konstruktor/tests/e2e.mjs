@@ -140,16 +140,20 @@ fs.writeFileSync(path.join(home, '.config', 'user-dirs.dirs'), 'XDG_DOCUMENTS_DI
 fs.writeFileSync(file, source);
 fs.writeFileSync(path.join(conf, 'recent.json'), JSON.stringify([file]));
 
-const app = await electron.launch({
-	// APP — готовая программа после упаковки; без него — сборка из konstruktor/build.
-	args: process.env.APP ? (windows ? [] : ['--no-sandbox']) : ['--no-sandbox', 'konstruktor/build/app/konstruktor/electron/main.js'],
-	env: {...process.env, HOME: home, LC_ALL: 'C.UTF-8', XDG_CONFIG_HOME: path.join(home, '.config')},
-	executablePath: process.env.APP || require('electron')
-});
+const launch = () =>
+	electron.launch({
+		// APP — готовая программа после упаковки; без него — сборка из konstruktor/build.
+		args: process.env.APP ? (windows ? [] : ['--no-sandbox']) : ['--no-sandbox', 'konstruktor/build/app/konstruktor/electron/main.js'],
+		env: {...process.env, HOME: home, LC_ALL: 'C.UTF-8', XDG_CONFIG_HOME: path.join(home, '.config')},
+		executablePath: process.env.APP || require('electron')
+	});
+const app = await launch();
 const win = await app.firstWindow();
 const errors = [];
 
-win.on('pageerror', e => errors.push(String(e.stack)));
+const watch = page => page.on('pageerror', e => errors.push(String(e.stack)));
+
+watch(win);
 win.setDefaultTimeout(20000);
 await win.setViewportSize({height: 980, width: 1900});
 
@@ -172,7 +176,10 @@ const wait = ms => win.waitForTimeout(ms);
 
 /* ----- Открыть ----- */
 // Первый запуск на холодной машине — до минуты.
-await win.click('.kk-recent', {timeout: 90000});
+await win.click('.kk-recent', {timeout: 90000}).catch(async e => {
+	console.log('окно начала:', JSON.stringify((await win.locator('body').innerText()).slice(0, 600)), errors.join('\n'), fs.readFileSync(path.join(conf, 'recent.json'), 'utf8'));
+	throw e;
+});
 await live.locator('.sg-order').waitFor();
 check('история открыта: главы слева, первый экран — в центре', (await win.locator('.kk-chapter-name').first().innerText()).startsWith('Проба') && (await win.locator('.kk-title h1').innerText()) === 'Шлюз');
 await wait(1500);
@@ -844,6 +851,7 @@ await win.getByRole('dialog').first().waitFor({state: 'detached'});
 	check('уведомление: в файле; никто не присылает — «!»', (await saved(() => read().includes('ПРОВЕРКА НАСОСА'))) && /Никто не вызывает/.test(await win.getByTestId('notice-card').innerText()));
 	await tryIt();
 	check('проба: уведомление на телефоне', await until(async () => (await win.frameLocator('iframe[title="Проба телефона"]').locator('body').innerText()).includes('ПРОВЕРКА НАСОСА')));
+	await shot('12-уведомление');
 	await back();
 
 	// Оформление: своя рамка — без кода; образец — настоящий экран.
@@ -1074,8 +1082,197 @@ await win.getByRole('dialog').first().waitFor({state: 'detached'});
 	await shot('19-справка');
 }
 
+/* ----- Конструктор-12: свои детали, новая игра, образцы ----- */
+const docs = path.join(windows ? path.join(os.homedir(), 'Documents') : path.join(home, 'Documents'), 'Конструктор СИГНАЛЫ');
+{
+	const nav = win.locator('.kk-views');
+	const ready = win.getByRole('button', {exact: true, name: 'Готово'});
+	const catalog = win.getByRole('dialog', {name: 'Каталог деталей'});
+	const own = win.getByTestId('own-parts');
+
+	await nav.getByText('Экраны', {exact: true}).click();
+	await win.locator('.kk-screen', {hasText: 'Стенд'}).click();
+	await live.locator('.t-head').waitFor();
+	await wait(600);
+	await tree('Заголовок').first().click();
+	await wait(400);
+	await win.getByRole('button', {name: 'Сохранить как свою'}).click();
+	await win.getByLabel('Как назвать деталь?').fill('Табличка');
+	await ready.click();
+	await win.getByTestId('taken').getByText('Сохранено в свои детали: «Табличка»').waitFor();
+	await win.getByRole('button', {exact: true, name: 'Добавить деталь'}).click();
+	check('своя деталь — первой в каталоге, с картинкой', await own.locator('.kk-own img').evaluate(async x => (await x.decode().catch(() => undefined), x.naturalWidth > 20)), await own.innerText());
+	await own.getByRole('button', {name: 'Переименовать'}).click();
+	await win.getByLabel('Как назвать деталь?').fill('Вывеска');
+	await ready.click();
+	await own.getByText('Вывеска', {exact: true}).waitFor();
+	await shot('22-свои-детали');
+	await win.getByLabel('Закрыть каталог').click();
+	await win.locator('.kk-screen', {hasText: 'Вода'}).click();
+	await live.getByText('Вода пошла').waitFor();
+	await win.getByRole('button', {exact: true, name: 'Добавить деталь'}).click();
+	await own.locator('.kk-card').click();
+	check('своя деталь — на другом экране', await saved(() => /t-head/.test(passage('Вода'))), passage('Вода'));
+	check('каталог закрылся', (await catalog.count()) === 0);
+	check('файл своих деталей — в «Документах»', fs.readFileSync(path.join(docs, 'Свои детали.json'), 'utf8').includes('"Вывеска"'));
+}
 check('ошибок в программе нет', errors.length === 0, errors.join('\n'));
 await app.close();
+
+{
+	// Второй запуск: окно начала.
+	const again = await launch();
+	const w = await again.firstWindow();
+	const menu = what => again.evaluate(({BrowserWindow}, name) => BrowserWindow.getAllWindows().find(x => x.getTitle() === 'Конструктор СИГНАЛЫ').webContents.send('k-menu', name), what);
+	const screen = w.frameLocator('iframe[title="Экран терминала"]').locator('.passage');
+	const button = name => w.getByRole('button', {exact: true, name});
+	const snap = async name => process.env.SHOT && w.screenshot({path: path.join(process.env.SHOT, `${name}.png`)});
+	const pause = ms => w.waitForTimeout(ms);
+	const folder = path.join(docs, 'Игры', 'Старый маяк');
+	const twee = () => fs.readFileSync(path.join(folder, 'Старый маяк.twee'), 'utf8');
+	const later = async (test, ms = 15000) => {
+		for (const end = Date.now() + ms; Date.now() < end; await pause(100)) {
+			if (test()) {
+				return true;
+			}
+		}
+		return false;
+	};
+
+	w.setDefaultTimeout(30000);
+	await w.setViewportSize({height: 940, width: 1680});
+	watch(w);
+	fs.rmSync(folder, {force: true, recursive: true});
+
+	// Меню и справка работают и без открытой игры, туда и обратно.
+	await button('Новая игра…').waitFor({timeout: 90000});
+	for (let i = 0; i < 2; i++) {
+		await menu('new');
+		await w.getByRole('dialog', {name: 'Новая игра'}).waitFor();
+		await button('Отмена').click();
+		await w.keyboard.press('F1');
+		await w.getByTestId('help').getByRole('heading', {level: 1, name: 'Новая игра'}).waitFor();
+		await button('← Вернуться').click();
+	}
+	check('окно начала: меню «Файл» и справка работают, назад — тоже', (await button('Новая игра…').count()) === 1);
+	await snap('23-начало');
+
+	await button('Новая игра…').click();
+	await w.getByLabel('Как она называется').fill('Старый маяк');
+	await snap('24-новая-игра');
+	await button('Создать').click();
+	await screen.getByText('НАЧАТЬ ИГРУ').waitFor({timeout: 90000});
+	check('новая игра: открыта с «Начала», папка игры выбрана сама', (await w.locator('.kk-title h1').innerText()) === 'Начало' && (await w.locator('.kk-folder').innerText()).includes('Старый маяк'));
+	check('папка игры: файл истории и места для картинок, звуков, видео', ['app', 'audio', 'fonts/DSEG7Classic-Regular.woff2', 'img', 'video'].every(x => fs.existsSync(path.join(folder, 'media', x))) && fs.existsSync(path.join(folder, 'Старый маяк.twee')));
+	check('подсказка, что дальше', (await w.getByTestId('hello').innerText()).includes('уже играется'));
+	await snap('25-создана');
+
+	// Образцы экранов.
+	for (const [name, sign] of [['Меню', 'Первый пункт'], ['Замок с кодом', 'Введите код'], ['Переключатели', 'Питания нет.'], ['Тревога', 'ТРЕВОГА'], ['Голосование', 'ОБЩЕЕ РЕШЕНИЕ']]) {
+		await w.getByLabel('Новый экран в «Глава 1»').click();
+
+		const card = w.locator('.kk-new-screen .kk-card', {has: w.getByText(name, {exact: true})});
+
+		if (name === 'Меню') {
+			const shots = await w.locator('.kk-new-screen .kk-card').evaluateAll(cards => cards.map(c => !!c.querySelector('img')?.naturalWidth));
+
+			check('у каждого образца — картинка', shots.length >= 18 && shots.every(Boolean), shots);
+			await snap('26-образцы');
+			await card.dblclick();
+		} else {
+			await card.click();
+			await button('Готово').click();
+		}
+		await screen.getByText(sign).first().waitFor();
+		check(`образец «${name}» — на экране и в файле`, await later(() => twee().includes(`\n:: ${name}`)));
+	}
+	check('образец назвал персонажей этой игры', twee().includes('<<sg-decision-row "Персонаж 1"'));
+	check('рычаги заведены вместе с экраном', twee().includes('<<set $lever1 to 0>>'));
+	await button('Добавить деталь').first().click();
+	await w.getByTestId('own-parts').locator('.kk-card', {hasText: 'Вывеска'}).click();
+	check('своя деталь из другой игры', await later(() => /:: Голосование[^]*?t-head[^]*?t-head[^]*?\n:: |:: Голосование[^]*t-head[^]*t-head/.test(twee())));
+
+	// «Проверка» и проба: терминал и телефон — до открытой двери.
+	await w.locator('.kk-jobs').getByRole('button', {name: 'Проверка'}).click();
+	await w.getByText('Ошибок нет, можно собирать.').waitFor();
+	check('«Проверка» новой игры — без ошибок', true);
+	await w.locator('.kk-views').getByText('Экраны', {exact: true}).click();
+	await w.locator('.kk-screen', {hasText: 'Начало'}).first().click();
+	await screen.getByText('НАЧАТЬ ИГРУ').waitFor();
+	await w.locator('.kk-top .kk-main').click();
+
+	const terminal = w.locator('.kk-try iframe').first().contentFrame();
+	const phone = w.locator('.kk-try .kk-phone iframe').contentFrame();
+
+	await terminal.locator('.passage a', {hasText: 'НАЧАТЬ ИГРУ'}).click();
+	await terminal.locator('.passage button', {hasText: 'Дверь'}).waitFor();
+	await phone.getByText('НОВОЕ ЗАДАНИЕ').waitFor();
+	check('проба: глава началась, телефон получил задание', true);
+
+	const code = /^<<sg-entry "(\d+)"/m.exec(twee().split('\n:: Коды')[1])[1];
+
+	await terminal.locator('.passage button', {hasText: 'Дверь'}).click();
+	await terminal.locator('.passage input').first().fill(code);
+	await terminal.locator('.passage button', {hasText: 'ОТКРЫТЬ'}).click();
+	await terminal.locator('.passage').getByText('вы справились').waitFor();
+	check('проба: код открыл дверь', await w.locator('.kk-log').innerText().then(t => /задание «Открыть дверь» — выполнено/.test(t)), await w.locator('.kk-log').innerText());
+	await snap('27-проба');
+	await button('Вернуться к правке').click();
+
+	// Сборка: первый пакет — номер 1, и настоящий телефон его читает.
+	await menu('build');
+	await w.getByTestId('build').getByRole('button', {name: /^Собрать/}).click();
+	await w.getByTestId('build-done').waitFor();
+	check('собрано: терминал и первый пакет', ['Старый маяк.html', 'Старый маяк-v1.sgpack'].every(f => fs.existsSync(path.join(folder, f))), fs.readdirSync(folder));
+
+	const keys = await w.getByTestId('build-keys').innerText();
+	const login = /Персонаж 1 — (\d+)/.exec(keys)?.[1];
+
+	check('под «Готово» — чем входить', /Мастерский код — \d{8}/.test(keys) && !!login, keys);
+	await snap('28-собрано');
+
+	const opened = again.waitForEvent('window');
+
+	const player = path.join(home, 'player.html');
+
+	fs.writeFileSync(player, await w.evaluate(() => window.konstruktor.player()));
+	await again.evaluate(({BrowserWindow}, file) => void new BrowserWindow({height: 800, show: false, webPreferences: {partition: 'phone'}, width: 420}).loadFile(file), player);
+
+	const handset = await opened;
+
+	await handset.locator('#scr-boot.on').waitFor();
+	await handset.setInputFiles('#file', {buffer: fs.readFileSync(path.join(folder, 'Старый маяк-v1.sgpack')), mimeType: 'application/zip', name: 'game.sgpack'});
+	await handset.locator('#scr-login.on').waitFor();
+	for (const ch of login) {
+		await handset.locator('[data-pad=login] .pad button', {hasText: new RegExp(`^${ch}$`)}).evaluate(el => el.click());
+	}
+	await handset.locator('[data-pad=login] .pad button.ok').evaluate(el => el.click());
+	await handset.locator('#scr-main.on').waitFor();
+	check('настоящий телефон: пакет загружен, вход по коду', (await handset.locator('#bar-name').textContent()) === 'Персонаж 1');
+	await handset.close();
+
+	// Ещё одна игра — из меню, поверх открытой; та же папка не занимается.
+	await menu('new');
+	await w.getByLabel('Как она называется').fill('Старый маяк');
+	await button('Создать').click();
+	await w.locator('.kk-folder', {hasText: 'Старый маяк 2'}).waitFor();
+	check('вторая с тем же названием — в соседней папке', fs.existsSync(path.join(docs, 'Игры', 'Старый маяк 2', 'Старый маяк.twee')) && twee().includes(':: Переключатели'));
+
+	// Своя деталь удаляется; там, где стоит, остаётся.
+	w.once('dialog', d => d.accept());
+	await screen.getByText('НАЧАТЬ ИГРУ').waitFor();
+	await button('Добавить деталь').first().click();
+	await w.getByTestId('own-parts').getByRole('button', {name: 'Удалить'}).click();
+	await w.getByTestId('own-parts').getByText('Пока нет.').waitFor();
+	await w.keyboard.press('Escape');
+	check('своя деталь удалена', !fs.readFileSync(path.join(docs, 'Свои детали.json'), 'utf8').includes('Вывеска'));
+	check('ошибок во втором запуске нет', errors.length === 0, errors.join('\n'));
+	await w.waitForFunction(() => !/записываю/.test(document.querySelector('.kk-status').textContent));
+	await pause(1200);
+	await again.close();
+	fs.rmSync(folder, {force: true, recursive: true});
+	fs.rmSync(`${folder} 2`, {force: true, recursive: true});
+}
 fs.rmSync(home, {force: true, maxRetries: 5, recursive: true, retryDelay: 300});
 console.log(`${results.filter(Boolean).length} из ${results.length}`);
 process.exit(results.every(Boolean) ? 0 : 1);

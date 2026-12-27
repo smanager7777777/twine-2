@@ -11,6 +11,7 @@ import {bridge} from './bridge';
 import {useDict} from './dict';
 import {screenHeight, screenWidth} from './live-screen';
 import {normName} from './model/phone-side';
+import {homeOf} from './model/home';
 import {emptySetup} from './model/satisfy';
 import {isEvent, isScreen} from './model/story-file';
 import {tryStory} from './model/try-story';
@@ -143,7 +144,11 @@ export const RunView: React.FC<{baseUrl?: string; folder?: string; ix: UseIndex;
 			}).pop()!;
 
 			setFindings(runFindings(run, ix, person, name => isLost(ix, name)));
-			setLength(run.length);
+			// Предела у главы нет — четыре часа по умолчанию. Ждать их ни к чему: всё случилось — ещё четверть часа, и конец.
+			const own = Number(loaded.game.chapters?.[chapter - 1]?.limit) > 0;
+			const end = own ? run.length : Math.min(run.length, Math.ceil(Math.max(0, ...acts.map(a => a.at))) + 15);
+
+			setLength(end);
 
 			const clock = new RunClock(speed);
 			const heard = new Set<string>();
@@ -170,8 +175,7 @@ export const RunView: React.FC<{baseUrl?: string; folder?: string; ix: UseIndex;
 				(_, way, m) => m.t === 'msg' && m.kind === 'event' && (way === 'from' || driver) && heard.add(normName(String(m.body?.name ?? '')))
 			);
 			const camera = new TryCamera(() => terminalCode(terminal.current));
-			const screens = story.passages.filter(p => isScreen(p) && !isEvent(p));
-			const home = (screens.find(p => /<<sg-bridge\b/.test(p.text)) ?? screens[0])?.name ?? '';
+			const home = homeOf(story);
 			const first = chapter > 1 ? home : (story.passages.find(p => p.id === story.startPassage)?.name ?? home);
 			const got = Object.fromEntries(Object.entries(before!.heard).map(([name, n]) => [`event|${name}|`, n]));
 			const copy = tryStory(story, {net: {state: net.center.state(), url: tryUrl}, screen: first, setup: {...emptySetup(), chapter: chapter - 1, got}});
@@ -221,10 +225,10 @@ export const RunView: React.FC<{baseUrl?: string; folder?: string; ix: UseIndex;
 				heard,
 				home,
 				ix,
-				length: run.length,
+				length: end,
 				net,
 				onLine: line => setLog(old => [line, ...old].slice(0, 300)),
-				onMinute: m => setAt(Math.min(run.length, Math.floor(m))),
+				onMinute: m => setAt(Math.min(end, Math.floor(m))),
 				onStop: stop => {
 					setStops(old => [...old, stop]);
 					if (!options.current.stay) {
@@ -248,7 +252,7 @@ export const RunView: React.FC<{baseUrl?: string; folder?: string; ix: UseIndex;
 			setPhase('play');
 			await driver.play();
 			if (live.current === mine) {
-				setDone(`Глава пройдена: ${clockWords(run.length)} игры.`);
+				setDone(`Глава пройдена: ${clockWords(end)} игры.`);
 				setPhase('done');
 			}
 		} catch (e) {

@@ -6,6 +6,7 @@ import {appearanceMarkers} from '../../../src/util/signaly/signaly-appearance';
 import {findBlock} from '../../../src/util/signaly/signaly-blocks';
 import {CssDeclaration, CssRule, declarations, normalizeHex, topLevelRules} from '../../../src/util/signaly/signaly-css';
 import {kindsMarkers} from '../../../src/util/signaly/signaly-kinds';
+import {firstLooks, firstTags} from './first-game';
 import {boxNames} from './names';
 
 export interface StylePart {
@@ -33,18 +34,11 @@ export interface StyleItem {
 
 /* ----- Как это называется ----- */
 
-const tagNames: Record<string, string> = {'n9-void': 'Пустой экран: без рамки и строки', 't-black': 'Чёрный экран', 't-blue': 'Синий экран', 't-red': 'Красный экран'};
+const tagNames: Record<string, string> = {...firstTags, 't-black': 'Чёрный экран', 't-blue': 'Синий экран', 't-red': 'Красный экран', 't-void': 'Пустой экран: без рамки и строки'};
 const clsNames: Record<string, string> = {
-	'n9-sub': 'Текст вместо видео — шире',
-	'n8-cap': 'Капсулы: одна капсула',
-	'n8-caps': 'Капсулы: ряд',
-	'n9a-epi': 'Эпилог',
-	'n9a-last': 'Последний экран',
-	'n9a-lead': 'Вступление к финалу',
-	'n9a-menu': 'Меню финала',
-	'n9a-statue': 'Подпись по центру',
 	't-cols': 'Два столбца рядом',
-	't-ink': 'Крупно, по центру'
+	't-ink': 'Крупно, по центру',
+	...firstLooks
 };
 const oldNames: Record<string, string> = {
 	'#attemptsLeft': 'Взлом: осталось попыток',
@@ -161,9 +155,10 @@ export function styleItems(css: string, texts: string[]): StyleItem[] {
 		m = /^(?:html\.sg-top-on\s+)?\.([\w-]+)(.*)$/.exec(s);
 		if (m) {
 			const cls = m[1];
-			const own = cls.startsWith(ownPrefix) ? ownName(css, rule)?.[1] : undefined;
+			const named = ownName(css, rule)?.[1];
+			const own = cls.startsWith(ownPrefix) ? named : undefined;
 			const used = cls.startsWith('sg-') || own !== undefined || clsUsed(cls, texts);
-			const title = own ?? clsNames[cls] ?? boxNames[cls] ?? oldNames[`.${cls}`] ?? `Вид «${cls}»`;
+			const title = named ?? clsNames[cls] ?? boxNames[cls] ?? oldNames[`.${cls}`] ?? `Вид «${cls}»`;
 
 			put(`.${cls}`, title, used ? 'boxes' : 'old', part(/^html\.sg-top-on/.test(s) ? 'Пока сверху отсчёт или голосование' : partTitle(m[2].replace(/^\s*,.*$/, ''))), {cls, own: own !== undefined});
 			return;

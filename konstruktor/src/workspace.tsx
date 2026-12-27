@@ -18,6 +18,7 @@ import {readAppearance} from '../../src/util/signaly/signaly-appearance';
 import {firstTag, tagsWithWay} from '../../src/util/signaly/signaly-first';
 import {folderToFileUrl} from '../../src/util/signaly/signaly-preview';
 import {screenTag} from '../../src/util/signaly/signaly-screens';
+import {AskName} from './ask-name';
 import {bridge} from './bridge';
 import {BuildView} from './build-view';
 import {Catalog} from './catalog';
@@ -34,6 +35,7 @@ import {Library, LibraryHandle, TryKind} from './library-view';
 import {LiveScreen} from './live-screen';
 import {annotate, choiceFor} from './model/annotate';
 import {Chapter, chaptersName, chaptersOf, chaptersTag, writeChapters} from './model/chapters';
+import {homeOf} from './model/home';
 import {duplicatePart, Edited, insertPart, movePart, pathAt, removePart, replacePart, stepPart} from './model/edit';
 import {boxTitle, nameBoxes, partName} from './model/names';
 import {codeBits, linkOf, partAt, parseParts} from './model/parts';
@@ -41,8 +43,12 @@ import {phoneNames} from './model/phone-phrases';
 import {emptySetup, setupFor} from './model/satisfy';
 import {isEvent, isScreen} from './model/story-file';
 import {codeTrial, eventStart, recordTrial, serviceTrial, taskTrial} from './model/try-start';
+import {missingFor, OwnPart, packPart, Placed, placedPassages, placePart} from './model/own-parts';
+import {Sample} from './model/samples';
 import {ownBoxes} from './model/styles';
 import {makeUses, partOf, Place, UseIndex} from './model/uses';
+import {NewGameWindow} from './new-game-window';
+import {NewScreen} from './new-screen';
 import {PhoneRich} from './phone-field';
 import {PrintView} from './print-view';
 import {OutPlace, ownTabs, PlaceWindow} from './places';
@@ -51,23 +57,52 @@ import {Project, useProject} from './project';
 import {RunView} from './run-view';
 import {TakeView} from './take-view';
 import {eventTrial, Trial, TryPanel} from './try-panel';
+import {useOwnParts} from './use-own-parts';
 
 /* ----- Пока ничего не открыто ----- */
 
-const Welcome: React.FC<{project: Project}> = ({project}) => {
+const Welcome: React.FC<{onNew: () => void; project: Project}> = ({onNew, project}) => {
 	const [recent, setRecent] = React.useState<string[]>([]);
+	const [help, setHelp] = React.useState<HelpId>();
+	const command = React.useRef<(what: string) => void>(() => undefined);
 
+	command.current = what => (what === 'new' ? onNew() : what === 'open' ? void project.open() : what === 'help' ? setHelp(help ?? 'new') : undefined);
 	React.useEffect(() => {
+		const key = (e: KeyboardEvent) => e.key === 'F1' && command.current('help');
+
 		bridge().recent().then(setRecent);
+		// Меню «Файл» работает и здесь: пока игра не открыта, больше некому его слушать.
+		bridge().onMenu(what => command.current(what));
+		window.addEventListener('keydown', key);
+		return () => window.removeEventListener('keydown', key);
 	}, []);
+
+	if (help) {
+		return (
+			<div className="kk-app">
+				<div className="kk-body">
+					<HelpView id={help} onBack={() => setHelp(undefined)} onPick={setHelp} />
+				</div>
+			</div>
+		);
+	}
 
 	return (
 		<div className="kk-welcome">
 			<h1>Конструктор СИГНАЛЫ</h1>
-			<p>Откройте файл истории (.twee) — тот же, что открывает «Twine СИГНАЛЫ 2». Правки сразу записываются в этот файл, прежний вид остаётся в папке копий.</p>
-			<button className="kk-button kk-main" onClick={() => project.open()} type="button">
-				Открыть историю…
-			</button>
+			<p>Здесь собирают игру: экраны терминала и телефоны игроков — из готовых деталей, без кода.</p>
+			<div className="kk-row">
+				<button className="kk-button kk-main" onClick={onNew} type="button">
+					Новая игра…
+				</button>
+				<button className="kk-button kk-main" onClick={() => project.open()} type="button">
+					Открыть историю…
+				</button>
+				<button className="kk-button" onClick={() => setHelp('new')} type="button">
+					Как начать
+				</button>
+			</div>
+			<p className="kk-empty">История — файл .twee, его же открывает «Twine СИГНАЛЫ 2». Правки записываются в него сразу, прежний вид остаётся в папке копий.</p>
 			{recent.length > 0 && (
 				<>
 					<h2>Недавние</h2>
@@ -80,42 +115,6 @@ const Welcome: React.FC<{project: Project}> = ({project}) => {
 			)}
 			{project.error && <p className="kk-notice">{project.error}</p>}
 			<p className="kk-empty">Пробная версия {process.env.VITE_APP_VERSION}</p>
-		</div>
-	);
-};
-
-/** Окошко с одним вопросом: имя экрана или главы. */
-const AskName: React.FC<{label: string; onClose: () => void; onDone: (name: string) => void; start: string; taken: string[]}> = ({label, onClose, onDone, start, taken}) => {
-	const [name, setName] = React.useState(start);
-	const clean = name.trim();
-	const bad = clean !== start && taken.includes(clean) ? 'Такое название уже есть.' : /[[\]|<>]|->|<-/.test(clean) ? 'Без знаков [ ] | < >.' : '';
-
-	return (
-		<div className="kk-shade" onMouseDown={e => e.target === e.currentTarget && onClose()}>
-			<form
-				className="kk-ask"
-				onKeyDown={e => e.key === 'Escape' && onClose()}
-				onSubmit={e => {
-					e.preventDefault();
-					if (clean && !bad) {
-						onDone(clean);
-					}
-				}}
-			>
-				<label>
-					{label}
-					<input autoFocus className="kk-input" onChange={e => setName(e.target.value)} onFocus={e => e.target.select()} value={name} />
-				</label>
-				{bad && <p className="kk-notice">{bad}</p>}
-				<div className="kk-row">
-					<button className="kk-button kk-main" disabled={!clean || !!bad} type="submit">
-						Готово
-					</button>
-					<button className="kk-button" onClick={onClose} type="button">
-						Отмена
-					</button>
-				</div>
-			</form>
 		</div>
 	);
 };
@@ -138,7 +137,7 @@ const ScreenProps: React.FC<{
 }> = ({chapters, onChapter, onCopy, onDelete, onOpen, onRename, onSelect, onStart, onTags, passage, story, uses}) => {
 	const appearance = readAppearance(story.stylesheet);
 	const looks = [
-		...[['t-black', 'Чёрный'], ['t-red', 'Красный'], ['t-blue', 'Синий']].filter(([tag]) => story.stylesheet.includes(`data-tags~="${tag}"`)),
+		...[['t-black', 'Чёрный'], ['t-red', 'Красный'], ['t-blue', 'Синий'], ['t-void', 'Пустой: чёрный, без рамки']].filter(([tag]) => story.stylesheet.includes(`data-tags~="${tag}"`)),
 		...(appearance?.screens ?? []).map(v => [screenTag(v), v.name])
 	];
 	const ways = appearance?.firstWays ?? [];
@@ -179,7 +178,7 @@ const ScreenProps: React.FC<{
 			{!isEvent(passage) &&
 				([
 					['sg-solo', 'Этот экран нельзя перебивать', 'Для событий и объявлений с условием «экран можно перебить»: они подождут, пока игроки отсюда не уйдут.'],
-					['sg-stay', 'Не уходить отсюда на главный экран самому', 'Обычно терминал сам возвращается на мостик, если к нему долго не подходят.']
+					['sg-stay', 'Не уходить отсюда на главный экран самому', 'Если настроен возврат («Строка событий»), терминал сам уходит на главный экран, когда к нему долго не подходят.']
 				] as const).map(([tag, label, hint]) => (
 					<CheckField hint={hint} key={tag} label={label} onChange={on => onTags(on ? [...passage.tags, tag] : passage.tags.filter(t => t !== tag))} value={passage.tags.includes(tag)} />
 				))}
@@ -215,15 +214,32 @@ type Ask = {label: string; start: string; taken: string[]; done: (name: string) 
 export const Workspace: React.FC = () => {
 	const {dispatch, stories} = useStoriesContext();
 	const project = useProject(stories, dispatch);
+	const [making, setMaking] = React.useState(false);
+	/** Только что созданная игра: подсказать, с чего начать. */
+	const [born, setBorn] = React.useState('');
+	const onNew = () => setMaking(true);
 
-	return project.story ? <Editor key={project.story.id} project={project} story={project.story} /> : <Welcome project={project} />;
+	return (
+		<>
+			{project.story ? <Editor born={born === project.path} key={project.story.id} onNew={onNew} project={project} story={project.story} /> : <Welcome onNew={onNew} project={project} />}
+			{making && (
+				<NewGameWindow
+					onClose={() => setMaking(false)}
+					onOpen={async path => {
+						setBorn(path);
+						await project.open(path);
+					}}
+				/>
+			)}
+		</>
+	);
 };
 
-const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) => {
+const Editor: React.FC<{born: boolean; onNew: () => void; project: Project; story: Story}> = ({born, onNew, project, story}) => {
 	const {dispatch} = useStoriesContext();
 	const {chooseGameFolder, gameFolder} = useGameFolder();
 	const chapters = React.useMemo(() => chaptersOf(story.passages), [story.passages]);
-	const [name, setName] = React.useState(() => chapters[0]?.items[0] ?? '');
+	const [name, setName] = React.useState(() => (born && story.passages.find(p => p.id === story.startPassage)?.name) || (chapters[0]?.items[0] ?? ''));
 	const passage = story.passages.find(p => p.name === name) ?? story.passages.find(isScreen);
 	const [selected, setSelected] = React.useState<string>();
 	const [branches, setBranches] = React.useState<Record<string, string>>({});
@@ -242,8 +258,13 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 	const props = React.useRef<HTMLDivElement>(null);
 	const folder = gameFolder(story.id);
 	const page = (['build', 'check', 'find', 'help', 'print', 'run', 'take'] as PageKind[]).includes(view.kind as PageKind);
-	/** Что взято из файла агента — строкой вверху, пока не прочитано. */
+	/** Что сделала программа сама — строкой вверху, пока не прочитано. */
 	const [taken, setTaken] = React.useState('');
+	/** Подсказка новой игры. */
+	const [hello, setHello] = React.useState(born);
+	/** В какую главу встанет новый экран: выбирают образец. */
+	const [screenFor, setScreenFor] = React.useState<string>();
+	const own = useOwnParts();
 	const text = passage?.text ?? '';
 	const parts = React.useMemo(() => parseParts(text), [text]);
 	const part = selected === undefined ? undefined : partAt(parts, selected);
@@ -340,6 +361,27 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 		}
 		return `${base} ${n}`;
 	};
+	/** Что поставилось, что завелось само и чего ещё нет — одной строкой вверху. */
+	const tell = (title: string, placed: ReturnType<typeof placePart>) => {
+		const missing = missingFor(story, placed.text);
+
+		setTaken(
+			[title, placed.added.length && `Вместе с ней заведено: ${placed.added.join(', ')}.`, missing.length && `В этой игре нет: ${missing.join('; ')}.`].filter(Boolean).join(' ')
+		);
+	};
+	/** Новый экран по образцу: недостающие рамки и величины заводятся вместе с ним, одной отменой. */
+	const createFrom = (sample: Sample, screen: string, chapter: string) => {
+		const made = sample.make({home: homeOf(story), people: people()});
+		// Заголовок пустого экрана — сразу его название.
+		const placed = placePart(story, sample.id === 'empty' ? {...made, text: made.text.replace('ЗАГОЛОВОК', screen.toUpperCase())} : made, sample.tags);
+
+		if (placed.stylesheet !== story.stylesheet || placed.init !== undefined) {
+			dispatch({props: {passages: placedPassages(story, placed), stylesheet: placed.stylesheet}, storyId: story.id, type: 'updateStory'});
+		}
+		create(screen, chapter, placed.text, sample.tags);
+		open(screen);
+	};
+	const people = () => (Array.isArray(uses.game.accounts) ? uses.game.accounts : []).map((a: {name?: string}) => String(a.name ?? '').trim()).filter(Boolean);
 	const create = (screen: string, chapter: string | undefined, body: string, tags: string[] = [], after?: string) => {
 		const bottom = Math.max(0, ...story.passages.map(p => p.top)) + 125;
 
@@ -358,7 +400,8 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 			);
 		}
 	};
-	const add = (item: CatalogItem) => {
+	/** Деталь каталога или своя: рамки, виды и величины, которых в игре нет, заводятся вместе с ней. */
+	const put = (item: Placed, title = '') => {
 		const slot = adding ?? '';
 		const inside = selected !== undefined && slotOf(parts, selected) === slot && !selected.startsWith(`${slot}.`) ? undefined : selected;
 		// Рядом с выбранной деталью — сразу после неё, иначе в конец зоны.
@@ -372,8 +415,47 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 		if (next !== undefined && !(list ?? listOf(parts, slot))[next]) {
 			next = undefined;
 		}
-		apply(insertPart(text, slot, next, item.make()));
+		if (next === undefined && index === undefined && !/^<div class="t-foot"/.test(item.text)) {
+			// В конец — но над «Низом экрана»: под кнопкой «НАЗАД» деталь не ищут.
+			const foot = (list ?? listOf(parts, slot)).findIndex(p => p.type === 'box' && p.cls === 't-foot');
+
+			next = foot < 0 ? undefined : foot;
+		}
+
+		const placed = placePart(story, item);
+		const edited = insertPart(text, slot, next, placed.text);
+
+		if (passage && (placed.stylesheet !== story.stylesheet || placed.init !== undefined)) {
+			dispatch({props: {passages: placedPassages(story, placed, {id: passage.id, text: edited.text}), stylesheet: placed.stylesheet}, storyId: story.id, type: 'updateStory'});
+			select(pathAt(edited.text, edited.at));
+		} else {
+			apply(edited);
+		}
+		if (title) {
+			tell(`Поставлено: «${title}».`, placed);
+		}
 		setAdding(undefined);
+	};
+	const add = (item: CatalogItem) => put({text: item.make({people: people()})});
+	/** «Сохранить как свою»: снимок с экрана без рамки выбора, потом — как назвать. */
+	const keep = async () => {
+		if (!part || selected === undefined) {
+			return;
+		}
+
+		const kept = text.slice(part.from, part.to);
+		const art = await photo();
+
+		setAsk({
+			done: name =>
+				void own.add({...packPart(story, kept, name), art, from: story.name}).then(
+					saved => setTaken(`Сохранено в свои детали: «${saved}». Она — в каталоге, первой: «Добавить деталь».`),
+					e => setTaken(`Не сохранилось: ${(e as Error).message}`)
+				),
+			label: 'Как назвать деталь?',
+			start: partName(part),
+			taken: own.list.map(p => p.name)
+		});
 	};
 	const run = (from?: string) => {
 		if (!passage) {
@@ -386,7 +468,7 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 		if (isEvent(passage)) {
 			// Событие пробуют целиком: терминал — на экране, где его ждут (или на главном), потом оно случается.
 			const screens = story.passages.filter(p => isScreen(p) && !isEvent(p));
-			const homes = [...screens.filter(p => /<<sg-bridge\b/.test(p.text)), ...screens.filter(p => chapter?.items.includes(p.name))].map(p => p.name);
+			const homes = [homeOf(story), ...screens.filter(p => chapter?.items.includes(p.name)).map(p => p.name)];
 
 			setTrying({...base, text, ...eventTrial(story, {name: passage.name, text}, homes)});
 			return;
@@ -472,8 +554,7 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 			setTrying({chapter: chapters.find(c => c.items.includes(id))?.name, part: '', screen: id, setup: emptySetup(), story, text: story.passages.find(p => p.name === id)?.text ?? ''});
 			return;
 		}
-		const screens = story.passages.filter(p => isScreen(p) && !isEvent(p));
-		const home = (screens.find(p => /<<sg-bridge\b/.test(p.text)) ?? screens[0])?.name ?? '';
+		const home = homeOf(story);
 
 		if (kind === 'chapter') {
 			setTrying({fresh: true, part: `глава ${id} с начала`, screen: home, setup: {...emptySetup(), chapter: Number(id) || 1}, story, text: ''});
@@ -535,6 +616,8 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 			return undefined;
 		}
 		switch (what) {
+			case 'new':
+				return onNew();
 			case 'open':
 				return project.open();
 			case 'save':
@@ -704,6 +787,17 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 					</nav>
 				)}
 				{project.note && <div className="kk-banner">{project.note}</div>}
+				{hello && !project.undo && view.kind === 'screens' && (
+					<div className="kk-banner" data-testid="hello">
+						Игра создана и уже играется. Нажмите «▶ Попробовать экран»: слева терминал, справа телефон первого персонажа.{' '}
+						<button className="kk-link" onClick={() => show({id: 'new', kind: 'help'})} type="button">
+							Что дальше
+						</button>{' '}
+						<button className="kk-link" onClick={() => setHello(false)} type="button">
+							Понятно
+						</button>
+					</div>
+				)}
 				{taken && (
 					<div className="kk-banner" data-testid="taken">
 						{taken}{' '}
@@ -764,20 +858,17 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 							code={code}
 							current={passage.name}
 							onAdd={(chapter, isNewEvent) =>
-								setAsk({
-									done: screen => {
-										create(
-											screen,
-											chapter,
-											isNewEvent ? '<<sg-event setup.phone("event", "") gt 0>>\n<<sg-event-do>><</sg-event-do>>' : `<div class="t-head">${screen.toUpperCase()}</div>Новый экран`,
-											isNewEvent ? ['sg-event'] : []
-										);
-										open(screen);
-									},
-									label: isNewEvent ? 'Как назвать событие?' : 'Как назвать экран?',
-									start: freeName(isNewEvent ? 'Новое событие' : 'Новый экран'),
-									taken: story.passages.map(p => p.name)
-								})
+								isNewEvent
+									? setAsk({
+											done: screen => {
+												create(screen, chapter, '<<sg-event setup.phone("event", "") gt 0>>\n<<sg-event-do>><</sg-event-do>>', ['sg-event']);
+												open(screen);
+											},
+											label: 'Как назвать событие?',
+											start: freeName('Новое событие'),
+											taken: story.passages.map(p => p.name)
+									  })
+									: setScreenFor(chapter)
 							}
 							onAddChapter={() => setAsk({done: c => saveChapters([...chapters, {items: [], name: c}]), label: 'Как назвать главу?', start: 'Новая глава', taken: chapters.map(c => c.name)})}
 							onMove={(screen, chapter, before) =>
@@ -869,6 +960,9 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 									<button className="kk-button" onClick={() => command('delete')} title="Убрать (Delete)" type="button">
 										Убрать
 									</button>
+									<button className="kk-button" onClick={() => void keep()} title="Запомнить эту деталь со всем, что внутри: она появится в каталоге — и в других играх на этом компьютере" type="button">
+										Сохранить как свою
+									</button>
 								</div>
 								<div className="kk-scroll">
 									<Properties
@@ -938,7 +1032,18 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 					</aside>
 				</div>
 				{adding !== undefined && (
-					<Catalog onClose={() => setAdding(undefined)} onPick={add} where={adding ? `в «${ownerName(parts, adding)}»` : 'на экран'} />
+					<Catalog onClose={() => setAdding(undefined)} onOwn={(p: OwnPart) => put(p, p.name)} onPick={add} own={own} where={adding ? `в «${ownerName(parts, adding)}»` : 'на экран'} />
+				)}
+				{screenFor !== undefined && (
+					<NewScreen
+						chapter={screenFor}
+						onClose={() => setScreenFor(undefined)}
+						onDone={(sample, screen) => {
+							createFrom(sample, screen, screenFor);
+							setScreenFor(undefined);
+						}}
+						taken={story.passages.map(p => p.name)}
+					/>
 				)}
 				{ask && (
 					<AskName
@@ -964,6 +1069,33 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 		</DictContext.Provider>
 	);
 };
+
+const frames = () => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+
+/** Снимок выбранной детали с живого экрана — без рамки выбора; детали на экране не видно — ничего. */
+async function photo(): Promise<string | undefined> {
+	const box = document.querySelector('.kk-body:not([hidden]) .kk-live-screen');
+	const mark = box?.querySelector('.kk-selected')?.getBoundingClientRect();
+	const area = box?.getBoundingClientRect();
+
+	if (!mark || !area) {
+		return undefined;
+	}
+
+	// Рамка выбора — на три точки шире детали.
+	const x = Math.max(area.left, mark.left + 3);
+	const y = Math.max(area.top, mark.top + 3);
+
+	document.body.classList.add('kk-shot');
+	try {
+		await frames();
+		return await bridge().capture({height: Math.min(area.bottom, mark.bottom - 3) - y, width: Math.min(area.right, mark.right - 3) - x, x, y});
+	} catch {
+		return undefined;
+	} finally {
+		document.body.classList.remove('kk-shot');
+	}
+}
 
 /** Окна вверху: экраны терминала, всё, что есть в телефонах, звук, строка и вид терминала. */
 const views: Array<[OpenView['kind'], string]> = [
