@@ -6,7 +6,7 @@ import {fakeStory} from '../../../../src/test-util';
 import {emptyDict} from '../names';
 import {parseCond} from '../cond';
 import {accOf, answersOf, chapterNumber, phoneSide, sendersOf} from '../phone-side';
-import {emptySetup, satisfy} from '../satisfy';
+import {emptySetup, eventSetups, satisfy} from '../satisfy';
 import {tryStory} from '../try-story';
 import {goodName, terminalHears, wireNames, wireText, wireWhom} from '../wire';
 
@@ -65,6 +65,16 @@ describe('satisfy', () => {
 		const s = satisfy(parseCond('passage() is "Насос" and sgPersonal("hacks", "2") gte 3'), true, emptySetup());
 
 		expect(s).toMatchObject({personal: [{acc: '2', name: 'hacks', value: 3}], screen: 'Насос', unknown: []});
+	});
+});
+
+describe('eventSetups', () => {
+	it('до события переменная другая, событие ещё не пришло, глава уже идёт', () => {
+		const {after, before} = eventSetups(parseCond('passage() is "Насос" and $fail is 0 and setup.phone("event", "x") gt 0 and setup.ch() gte 2'));
+
+		expect(after).toMatchObject({chapter: 2, got: {'event|x|': 1}, screen: 'Насос', vars: {fail: 0}});
+		expect(before).toMatchObject({chapter: 2, got: {}, vars: {fail: 1}});
+		expect(eventSetups(parseCond('setup.trip("tr") is ""'))).toMatchObject({after: {trip: {id: 'tr', st: ''}}, before: {trip: {id: 'tr', st: 'wait'}}});
 	});
 });
 

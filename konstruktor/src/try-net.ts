@@ -104,7 +104,7 @@ export class TryNet {
 			this.set('chapter', {n: chapter, at: this.chapterAt});
 		}
 		if (setup.trip) {
-			this.set('trip', {id: setup.trip.id, st: setup.trip.st || 'end', at: this.chapterAt});
+			this.trip(setup.trip);
 		}
 		(Array.isArray(game.shared) ? game.shared : []).forEach((v: AppGame) => {
 			// Начальные значения всех общих переменных — тоже: иначе терминал прислал бы их сотней строк.
@@ -138,6 +138,11 @@ export class TryNet {
 
 	set(key: string, value: unknown) {
 		this.tell({t: 'set', key, value});
+	}
+
+	/** Экспедиция: стадия; пусто — никто никуда не собирается. */
+	trip({id, st}: {id: string; st: string}) {
+		this.set('trip', st ? {at: Date.now(), id, st} : null);
 	}
 
 	/** Событие — будто с другого телефона. */
@@ -224,11 +229,22 @@ export class TryNet {
 
 const slotRe = /^(signaly-player|sg-vox)-kk/;
 
+/** Чей это телефон сейчас открыт: его память не трогать. */
+let active = '';
+
 /** Память телефонов прошлых проб — убрать. */
 export async function cleanPhones() {
 	const all = (await indexedDB.databases?.()) ?? [];
 
-	all.filter(d => slotRe.test(d.name ?? '')).forEach(d => indexedDB.deleteDatabase(d.name!));
+	all.filter(d => slotRe.test(d.name ?? '') && !(active && d.name!.endsWith(`-${active}`))).forEach(d => indexedDB.deleteDatabase(d.name!));
+}
+
+/** Проба закрыта: страница телефона закрывает свою память не сразу. */
+export function closePhone(slot: string) {
+	if (active === slot) {
+		active = '';
+	}
+	setTimeout(cleanPhones, 1000);
 }
 
 const openDb = (name: string) =>
@@ -243,6 +259,9 @@ const openDb = (name: string) =>
 /** Телефон, на котором игра уже стоит: пакет загружен, вход выполнен, глава идёт. who — id персонажа или master. */
 export async function preparePhone(slot: string, pack: Uint8Array, who: string, chapter: number, chapterAt: number) {
 	const master = who === 'master';
+
+	active = slot;
+
 	const db = await openDb(`signaly-player-${slot}`);
 
 	await new Promise<void>((resolve, reject) => {

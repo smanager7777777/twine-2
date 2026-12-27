@@ -107,6 +107,25 @@ export function satisfy(node: CondNode, want: boolean, s: Setup): Setup {
 	}
 }
 
+/**
+ * Проба события: before — как было до него, after — что должно случиться. Глава, заходы, отметки и личные переменные стоят
+ * заранее; переменные, экспедиция и то, что приходит с телефонов, меняются в самый миг — иначе событие случилось бы сразу.
+ */
+export function eventSetups(node: CondNode): {after: Setup; before: Setup} {
+	const after = satisfy(node, true, emptySetup());
+	const before: Setup = {...emptySetup(), chapter: after.chapter, marks: after.marks, personal: after.personal, unknown: after.unknown, visits: after.visits};
+
+	(node.kind === 'group' && node.join === 'and' ? node.items : [node]).forEach(item => {
+		const no = satisfy(item, false, emptySetup());
+
+		Object.keys(no.vars).forEach(name => name in after.vars && (before.vars[name] = no.vars[name]));
+		if (after.trip && no.trip) {
+			before.trip = no.trip;
+		}
+	});
+	return {after, before};
+}
+
 /** Что поставить, чтобы деталь по этому адресу была видна. */
 export function setupFor(parts: Part[], path: string, text = ''): Setup {
 	const s = emptySetup();

@@ -13,16 +13,18 @@ import {qrList} from '../../src/util/signaly/signaly-app-qr';
 import type {AppLogic} from '../../src/util/signaly/signaly-app-run';
 import {codesTag, readCodes} from '../../src/util/signaly/signaly-codes';
 import {parseAction} from '../../src/util/signaly/signaly-actions';
+import {findEvent, parseEventArgs} from '../../src/util/signaly/signaly-events';
 import {bridge} from './bridge';
 import {useDict} from './dict';
 import {screenHeight, screenWidth} from './live-screen';
+import {parseCond} from './model/cond';
 import {actionPhrase} from './model/names';
 import {chapterNumber, phoneSide, sendersOf, Way} from './model/phone-side';
-import {emptySetup, Setup} from './model/satisfy';
+import {eventSetups, Setup} from './model/satisfy';
 import {isEvent} from './model/story-file';
 import {startName, tryStory} from './model/try-story';
 import {goodName, terminalHears, wireNames} from './model/wire';
-import {cleanPhones, headScript, preparePhone, Side, TryCamera, TryNet, TryRow, tryUrl} from './try-net';
+import {closePhone, headScript, preparePhone, Side, TryCamera, TryNet, TryRow, tryUrl} from './try-net';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -221,7 +223,6 @@ export const TryPanel: React.FC<Trial & {baseUrl?: string; folder?: string; onCl
 		setPhoneHtml('');
 		(async () => {
 			try {
-				await cleanPhones();
 				await preparePhone(slot, loaded.data, who, session.net.base.chapter, session.net.chapterAt);
 				if (!cancelled) {
 					setPhoneHtml(loaded.player.replace('<head>', m => `${m}${headScript(session.net.page('phone', session.camera.open), slot)}`));
@@ -232,15 +233,9 @@ export const TryPanel: React.FC<Trial & {baseUrl?: string; folder?: string; onCl
 		})();
 		return () => {
 			cancelled = true;
+			closePhone(slot);
 		};
 	}, [loaded, session, who]);
-
-	React.useEffect(
-		() => () => {
-			setTimeout(cleanPhones, 1000);
-		},
-		[]
-	);
 
 	const player = () => (phone.current?.contentWindow as any)?.sgPlayer;
 
@@ -279,6 +274,9 @@ export const TryPanel: React.FC<Trial & {baseUrl?: string; folder?: string; onCl
 				const shared = new Set((net.game.shared ?? []).map((v: AppGame) => v.name));
 
 				Object.entries(event.setup.vars).forEach(([key, value]) => (shared.has(key) ? net.set(`var:${key}`, value) : vars && (vars[key] = value)));
+				if (event.setup.trip) {
+					net.trip(event.setup.trip);
+				}
 				Object.keys(event.setup.got).forEach(key => {
 					const [kind, what, num] = key.split('|');
 
@@ -298,6 +296,7 @@ export const TryPanel: React.FC<Trial & {baseUrl?: string; folder?: string; onCl
 		const frame = terminal.current;
 		const win = frame?.contentWindow as any;
 		const net = session?.net;
+		let dialog = '';
 		let open = '';
 		const wait = () => {
 			if (!win || !net || win !== terminal.current?.contentWindow || !win.document?.documentElement?.isConnected) {
@@ -328,11 +327,19 @@ export const TryPanel: React.FC<Trial & {baseUrl?: string; folder?: string; onCl
 
 			if (title && title !== startName && title !== open) {
 				if (open) {
-					net.row('terminal', {text: `открыт экран «${title}»`, whom: 'у себя'});
+					net.row('terminal', {text: story.passages.some(p => p.name === title && isEvent(p)) ? `случилось событие «${title}»` : `открыт экран «${title}»`, whom: 'у себя'});
 				}
 				open = title;
 				setNow(title);
 			}
+
+			// Окно поверх экрана (<<sg-open>>, объявление): открытого экрана оно не меняет.
+			const box = win.document.querySelector('#ui-dialog.open') ? String(win.document.getElementById('ui-dialog-title')?.textContent || 'без заголовка') : '';
+
+			if (box && box !== dialog) {
+				net.row('terminal', {text: `открыто окно «${box}»`, whom: 'у себя'});
+			}
+			dialog = box;
 			setQr(terminalCode(terminal.current));
 			setTimeout(wait, title ? 300 : 50);
 		};
@@ -602,14 +609,16 @@ function terminalCode(frame: HTMLIFrameElement | null) {
 	return frame?.contentDocument?.querySelector('.sg-qr-show')?.getAttribute('data-code') ?? '';
 }
 
-/** Проба события: экран, на котором его ждут, и что для него должно случиться. */
-export function eventTrial(story: Story, name: string, setup: Setup, home: string): Pick<Trial, 'event' | 'screen' | 'setup'> {
-	const before = emptySetup();
+/** Проба события: экран, на котором его ждут, что было до него и что для него должно случиться. homes — откуда смотреть, если экран не назван. */
+export function eventTrial(story: Story, passage: {name: string; text: string}, homes: string[]): Pick<Trial, 'event' | 'screen' | 'setup'> {
+	const head = findEvent(passage.text);
+	const {after, before} = eventSetups(parseCond(head ? parseEventArgs(passage.text.slice(head.from + '<<sg-event'.length, head.to - 2)).expr : ''));
+	const named = after.screen && story.passages.some(p => p.name === after.screen && !isEvent(p)) ? after.screen : undefined;
 
-	// Глава, экспедиция, экраны — раньше события; переменные и то, что приходит с телефонов, — в самый миг.
 	return {
-		event: {name, setup},
-		screen: setup.screen && story.passages.some(p => p.name === setup.screen && !isEvent(p)) ? setup.screen : home,
-		setup: {...before, chapter: setup.chapter, marks: setup.marks, personal: setup.personal, trip: setup.trip, unknown: setup.unknown, visits: setup.visits}
+		event: {name: passage.name, setup: after},
+		// Событие само открывает экран — смотреть с другого: иначе перемены не видно.
+		screen: named ?? homes.find(name => !passage.text.includes(`<<goto ${JSON.stringify(name)}>>`)) ?? homes[0] ?? passage.name,
+		setup: before
 	};
 }

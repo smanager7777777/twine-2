@@ -33,9 +33,7 @@ import {Chapter, chaptersName, chaptersOf, chaptersTag, writeChapters} from './m
 import {duplicatePart, Edited, insertPart, movePart, pathAt, removePart, replacePart, stepPart} from './model/edit';
 import {boxTitle, partName} from './model/names';
 import {codeBits, linkOf, partAt, parseParts} from './model/parts';
-import {findEvent, parseEventArgs} from '../../src/util/signaly/signaly-events';
-import {parseCond} from './model/cond';
-import {emptySetup, satisfy, setupFor} from './model/satisfy';
+import {emptySetup, setupFor} from './model/satisfy';
 import {isEvent, isScreen} from './model/story-file';
 import {EventBoard, Properties, useFormLists} from './properties';
 import {Project, useProject} from './project';
@@ -333,11 +331,11 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 		const base = {chapter: chapter?.name, part: from === undefined ? '' : partName(partAt(parts, from)!), story};
 
 		if (isEvent(passage)) {
-			// Событие пробуют целиком: терминал — на экране, где его ждут, потом оно случается.
-			const head = findEvent(text);
-			const home = story.passages.find(p => isScreen(p) && /<<sg-bridge\b/.test(p.text)) ?? story.passages.find(p => isScreen(p) && !isEvent(p) && chapter?.items.includes(p.name));
+			// Событие пробуют целиком: терминал — на экране, где его ждут (или на главном), потом оно случается.
+			const screens = story.passages.filter(p => isScreen(p) && !isEvent(p));
+			const homes = [...screens.filter(p => /<<sg-bridge\b/.test(p.text)), ...screens.filter(p => chapter?.items.includes(p.name))].map(p => p.name);
 
-			setTrying({...base, text, ...eventTrial(story, passage.name, satisfy(parseCond(head ? parseEventArgs(text.slice(head.from + '<<sg-event'.length, head.to - 2)).expr : ''), true, emptySetup()), home?.name ?? passage.name)});
+			setTrying({...base, text, ...eventTrial(story, {name: passage.name, text}, homes)});
 			return;
 		}
 
