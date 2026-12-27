@@ -32,6 +32,8 @@ const passages = [
 	{name: 'Насос', tags: [], text: 'Стоит.\n<<link "Пуск">><<sg-net event "valve">><</link>>'},
 	{name: 'Почта', tags: [], text: '<<sg-messages>><<sg-message "1-А" to "2" code "4711221" on "late" off "valve">><</sg-messages>>'},
 	{name: 'Е: поздно', tags: ['sg-event'], text: '<<sg-event setup.phone("event", "late") gt 0>>\n<<goto "Насос">>'},
+	{name: 'Объявления', tags: ['sg-announce'], text: '<<sg-announce "Гудок" event "valve" text "У-у" done "horn">>'},
+	{name: 'Каскад', tags: [], text: '<<sg-cascade winevent "all-ok" var "$c">><<sg-cascade-row code "77" event "horn">><</sg-cascade>>'},
 	{name: 'Коды', tags: ['sg-codes'], text: '"valve"'}
 ];
 const ix = makeUses(game, passages);
@@ -44,9 +46,12 @@ describe('«Где используется»', () => {
 			'Правило «Поздно»: срабатывает от него',
 			'Задание «Починить»: открывается от него',
 			'→ Экран «Насос»: присылает его',
-			'Экран «Почта»: строка пропадает после него'
+			'Экран «Почта»: строка пропадает после него',
+			'Объявление «Гудок»: звучит после него'
 		]);
-		expect(ix.events).toEqual(['late', 'read-1', 'valve']);
+		expect(ix.events).toEqual(['all-ok', 'horn', 'late', 'read-1', 'valve']);
+		expect(short(usesOf(ix, {kind: 'event', name: 'horn'}))).toEqual(['→ Объявление «Гудок»: присылает его, когда договорено', 'Экран «Каскад»: поломка починена, когда оно пришло']);
+		expect(short(usesOf(ix, {kind: 'event', name: 'all-ok'}))).toEqual(['→ Экран «Каскад»: присылает его, когда всё починено']);
 	});
 	it('задание: код, игра, цепочка, плитка', () => {
 		expect(short(usesOf(ix, {id: 't1', kind: 'task'}))).toEqual(['QR-код «Вентиль»: выполняет его', 'Задание «Проверить»: ждёт, пока оно не выполнено', 'Экран «Главный»: плитка системы ждёт его выполнения']);

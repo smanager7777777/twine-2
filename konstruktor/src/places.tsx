@@ -5,10 +5,13 @@
 import * as React from 'react';
 import {createPortal} from 'react-dom';
 import {AppBlockForm} from '../../src/dialogs/passage-edit/signaly-app-block-form';
+import {SignalyAnnounceWindow} from '../../src/dialogs/signaly-announce/signaly-announce-window';
 import {SignalyAppWindow} from '../../src/dialogs/signaly-app/signaly-app-window';
 import {SignalyBusyWindow} from '../../src/dialogs/signaly-busy/signaly-busy-window';
 import {SignalyEventsWindow} from '../../src/dialogs/signaly-events/signaly-events-window';
 import {SignalyGamesWindow} from '../../src/dialogs/signaly-games/signaly-games-window';
+import {SignalyMusicWindow} from '../../src/dialogs/signaly-music/signaly-music-window';
+import {SignalyTickerWindow} from '../../src/dialogs/signaly-ticker/signaly-ticker-window';
 import {Passage, Story, updatePassage, useStoriesContext} from '../../src/store/stories';
 import {appBlockTag} from '../../src/util/signaly/signaly-app';
 import {readBlockHead} from '../../src/util/signaly/signaly-app-model';
@@ -97,6 +100,15 @@ export const PlaceWindow: React.FC<{onClose: () => void; place: OutPlace; story:
 		case 'app':
 			return createPortal(<SignalyAppWindow onClose={onClose} start={place} story={story} />, document.body);
 		default:
+			if (place.name === 'announce') {
+				return createPortal(<SignalyAnnounceWindow onClose={onClose} story={story} />, document.body);
+			}
+			if (place.name === 'ticker') {
+				return createPortal(<SignalyTickerWindow onClose={onClose} story={story} />, document.body);
+			}
+			if (place.name === 'music') {
+				return createPortal(<SignalyMusicWindow onClose={onClose} story={story} />, document.body);
+			}
 			return createPortal(<SignalyBusyWindow onClose={onClose} story={story} />, document.body);
 	}
 };

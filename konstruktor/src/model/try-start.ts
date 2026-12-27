@@ -158,6 +158,7 @@ export function eventStart(ix: UseIndex, name: string, home: string): StartTrial
 			chapter: Math.min(chapters, fromTask ? taskChapter(fromTask) : guess ? Number(guess[1]) : 1),
 			done: [],
 			rooms: {},
+			note: ways.length ? undefined : 'С телефонов его не присылают: это делает терминал или само приложение.',
 			send: name,
 			title: 'Кто его присылает',
 			ways

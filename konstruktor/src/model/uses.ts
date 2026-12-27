@@ -12,7 +12,7 @@ export type Place =
 	| {kind: 'code' | 'event' | 'file' | 'game' | 'person' | 'rule' | 'task'; id: string}
 	/** Вкладка окна «Приложение»: раздел и номер в списке. */
 	| {kind: 'app'; tab: string; index: number}
-	| {kind: 'window'; name: 'busy'};
+	| {kind: 'window'; name: 'announce' | 'busy' | 'music' | 'ticker'};
 
 export interface Use {
 	/** Что это: «Экран», «Правило», «QR-код». */
@@ -50,6 +50,8 @@ interface ScreenHit {
 	macro: string;
 	/** Слово перед строкой: tasks, on, off, after, code, to. */
 	word: string;
+	/** Не экран, а общий список: объявления, строка событий, музыка — и какая это в нём запись. */
+	service?: {item: string; name: 'announce' | 'music' | 'ticker'};
 	value: string;
 }
 
@@ -78,13 +80,34 @@ const eventKeys = new Set(['after', 'doneEvent', 'evNo', 'evYes', 'event', 'miss
 const isEventHit = (h: Hit) => (h.key === 'name' ? h.owner.type === 'event' : eventKeys.has(h.key) && !(h.root === 'tasks' && h.key === 'after'));
 
 const macroAt = (text: string, at: number): {macro: string; word: string} => {
-	const from = Math.max(0, at - 1500);
+	const from = Math.max(0, at - 6000);
 	const before = text.slice(from, at);
 	const call = /setup\.([\w.]+)\(\s*(?:"(?:\\.|[^"\\])*"\s*,\s*)*$/.exec(before);
 	const open = before.lastIndexOf('<<');
 	const name = /^<<\/?([\w-]+)/.exec(before.slice(open))?.[1] ?? '';
 
 	return {macro: call ? `setup.${call[1]}` : name, word: /(\w+)\s+$/.exec(before)?.[1] ?? ''};
+};
+
+/** Общие списки терминала: в них события тоже ждут и присылают. */
+const services: Record<string, {name: 'announce' | 'music' | 'ticker'; what: string; waits: string}> = {
+	'sg-announce': {name: 'announce', waits: 'звучит после него', what: 'Объявление'},
+	'sg-music': {name: 'music', waits: 'доступна после него', what: 'Музыка'},
+	'sg-ticker': {name: 'ticker', waits: 'строка идёт после него', what: 'Строка событий'}
+};
+const serviceOf = (p: {tags: string[]}) => services[p.tags.find(t => services[t]) ?? ''];
+
+/** Деталь и её слово, которыми терминал сам присылает событие. */
+const sending: Record<string, string> = {
+	'sg-announce done': 'присылает его, когда договорено',
+	'sg-announce timerevent': 'присылает его, когда кончился отсчёт',
+	'sg-cascade failevent': 'присылает его, если не успели',
+	'sg-cascade winevent': 'присылает его, когда всё починено',
+	'sg-decision event': 'присылает его с номером итога',
+	'sg-finale event': 'присылает его, когда экран открыли',
+	'sg-ink event': 'присылает его, когда пройдено',
+	'sg-letters event': 'присылает его, когда письма кончились',
+	'sg-synth event': 'присылает его, когда готово'
 };
 
 /** Все строки в кавычках на экране; eventName — это точно имя события. */
@@ -97,6 +120,19 @@ function screenHits(p: {name: string; tags: string[]; text: string}): Array<{eve
 		}
 
 		const hit: ScreenHit = {at: m.index!, event: isEvent(p), name: p.name, text: p.text, ...macroAt(p.text, m.index!), value: m[1]};
+		const service = serviceOf(p);
+
+		if (service) {
+			const items = [...p.text.slice(0, m.index).matchAll(/^<<sg-(?:announce|folder|news|track)\s+"((?:\\.|[^"\\])*)"/gm)];
+
+			hit.service = {item: items[items.length - 1]?.[1] ?? '', name: service.name};
+		}
+		if (sending[`${hit.macro} ${hit.word}`] || /^sg-(announce|cascade-row) event$/.test(`${hit.macro} ${hit.word}`)) {
+			// Решение присылает имя с номером итога: «итог-1».
+			(hit.macro === 'sg-decision' ? [1, 2, 3].map(n => ({...hit, value: `${hit.value}-${n}`})) : [hit]).forEach(x => out.push({eventName: true, hit: x}));
+			continue;
+		}
+
 		const before = p.text.slice(Math.max(0, m.index! - 24), m.index);
 
 		out.push({eventName: (hit.macro === 'sg-net' && /<<sg-net\s+event\s+$/.test(before)) || (/^setup\.phone(New)?$/.test(hit.macro) && /\(\s*"event"\s*,\s*$/.test(before)), hit});
@@ -135,7 +171,7 @@ export function makeUses(game: AppGame, passages: Array<{name: string; tags: str
 			walk(value, {index: 0, item: value as AppGame, root}, value as AppGame, '', []);
 		}
 	});
-	passages.filter(isScreen).forEach(p =>
+	passages.filter(p => isScreen(p) || serviceOf(p)).forEach(p =>
 		screenHits(p).forEach(({eventName, hit}) => {
 			push(out.screens, normName(hit.value), hit);
 			if (hit.value.includes(',')) {
@@ -210,13 +246,10 @@ const fromGame = (h: Hit, how: string, sends?: boolean): Use => ({
 	what: roots[h.root]?.what ?? 'Приложение'
 });
 
-const fromScreen = (h: ScreenHit, how: string, sends?: boolean): Use => ({
-	how,
-	place: {at: h.at, kind: 'screen', name: h.name},
-	sends,
-	title: h.name,
-	what: h.event ? 'Событие терминала' : 'Экран'
-});
+const fromScreen = (h: ScreenHit, how: string, sends?: boolean): Use =>
+	h.service
+		? {how, place: {kind: 'window', name: h.service.name}, sends, title: h.service.item, what: Object.values(services).find(s => s.name === h.service!.name)!.what}
+		: {how, place: {at: h.at, kind: 'screen', name: h.name}, sends, title: h.name, what: h.event ? 'Событие терминала' : 'Экран'};
 
 /* ----- Задание ----- */
 
@@ -260,6 +293,14 @@ function eventHow(h: Hit): {how: string; sends?: boolean} {
 }
 
 function screenEventHow(h: ScreenHit): {how: string; sends?: boolean} | undefined {
+	const sent = sending[`${h.macro} ${h.word}`];
+
+	if (sent) {
+		return {how: sent, sends: true};
+	}
+	if (h.service) {
+		return h.word === 'event' || /^setup\.phone/.test(h.macro) ? {how: Object.values(services).find(s => s.name === h.service!.name)!.waits} : undefined;
+	}
 	switch (h.macro) {
 		case 'sg-net':
 			return {how: 'присылает его', sends: true};
@@ -272,6 +313,8 @@ function screenEventHow(h: ScreenHit): {how: string; sends?: boolean} | undefine
 			return {how: h.event ? 'случается от него' : 'ждёт его'};
 		case 'sg-message':
 			return h.word === 'to' ? undefined : {how: h.word === 'off' ? 'строка пропадает после него' : 'строка появляется после него'};
+		case 'sg-cascade-row':
+			return h.word === 'event' ? {how: 'поломка починена, когда оно пришло'} : undefined;
 		case 'sg-inbox-row':
 		case 'sg-scale-row':
 			return {how: 'начинается после него'};
