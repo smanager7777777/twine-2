@@ -43,6 +43,8 @@ export interface CodesProps {
 	ix: UseIndex;
 	names: PhoneNames;
 	onAdd: () => void;
+	/** «QR-коды для печати». */
+	onPrint: () => void;
 	onOpen: (place: Place) => void;
 	onPick: (id: string) => void;
 	onTable: (table: CodeTable) => void;
@@ -55,7 +57,7 @@ export interface CodesProps {
 const toolNames: Record<string, string> = {'': 'Любой прибор', look: 'Осмотреть', spec: 'Особое', use: 'Использовать', voice: 'Голосом'};
 
 export const CodesLibrary: React.FC<CodesProps> = props => {
-	const {id, ix, names, onAdd, onOpen, onPick, onTable, onTry, refs, story, table} = props;
+	const {id, ix, names, onAdd, onOpen, onPrint, onPick, onTable, onTry, refs, story, table} = props;
 	const dict = useDict();
 	const [search, setSearch] = React.useState('');
 	const [person, setPerson] = React.useState('');
@@ -247,6 +249,9 @@ export const CodesLibrary: React.FC<CodesProps> = props => {
 						<input aria-label="Найти код" className="kk-input" onChange={e => setSearch(e.target.value)} placeholder="Найти код, название или слово" value={search} />
 						<button className="kk-button kk-main" onClick={onAdd} type="button">
 							+ Код
+						</button>
+						<button className="kk-button" onClick={onPrint} title="QR-коды для печати: новые или все" type="button">
+							Печать…
 						</button>
 					</div>
 					<div className="kk-row">

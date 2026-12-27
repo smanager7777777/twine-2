@@ -8,7 +8,9 @@ import {storyFromTwee} from '../../src/util/twee';
 import {engineVersionIn, withEngine} from '../../src/util/signaly/signaly-appearance';
 import {signalyEngineVersion} from '../../src/util/signaly/signaly-engine';
 import {bridge, StoryOnDisk} from './bridge';
+import {notesName, notesTag} from './model/pieces';
 import {OutPassage, readTwee, writeTwee} from './model/story-file';
+import {Notes, notesOf, writeNotes} from './model/take';
 
 export type SaveState = 'saved' | 'waiting' | 'conflict' | 'error';
 
@@ -60,6 +62,13 @@ export interface Project {
 	/** Что сделано при открытии: движок обновлён и т. п. */
 	note: string;
 	open: (path?: string) => Promise<void>;
+	/** Служебный экран: номер выпуска, что напечатано. */
+	notes: Notes;
+	setNotes: (notes: Notes) => void;
+	/** Текст файла с тем, что сейчас на экране (или с этой историей). */
+	text: (story?: Story) => string;
+	/** История целиком — новая (взято из файла агента); прежняя — в копиях и по «Отменить». */
+	replace: (text: string) => Promise<void>;
 	saveNow: () => void;
 	saveAs: () => Promise<void>;
 	/** Файл поменяла другая программа: записать моё или открыть заново. */
@@ -95,6 +104,8 @@ export function useProject(stories: Story[], dispatch: StoriesDispatch): Project
 	const busy = React.useRef(false);
 	/** Пока писали, попросили записать ещё раз. */
 	const again = React.useRef(false);
+	/** Текст файла — уже новый, а на диске ещё прежний. */
+	const stale = React.useRef(false);
 	const writeRef = React.useRef<() => Promise<void>>();
 
 	latest.current = story;
@@ -116,13 +127,14 @@ export function useProject(stories: Story[], dispatch: StoriesDispatch): Project
 		try {
 			const text = storyText(f, now);
 
-			if (text !== f.text || force) {
+			if (text !== f.text || force || stale.current) {
 				const result = await bridge().save(f.path, text, f.hash, force);
 
 				if (result.changed) {
 					setState('conflict');
 					return;
 				}
+				stale.current = false;
 				// Имена — уже новые: следующий раз сравниваем с тем, что в файле.
 				file.current = {...f, hash: result.hash!, names: new Map(now.passages.map(p => [p.id, p.name])), text};
 				setSavedAt(new Date());
@@ -227,6 +239,7 @@ export function useProject(stories: Story[], dispatch: StoriesDispatch): Project
 			const version = engineVersionIn(made.script);
 
 			file.current = {...disk, names: new Map(made.passages.map(p => [p.id, p.name]))};
+			stale.current = false;
 			past.current = [];
 			future.current = [];
 			last.current = {at: 0, skip: true};
@@ -263,9 +276,32 @@ export function useProject(stories: Story[], dispatch: StoriesDispatch): Project
 		[load, write]
 	);
 
+	const replace = async (text: string) => {
+		const f = file.current;
+		const now = latest.current;
+
+		if (!f || !now) {
+			return;
+		}
+		await bridge().copy(f.path, storyText(f, now));
+
+		const made = storyFromTwee(text);
+		// Экран с тем же именем — тот же: отмена и открытые окна его узнают.
+		const ids = new Map(now.passages.map(p => [p.name, p.id]));
+		const passages = made.passages.map(p => ({...p, id: ids.get(p.name) ?? p.id, story: now.id}));
+		const start = passages[made.passages.findIndex(p => p.id === made.startPassage)]?.id ?? now.startPassage;
+
+		file.current = {...f, names: new Map(passages.map(p => [p.id, p.name])), text};
+		stale.current = true;
+		dispatch({props: {name: made.name, passages, script: withEngine(made.script), startPassage: start, stylesheet: made.stylesheet}, storyId: now.id, type: 'updateStory'});
+	};
+	const own = story?.passages.find(p => p.name === notesName && p.tags.includes(notesTag));
+	const notes = React.useMemo(() => notesOf(own ? [own] : []), [own?.text]); // eslint-disable-line
+
 	return {
 		error,
 		note,
+		notes,
 		open,
 		path,
 		redo: future.current.length ? travel(future, past) : undefined,
@@ -297,10 +333,25 @@ export function useProject(stories: Story[], dispatch: StoriesDispatch): Project
 				}
 			}
 		},
+		replace,
 		saveNow: () => void write(),
 		savedAt,
+		setNotes(next) {
+			if (!story) {
+				return;
+			}
+
+			const text = writeNotes(next);
+
+			if (own) {
+				dispatch({passageId: own.id, props: {text}, storyId: story.id, type: 'updatePassage'});
+			} else {
+				dispatch({props: {height: 100, left: 0, name: notesName, story: story.id, tags: [notesTag], text, top: 500, width: 100}, storyId: story.id, type: 'createPassage'});
+			}
+		},
 		state,
 		story,
+		text: (which = story) => (file.current && which ? storyText(file.current, which) : ''),
 		undo: past.current.length ? travel(past, future) : undefined
 	};
 }

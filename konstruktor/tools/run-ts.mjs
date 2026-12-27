@@ -6,10 +6,16 @@ import path from 'path';
 import {rolldown} from 'rolldown';
 
 const here = path.dirname(new URL(import.meta.url).pathname);
+// Окон здесь нет: переводы интерфейса не грузятся, вместо фразы — её имя.
+const noWindows = {
+	load: id => (id === '\0i18n' ? 'export const i18n = {t: key => key};' : undefined),
+	name: 'no-windows',
+	resolveId: id => (/(^|\/)i18n$/.test(id) ? '\0i18n' : undefined)
+};
 
 export async function buildTs(name) {
 	const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'konstruktor-')), name.replace(/\.ts$/, '.cjs'));
-	const bundle = await rolldown({input: path.join(here, name), platform: 'node', logLevel: 'silent'});
+	const bundle = await rolldown({input: path.join(here, name), platform: 'node', logLevel: 'silent', plugins: [noWindows]});
 
 	await bundle.write({file: out, format: 'cjs'});
 	return out;

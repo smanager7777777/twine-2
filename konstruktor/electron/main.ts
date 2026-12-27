@@ -4,11 +4,12 @@
 
 import {app, BrowserWindow, dialog, ipcMain, Menu, shell} from 'electron';
 import {createHash} from 'crypto';
-import {mkdirp, readdir, readFile, rename, stat, unlink, writeFile} from 'fs-extra';
-import {basename, dirname, join, resolve} from 'path';
+import {copyFile, mkdirp, readdir, readFile, rename, stat, unlink, utimes, writeFile} from 'fs-extra';
+import {basename, dirname, extname, isAbsolute, join, resolve} from 'path';
 import {initIpc} from '../../src/electron/main-process/ipc';
 import {loadJsonFile, saveJsonFile} from '../../src/electron/main-process/json-file';
 import {initLocales} from '../../src/electron/main-process/locales';
+import {openInChrome} from '../../src/electron/main-process/signaly-game-folder';
 
 const appName = 'Конструктор СИГНАЛЫ';
 const copiesKept = 60;
@@ -69,10 +70,10 @@ async function recentFiles(): Promise<string[]> {
 }
 
 /** Запись через временный файл: оборвётся — старый файл цел. */
-async function safeWrite(file: string, text: string) {
+async function safeWrite(file: string, data: string | Uint8Array) {
 	const temp = join(dirname(file), `.${basename(file)}.новый`);
 
-	await writeFile(temp, text, 'utf8');
+	await writeFile(temp, data);
 	// Windows не даёт заменить файл, пока его читает кто-то ещё (антивирус, другая программа): ждём.
 	for (let n = 0; ; n++) {
 		try {
@@ -86,6 +87,100 @@ async function safeWrite(file: string, text: string) {
 			await new Promise(done => setTimeout(done, 100));
 		}
 	}
+}
+
+/* ----- Собранная игра (КН-10) ----- */
+
+/** Что программа кладёт в папку игры: терминал, пакет телефонов, листы и картинки QR. */
+const gameFile = /^(?:[^\\/:*?"<>|]+\.(?:html|sgpack)|QR\/[^\\/:*?"<>|]+\.(?:jpg|pdf))$/i;
+
+async function writeGame(folder: string, files: Array<{name: string; data: string | Uint8Array}>) {
+	if (typeof folder !== 'string' || !isAbsolute(folder)) {
+		throw new Error('Папка не выбрана.');
+	}
+
+	const out: string[] = [];
+
+	for (const f of files) {
+		if (!gameFile.test(f.name)) {
+			throw new Error(`Такой файл в папку игры не пишется: ${f.name}`);
+		}
+
+		const path = join(folder, ...f.name.split('/'));
+
+		await mkdirp(dirname(path));
+		await safeWrite(path, f.data);
+		out.push(path);
+	}
+	return out;
+}
+
+/** Папка media — в другую папку: новое и изменённое; описания .txt остаются дома. */
+async function copyMedia(from: string, to: string) {
+	const count = {copied: 0, same: 0};
+	const walk = async (inside: string) => {
+		for (const entry of await readdir(join(from, inside), {withFileTypes: true})) {
+			const path = join(inside, entry.name);
+
+			if (entry.isDirectory()) {
+				await walk(path);
+			} else if (entry.isFile() && extname(entry.name).toLowerCase() !== '.txt') {
+				const info = await stat(join(from, path));
+				const old = await stat(join(to, path)).catch(() => undefined);
+
+				if (old && old.size === info.size && Math.abs(old.mtimeMs - info.mtimeMs) < 2000) {
+					count.same++;
+					continue;
+				}
+				await mkdirp(dirname(join(to, path)));
+				await copyFile(join(from, path), join(to, path));
+				await utimes(join(to, path), info.atime, info.mtime);
+				count.copied++;
+			}
+		}
+	};
+
+	if (!isAbsolute(from) || !isAbsolute(to) || resolve(from) === resolve(to)) {
+		throw new Error('Для копии нужна другая папка.');
+	}
+	if (await stat(join(from, 'media')).catch(() => undefined)) {
+		await walk('media');
+	}
+	return count;
+}
+
+/** Лист для печати: страница без окна → PDF. */
+async function makePdf(folder: string, name: string, html: string) {
+	const page = new BrowserWindow({show: false, webPreferences: {javascript: false, sandbox: true}});
+	const temp = join(app.getPath('temp'), `${appName}-лист-${process.pid}.html`);
+
+	try {
+		await writeFile(temp, html, 'utf8');
+		await page.loadFile(temp);
+
+		const [path] = await writeGame(folder, [{data: await page.webContents.printToPDF({preferCSSPageSize: true, printBackground: true}), name}]);
+
+		return path;
+	} finally {
+		page.destroy();
+		await unlink(temp).catch(() => {});
+	}
+}
+
+function initGameIpc() {
+	ipcMain.handle('k-write-game', (event, folder: string, files: Array<{name: string; data: string | Uint8Array}>) => writeGame(folder, files));
+	ipcMain.handle('k-copy-media', (event, from: string, to: string) => copyMedia(from, to));
+	ipcMain.handle('k-pdf', (event, folder: string, name: string, html: string) => makePdf(folder, name, html));
+	ipcMain.on('k-open-file', async (event, path: string) => {
+		if (typeof path !== 'string' || !isAbsolute(path) || !(await stat(path).catch(() => undefined))) {
+			return;
+		}
+		if (extname(path).toLowerCase() === '.html') {
+			openInChrome(path);
+		} else {
+			shell.openPath(path);
+		}
+	});
 }
 
 function initStoryIpc() {
@@ -138,6 +233,12 @@ function initStoryIpc() {
 		return {path: result.filePath, hash: hash(text)};
 	});
 	ipcMain.handle('k-copy', (event, path: string, text: string) => keepCopy(path, text));
+	// Файл агента: только прочитать, открытая история остаётся.
+	ipcMain.handle('k-pick', async () => {
+		const result = await dialog.showOpenDialog(win!, {filters, properties: ['openFile'], title: 'Файл от агента'});
+
+		return result.canceled || !result.filePaths[0] ? undefined : {path: result.filePaths[0], text: await readFile(result.filePaths[0], 'utf8')};
+	});
 	ipcMain.on('k-show-copies', async (event, path: string) => {
 		await mkdirp(copiesFolder(path));
 		shell.openPath(copiesFolder(path));
@@ -207,6 +308,11 @@ function initMenu() {
 					{accelerator: 'CmdOrCtrl+O', click: send('open'), label: 'Открыть историю…'},
 					{accelerator: 'CmdOrCtrl+S', click: send('save'), label: 'Сохранить'},
 					{click: send('save-as'), label: 'Сохранить как…'},
+					{type: 'separator'},
+					{click: send('take'), label: 'Взять новое из файла агента…'},
+					{accelerator: 'CmdOrCtrl+B', click: send('build'), label: 'Собрать игру…'},
+					{click: send('print'), label: 'QR-коды для печати…'},
+					{type: 'separator'},
 					{click: send('copies'), label: 'Папка с копиями'},
 					{type: 'separator'},
 					{label: 'Выход', role: 'quit'}
@@ -248,6 +354,7 @@ app.whenReady().then(async () => {
 		ipcMain.handle('load-stories', () => []);
 		['save-story-html', 'delete-story', 'rename-story'].forEach(name => ipcMain.removeAllListeners(name));
 		initStoryIpc();
+		initGameIpc();
 		initMenu();
 		createWindow();
 	} catch (error) {

@@ -5,6 +5,7 @@ import {contextBridge, ipcRenderer} from 'electron';
 
 contextBridge.exposeInMainWorld('konstruktor', {
 	copy: (path: string, text: string) => ipcRenderer.invoke('k-copy', path, text),
+	copyMedia: (from: string, to: string) => ipcRenderer.invoke('k-copy-media', from, to),
 	dirty: (value: boolean) => ipcRenderer.send('k-dirty', value),
 	mute: (value: boolean) => ipcRenderer.send('k-mute', value),
 	onMenu(callback: (command: string) => void) {
@@ -12,9 +13,13 @@ contextBridge.exposeInMainWorld('konstruktor', {
 		ipcRenderer.on('k-menu', (event, command) => callback(command));
 	},
 	open: (path?: string) => ipcRenderer.invoke('k-open', path),
+	openFile: (path: string) => ipcRenderer.send('k-open-file', path),
+	pdf: (folder: string, name: string, html: string) => ipcRenderer.invoke('k-pdf', folder, name, html),
+	pick: () => ipcRenderer.invoke('k-pick'),
 	player: () => ipcRenderer.invoke('k-player'),
 	recent: () => ipcRenderer.invoke('k-recent'),
 	save: (path: string, text: string, known: string, force: boolean) => ipcRenderer.invoke('k-save', path, text, known, force),
 	saveAs: (path: string, text: string) => ipcRenderer.invoke('k-save-as', path, text),
-	showCopies: (path: string) => ipcRenderer.send('k-show-copies', path)
+	showCopies: (path: string) => ipcRenderer.send('k-show-copies', path),
+	writeGame: (folder: string, files: Array<{name: string; data: string | Uint8Array}>) => ipcRenderer.invoke('k-write-game', folder, files)
 });

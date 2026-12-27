@@ -7,9 +7,12 @@ import {Place, Use} from './model/uses';
 
 export type LibraryView = 'announce' | 'codes' | 'events' | 'files' | 'games' | 'items' | 'looks' | 'music' | 'news' | 'notices' | 'people' | 'radio' | 'rooms' | 'rules' | 'tasks';
 
-/** Что открыто вверху: экраны или одна из библиотек. */
+/** Дела со всей игрой: собрать, напечатать, взять новое. */
+export type PageKind = 'build' | 'print' | 'take';
+
+/** Что открыто вверху: экраны, одна из библиотек или дело со всей игрой. */
 export interface OpenView {
-	kind: LibraryView | 'screens';
+	kind: LibraryView | PageKind | 'screens';
 	/** Выбранное в библиотеке. */
 	id?: string;
 }

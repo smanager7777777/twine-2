@@ -1826,3 +1826,208 @@ body {
 	grid-column: 2;
 	grid-row: 1;
 }
+
+/* ----- КН-10: «Собрать игру», «QR-коды для печати», «Взять новое» ----- */
+
+.kk-page {
+	display: flex;
+	flex-direction: column;
+	grid-column: 1 / -1;
+	min-height: 0;
+	min-width: 0;
+	overflow: hidden;
+	padding: 8px 16px 0;
+}
+
+.kk-library + .kk-page {
+	grid-column: 2 / -1;
+}
+
+.kk-page > .kk-card-page > section {
+	margin-bottom: 18px;
+}
+
+.kk-page > .kk-card-page > p,
+.kk-page > .kk-card-page > section,
+.kk-page > .kk-card-page > dl {
+	max-width: 1100px;
+}
+
+.kk-page .kk-stack {
+	display: flex;
+}
+
+.kk-page .kk-stack label > .kk-input {
+	display: block;
+	width: 100%;
+}
+
+.kk-pickline {
+	align-items: center;
+	border-bottom: 1px solid var(--kk-line);
+	cursor: pointer;
+	display: grid;
+	gap: 4px 10px;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	padding: 8px 0;
+}
+
+.kk-pickline small {
+	color: var(--dark-gray);
+	display: block;
+	font-size: 12.5px;
+	overflow-wrap: anywhere;
+}
+
+.kk-good {
+	color: var(--dark-green);
+	font-weight: 600;
+}
+
+.kk-notes {
+	margin: 4px 0 8px;
+	max-height: 320px;
+	overflow: auto;
+	padding-left: 20px;
+}
+
+.kk-notes li {
+	margin: 2px 0;
+	overflow-wrap: anywhere;
+}
+
+.kk-notes .kk-link {
+	padding: 0;
+}
+
+.kk-page summary {
+	cursor: pointer;
+	padding: 4px 0;
+}
+
+.kk-done {
+	border: 1px solid var(--dark-green);
+	border-radius: var(--corner-round);
+	padding: 12px 16px 8px;
+}
+
+.kk-take {
+	align-items: center;
+	display: flex;
+	padding-left: 10px;
+}
+
+.kk-take .kk-screen {
+	flex: 1;
+	min-width: 0;
+}
+
+.kk-both {
+	border: 1px solid var(--kk-pick);
+	border-radius: 9px;
+	color: var(--kk-pick);
+	flex: none;
+	font-size: 11.5px;
+	line-height: 16px;
+	padding: 0 7px;
+}
+
+.kk-both.kk-seen {
+	opacity: 0.55;
+}
+
+.kk-row-item[aria-current='true'] .kk-both {
+	border-color: currentcolor;
+	color: inherit;
+}
+
+.kk-was {
+	border-collapse: collapse;
+	table-layout: fixed;
+	width: 100%;
+}
+
+.kk-was th,
+.kk-was td {
+	border-bottom: 1px solid var(--kk-line);
+	overflow-wrap: anywhere;
+	padding: 6px 10px 6px 0;
+	text-align: left;
+	vertical-align: top;
+	white-space: pre-line;
+}
+
+.kk-was thead th {
+	color: var(--dark-gray);
+	font-weight: 600;
+}
+
+.kk-was tbody th {
+	color: var(--dark-gray);
+	font-weight: normal;
+}
+
+.kk-was th:first-child {
+	width: 190px;
+}
+
+.kk-two {
+	display: grid;
+	gap: 20px;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.kk-page .kk-qr {
+	justify-self: start;
+	max-width: 280px;
+	width: 100%;
+}
+
+.kk-pictures {
+	margin-top: 16px;
+}
+
+.kk-pictures > section {
+	display: flex;
+	flex-direction: column;
+	height: 420px;
+	min-width: 0;
+}
+
+.kk-diff {
+	margin: 0;
+}
+
+.kk-diff dt {
+	color: var(--dark-gray);
+	font-size: 12.5px;
+}
+
+.kk-diff dd {
+	margin: 0 0 8px;
+	overflow-wrap: anywhere;
+	white-space: pre-line;
+}
+
+.kk-variants {
+	border: 1px solid var(--kk-pick);
+	border-radius: var(--corner-round);
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 22px;
+	margin: 0 0 14px;
+	padding: 8px 14px 10px;
+}
+
+.kk-variants legend {
+	font-weight: 600;
+	padding: 0 6px;
+}
+
+.kk-form-row {
+	align-items: center;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px 22px;
+	margin-bottom: 8px;
+}

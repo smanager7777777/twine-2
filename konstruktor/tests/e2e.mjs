@@ -868,6 +868,102 @@ await win.getByRole('dialog').first().waitFor({state: 'detached'});
 	await live.getByText('Простой текст коридора').waitFor();
 }
 
+/* ----- Конструктор-10: собрать игру, напечатать QR, взять новое из файла агента ----- */
+{
+	const game = path.join(home, 'Папка игры');
+	const agent = path.join(home, 'Агент.twee');
+	const answer = p => app.evaluate(({dialog}, p) => (dialog.showOpenDialog = async () => ({canceled: false, filePaths: [p]})) && undefined, p);
+	const quiet = async () => {
+		await win.waitForTimeout(1200);
+		await win.getByTestId('status').getByText(/записано|открыто/).waitFor();
+	};
+	const page = win.getByTestId('build');
+
+	fs.mkdirSync(path.join(game, 'media/app/doc'), {recursive: true});
+	fs.writeFileSync(path.join(game, 'media/app/doc/гул.mp3'), 'звук');
+	fs.writeFileSync(path.join(game, 'media/app/doc/гул.txt'), 'описание');
+	await quiet();
+	await win.getByRole('button', {name: 'Собрать игру'}).click();
+	await answer(game);
+	await page.getByRole('button', {name: /папк[ау] игры…/i}).click();
+	await page.getByText(game, {exact: true}).waitFor();
+	await page.getByTestId('build-check').getByText(/Ошибок нет|Мешает/).waitFor();
+	check('проверка — словами', !/<<|setup\.|undefined/.test(await page.getByTestId('build-check').innerText()), await page.getByTestId('build-check').innerText());
+	await page.getByRole('button', {name: /^Собрать/}).click();
+	await page.getByTestId('build-done').waitFor();
+	await shot('14-сборка');
+
+	const made = () => fs.readdirSync(game).filter(f => /\.(html|sgpack)$/.test(f)).sort();
+	const html = made().find(f => f.endsWith('.html'));
+
+	check('терминал и пакет — в папке', made().length === 2 && /^Конструктор-проба|\.html$/.test(html), made().join());
+	check('в терминале — экраны, служебного нет', /Простой текст коридора/.test(fs.readFileSync(path.join(game, html), 'utf8')) && !/Для конструктора/.test(fs.readFileSync(path.join(game, html), 'utf8')));
+
+	const zip = require('fflate').unzipSync(new Uint8Array(fs.readFileSync(path.join(game, made().find(f => f.endsWith('.sgpack'))))));
+
+	check('в пакете — звук, описания .txt нет', !!zip['media/doc/гул.mp3'] && !zip['media/doc/гул.txt'] && !!zip['game.json'], Object.keys(zip).join());
+	await quiet();
+	await page.getByRole('button', {name: /^Собрать/}).click();
+	await page.getByTestId('build-done').waitFor();
+	check('ничего не поменялось — номер пакета прежний', made().length === 2, made().join());
+
+	// QR для печати: лист, «напечатано» помнит история.
+	await win.getByRole('button', {name: 'QR-коды для печати…'}).click();
+
+	const list = win.getByRole('button', {name: /Сделать лист/});
+
+	await list.waitFor();
+	await win.getByRole('button', {name: /^Все/}).click();
+	check('QR: есть что печатать', !(await list.isDisabled()));
+	await list.click();
+	await win.getByTestId('print-note').waitFor();
+
+	const sheet = fs.readdirSync(path.join(game, 'QR'));
+
+	check('лист — PDF', sheet.length === 1 && fs.readFileSync(path.join(game, 'QR', sheet[0])).subarray(0, 5).toString() === '%PDF-', sheet.join());
+	check('новых не осталось', /\(0\)/.test(await win.getByRole('button', {name: /^Только новые/}).innerText()));
+	check('напечатанное — в файле истории', await saved(() => /:: Для конструктора \[annotation\][^\n]*\n[^\n]*\n\{[^\n]*"printed":\{"/.test(read())));
+
+	// Файл агента: он поправил один экран и добавил другой, я — третий; один и тот же экран правили оба.
+	await quiet();
+	fs.writeFileSync(
+		agent,
+		read()
+			.replace('Простой текст коридора.', 'Текст коридора от агента.')
+			.replace('Вода пошла.', 'Вода пошла к агенту.')
+			.replace(':: Вода ', ':: Склад агента {"position":"1000,3100","size":"100,100"}\nНовый склад.\n\n\n:: Вода ')
+	);
+
+	const {execFileSync} = await import('child_process');
+
+	// Номер выпуска ставит тот же инструмент, что и в зеркале.
+	execFileSync(process.execPath, [path.resolve('konstruktor/tools/story.mjs'), 'release', agent, file, 'проба'], {stdio: 'pipe'});
+	await win.getByRole('navigation', {name: 'Что править'}).getByText('Экраны', {exact: true}).click();
+	await win.locator('.kk-screen', {hasText: 'Вода'}).first().click();
+	await live.getByText('Вода пошла').dblclick();
+	await live.locator('[contenteditable]').first().fill('Вода пошла ко мне.');
+	await win.locator('.kk-title h1').click();
+	check('моя правка — в файле', await saved(() => read().includes('Вода пошла ко мне.')));
+	await quiet();
+	await win.getByRole('button', {name: 'Взять новое…'}).click();
+	await answer(agent);
+	await win.getByRole('button', {name: 'Выбрать файл агента…'}).click();
+	await win.getByTestId('take-sum').waitFor();
+
+	const rows = await win.getByTestId('take-list').innerText();
+
+	check('отличия — списком, спорное помечено', /коридор/i.test(rows) && /Склад агента/.test(rows) && /Вода[^]*спорное/.test(rows), rows);
+	await win.getByRole('button', {name: /Вода/}).click();
+	await win.waitForTimeout(1500);
+	await shot('15-взять-новое');
+	check('спорное: рядом оба варианта, выбрано моё', /ко мне[^]*к агенту/.test(await win.getByTestId('take').innerText()) && (await win.getByRole('radio', {name: 'Моё'}).isChecked()));
+	await win.getByRole('button', {name: /Взять отмеченное/}).click();
+	await win.getByTestId('taken').waitFor();
+	check('новое пришло, моё осталось', await saved(() => ['Текст коридора от агента.', ':: Склад агента ', 'Вода пошла ко мне.'].every(t => read().includes(t)) && !read().includes('Вода пошла к агенту.')));
+	await win.getByLabel('Отменить').click();
+	check('отмена вернула прежнее', await saved(() => read().includes('Простой текст коридора.') && !read().includes(':: Склад агента ')));
+}
+
 check('ошибок в программе нет', errors.length === 0, errors.join('\n'));
 await app.close();
 fs.rmSync(home, {force: true, maxRetries: 5, recursive: true, retryDelay: 300});

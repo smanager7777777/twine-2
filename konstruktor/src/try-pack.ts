@@ -18,7 +18,8 @@ export interface TryPack {
 export async function tryPack(story: Story, folder: string | undefined): Promise<TryPack> {
 	const b = (window as TwineElectronWindow).twineElectron;
 	const [appFiles, audio] = folder && b ? await Promise.all([b.signalyListAppFiles(folder), b.signalyListMedia(folder, 'audio')]) : [[], undefined];
-	const built = storyToGame(story.passages, appFiles, audio);
+	// Описания .txt из папки игры в пакет не идут — как и в сборке (model/assemble.ts).
+	const built = storyToGame(story.passages, appFiles.filter(f => !/\.txt$/i.test(f)), audio);
 	const stamps = folder && b ? await b.signalyMediaStamps(folder, built.files.map(f => f.path)) : {};
 	const files: AppFiles = {};
 	const missing: string[] = [];

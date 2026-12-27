@@ -166,6 +166,7 @@ export const Library: React.FC<{
 							ix={ix}
 							names={names}
 							onAdd={() => addCode({}, {chapter: 1})}
+							onPrint={() => onView({kind: 'print'})}
 							onOpen={place => later(() => onOpen(place))}
 							onPick={pick}
 							onTable={codes.set}

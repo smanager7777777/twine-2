@@ -20,11 +20,12 @@ import {firstTag, tagsWithWay} from '../../src/util/signaly/signaly-first';
 import {folderToFileUrl} from '../../src/util/signaly/signaly-preview';
 import {screenTag} from '../../src/util/signaly/signaly-screens';
 import {bridge} from './bridge';
+import {BuildView} from './build-view';
 import {Catalog} from './catalog';
 import {CatalogItem} from './catalog-items';
 import {DictContext, makeDict} from './dict';
 import {PartTree, ScreenList, slotOf} from './left-column';
-import {OpenView} from './library';
+import {OpenView, PageKind} from './library';
 import {PassageEvents} from './library-events';
 import {Library, LibraryHandle, TryKind} from './library-view';
 import {LiveScreen} from './live-screen';
@@ -40,9 +41,11 @@ import {codeTrial, eventStart, recordTrial, serviceTrial, taskTrial} from './mod
 import {ownBoxes} from './model/styles';
 import {makeUses, partOf, Place, UseIndex} from './model/uses';
 import {PhoneRich} from './phone-field';
+import {PrintView} from './print-view';
 import {OutPlace, ownTabs, PlaceWindow} from './places';
 import {EventBoard, Properties, useFormLists} from './properties';
 import {Project, useProject} from './project';
+import {TakeView} from './take-view';
 import {eventTrial, Trial, TryPanel} from './try-panel';
 
 /* ----- Пока ничего не открыто ----- */
@@ -232,6 +235,9 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 	const last = React.useRef<Record<string, string | undefined>>({});
 	const props = React.useRef<HTMLDivElement>(null);
 	const folder = gameFolder(story.id);
+	const page = (['build', 'print', 'take'] as PageKind[]).includes(view.kind as PageKind);
+	/** Что взято из файла агента — строкой вверху, пока не прочитано. */
+	const [taken, setTaken] = React.useState('');
 	const text = passage?.text ?? '';
 	const parts = React.useMemo(() => parseParts(text), [text]);
 	const part = selected === undefined ? undefined : partAt(parts, selected);
@@ -509,6 +515,10 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 				return project.saveAs();
 			case 'copies':
 				return bridge().showCopies(project.path);
+			case 'build':
+			case 'print':
+			case 'take':
+				return show({kind: what});
 			case 'undo':
 				return project.undo?.();
 			case 'redo':
@@ -600,6 +610,12 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 					<button className="kk-button" onClick={() => chooseGameFolder(story.id)} title={folder ?? 'Папка с картинками, звуками и видео'} type="button">
 						{folder ? `Папка игры: ${folder.split(/[\\/]/).pop()}` : 'Выбрать папку игры'}
 					</button>
+					<button aria-current={view.kind === 'take'} className="kk-button" onClick={() => command('take')} title="Сравнить с файлом, который прислал агент, и взять из него новое" type="button">
+						Взять новое…
+					</button>
+					<button aria-current={view.kind === 'build'} className="kk-button" onClick={() => command('build')} title="Терминал и пакет для телефонов (Ctrl+B)" type="button">
+						Собрать игру
+					</button>
 					<button aria-expanded={windows} className="kk-button" onClick={() => setWindows(!windows)} type="button">
 						Вся игра {windows ? '▴' : '▾'}
 					</button>
@@ -639,6 +655,14 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 					</nav>
 				)}
 				{project.note && <div className="kk-banner">{project.note}</div>}
+				{taken && (
+					<div className="kk-banner" data-testid="taken">
+						{taken}{' '}
+						<button className="kk-link" onClick={() => setTaken('')} type="button">
+							Понятно
+						</button>
+					</div>
+				)}
 				{project.state === 'conflict' && (
 					<div className="kk-banner kk-warn">
 						Файл изменился снаружи: его записала другая программа. Что оставить?{' '}
@@ -652,7 +676,23 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 					</div>
 				)}
 				{project.error && <div className="kk-banner kk-warn">{project.error}</div>}
-				{view.kind !== 'screens' && (
+				{page && (
+					<div className="kk-body">
+						{view.kind === 'build' && <BuildView flush={() => library.current?.flush()} onOpen={openPlace} onPrint={() => show({kind: 'print'})} project={project} />}
+						{view.kind === 'print' && <PrintView project={project} story={story} />}
+						{view.kind === 'take' && (
+							<TakeView
+								baseUrl={folder ? folderToFileUrl(folder) : undefined}
+								onDone={text => {
+									setTaken(text);
+									show({kind: 'screens'});
+								}}
+								project={project}
+							/>
+						)}
+					</div>
+				)}
+				{view.kind !== 'screens' && !page && (
 					<Library
 						folder={folder}
 						handle={library}
