@@ -1226,8 +1226,8 @@ body {
 	border-bottom: 1px solid var(--kk-line);
 	display: flex;
 	flex: none;
+	flex-wrap: wrap;
 	gap: 2px;
-	overflow-x: auto;
 	padding: 5px 12px 6px;
 }
 
@@ -1240,6 +1240,7 @@ body {
 	font: inherit;
 	min-height: 28px;
 	padding: 2px 12px;
+	white-space: nowrap;
 }
 
 .kk-views button:hover {
@@ -1777,6 +1778,7 @@ body {
 }
 
 .kk-sample .kk-row {
+	margin: 0;
 	background: var(--white);
 	flex: none;
 	padding: 6px;

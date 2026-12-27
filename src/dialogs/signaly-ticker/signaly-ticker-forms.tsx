@@ -221,6 +221,8 @@ export const CycleForm: React.FC<FormProps<TickerCycle> & {cycle: TickerCycle}> 
 	const l = (key: string, options?: Record<string, unknown>) => t(`signaly.ticker.${key}`, options);
 	const {media} = useLists(story);
 	const variables = React.useMemo(() => knownVariables(story.passages), [story.passages]);
+	// В конструкторе имена переменных — словами, без «$».
+	const words = !!React.useContext(MarkupContext);
 	const seconds = t('signaly.appearance.units.seconds');
 	const setCell = (index: number, patch: Partial<TickerCycle['rows'][0]>) =>
 		set({rows: cycle.rows.map((r, i) => (i === index ? {...r, ...patch} : r))});
@@ -243,7 +245,7 @@ export const CycleForm: React.FC<FormProps<TickerCycle> & {cycle: TickerCycle}> 
 				hint={l('cycle.variableHint')}
 				label={l('cycle.variable')}
 				onChange={variable => set({variable})}
-				options={[{label: l('cycle.none'), value: ''}, ...variables.map(v => ({label: v.label ? `${v.label} ($${v.name})` : `$${v.name}`, value: v.name}))]}
+				options={[{label: l('cycle.none'), value: ''}, ...variables.map(v => ({label: words ? v.label || v.name : v.label ? `${v.label} ($${v.name})` : `$${v.name}`, value: v.name}))]}
 				value={cycle.variable}
 			/>
 			{cycle.variable && (

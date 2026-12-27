@@ -171,7 +171,8 @@ const shot = async name => process.env.SHOT && win.screenshot({path: path.join(p
 const wait = ms => win.waitForTimeout(ms);
 
 /* ----- Открыть ----- */
-await win.click('.kk-recent');
+// Первый запуск на холодной машине — до минуты.
+await win.click('.kk-recent', {timeout: 90000});
 await live.locator('.sg-order').waitFor();
 check('история открыта: главы слева, первый экран — в центре', (await win.locator('.kk-chapter-name').first().innerText()).startsWith('Проба') && (await win.locator('.kk-title h1').innerText()) === 'Шлюз');
 await wait(1500);
@@ -797,6 +798,38 @@ await win.getByRole('dialog').first().waitFor({state: 'detached'});
 	await win.getByRole('button', {name: '+ Трек'}).click();
 	await form.getByLabel('Название трека').fill('Гул');
 	check('музыка: папка и трек в файле, без файла — «!»', (await saved(() => /<<sg-folder "Записи" section radio>>\s*<<sg-track "Гул"/.test(read()))) && (await row('Гул').getByText('!').isVisible()), passage('Музыка').slice(-300));
+
+	// Прослушать на месте: файл из папки игры; нет файла — так и сказано.
+	const game = path.join(home, 'Игра');
+	const wav = Buffer.alloc(44 + 16000);
+
+	wav.write('RIFF', 0);
+	wav.writeUInt32LE(36 + 16000, 4);
+	wav.write('WAVEfmt ', 8);
+	wav.writeUInt32LE(16, 16);
+	wav.writeUInt16LE(1, 20);
+	wav.writeUInt16LE(1, 22);
+	wav.writeUInt32LE(8000, 24);
+	wav.writeUInt32LE(8000, 28);
+	wav.writeUInt16LE(1, 32);
+	wav.writeUInt16LE(8, 34);
+	wav.write('data', 36);
+	wav.writeUInt32LE(16000, 40);
+	wav.fill(128, 44);
+	fs.mkdirSync(path.join(game, 'media', 'audio'), {recursive: true});
+	fs.writeFileSync(path.join(game, 'media', 'audio', 'гул.wav'), wav);
+	await app.evaluate(({dialog}, dir) => (dialog.showOpenDialog = async () => ({canceled: false, filePaths: [dir]})), game);
+	await win.getByRole('button', {name: 'Выбрать папку игры'}).click();
+	await nav('Радио');
+	await nav('Музыка');
+	await form.getByLabel('Файл', {exact: true}).selectOption('media/audio/гул.wav');
+	await win.getByRole('button', {name: 'Прослушать: Гул'}).click();
+	check('трек слышно на месте', await until(() => win.getByRole('button', {name: 'Остановить: Гул'}).isVisible()), await win.getByTestId('track-card').innerText());
+	fs.rmSync(path.join(game, 'media', 'audio', 'гул.wav'), {force: true, maxRetries: 5, retryDelay: 300});
+	await nav('Объявления');
+	await nav('Музыка');
+	await win.getByRole('button', {name: 'Прослушать: Гул'}).click();
+	check('файла нет — сказано', await until(() => win.getByText(/Этого файла в папке игры нет/).isVisible()));
 
 	// Радио: живое, крупно.
 	await nav('Радио');

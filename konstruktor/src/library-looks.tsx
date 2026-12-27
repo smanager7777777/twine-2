@@ -233,7 +233,18 @@ export const LooksLibrary: React.FC<ServiceProps> = p => {
 			return <AppearanceForm appearance={appearance} fonts={media.fonts} onSampleDialog={() => setDemo(demo + 1)} onSampleTip={() => setDemo(demo + 1)} only={section.only} set={setLook} sounds={media.audio} stylesheet={css} />;
 		}
 		if (kind) {
+			const links = items.find(x => x.id === 'links');
+
 			return (
+				<>
+				{target === 'link' && links && (
+					<p className="kk-empty">
+						Цвет обычной ссылки на экранах у всех видов один — он сильнее вида и задан в «Местах игры».{' '}
+						<button className="kk-link" onClick={() => onPick('s:links')} type="button">
+							Поменять там
+						</button>
+					</p>
+				)}
 				<KindForm
 					folder={folder}
 					kind={kind}
@@ -247,6 +258,7 @@ export const LooksLibrary: React.FC<ServiceProps> = p => {
 					target={target}
 					used={uses.length}
 				/>
+				</>
 			);
 		}
 		if (view) {
