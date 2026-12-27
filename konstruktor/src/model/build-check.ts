@@ -31,8 +31,18 @@ export interface BuildCheck {
 	/** Недоделки: игру не ломают, но задуманное не случится. */
 	todo: BuildNote[];
 	look: BuildNote[];
+	/** «Так и задумано»: автор видела и оставила. */
+	fine: BuildNote[];
 	/** Файлов нет в папке игры. */
 	files: MissingFile[];
+}
+
+/** Чем строка узнаётся потом: место и слова. Поменялось что-то из этого — строка снова на виду. */
+export function noteKey(n: BuildNote): string {
+	const p = n.place;
+	const where = !p ? n.title : p.kind === 'app' ? `app:${p.tab}:${p.index}` : p.kind === 'screen' || p.kind === 'window' ? `${p.kind}:${p.name}` : `${p.kind}:${p.id}`;
+
+	return `${where}|${n.text}`;
 }
 
 interface Passage {
@@ -123,10 +133,17 @@ function spotOf(text: string, kind: CheckProblem['kind'], detail: string): numbe
 	return 0;
 }
 
+/** Слова проверки телефонов — общие с Twine: без номеров решений и с окнами, которые есть здесь. */
+const plain = (text: string) =>
+	text
+		.replace(/\((\d{3}(?:, \d{3})*): /g, '(')
+		.replace(/ ?\(\d{3}(?:, \d{3})*\)/g, '')
+		.replace(/ \(окно «Коды» → «Сотрудники»[^)]*\)/, ' (окно «Персонажи» → «+»)');
+
 const listOf = (game: AppGame, key: string): AppGame[] => (Array.isArray(game[key]) ? game[key] : []);
 
-export function buildCheck(problems: CheckProblem[], passages: Passage[], ix: UseIndex, unready: BuildNote[] = []): BuildCheck {
-	const out: BuildCheck = {bad: [], files: [], look: [], todo: unready};
+export function buildCheck(problems: CheckProblem[], passages: Passage[], ix: UseIndex, unready: BuildNote[] = [], fine: string[] = []): BuildCheck {
+	const out: BuildCheck = {bad: [], files: [], fine: [], look: [], todo: unready};
 	const files = new Map<string, MissingFile>();
 	const {game} = ix;
 
@@ -183,7 +200,7 @@ export function buildCheck(problems: CheckProblem[], passages: Passage[], ix: Us
 			return;
 		}
 
-		const text = p.kind === 'app' ? p.detail : words[p.kind as 'code'](p.detail);
+		const text = p.kind === 'app' ? plain(p.detail) : words[p.kind as 'code'](p.detail);
 		// «Правило «Тревога»: общей переменной «x» нет» — название уже в начале строки.
 		const head = p.kind === 'app' ? /^([^«:]*«[^»]*»[^:]{0,60}|[^:]{3,40}):\s+(.+)$/s.exec(text) : null;
 		const note = {place, text: head ? head[2] : text, title: head ? head[1] : title || 'Телефоны'};
@@ -191,6 +208,14 @@ export function buildCheck(problems: CheckProblem[], passages: Passage[], ix: Us
 		(p.kind === 'screen' || p.kind === 'phone' || (p.kind === 'app' && p.level === 'error') ? out.bad : out.look).push(note);
 	});
 	out.files = [...files.values()].sort((a, b) => a.path.localeCompare(b.path));
+
+	// Ошибку «так и задумано» не прячет: игра в этом месте сработает неправильно.
+	const known = new Set(fine);
+	const kept = (n: BuildNote) => known.has(noteKey(n));
+
+	out.fine = [...out.todo, ...out.look].filter(kept);
+	out.todo = out.todo.filter(n => !kept(n));
+	out.look = out.look.filter(n => !kept(n));
 	return out;
 }
 
@@ -208,9 +233,10 @@ export function checkGame(
 	game: AppGame,
 	media?: string[],
 	appFiles?: string[],
-	ix: UseIndex = makeUses(game, story.passages)
+	ix: UseIndex = makeUses(game, story.passages),
+	fine: string[] = []
 ): BuildCheck {
-	return buildCheck(checkStory({appFiles, media, passages: story.passages, script: story.script, stylesheet: story.stylesheet}), story.passages, ix, unfinished(ix, story.passages, story.start));
+	return buildCheck(checkStory({appFiles, media, passages: story.passages, script: story.script, stylesheet: story.stylesheet}), story.passages, ix, unfinished(ix, story.passages, story.start), fine);
 }
 
 /** «видео 12, звуки 310, картинки 45» — чего ещё нет. */

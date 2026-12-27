@@ -991,6 +991,21 @@ await win.getByRole('dialog').first().waitFor({state: 'detached'});
 	check('проверка: у каждой строки — место', (await lists.locator('button.kk-note').count()) > 5 && (await lists.locator('div.kk-note').count()) === (await lists.locator('[data-kind=files] div.kk-note').count()), await lists.innerText());
 	check('проверка — словами', !/<<|setup\.|undefined/.test(await lists.innerText()), await lists.innerText());
 
+	// КН-12: «так и задумано» — вниз, в свёрнутый список, и обратно; отметка — в самой истории.
+	const todo = lists.locator('[data-kind=todo] li');
+	const first = todo.locator('.kk-note b').first();
+	const kept = await first.innerText();
+	const total = await todo.count();
+
+	await todo.first().getByRole('button', {name: /^так и задумано/}).click();
+	await lists.getByText('Так и задумано: 1.').waitFor();
+	check('«так и задумано»: строка ушла вниз', (await todo.count()) === total - 1 && (await saved(() => /"fine":\["/.test(read()))));
+	await lists.locator('[data-kind=fine] summary').click();
+	await shot('16-задумано');
+	await lists.locator('[data-kind=fine]').getByRole('button', {name: /^вернуть/}).click();
+	await lists.locator('[data-kind=fine]').waitFor({state: 'detached'});
+	check('вернули — снова в «Не доделано»', (await todo.count()) === total && (await lists.locator('[data-kind=todo]').innerText()).includes(kept) && (await saved(() => !/"fine"/.test(read()))));
+
 	const missing = lists.locator('.kk-note', {hasText: /Событие «/}).first();
 	const lost = /«(.+)»/.exec(await missing.locator('b').innerText())[1];
 

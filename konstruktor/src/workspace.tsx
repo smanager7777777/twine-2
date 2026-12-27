@@ -822,7 +822,7 @@ const Editor: React.FC<{born: boolean; onNew: () => void; project: Project; stor
 				{page && (
 					<div className="kk-body">
 						{view.kind === 'build' && <BuildView flush={() => library.current?.flush()} ix={uses} onOpen={openPlace} onPrint={() => show({kind: 'print'})} project={project} />}
-						{view.kind === 'check' && <CheckView home={folder} ix={uses} onBuild={() => show({kind: 'build'})} onOpen={openPlace} onRun={() => show({kind: 'run'})} story={story} />}
+						{view.kind === 'check' && <CheckView home={folder} ix={uses} onBuild={() => show({kind: 'build'})} onOpen={openPlace} onRun={() => show({kind: 'run'})} project={project} story={story} />}
 						{view.kind === 'help' && <HelpView id={(view.id as HelpId) ?? 'start'} onBack={before.current ? () => show(before.current!) : undefined} onPick={id => show({id, kind: 'help'})} onWindow={id => show({kind: id as OpenView['kind']})} />}
 						{view.kind === 'find' && <FindView ix={uses} onOpen={openPlace} story={story} />}
 						{view.kind === 'run' && <RunView baseUrl={folder ? folderToFileUrl(folder) : undefined} folder={folder} ix={uses} onOpen={openPlace} story={story} />}

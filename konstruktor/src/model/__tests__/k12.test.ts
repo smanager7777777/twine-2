@@ -7,7 +7,7 @@ import {readVariables} from '../../../../src/util/signaly/signaly-variables';
 import {storyFromTwee} from '../../../../src/util/twee';
 import type {Story} from '../../../../src/store/stories';
 import {baseCss, withBase} from '../base-styles';
-import {checkGame} from '../build-check';
+import {checkGame, noteKey} from '../build-check';
 import {chaptersOf} from '../chapters';
 import {deskScreens, homeOf} from '../home';
 import {newGame, newGameNames} from '../new-game';
@@ -16,6 +16,7 @@ import {codeBits, parseParts} from '../parts';
 import {sampleGroups, samples} from '../samples';
 import {isScreen, writeTwee} from '../story-file';
 import {addBox, ownBoxes, styleItems} from '../styles';
+import {notesOf, readNotes, writeNotes} from '../take';
 
 const story = (title = 'Старый маяк'): Story => storyFromTwee(newGame(title).text);
 const start = (s: Story) => s.passages.find(p => p.id === s.startPassage)!;
@@ -35,7 +36,7 @@ describe('Новая игра', () => {
 		expect(homeOf(s)).toBe('Главный экран');
 	});
 	it('«Проверка» пустая: ни ошибок, ни недоделок, ни замечаний, все файлы на месте', () => {
-		expect(check(s)).toEqual({bad: [], files: [], look: [], todo: []});
+		expect(check(s)).toEqual({bad: [], files: [], fine: [], look: [], todo: []});
 	});
 	it('без единой строки кода', () => {
 		s.passages.filter(isScreen).forEach(p => expect(codeBits(p.text)).toEqual([]));
@@ -200,4 +201,33 @@ describe('Свои детали', () => {
 
 it('название рамки — из её комментария в стилях, у любой рамки', () => {
 	expect(styleItems('/* вид «Бегущая» */\n.zz { color: red; }', ['<div class="zz">'])[0]).toMatchObject({own: false, title: 'Бегущая'});
+});
+
+describe('«Так и задумано» в «Проверке»', () => {
+	const s = add(story(), 'Чулан', '<<link "Звонок">><<sg-net event "bell">><</link>> [[Дальше|Нет такого]] <<if setup.phone("event", "nobody") gt 0>>А<</if>>');
+	const {game} = storyToGame(s.passages);
+	const run = (fine: string[]) => checkGame({...s, start: start(s).name}, game, [], [], undefined, fine);
+	const before = run([]);
+
+	it('недоделка уходит в свой список, ошибка — нет', () => {
+		expect(before.todo.map(n => n.title)).toContain('Событие «nobody»');
+		const all = [...before.bad, ...before.todo].map(noteKey);
+		const after = run(all);
+
+		expect(after.bad).toEqual(before.bad);
+		expect(after.todo).toEqual([]);
+		expect(after.fine).toEqual(before.todo);
+	});
+	it('место на экране сдвинулось — строка та же; слова поменялись — снова на виду', () => {
+		const note = {place: {at: 10, kind: 'screen' as const, name: 'Чулан'}, text: 'что-то', title: 'Экран «Чулан»'};
+
+		expect(noteKey({...note, place: {...note.place, at: 99}})).toBe(noteKey(note));
+		expect(noteKey({...note, text: 'другое'})).not.toBe(noteKey(note));
+	});
+	it('хранится в самой истории; у кого отметок нет — экран записывается как раньше', () => {
+		const empty = notesOf([]);
+
+		expect(writeNotes(empty)).not.toContain('fine');
+		expect(readNotes(writeNotes({...empty, fine: ['a|b']})).fine).toEqual(['a|b']);
+	});
 });

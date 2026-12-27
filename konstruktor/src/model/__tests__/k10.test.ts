@@ -182,7 +182,7 @@ const logic = {normalize: (g: Record<string, unknown>) => ({...g, made: Math.ran
 const format = '<title>{{STORY_NAME}}</title>{{STORY_DATA}}';
 
 test('сборка: одна история — одни и те же файлы; служебного экрана и .txt в игре нет', async () => {
-	const story = withNotes(base, {about: '', past: {}, printed: {}, prints: {}, release: 4});
+	const story = withNotes(base, {about: '', fine: [], past: {}, printed: {}, prints: {}, release: 4});
 	const files: Record<string, string> = {'media/app/doc/a.mp3': 'звук', 'media/app/doc/a.txt': 'описание'};
 	const make = () => assemble({appFiles: Object.keys(files), format, logic, read: async p => (files[p] ? Uint8Array.from(Buffer.from(files[p])) : undefined), story: storyFromTwee(story)});
 	const [a, b] = [await make(), await make()];

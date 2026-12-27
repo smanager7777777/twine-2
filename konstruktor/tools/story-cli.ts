@@ -444,13 +444,14 @@ async function main() {
 		case 'problems': {
 			const made = storyFromTwee(read(rest[0]));
 			const passages = made.passages.map(p => ({name: p.name, tags: p.tags, text: p.text}));
-			const check = checkGame({passages, script: made.script, start: made.passages.find(p => p.id === made.startPassage)?.name, stylesheet: made.stylesheet}, storyToGame(passages).game, [], []);
+			const check = checkGame({passages, script: made.script, start: made.passages.find(p => p.id === made.startPassage)?.name, stylesheet: made.stylesheet}, storyToGame(passages).game, [], [], undefined, notesOf(passages).fine);
 			const lines = (title: string, list: typeof check.bad) => list.forEach(n => say(`${title}: ${n.title} — ${n.text}${n.place ? '' : ' (без места)'}`));
 
 			lines('мешает', check.bad);
 			lines('не доделано', check.todo);
 			lines('посмотреть', check.look);
-			say(`ошибок: ${check.bad.length}, не доделано: ${check.todo.length}, посмотреть: ${check.look.length}`);
+			lines('так и задумано', check.fine);
+			say(`ошибок: ${check.bad.length}, не доделано: ${check.todo.length}, посмотреть: ${check.look.length}${check.fine.length ? `, так и задумано: ${check.fine.length}` : ''}`);
 			process.exitCode = [...check.bad, ...check.todo, ...check.look].some(n => !n.place) ? 1 : 0;
 			break;
 		}

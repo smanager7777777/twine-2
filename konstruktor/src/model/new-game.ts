@@ -64,7 +64,7 @@ export function newGame(title: string): NewGame {
 		story: {docSecNames: sections},
 		taskMins: {},
 		tasks: [task],
-		texts: {blkBoth: 'ОБРАТИТЕСЬ К МАСТЕРУ ИЛИ К ВЛАДЕЛЬЦУ', blkText: 'ОБРАТИТЕСЬ К МАСТЕРУ'},
+		texts: {blkBoth: 'ОБРАТИТЕСЬ К МАСТЕРУ ИЛИ К ВЛАДЕЛЬЦУ', blkText: 'ОБРАТИТЕСЬ К МАСТЕРУ', cascNo: 'Это чинит другой персонаж.', restBusy: 'Он отдыхает. Дать задание?'},
 		// Первая сборка поставит 1.
 		version: 0
 	});

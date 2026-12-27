@@ -25,6 +25,8 @@ export interface Notes {
 	printed: Record<string, string>;
 	/** QR-коды: отметка, где повесить, не печатать. */
 	prints: Record<string, PrintInfo>;
+	/** Строки «Проверки», про которые автор сказал «так и задумано» (noteKey). */
+	fine: string[];
 }
 
 const base64 = (data: Uint8Array) => {
@@ -37,13 +39,13 @@ const base64 = (data: Uint8Array) => {
 };
 
 export function readNotes(text: string | undefined): Notes {
-	const empty: Notes = {about: '', past: {}, printed: {}, prints: {}, release: 0};
+	const empty: Notes = {about: '', fine: [], past: {}, printed: {}, prints: {}, release: 0};
 
 	try {
 		const v = JSON.parse(/^\{.*\}$/m.exec(text ?? '')?.[0] ?? '{}');
 		const past = v.past ? JSON.parse(strFromU8(inflateSync(Uint8Array.from(atob(v.past), c => c.charCodeAt(0))))) : {};
 
-		return {about: String(v.about ?? ''), past, printed: v.printed ?? {}, prints: v.prints ?? {}, release: Number(v.release) || 0};
+		return {about: String(v.about ?? ''), fine: Array.isArray(v.fine) ? v.fine.map(String) : [], past, printed: v.printed ?? {}, prints: v.prints ?? {}, release: Number(v.release) || 0};
 	} catch {
 		return empty;
 	}
@@ -54,7 +56,7 @@ const notesHead = 'Служебный экран программы «Конст
 export function writeNotes(n: Notes): string {
 	const past = Object.keys(n.past).length ? {past: base64(deflateSync(strToU8(JSON.stringify(n.past)), {level: 9}))} : {};
 
-	return `${notesHead}\n${jsonText({about: n.about, printed: n.printed, prints: n.prints, release: n.release, ...past})}`;
+	return `${notesHead}\n${jsonText({about: n.about, printed: n.printed, prints: n.prints, release: n.release, ...(n.fine.length ? {fine: n.fine} : {}), ...past})}`;
 }
 
 export const notesOf = (passages: Array<{name: string; tags: string[]; text: string}>) => readNotes(passages.find(p => p.name === notesName && p.tags.includes(notesTag))?.text);
