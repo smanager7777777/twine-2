@@ -1,40 +1,50 @@
 // Конструктор СИГНАЛЫ: рабочее окно — слева главы и экраны, в центре живой экран, справа настройки детали.
 
 import * as React from 'react';
+import {IconBolt} from '@tabler/icons';
+import {IconButton} from '../../src/components/control/icon-button';
 import {SignalyAnnounceButton} from '../../src/dialogs/signaly-announce';
 import {SignalyAppButton} from '../../src/dialogs/signaly-app';
+import {PhoneWordsContext} from '../../src/dialogs/signaly-app/signaly-phone-words';
 import {SignalyAppearanceButton} from '../../src/dialogs/signaly-appearance';
 import {SignalyBusyButton} from '../../src/dialogs/signaly-busy';
 import {SignalyCheckButton} from '../../src/dialogs/signaly-check';
-import {SignalyCodesButton} from '../../src/dialogs/signaly-codes';
-import {SignalyEventsButton} from '../../src/dialogs/signaly-events';
 import {SignalyGamesButton} from '../../src/dialogs/signaly-games';
 import {SignalyKeysButton} from '../../src/dialogs/signaly-keys';
 import {SignalyKindsButton} from '../../src/dialogs/signaly-kinds';
 import {SignalyMusicButton} from '../../src/dialogs/signaly-music';
 import {SignalyRadioButton} from '../../src/dialogs/signaly-radio';
 import {SignalySoundsButton} from '../../src/dialogs/signaly-sounds';
-import {SignalyTasksButton} from '../../src/dialogs/signaly-tasks';
 import {SignalyTickerButton} from '../../src/dialogs/signaly-ticker';
 import {SignalyVariablesButton} from '../../src/dialogs/signaly-variables';
 import {CheckField, ChoiceField} from '../../src/dialogs/signaly-appearance/signaly-appearance-fields';
+import {useDialogsContext} from '../../src/dialogs';
 import {Story, updatePassage, useStoriesContext} from '../../src/store/stories';
 import {useGameFolder} from '../../src/store/use-game-folder';
 import {writeLink} from '../../src/util/signaly/signaly-actions';
+import {appBlockTag, storyToGame} from '../../src/util/signaly/signaly-app';
+import {readBlockHead} from '../../src/util/signaly/signaly-app-model';
 import {folderToFileUrl} from '../../src/util/signaly/signaly-preview';
 import {bridge} from './bridge';
 import {Catalog} from './catalog';
 import {CatalogItem} from './catalog-items';
 import {DictContext, makeDict} from './dict';
 import {PartTree, ScreenList, slotOf} from './left-column';
+import {OpenView} from './library';
+import {PassageEvents} from './library-events';
+import {Library, LibraryHandle} from './library-view';
 import {LiveScreen} from './live-screen';
 import {annotate, choiceFor} from './model/annotate';
 import {Chapter, chaptersName, chaptersOf, chaptersTag, writeChapters} from './model/chapters';
 import {duplicatePart, Edited, insertPart, movePart, pathAt, removePart, replacePart, stepPart} from './model/edit';
 import {boxTitle, partName} from './model/names';
 import {codeBits, linkOf, partAt, parseParts} from './model/parts';
+import {phoneNames} from './model/phone-phrases';
 import {emptySetup, setupFor} from './model/satisfy';
 import {isEvent, isScreen} from './model/story-file';
+import {codeTrial, eventStart, taskTrial} from './model/try-start';
+import {makeUses, partOf, Place, UseIndex} from './model/uses';
+import {OutPlace, PlaceWindow} from './places';
 import {EventBoard, Properties, useFormLists} from './properties';
 import {Project, useProject} from './project';
 import {eventTrial, Trial, TryPanel} from './try-panel';
@@ -118,9 +128,11 @@ const ScreenProps: React.FC<{
 	onSelect: (path: string) => void;
 	onStart: () => void;
 	onTags: (tags: string[]) => void;
+	onOpen: (place: Place) => void;
 	passage: Story['passages'][number];
 	story: Story;
-}> = ({chapters, onChapter, onCopy, onDelete, onRename, onSelect, onStart, onTags, passage, story}) => {
+	uses: UseIndex;
+}> = ({chapters, onChapter, onCopy, onDelete, onOpen, onRename, onSelect, onStart, onTags, passage, story, uses}) => {
 	const looks = [['t-black', 'Чёрный'], ['t-red', 'Красный'], ['t-blue', 'Синий']].filter(([tag]) => story.stylesheet.includes(`data-tags~="${tag}"`));
 	const look = passage.tags.find(t => looks.some(l => l[0] === t)) ?? '';
 	const bits = codeBits(passage.text);
@@ -175,6 +187,7 @@ const ScreenProps: React.FC<{
 				<span className="signaly-field-label">Сюда ведут</span>
 				<p className="signaly-field-hint">{from.length ? from.join(', ') : 'Пока ни один экран.'}</p>
 			</div>
+			{!isEvent(passage) && <PassageEvents ix={uses} onOpen={onOpen} passage={passage} />}
 		</div>
 	);
 };
@@ -203,6 +216,11 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 	const [trying, setTrying] = React.useState<Trial>();
 	const [windows, setWindows] = React.useState(false);
 	const [whole, setWhole] = React.useState(false);
+	const [view, setView] = React.useState<OpenView>({kind: 'screens'});
+	const [place, setPlace] = React.useState<OutPlace>();
+	const library = React.useRef<LibraryHandle>();
+	/** Где были в каждой библиотеке: вернулись — на то же место. */
+	const last = React.useRef<Record<string, string | undefined>>({});
 	const props = React.useRef<HTMLDivElement>(null);
 	const folder = gameFolder(story.id);
 	const text = passage?.text ?? '';
@@ -226,6 +244,10 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 
 	const lists = useFormLists(formStory.current);
 	const dict = React.useMemo(() => makeDict(formStory.current), [formStory.current]); // eslint-disable-line
+	// «Где используется»: на экранах правка этого экрана списков не меняет, в библиотеках — всё свежее.
+	const indexed = view.kind === 'screens' ? formStory.current : story;
+	const uses = React.useMemo(() => usesIndex(indexed), [indexed.passages]); // eslint-disable-line
+	const words = React.useMemo(() => phoneNames(uses.game, dict), [dict, uses]);
 	const code = React.useMemo(() => {
 		const out: Record<string, number> = {};
 
@@ -259,6 +281,10 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 			setBranches(old => ({...old, ...choiceFor(path)}));
 		}
 		setSelected(path);
+	};
+	const show = (next: OpenView) => {
+		last.current[view.kind] = view.id;
+		setView(next.kind === 'screens' || next.id !== undefined ? next : {...next, id: last.current[next.kind]});
 	};
 	const open = (next: string) => {
 		setName(next);
@@ -353,11 +379,89 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 			text: part ? text.slice(part.from, part.to) : `${text}\n${around}`
 		});
 	};
+	/** Щелчок в «Где используется»: открыть это место. */
+	const openPlace = (to: Place) => {
+		switch (to.kind) {
+			case 'screen': {
+				const target = story.passages.find(p => p.name === to.name);
+
+				if (target) {
+					const path = partOf(target.text, to.at);
+
+					show({kind: 'screens'});
+					setName(target.name);
+					setBranches(path === undefined ? {} : choiceFor(path));
+					setSelected(path);
+				}
+				return;
+			}
+			case 'code':
+				return show({id: to.id, kind: 'codes'});
+			case 'event':
+				return show({id: to.id, kind: 'events'});
+			case 'task':
+				return show({id: to.id, kind: 'tasks'});
+			case 'person': {
+				const num = uses.game.accounts?.find((a: {id?: string}) => String(a.id) === to.id)?.num;
+
+				return show({id: `@${num ?? to.id}`, kind: 'codes'});
+			}
+			default:
+				setPlace(to as OutPlace);
+		}
+	};
+	/** Проба задания, QR-кода или события: терминал и телефон — сразу там, где это работает. */
+	const runStart = (kind: 'code' | 'event' | 'task', id: string) => {
+		const screens = story.passages.filter(p => isScreen(p) && !isEvent(p));
+		const home = (screens.find(p => /<<sg-bridge\b/.test(p.text)) ?? screens[0])?.name ?? '';
+		const made = kind === 'task' ? taskTrial(uses, id, home) : kind === 'code' ? codeTrial(uses, id, home) : eventStart(uses, id, home);
+
+		if (made) {
+			const part =
+				kind === 'task'
+					? `задание «${made.start.task!.title}»`
+					: kind === 'code'
+					? `код «${made.start.ways[0]?.title || made.start.say || id}»`
+					: `событие «${id}»`;
+
+			setTrying({...made, part, story, text: ''});
+		}
+	};
+	const fresh = React.useRef({openPlace, runStart});
+
+	fresh.current = {openPlace, runStart};
+
+	// Файл из окна «Приложение» Twine открыл бы своим редактором — здесь его окно своё.
+	const dialogs = useDialogsContext();
+
+	React.useEffect(() => {
+		const asked = dialogs.dialogs.findIndex(d => Array.isArray(d.props?.passageIds));
+
+		if (asked >= 0) {
+			const wanted = story.passages.find(p => p.id === dialogs.dialogs[asked].props?.passageIds[0]);
+
+			dialogs.dispatch({index: asked, type: 'removeDialog'});
+			if (wanted?.tags.includes(appBlockTag)) {
+				setPlace({id: readBlockHead(wanted.text)?.id ?? '', kind: 'file'});
+			} else if (wanted && isScreen(wanted)) {
+				fresh.current.openPlace({at: 0, kind: 'screen', name: wanted.name});
+			}
+		}
+	}, [dialogs, story.passages]);
+
 	const focusProps = () => (props.current?.querySelector('textarea, input, select') as HTMLElement | null)?.focus();
 
 	/* ----- Клавиши и меню ----- */
 
 	const command = (what: string) => {
+		if (what === 'undo' && library.current?.cancel()) {
+			return undefined;
+		}
+		library.current?.flush();
+		if (view.kind !== 'screens' && ['copy', 'delete', 'down', 'up'].includes(what)) {
+			// Клавиши деталей: в библиотеках выбранная деталь не видна.
+			return undefined;
+		}
 		switch (what) {
 			case 'open':
 				return project.open();
@@ -444,12 +548,26 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 							{status}
 						</span>
 					</div>
-					<button aria-label="Отменить" className="kk-button" disabled={!project.undo} onClick={project.undo} title="Отменить (Ctrl+Z)" type="button">
+					<button aria-label="Отменить" className="kk-button" disabled={!project.undo} onClick={() => command('undo')} title="Отменить (Ctrl+Z)" type="button">
 						↶
 					</button>
 					<button aria-label="Вернуть" className="kk-button" disabled={!project.redo} onClick={project.redo} title="Вернуть (Ctrl+Shift+Z)" type="button">
 						↷
 					</button>
+					<nav aria-label="Что править" className="kk-views">
+						{(
+							[
+								['screens', 'Экраны'],
+								['tasks', 'Задания'],
+								['codes', 'Коды'],
+								['events', 'События']
+							] as const
+						).map(([kind, label]) => (
+							<button aria-current={view.kind === kind} key={kind} onClick={() => show({kind})} type="button">
+								{label}
+							</button>
+						))}
+					</nav>
 					<span className="kk-grow" />
 					<span className="kk-where" title="Экраны и события, где что-то ещё правится только кодом">
 						Кодом: {codeTotal} из {Object.keys(code).length}
@@ -460,23 +578,23 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 					<button aria-expanded={windows} className="kk-button" onClick={() => setWindows(!windows)} type="button">
 						Вся игра {windows ? '▴' : '▾'}
 					</button>
-					<button className="kk-button kk-main" onClick={() => run()} type="button">
-						▶ Попробовать {event ? 'событие' : 'экран'}
-					</button>
+					{view.kind === 'screens' && (
+						<button className="kk-button kk-main" onClick={() => run()} type="button">
+							▶ Попробовать {event ? 'событие' : 'экран'}
+						</button>
+					)}
 				</header>
 				{windows && (
 					<nav aria-label="Окна всей игры" className="kk-windows">
 						<div>
-							<h3>Коды и логика</h3>
-							<SignalyCodesButton story={story} />
+							<h3>Логика</h3>
 							<SignalyVariablesButton story={story} />
-							<SignalyEventsButton story={story} />
 							<SignalyKeysButton story={story} />
 						</div>
 						<div>
 							<h3>Телефоны</h3>
 							<SignalyAppButton story={story} />
-							<SignalyTasksButton story={story} />
+							<IconButton icon={<IconBolt />} label="Правила телефонов" onClick={() => setPlace({id: '', kind: 'rule'})} />
 							<SignalyGamesButton story={story} />
 							<SignalyBusyButton story={story} />
 						</div>
@@ -510,7 +628,18 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 					</div>
 				)}
 				{project.error && <div className="kk-banner kk-warn">{project.error}</div>}
-				<div className="kk-body">
+				{view.kind !== 'screens' && (
+					<Library
+						handle={library}
+						ix={uses}
+						onOpen={to => fresh.current.openPlace(to)}
+						onTry={(kind, id) => fresh.current.runStart(kind, id)}
+						onView={show}
+						story={story}
+						view={view}
+					/>
+				)}
+				<div className="kk-body" hidden={view.kind !== 'screens'}>
 					<aside className="kk-left">
 						<ScreenList
 							chapters={chapters}
@@ -569,7 +698,9 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 							)}
 						</div>
 						{event ? (
-							<EventBoard lists={lists} onText={setText} parts={parts} passage={passage} />
+							<EventBoard lists={lists} onText={setText} parts={parts} passage={passage}>
+								<PassageEvents ix={uses} onOpen={openPlace} passage={passage} />
+							</EventBoard>
 						) : (
 							<LiveScreen
 								baseUrl={folder ? folderToFileUrl(folder) : undefined}
@@ -661,6 +792,7 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 											open(near);
 										}
 									}}
+									onOpen={openPlace}
 									onRename={() =>
 										setAsk({
 											done: next => {
@@ -681,6 +813,7 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 									onTags={tags => dispatch(updatePassage(story, passage, {tags}))}
 									passage={passage}
 									story={story}
+									uses={uses}
 								/>
 							</div>
 						)}
@@ -699,10 +832,24 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 						}}
 					/>
 				)}
+				{place && (
+					<PhoneWordsContext.Provider value={words}>
+						<PlaceWindow onClose={() => setPlace(undefined)} place={place} story={story} />
+					</PhoneWordsContext.Provider>
+				)}
 				{trying && <TryPanel {...trying} baseUrl={folder ? folderToFileUrl(folder) : undefined} folder={folder} onClose={() => setTrying(undefined)} />}
 			</div>
 		</DictContext.Provider>
 	);
+};
+
+const usesIndex = (story: Story) => {
+	try {
+		return makeUses(storyToGame(story.passages).game, story.passages);
+	} catch (e) {
+		console.warn('«Где используется» не собрано', e);
+		return makeUses({}, story.passages);
+	}
 };
 
 const codeCache = new Map<string, number>();

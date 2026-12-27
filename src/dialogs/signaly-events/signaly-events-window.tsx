@@ -44,6 +44,7 @@ import {findAudioInit} from '../../util/signaly/signaly-sounds';
 import {knownVariables} from '../../util/signaly/signaly-variables';
 import {TextField} from '../signaly-appearance/signaly-appearance-fields';
 import {AppRefsContext, usePhoneL} from '../signaly-app/signaly-app-fields';
+import {PhoneWordsContext} from '../signaly-app/signaly-phone-words';
 import {PhoneRuleForm, ruleLabel} from '../signaly-app/signaly-app-tabs';
 import {addPassageEditors, useDialogsContext} from '../context';
 import {useLists} from '../passage-edit/signaly-block-panel';
@@ -65,6 +66,8 @@ import '../signaly-app/signaly-app.css';
 export interface SignalyEventsWindowProps {
 	onClose: () => void;
 	story: Story;
+	/** Конструктор (КН-07): только правила телефонов, сразу это (id; пусто — первое). */
+	rule?: string;
 }
 
 /** Событие терминала в окне: пассаж (id) или новый (id — «new:N»). */
@@ -80,7 +83,7 @@ type Sel = {kind: 'term'; id: string} | {kind: 'rule'; i: number} | undefined;
 export const SignalyEventsWindow: React.FC<
 	SignalyEventsWindowProps
 > = props => {
-	const {onClose, story} = props;
+	const {onClose, rule, story} = props;
 	const {t} = useTranslation();
 	const l = (key: string, options?: Record<string, unknown>) =>
 		t(`signaly.eventsWindow.${key}`, options);
@@ -114,7 +117,11 @@ export const SignalyEventsWindow: React.FC<
 	});
 	const [sel, setSel] = React.useState<Sel>(() => {
 		const first = fromStory()[0];
+		const wanted = rule ? rules.findIndex(r => String(r.id) === rule) : -1;
 
+		if (rule !== undefined) {
+			return rules.length ? {kind: 'rule', i: Math.max(0, wanted)} : undefined;
+		}
 		return first
 			? {kind: 'term', id: first.id}
 			: rules.length
@@ -122,6 +129,16 @@ export const SignalyEventsWindow: React.FC<
 				: undefined;
 	});
 	const [newName, setNewName] = React.useState('');
+	const words = React.useContext(PhoneWordsContext);
+	const box = React.useRef<HTMLDivElement>(null);
+
+	// Открыли сразу на правиле — список показывает его.
+	React.useEffect(() => {
+		if (rule) {
+			box.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView?.({block: 'center'});
+		}
+	}, [rule]);
+
 	const saved = dirty.terms.size === 0 && !dirty.rules;
 	const settingsGame = React.useMemo(
 		() => ({
@@ -484,8 +501,11 @@ export const SignalyEventsWindow: React.FC<
 				<p className="signaly-field-hint">{l('intro')}</p>
 				<AppRefsContext.Provider value={refs}>
 					<CondListsContext.Provider value={condLists}>
-						<div className="signaly-phone-split">
+						<div className="signaly-phone-split" ref={box}>
 							<div className="signaly-phone-list">
+								{/* В конструкторе события терминала — экранами слева: здесь только правила. */}
+								{rule === undefined && (
+								<>
 								<h3>{l('termGroup', {n: terms.length})}</h3>
 								<div className="signaly-field-hint">{l('termGroupHint')}</div>
 								<div className="signaly-kinds-list">
@@ -515,6 +535,8 @@ export const SignalyEventsWindow: React.FC<
 										{l('addTerm')}
 									</button>
 								</div>
+								</>
+								)}
 								<h3>{l('ruleGroup', {n: rules.length})}</h3>
 								<div className="signaly-field-hint">{l('ruleGroupHint')}</div>
 								<div className="signaly-kinds-list">
@@ -526,7 +548,7 @@ export const SignalyEventsWindow: React.FC<
 											onClick={() => setSel({kind: 'rule', i})}
 											type="button"
 										>
-											{`📱 ${ruleLabel(r, pl)}`}
+											{words ? String(r.name || r.id || '') : `📱 ${ruleLabel(r, pl)}`}
 										</button>
 									))}
 								</div>

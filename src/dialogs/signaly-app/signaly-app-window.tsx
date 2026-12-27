@@ -80,6 +80,8 @@ import '../signaly-check/signaly-check.css';
 export interface SignalyAppWindowProps {
 	onClose: () => void;
 	story: Story;
+	/** Конструктор (КН-07): открыть сразу на этом: «rooms» и номер в списке, «events/alarms» и номер. */
+	start?: {tab: string; index: number};
 }
 
 interface Pending {
@@ -95,7 +97,8 @@ function bridge() {
 }
 
 export const SignalyAppWindow: React.FC<SignalyAppWindowProps> = props => {
-	const {onClose, story} = props;
+	const {onClose, start, story} = props;
+	const [startTab, startSub] = (start?.tab ?? '').split('/');
 	const {t} = useTranslation();
 	const l = (key: string, options?: Record<string, unknown>) =>
 		t(`signaly.app.${key}`, options);
@@ -130,9 +133,9 @@ export const SignalyAppWindow: React.FC<SignalyAppWindowProps> = props => {
 	const [work, setWork] = React.useState(fresh);
 	const [dirty, setDirty] = React.useState({game: false, table: false});
 	const [probe, setProbe] = React.useState<Probe>();
-	const [tab, setTab] = React.useState<AppTab>(has ? 'general' : 'pack');
-	const [evSub, setEvSub] = React.useState<EventsSub>('notices');
-	const [sel, setSelState] = React.useState<Record<string, number>>({});
+	const [tab, setTab] = React.useState<AppTab>((startTab as AppTab) || (has ? 'general' : 'pack'));
+	const [evSub, setEvSub] = React.useState<EventsSub>((startSub as EventsSub) || 'notices');
+	const [sel, setSelState] = React.useState<Record<string, number>>(start ? {[startSub || startTab]: start.index} : {});
 	const [shown, setShown] = React.useState(0);
 	const [phone, setPhone] = React.useState(true);
 	const saved = !dirty.game && !dirty.table;

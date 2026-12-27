@@ -566,6 +566,82 @@ check('чужая правка замечена, файл не затёрт', re
 await win.getByText('Моё — то, что на экране').click();
 check('записано моё, чужое — в копиях', (await saved(() => read().includes('Моя правка'))) && fs.readdirSync(copies).some(n => n.includes('чужая правка')));
 
+/* ----- Конструктор-07: «Задания», «Коды», «События» ----- */
+{
+	const nav = name => win.getByRole('navigation', {name: 'Что править'}).getByText(name, {exact: true}).click();
+	const form = win.getByTestId('library-form');
+	const row = name => win.locator('.kk-row-item', {hasText: name}).first();
+	const tasks = () => read().split('\n').filter(l => l.startsWith('<<app-task>>'));
+
+	await nav('Задания');
+	await win.getByRole('button', {name: '+ Задание'}).click();
+	await form.getByLabel(/^Название/).fill('Проверить насос');
+	await form.getByLabel('Текст задания').fill('Посмотрите, качает ли.');
+	check('новое задание: в списке, на карточке и в файле', (await saved(() => tasks().some(l => l.includes('Проверить насос') && l.includes('качает ли')))) && (await row('Проверить насос').isVisible()) && (await win.getByTestId('task-card').innerText()).includes('качает ли'), tasks().join('\n'));
+	await win.getByRole('button', {name: '+ QR-код, который его выполняет'}).click();
+	await win.getByTestId('code-card').waitFor();
+	check('код к заданию: QR рядом, действие — фразой', (await win.getByTestId('code-card').locator('.kk-qr svg').isVisible()) && /задание «Проверить насос» — выполнено/.test(await win.getByTestId('code-card').innerText()), await win.getByTestId('code-card').innerText());
+	await shot('6-код');
+
+	const phrase = form.locator('.signaly-phrase').last();
+
+	check('действие в форме — фразой, форма раскрывается щелчком', (await phrase.innerText()).includes('задание «Проверить насос» — выполнено') && (await phrase.getAttribute('aria-expanded')) === 'false', await phrase.innerText());
+	await phrase.click();
+	await form.locator('.signaly-phone-actions').last().getByLabel('Задание', {exact: true}).waitFor();
+	await nav('Задания');
+	await win.getByRole('button', {name: 'QR-код Выполняет: Проверить насос выполняет его'}).click();
+	check('«Где используется»: щелчок открывает код', (await win.getByTestId('code-card').locator('h1').innerText()) === 'Выполняет: Проверить насос');
+
+	// Проба: код сразу к месту, задание выполняется им.
+	await nav('Задания');
+	await win.locator('.kk-tools .kk-main').filter({visible: true}).click();
+
+	const phone = () => win.locator('iframe[title="Проба телефона"]').elementHandle().then(e => e?.contentFrame());
+	const until = async test => {
+		for (let i = 0; i < 150; i++) {
+			if (await test().catch(() => false)) {
+				return true;
+			}
+			await wait(100);
+		}
+		return false;
+	};
+	const has = kind => async () => (await phone()).evaluate(k => window.sgPlayer.P[k]().some(t => t.title === 'Проверить насос'), kind);
+
+	check('проба задания: оно уже на телефоне', await until(has('tasksOpen')), await win.locator('.kk-try').innerText());
+	await wait(1200);
+	await win.locator('.kk-start .kk-link').first().click();
+	check('проба задания: отсканировали код — выполнено', await until(has('tasksDone')), await win.locator('.kk-try-log').innerText());
+	await shot('7-проба-задания');
+	await win.getByRole('button', {name: 'Вернуться к правке'}).click();
+
+	// События: кто присылает, кто ждёт; щелчок — экран с деталью.
+	await nav('События');
+	await win.getByLabel('Найти событие').fill('valve-open');
+	await row('valve-open').click();
+
+	const event = win.getByTestId('event-card');
+
+	check('событие: кто присылает и кто ждёт', /Кто присылает 1\s*QR-код[^]*Вентиль[^]*Кто ждёт[^]*Е: вентиль/.test(await event.innerText()), await event.innerText());
+	await event.getByRole('button', {name: /Е: вентиль/}).click();
+	check('щелчок — событие терминала, внизу — кто его присылает', (await win.locator('.kk-title h1').filter({visible: true}).innerText()) === 'Е: вентиль' && /Событие «valve-open»[^]*Вентиль[^]*присылает его/.test(await win.getByTestId('event-board').innerText()), await win.getByTestId('event-board').innerText());
+
+	// Отмена общая: задание удалено — вернулось.
+	await nav('Задания');
+	await row('Проверить насос').click();
+	win.once('dialog', d => d.accept());
+	await win.locator('.kk-tools').filter({visible: true}).getByText('Удалить').click();
+	check('задание удалено', await saved(() => !tasks().some(l => l.includes('Проверить насос'))));
+	await win.getByLabel('Отменить').click();
+	check('отмена вернула задание', await saved(() => tasks().some(l => l.includes('Проверить насос'))));
+
+	// Файл из «Где используется» — своим окном.
+	const texts = await win.evaluate(() => [...document.querySelectorAll('.kk-library input, .kk-library textarea, [data-testid="library-form"] textarea')].map(e => e.value).join('\n'));
+
+	check('в полях нет команд', !/<<|setup\./.test(texts), texts);
+	await nav('Экраны');
+}
+
 /* ----- Окна Twine ----- */
 await win.getByText('Вся игра').click();
 await win.locator('.kk-windows').getByText('Переменные').click();

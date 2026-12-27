@@ -11,31 +11,17 @@ import {Story, updatePassage, useStoriesContext} from '../../store/stories';
 import {engineVersionIn, withEngine} from '../../util/signaly/signaly-appearance';
 import {
 	CodeTable,
-	CodeWhere,
 	codesPassageName,
 	codesTag,
-	duplicates,
-	needsPin,
 	newEntry,
 	newPerson,
-	Once,
-	Person,
 	readCodes,
 	TableCode,
-	textKeys,
 	writeCodes
 } from '../../util/signaly/signaly-codes';
 import {signalyEngineVersion} from '../../util/signaly/signaly-engine';
 import {freeSpot} from '../../util/signaly/signaly-keys';
-import {findAudioInit} from '../../util/signaly/signaly-sounds';
-import {knownVariables} from '../../util/signaly/signaly-variables';
-import {CheckField, ChoiceField, TextField} from '../signaly-appearance/signaly-appearance-fields';
-import {CondField, CondListsContext, CondRows, useCondLists} from '../passage-edit/signaly-logic-form';
-import {enteredCodes, parseExpr, writeExpr} from '../../util/signaly/signaly-logic';
-import {lockTag} from '../../util/signaly/signaly-access';
-import {ActionList} from '../passage-edit/signaly-action-list';
-import {MarkupContext} from '../passage-edit/signaly-markup-context';
-import {AreaField, useLists} from '../passage-edit/signaly-block-panel';
+import {ChoiceField} from '../signaly-appearance/signaly-appearance-fields';
 import {saveStoryWithUpgrade} from '../signaly-upgrade';
 import '../signaly-appearance/signaly-appearance.css';
 import '../signaly-kinds/signaly-kinds.css';
@@ -43,12 +29,9 @@ import '../signaly-sounds/signaly-sounds.css';
 import '../passage-edit/signaly-format-toolbar.css';
 import '../signaly-keys/signaly-keys.css';
 import '../signaly-app/signaly-app.css';
-import {AppGame, jsonText} from '../../util/signaly/signaly-app';
-import {appRefs, badgeCode, newPhoneCode, normCode, parseObject} from '../../util/signaly/signaly-app-model';
+import {appRefs, parseObject} from '../../util/signaly/signaly-app-model';
 import {AppRefsContext} from '../signaly-app/signaly-app-fields';
-import {PhoneCodeForm} from './signaly-phone-code-form';
-import {PhonePersonForm} from './signaly-phone-person-form';
-import {useAppFiles} from '../passage-edit/signaly-app-block-form';
+import {CodeForm, codeProblems, CodeTextsForm, PersonForm, withoutPerson, withPerson} from './signaly-code-form';
 
 export interface SignalyCodesWindowProps {
 	onClose: () => void;
@@ -71,10 +54,7 @@ export const SignalyCodesWindow: React.FC<SignalyCodesWindowProps> = props => {
 	const {onClose, story} = props;
 	const {t} = useTranslation();
 	const l = (key: string, options?: Record<string, unknown>) => t(`signaly.codes.${key}`, options);
-	const Markup = React.useContext(MarkupContext);
 	const {dispatch, stories} = useStoriesContext();
-	const {media, passages} = useLists(story);
-	const appFiles = useAppFiles(story);
 	const codesPassage =
 		story.passages.find(p => p.tags.includes(codesTag)) ?? story.passages.find(p => p.name === codesPassageName);
 	const [table, setTable] = React.useState<CodeTable>(() => readCodes(codesPassage?.text ?? ''));
@@ -82,18 +62,8 @@ export const SignalyCodesWindow: React.FC<SignalyCodesWindowProps> = props => {
 	const [selected, setSelected] = React.useState({codes: 0, people: 0});
 	const [filter, setFilter] = React.useState<Filter>('all');
 	const [saved, setSaved] = React.useState(true);
-	// Сессия 33 (Т3-4 А): у кода «оба» — вкладки «На терминале» и «На телефоне».
-	const [side, setSide] = React.useState<'terminal' | 'phone'>('terminal');
 	const refs = React.useMemo(() => appRefs(story.passages, table), [story.passages, table]);
-	const variables = React.useMemo(() => knownVariables(story.passages), [story.passages]);
-	const audio = React.useMemo(
-		() => findAudioInit(story.passages.find(p => p.name === 'StoryInit')?.text ?? '').init,
-		[story.passages]
-	);
 	const fields = React.useMemo(() => fieldsWithTable(story), [story]);
-	const condLists = useCondLists(story, table);
-	// Шаг 3.5: коды из условий «сотрудник ввёл код» спрашивают личный код.
-	const referenced = React.useMemo(() => enteredCodes(story.passages.map(p => p.text)), [story.passages]);
 
 	function change(next: CodeTable) {
 		setTable(next);
@@ -104,57 +74,10 @@ export const SignalyCodesWindow: React.FC<SignalyCodesWindowProps> = props => {
 	const person = table.people[selected.people];
 	const setEntry = (patch: Partial<TableCode>) =>
 		change({...table, codes: table.codes.map((c, i) => (i === selected.codes ? {...c, ...patch, raw: undefined} : c))});
-	const setPerson = (patch: Partial<Person>) => {
-		const next = {...person, ...patch, raw: undefined};
-		// Новый номер или имя — и в списках «кто может ввести».
-		const codes =
-			patch.id !== undefined && patch.id !== person.id
-				? table.codes.map(c =>
-						c.who.includes(person.id) ? {...c, who: c.who.map(w => (w === person.id ? patch.id! : w)), raw: undefined} : c
-				  )
-				: table.codes;
-
-		change({...table, codes, people: table.people.map((p, i) => (i === selected.people ? next : p))});
-	};
 
 	/* ----- Проверки ----- */
 
-	const problems: string[] = [];
-	// Сессия 32: коды «только телефон» терминал не проверяет — у них могут быть повторы (приборы) и пустой код (голос).
-	const terminalCodes = table.codes.filter(c => c.where !== 'phone');
-	const sameCodes = duplicates(terminalCodes.map(c => c.code));
-	const samePins = duplicates(table.people.map(p => p.pin));
-	const sameIds = duplicates(table.people.map(p => p.id));
-
-	if (terminalCodes.some(c => c.code.trim() === '')) {
-		problems.push(l('problems.emptyCode'));
-	}
-	if (sameCodes.length) {
-		problems.push(l('problems.sameCode', {list: sameCodes.join(', ')}));
-	}
-	if (table.people.some(p => p.id.trim() === '' || p.id.includes(','))) {
-		problems.push(l('problems.badId'));
-	}
-	if (sameIds.length) {
-		problems.push(l('problems.sameId', {list: sameIds.join(', ')}));
-	}
-	if (table.people.some(p => p.pin.trim() === '' && !p.phone)) {
-		problems.push(l('problems.emptyPin'));
-	}
-	if (samePins.length) {
-		problems.push(l('problems.samePin', {list: samePins.join(', ')}));
-	}
-	if (table.people.some(p => p.variable !== '' && !/^[A-Za-z_]\w*$/.test(p.variable))) {
-		problems.push(l('problems.badVar'));
-	}
-	// Сессия 33: коды входа персонажей приложения не повторяются.
-	const sameLogins = duplicates(
-		table.people.map(p => normCode(parseObject(p.phone)?.login)).filter(Boolean)
-	);
-
-	if (sameLogins.length) {
-		problems.push(t('signaly.phone.problems.sameLogin', {list: sameLogins.join(', ')}));
-	}
+	const problems = codeProblems(table, t);
 
 	/* ----- Сохранить ----- */
 
@@ -214,313 +137,9 @@ export const SignalyCodesWindow: React.FC<SignalyCodesWindowProps> = props => {
 			change({...table, codes: table.codes.filter((_, i) => i !== selected.codes)});
 			setSelected({...selected, codes: 0});
 		} else if (tab === 'people' && person && window.confirm(l('confirmDeletePerson', {id: person.id || '—'}))) {
-			change({
-				...table,
-				people: table.people.filter((_, i) => i !== selected.people),
-				codes: table.codes.map(c =>
-					c.who.includes(person.id) ? {...c, who: c.who.filter(w => w !== person.id), raw: undefined} : c
-				)
-			});
+			change(withoutPerson(table, selected.people));
 			setSelected({...selected, people: 0});
 		}
-	}
-
-	const fileChoice = (label: string, value: string, files: string[], onChange: (value: string) => void, none?: string) => (
-		<ChoiceField
-			hint={files.length === 0 ? t('signaly.blocks.noFiles') : undefined}
-			label={label}
-			onChange={onChange}
-			options={[...(none !== undefined ? [{label: none, value: ''}] : []), ...files.map(f => ({label: f, value: f}))]}
-			value={value}
-		/>
-	);
-
-	/* ----- Правая часть ----- */
-
-	function codeEditor() {
-		if (!entry) {
-			return <p className="signaly-field-hint">{l('emptyCodes')}</p>;
-		}
-
-		const pin = needsPin(entry, referenced);
-		const byCondition = pin && !needsPin(entry);
-		const whenRows = entry.when ? parseExpr(entry.when) : undefined;
-		const sharedLock = story.passages.find(p => p.tags.includes(lockTag))?.name ?? '';
-		const insert = (piece: string) =>
-			setEntry({answer: entry.answer + (entry.answer === '' || /\s$/.test(entry.answer) ? '' : ' ') + piece});
-
-		const where = entry.where ?? '';
-		const phoneData = parseObject(entry.phone);
-		const setWhere = (next: CodeWhere) => {
-			if (next === where) {
-				return;
-			}
-			if (next === '') {
-				if (!window.confirm(t('signaly.phone.confirmTerminalOnly'))) {
-					return;
-				}
-				setEntry({where: '', phone: undefined});
-			} else {
-				setEntry({where: next, phone: entry.phone || jsonText(newPhoneCode())});
-			}
-			setSide(next === 'both' ? 'terminal' : 'phone');
-		};
-		const shownSide = where === 'phone' ? 'phone' : where === 'both' ? side : 'terminal';
-		const phoneForm = phoneData ? (
-			<PhoneCodeForm both={where === 'both'} data={phoneData} onChange={(data: AppGame) => setEntry({phone: jsonText(data)})} />
-		) : (
-			<div className="signaly-notice">{t('signaly.phone.badPhone')}</div>
-		);
-
-		return (
-			<>
-				{where && <div className="signaly-notice">{l(where === 'phone' ? 'phoneOnlyNote' : 'phoneBothNote')}</div>}
-				<TextField hint={l('codeHint')} label={l('code')} onChange={code => setEntry({code})} value={entry.code} />
-				{sameCodes.includes(entry.code.trim()) && <div className="signaly-notice">{l('sameHere')}</div>}
-				<TextField
-					hint={where === 'phone' ? t('signaly.phone.labelPhoneHint') : l('labelHint')}
-					label={l('label')}
-					onChange={label => setEntry({label})}
-					value={entry.label}
-				/>
-				<ChoiceField
-					hint={t('signaly.phone.whereHint')}
-					label={t('signaly.phone.where')}
-					onChange={value => setWhere(value as CodeWhere)}
-					options={[
-						{label: t('signaly.phone.whereTerminal'), value: ''},
-						{label: t('signaly.phone.wherePhone'), value: 'phone'},
-						{label: t('signaly.phone.whereBoth'), value: 'both'}
-					]}
-					value={where}
-				/>
-				{where === 'both' && (
-					<div className="signaly-tabs" role="tablist">
-						{(['terminal', 'phone'] as const).map(name => (
-							<button
-								aria-selected={side === name}
-								className="signaly-tab"
-								key={name}
-								onClick={() => setSide(name)}
-								role="tab"
-								type="button"
-							>
-								{t(`signaly.phone.side.${name}`)}
-							</button>
-						))}
-					</div>
-				)}
-				{shownSide === 'phone' ? (
-					phoneForm
-				) : (
-					<>
-				<CheckField hint={l('decoderHint')} label={l('decoderMark')} onChange={decoder => setEntry({decoder})} value={entry.decoder} />
-				{entry.decoder && entry.code.trim() !== '' && !/^\d+$/.test(entry.code.trim()) && (
-					<div className="signaly-notice">{l('decoderDigits')}</div>
-				)}
-				<ChoiceField
-					label={l('who')}
-					onChange={value =>
-						setEntry({who: value === 'some' ? (table.people[0] ? [table.people[0].id] : []) : []})
-					}
-					options={[
-						{label: l('whoAll'), value: 'all'},
-						{label: l('whoSome'), value: 'some'}
-					]}
-					value={entry.who.length ? 'some' : 'all'}
-				/>
-				{entry.who.length > 0 && (
-					<div className="signaly-codes-people">
-						{table.people.length === 0 && <div className="signaly-field-hint">{l('noPeople')}</div>}
-						{table.people.map(p => (
-							<CheckField
-								key={p.id}
-								label={p.id}
-								onChange={on =>
-									setEntry({
-										who: on ? [...entry.who, p.id] : entry.who.filter(w => w !== p.id)
-									})
-								}
-								value={entry.who.includes(p.id)}
-							/>
-						))}
-						{entry.who
-							.filter(w => !table.people.some(p => p.id === w))
-							.map(w => (
-								<div className="signaly-notice" key={w}>
-									{l('unknownPerson', {id: w})}
-								</div>
-							))}
-					</div>
-				)}
-				<ChoiceField
-					label={l('once')}
-					onChange={once => setEntry({once: once as Once})}
-					options={[
-						{label: l('onceNo'), value: ''},
-						{label: l('onceAll'), value: 'all'},
-						{label: l('onceEach'), value: 'each'}
-					]}
-					value={entry.once}
-				/>
-				<ChoiceField
-					hint={l('whenHint')}
-					label={l('when')}
-					onChange={value => setEntry({when: value === 'cond' ? `$${variables[0]?.name ?? 'x'}` : ''})}
-					options={[
-						{label: l('whenAlways'), value: ''},
-						{label: l('whenCond'), value: 'cond'}
-					]}
-					value={entry.when ? 'cond' : ''}
-				/>
-				{entry.when !== '' && (
-					<>
-						<CondField expr={entry.when} label="" lists={condLists} onChange={when => setEntry({when})} variables={variables}>
-							<CondListsContext.Provider value={condLists}>
-								{whenRows ? (
-									<CondRows
-										conds={whenRows.conds}
-										join={whenRows.join}
-										onChange={(conds, join) => setEntry({when: writeExpr(conds, join)})}
-										variables={variables}
-									/>
-								) : (
-									<TextField label={t('signaly.logic.cond.expr')} onChange={when => setEntry({when})} value={entry.when} />
-								)}
-							</CondListsContext.Provider>
-						</CondField>
-						<ChoiceField
-							label={l('lock')}
-							onChange={lock => setEntry({lock})}
-							options={[
-								{label: sharedLock ? l('lockShared', {name: sharedLock}) : l('lockSharedNone'), value: ''},
-								...passages.map(p => ({label: p, value: p}))
-							]}
-							value={entry.lock}
-						/>
-					</>
-				)}
-				<div className="signaly-notice">{l(byCondition ? 'askPinCondition' : pin ? 'askPin' : 'oneStep')}</div>
-				<h3>{t('signaly.actions.list')}</h3>
-				<CondListsContext.Provider value={condLists}>
-					<ActionList
-						actions={entry.actions}
-						audio={audio}
-						audioFiles={media.audio}
-						codes
-						current=""
-						fileChoice={fileChoice}
-						onChange={actions => setEntry({actions})}
-						passages={passages}
-						variables={variables}
-					/>
-				</CondListsContext.Provider>
-				<h3>{l('answer')}</h3>
-				<TextField label={l('answerTitle')} onChange={title => setEntry({title})} value={entry.title} />
-				<AreaField
-					hint={l('answerHint')}
-					inserts={[
-						{label: l('insertWho'), raw: '<<= _who>>'},
-						{label: l('insertCode'), raw: '<<= _code>>'}
-					]}
-					label={l('answerText')}
-					markup
-					onChange={answer => setEntry({answer})}
-					value={entry.answer}
-				/>
-				{!Markup && <div className="signaly-sound-actions">
-					<button className="signaly-button" onClick={() => insert('<<= _who>>')} type="button">
-						{l('insertWho')}
-					</button>
-					<button className="signaly-button" onClick={() => insert('<<= _code>>')} type="button">
-						{l('insertCode')}
-					</button>
-				</div>}
-				<ChoiceField
-					label={t('signaly.actions.goto')}
-					onChange={goto => setEntry({goto})}
-					options={[{label: t('signaly.actions.gotoNone'), value: ''}, ...passages.map(p => ({label: p, value: p}))]}
-					value={entry.goto}
-				/>
-				{entry.who.length > 0 && (
-					<TextField
-						hint={l('ownHint', {text: table.texts.denied})}
-						label={l('ownDenied')}
-						onChange={denied => setEntry({denied})}
-						value={entry.denied}
-					/>
-				)}
-				{entry.once && (
-					<TextField
-						hint={l('ownHint', {text: table.texts.used})}
-						label={l('ownUsed')}
-						onChange={used => setEntry({used})}
-						value={entry.used}
-					/>
-				)}
-				<p className="signaly-field-hint">{l('order')}</p>
-					</>
-				)}
-			</>
-		);
-	}
-
-	// Занятые коды (для «Случайный» у кода входа).
-	const usedCodes = new Set<string>([
-		...table.codes.map(c => normCode(c.code)),
-		...table.people.map(p => normCode(parseObject(p.phone)?.login)),
-		...table.people.flatMap(p => (p.phone ? [badgeCode(parseObject(p.phone) ?? {})] : []))
-	]);
-
-	function personEditor() {
-		if (!person) {
-			return <p className="signaly-field-hint">{l('emptyPeople')}</p>;
-		}
-		return (
-			<>
-				<TextField hint={l('idHint')} label={l('id')} onChange={id => setPerson({id})} value={person.id} />
-				{sameIds.includes(person.id.trim()) && <div className="signaly-notice">{l('sameIdHere')}</div>}
-				<TextField hint={l('pinHint')} label={l('pin')} onChange={pin => setPerson({pin: pin.trim()})} value={person.pin} />
-				{person.pin !== '' && !/^\d{3}$/.test(person.pin) && <div className="signaly-notice">{l('pinNot3')}</div>}
-				{samePins.includes(person.pin.trim()) && <div className="signaly-notice">{l('samePinHere')}</div>}
-				<TextField
-					hint={l('varHint')}
-					label={l('variable')}
-					onChange={v => setPerson({variable: v.trim().replace(/^\$/, '')})}
-					value={person.variable}
-				/>
-				{person.variable !== '' && !variables.some(v => v.name === person.variable) && (
-					<div className="signaly-field-hint">{l('varNew', {name: person.variable})}</div>
-				)}
-				{person.phone && !parseObject(person.phone) ? (
-					<div className="signaly-notice">{t('signaly.phone.badPhone')}</div>
-				) : (
-					<PhonePersonForm
-						data={parseObject(person.phone)}
-						files={appFiles.files}
-						num={person.id}
-						onChange={data => setPerson({phone: data ? jsonText(data) : undefined})}
-						usedCodes={usedCodes}
-					/>
-				)}
-			</>
-		);
-	}
-
-	function textsEditor() {
-		return (
-			<>
-				{textKeys.map(key => (
-					<TextField
-						hint={l(`textHints.${key}`)}
-						key={key}
-						label={l(`texts.${key}`)}
-						onChange={value => change({...table, texts: {...table.texts, [key]: value}})}
-						value={table.texts[key]}
-					/>
-				))}
-			</>
-		);
 	}
 
 	const items =
@@ -618,8 +237,7 @@ export const SignalyCodesWindow: React.FC<SignalyCodesWindowProps> = props => {
 										key={i}
 										onClick={() => {
 											setSelected({...selected, [tab]: i});
-											setSide('terminal');
-										}}
+														}}
 										type="button"
 									>
 										{item}
@@ -653,7 +271,19 @@ export const SignalyCodesWindow: React.FC<SignalyCodesWindowProps> = props => {
 						</div>
 					))}
 					<AppRefsContext.Provider value={refs}>
-						{tab === 'codes' ? codeEditor() : tab === 'people' ? personEditor() : textsEditor()}
+						{tab === 'texts' ? (
+							<CodeTextsForm onChange={patch => change({...table, texts: {...table.texts, ...patch}})} texts={table.texts} />
+						) : tab === 'codes' ? (
+							entry ? (
+								<CodeForm entry={entry} index={selected.codes} onChange={setEntry} story={story} table={table} />
+							) : (
+								<p className="signaly-field-hint">{l('emptyCodes')}</p>
+							)
+						) : person ? (
+							<PersonForm onChange={patch => change(withPerson(table, selected.people, patch))} person={person} story={story} table={table} />
+						) : (
+							<p className="signaly-field-hint">{l('emptyPeople')}</p>
+						)}
 					</AppRefsContext.Provider>
 				</div>
 			</div>

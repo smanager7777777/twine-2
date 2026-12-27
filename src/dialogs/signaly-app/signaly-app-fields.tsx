@@ -11,6 +11,8 @@ import {spyKindKeys} from '../../util/signaly/signaly-app-games';
 import {actionTypes, appModules, AppRefs, defaultPalette, defaultVoice} from '../../util/signaly/signaly-app-model';
 import {roomRank, roomStatuses} from '../../util/signaly/signaly-app-rooms';
 import {CheckField, ChoiceField, TextField} from '../signaly-appearance/signaly-appearance-fields';
+import {EventField} from './signaly-event-field';
+import {PhoneWordsContext, useVarLabel} from './signaly-phone-words';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -377,6 +379,9 @@ export const WhenList: React.FC<{
 }> = ({onChange, value}) => {
 	const l = usePhoneL();
 	const refs = React.useContext(AppRefsContext);
+	const words = React.useContext(PhoneWordsContext);
+	const varLabel = useVarLabel();
+	const [open, setOpen] = React.useState(-1);
 	const when: AppGame[] = Array.isArray(value) ? value : [];
 	const setWhen = (i: number, patch: AppGame) => onChange(when.map((w, k) => (k === i ? {...w, ...patch} : w)));
 
@@ -385,16 +390,24 @@ export const WhenList: React.FC<{
 			{when.map((w, i) => (
 				<fieldset className="signaly-block-row signaly-when-row" key={i}>
 					<legend>
-						{l('code.whenN', {n: i + 1})}{' '}
+						{words ? (
+							<PhraseButton onClick={() => setOpen(open === i ? -1 : i)} open={open === i}>
+								{`${i ? 'и ' : ''}${words.when(w)}`}
+							</PhraseButton>
+						) : (
+							l('code.whenN', {n: i + 1})
+						)}{' '}
 						<button className="signaly-button" onClick={() => onChange(when.filter((_, k) => k !== i))} type="button">
 							{l('code.whenRemove')}
 						</button>
 					</legend>
+					{(!words || open === i) && (
+					<>
 					<ChoiceField
 						label={l('rules.var')}
 						onChange={v => setWhen(i, {var: v})}
 						options={[
-							...refs.shared.map(v => ({label: `${v.label || v.name} ($${v.name})`, value: v.name})),
+							...refs.shared.map(v => ({label: varLabel(v), value: v.name})),
 							...(w.var && !refs.shared.some(v => v.name === w.var) ? [{label: `$${w.var} ?`, value: String(w.var)}] : [])
 						]}
 						value={String(w.var ?? '')}
@@ -416,12 +429,17 @@ export const WhenList: React.FC<{
 							value={String(w.acc ?? '')}
 						/>
 					)}
+					</>
+					)}
 				</fieldset>
 			))}
 			{refs.shared.length > 0 && (
 				<button
 					className="signaly-button"
-					onClick={() => onChange([...when, {var: refs.shared[0].name, op: '>=', value: ''}])}
+					onClick={() => {
+						setOpen(when.length);
+						onChange([...when, {var: refs.shared[0].name, op: '>=', value: ''}]);
+					}}
 					type="button"
 				>
 					{l('code.whenAdd')}
@@ -430,6 +448,13 @@ export const WhenList: React.FC<{
 		</>
 	);
 };
+
+/** Строка-фраза: щелчок открывает форму под ней. */
+const PhraseButton: React.FC<{onClick: () => void; open: boolean}> = ({children, onClick, open}) => (
+	<button aria-expanded={open} className="signaly-phrase" onClick={onClick} type="button">
+		{children}
+	</button>
+);
 
 /* ----- действия телефона (кода или правила) ----- */
 
@@ -533,6 +558,7 @@ export function newAction(type: string, self: boolean, refs: AppRefs, loud?: boo
 
 /** Кому: тому, кто ввёл код (self), всем ([]), выбранным (список id); сессия 40 — «тому, у кого сработало» (hit). */
 const ToField: React.FC<{a: AppGame; hit?: boolean; self: boolean; set: (patch: AppGame) => void}> = ({a, hit, self, set}) => {
+	const words = React.useContext(PhoneWordsContext);
 	const l = usePhoneL();
 	const mode =
 		a.to === 'hit'
@@ -560,7 +586,7 @@ const ToField: React.FC<{a: AppGame; hit?: boolean; self: boolean; set: (patch: 
 					set({to: v === 'self' ? 'self' : v === 'hit' ? 'hit' : v === 'hands' ? 'hands' : v === 'master' ? 'master' : []});
 				}}
 				options={[
-					...(self ? [{label: l('act.toSelf'), value: 'self'}] : []),
+					...(self ? [{label: words?.self ?? l('act.toSelf'), value: 'self'}] : []),
 					...(hit || mode === 'hit' ? [{label: l('act.toHit'), value: 'hit'}] : []),
 					{label: l('act.toAll'), value: 'all'},
 					{label: l('act.toSome'), value: 'some'},
@@ -579,8 +605,10 @@ const ToField: React.FC<{a: AppGame; hit?: boolean; self: boolean; set: (patch: 
 };
 
 const ActionBody: React.FC<{a: AppGame; hit?: boolean; self: boolean; set: (patch: AppGame) => void}> = ({a, hit, self, set}) => {
+	const words = React.useContext(PhoneWordsContext);
 	const l = usePhoneL();
 	const refs = React.useContext(AppRefsContext);
+	const varLabel = useVarLabel();
 	const pick = (list: AppGame[], first?: string) => [
 		...(first !== undefined ? [{label: first, value: ''}] : []),
 		...list.map(x => ({label: String(x.name || x.title || x.id), value: String(x.id)}))
@@ -730,7 +758,7 @@ const ActionBody: React.FC<{a: AppGame; hit?: boolean; self: boolean; set: (patc
 						label={l('act.termName')}
 						onChange={n => set({name: n})}
 						options={[
-							...refs.shared.map(v => ({label: `${v.label || v.name} ($${v.name}) — ${l(v.personal ? 'act.personal' : 'act.shared')}`, value: v.name})),
+							...refs.shared.map(v => ({label: `${varLabel(v)} — ${l(v.personal ? 'act.personal' : 'act.shared')}`, value: v.name})),
 							...(name && !shared ? [{label: `$${name}`, value: name}] : []),
 							{label: l('act.termOther'), value: ''}
 						]}
@@ -753,7 +781,7 @@ const ActionBody: React.FC<{a: AppGame; hit?: boolean; self: boolean; set: (patc
 								label={l('act.accs')}
 								onChange={v => set({accs: v === 'all' ? ['*'] : v === 'some' ? (refs.accounts[0] ? [refs.accounts[0].id] : []) : undefined})}
 								options={[
-									{label: l(self ? 'act.accsSelf' : hit ? 'act.accsHit' : 'act.accsRuleAll'), value: ''},
+									{label: self && words ? words.self : l(self ? 'act.accsSelf' : hit ? 'act.accsHit' : 'act.accsRuleAll'), value: ''},
 									{label: l('act.accsAll'), value: 'all'},
 									{label: l('act.accsSome'), value: 'some'}
 								]}
@@ -778,7 +806,7 @@ const ActionBody: React.FC<{a: AppGame; hit?: boolean; self: boolean; set: (patc
 		case 'event':
 			return (
 				<>
-					{text('name', l('act.eventName'))}
+					<EventField hints={refs.events} label={l('act.eventName')} onChange={name => set({name})} value={String(a.name ?? '')} />
 					<div className="signaly-field-hint">{l('act.eventHint')}</div>
 				</>
 			);
@@ -1058,12 +1086,16 @@ export const AppActions: React.FC<{
 	const {t} = useTranslation();
 	const l = usePhoneL();
 	const refs = React.useContext(AppRefsContext);
+	const words = React.useContext(PhoneWordsContext);
+	const varLabel = useVarLabel();
+	const [open, setOpen] = React.useState(-1);
 	const list: AppGame[] = Array.isArray(actions) ? actions : [];
 	const move = (i: number, d: number) => {
 		const next = list.slice();
 		const [x] = next.splice(i, 1);
 
 		next.splice(i + d, 0, x);
+		setOpen(open === i ? i + d : open === i + d ? i : open);
 		onChange(next);
 	};
 	const setAt = (i: number, patch: AppGame) =>
@@ -1087,7 +1119,13 @@ export const AppActions: React.FC<{
 			{list.map((a, i) => (
 				<fieldset className="signaly-block-row" key={i}>
 					<legend>
-						{`${i + 1}. ${actionTypes.includes(a.type) ? l(`act.types.${a.type}`) : a.type}`}
+						{words ? (
+							<PhraseButton onClick={() => setOpen(open === i ? -1 : i)} open={open === i}>
+								{((p: {what: string; whom: string}) => `${i + 1}. ${p.what}${p.whom ? ` → ${p.whom}` : ''}`)(words.action(a, self))}
+							</PhraseButton>
+						) : (
+							`${i + 1}. ${actionTypes.includes(a.type) ? l(`act.types.${a.type}`) : a.type}`
+						)}
 						<IconButton
 							disabled={i === 0}
 							icon={<IconArrowUp />}
@@ -1106,9 +1144,14 @@ export const AppActions: React.FC<{
 							icon={<IconTrash />}
 							iconOnly
 							label={t('signaly.logic.remove')}
-							onClick={() => onChange(list.filter((_, k) => k !== i))}
+							onClick={() => {
+								setOpen(open === i ? -1 : open > i ? open - 1 : open);
+								onChange(list.filter((_, k) => k !== i));
+							}}
 						/>
 					</legend>
+					{(!words || open === i) && (
+					<>
 					<ActionBody a={a} hit={hit} self={self} set={patch => setAt(i, patch)} />
 					{co && <CheckField label={coLabel ?? l('act.co')} onChange={on => setAt(i, {co: on || undefined})} value={!!a.co} />}
 					{rnd && <CheckField label={l('act.rnd')} onChange={on => setAt(i, {rnd: on || undefined})} value={!!a.rnd} />}
@@ -1128,11 +1171,13 @@ export const AppActions: React.FC<{
 							onChange={cmpVar => setAt(i, {cmpVar})}
 							options={[
 								{label: '—', value: ''},
-								...refs.shared.filter(v => v.personal).map(v => ({label: `${v.label || v.name} ($${v.name})`, value: v.name})),
+								...refs.shared.filter(v => v.personal).map(v => ({label: varLabel(v), value: v.name})),
 								...(a.cmpVar && !refs.shared.some(v => v.personal && v.name === a.cmpVar) ? [{label: `$${a.cmpVar} ?`, value: String(a.cmpVar)}] : [])
 							]}
 							value={String(a.cmpVar ?? '')}
 						/>
+					)}
+					</>
 					)}
 				</fieldset>
 			))}
@@ -1140,6 +1185,7 @@ export const AppActions: React.FC<{
 				label={l('act.add')}
 				onChange={type => {
 					if (type) {
+						setOpen(list.length);
 						onChange([...list, newAction(type, self, refs, loud)]);
 					}
 				}}

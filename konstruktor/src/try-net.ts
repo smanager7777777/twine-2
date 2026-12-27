@@ -5,6 +5,7 @@ import type {AppGame} from '../../src/util/signaly/signaly-app';
 import {qrMatrix} from '../../src/util/signaly/signaly-app-qr';
 import type {AppLogic} from '../../src/util/signaly/signaly-app-run';
 import {accOf} from './model/phone-side';
+import {TryStart} from './model/try-start';
 import {Setup} from './model/satisfy';
 import {WireNames, WireText, wireText} from './model/wire';
 import {LocalCenter, Link} from './net/center';
@@ -65,6 +66,8 @@ export interface TryBase {
 	/** Задания глав до этой закрыты (глава начнётся в пробе — и той, что идёт сейчас). */
 	done: number;
 	setup: Setup;
+	/** КН-07: проба задания, кода или события — что уже сделано и что открыто. */
+	start?: TryStart;
 }
 
 /** Служебное у мастера пробы: номера сообщений. */
@@ -114,7 +117,7 @@ export class TryNet {
 
 	constructor(
 		readonly game: AppGame,
-		logic: AppLogic,
+		private logic: AppLogic,
 		readonly base: TryBase,
 		private names: WireNames,
 		private onRow: (row: TryRow) => void,
@@ -159,6 +162,8 @@ export class TryNet {
 				logic.taskKeysOf(game, t, {}).forEach((k: {acc: string; key: string}) => this.set(k.key, {acc: k.acc, at: this.chapterAt, by: 'phone', rw: true, st: 'done'}))
 			);
 		(setup.personal ?? []).forEach(p => this.set(`var:${p.name}@${accOf(game, p.acc) ?? p.acc}`, p.value));
+		base.start?.done.forEach(id => this.finishTask(id, true));
+		Object.entries(base.start?.rooms ?? {}).forEach(([id, st]) => this.set(`room:${id}`, {at: this.chapterAt, ch: chapter, st}));
 		this.files = openedFiles(rules, chapter);
 		this.rules(rules);
 		// То, что «уже пришло»: правила отвечают телефонам, как в игре; терминал получит это готовым.
@@ -169,7 +174,40 @@ export class TryNet {
 				this.event(name, who);
 			}
 		});
+		if (base.start?.task) {
+			this.openTask(base.start.task.id, base.start.acc);
+		}
 		this.quiet = false;
+	}
+
+	private taskOf(id: string): AppGame | undefined {
+		const task = (Array.isArray(this.game.tasks) ? this.game.tasks : []).find((t: AppGame) => String(t.id) === id);
+
+		return task && this.logic.taskNorm(task);
+	}
+
+	/** Задание — на телефоне: открыто и, если его дают одному из нескольких, назначено ему. */
+	openTask(id: string, acc?: string) {
+		const task = this.taskOf(id);
+
+		if (!task) {
+			return;
+		}
+		this.set(`taskopen:${id}`, {at: Date.now()});
+		if (task.mode === 'one' && acc) {
+			this.set(`taskasg:${id}`, {acc, at: Date.now(), by: 'master'});
+		}
+	}
+
+	/** Задание выполнено — как с пульта мастера. past — давно: награда уже выдана. */
+	finishTask(id: string, past = false, who = '') {
+		const task = this.taskOf(id);
+
+		if (task) {
+			this.logic.taskKeysOf(this.game, task, {}).forEach((k: {acc: string; key: string}) =>
+				this.set(k.key, {acc: (task.mode !== 'each' && who) || k.acc, at: past ? this.chapterAt : Date.now(), by: past ? 'phone' : 'master', ...(past ? {rw: true} : {}), st: 'done'})
+			);
+		}
 	}
 
 	private tell(m: object) {

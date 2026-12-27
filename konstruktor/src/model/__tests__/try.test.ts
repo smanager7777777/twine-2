@@ -32,11 +32,11 @@ const game = {
 
 describe('phoneSide', () => {
 	it('кто и чем присылает событие', () => {
-		expect(sendersOf(game, 'Valve')).toEqual([{app: 'look', code: '4711', kind: 'code', title: 'Вентиль', who: []}]);
-		expect(sendersOf(game, 'read-1')).toEqual([{kind: 'file', title: 'Записка', who: ['a2']}]);
+		expect(sendersOf(game, 'Valve')).toEqual([{app: 'look', code: '4711', id: 'k1', kind: 'code', title: 'Вентиль', who: []}]);
+		expect(sendersOf(game, 'read-1')).toEqual([{id: 'f1', kind: 'file', title: 'Записка', who: ['a2']}]);
 		// правило по переменной — то, что её меняет
 		expect(sendersOf(game, 'gate-2')).toEqual([expect.objectContaining({code: '4712', kind: 'code', who: ['a1']})]);
-		expect(sendersOf(game, 'late')).toEqual([{kind: 'rule', title: 'По времени', who: []}]);
+		expect(sendersOf(game, 'late')).toEqual([{id: 'r2', kind: 'rule', title: 'По времени', who: []}]);
 		expect(sendersOf(game, 'нет такого')).toEqual([]);
 	});
 

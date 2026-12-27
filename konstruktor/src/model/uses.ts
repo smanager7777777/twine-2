@@ -1,0 +1,370 @@
+// Конструктор СИГНАЛЫ (КН-07): «Где используется» — у задания, QR-кода и события. Ищет во всей игре: в списках телефонов
+// (правила, коды, файлы, мини-игры…) и на экранах терминала; у каждой строки — место, которое открывает щелчок.
+
+import type {AppGame} from '../../../src/util/signaly/signaly-app';
+import {findEvent} from '../../../src/util/signaly/signaly-events';
+import {pathAt} from './edit';
+import {normName} from './phone-side';
+import {isEvent, isScreen} from './story-file';
+
+export type Place =
+	| {kind: 'screen'; name: string; at: number}
+	| {kind: 'code' | 'event' | 'file' | 'game' | 'person' | 'rule' | 'task'; id: string}
+	/** Вкладка окна «Приложение»: раздел и номер в списке. */
+	| {kind: 'app'; tab: string; index: number}
+	| {kind: 'window'; name: 'busy'};
+
+export interface Use {
+	/** Что это: «Экран», «Правило», «QR-код». */
+	what: string;
+	title: string;
+	/** Как связано: «ждёт этого события». */
+	how: string;
+	/** Событие: присылает (true) или ждёт. */
+	sends?: boolean;
+	place: Place;
+}
+
+export type Target = {kind: 'code'; code: string; id: string} | {kind: 'event'; name: string} | {kind: 'task'; id: string};
+
+interface Hit {
+	/** Название раздела пакета: rules, tasks, codes… */
+	root: string;
+	index: number;
+	item: AppGame;
+	/** Прямой хозяин строки: действие, задание, строка каскада. */
+	owner: AppGame;
+	/** Поле, в котором она стоит. */
+	key: string;
+	/** Поля по пути от записи списка: «okActions». */
+	path: string[];
+	value: string;
+}
+
+interface ScreenHit {
+	name: string;
+	event: boolean;
+	text: string;
+	at: number;
+	/** Команда, внутри которой стоит строка: «sg-net», «sg-event», «setup.phone». */
+	macro: string;
+	/** Слово перед строкой: tasks, on, off, after, code, to. */
+	word: string;
+	value: string;
+}
+
+export interface UseIndex {
+	game: AppGame;
+	hits: Map<string, Hit[]>;
+	screens: Map<string, ScreenHit[]>;
+	/** Все тексты игры — код бывает и внутри текста. */
+	texts: Hit[];
+	/** Имена всех событий телефонов и терминала, как записаны. */
+	events: string[];
+}
+
+const push = <T>(map: Map<string, T[]>, key: string, value: T) => {
+	const list = map.get(key);
+
+	if (list) {
+		list.push(value);
+	} else {
+		map.set(key, [value]);
+	}
+};
+
+/** Поля, где стоит имя события (а не случайно такое же слово). */
+const eventKeys = new Set(['after', 'doneEvent', 'evNo', 'evYes', 'event', 'miss', 'openEvent']);
+const isEventHit = (h: Hit) => (h.key === 'name' ? h.owner.type === 'event' : eventKeys.has(h.key) && !(h.root === 'tasks' && h.key === 'after'));
+
+const macroAt = (text: string, at: number): {macro: string; word: string} => {
+	const from = Math.max(0, at - 1500);
+	const before = text.slice(from, at);
+	const call = /setup\.([\w.]+)\(\s*(?:"(?:\\.|[^"\\])*"\s*,\s*)*$/.exec(before);
+	const open = before.lastIndexOf('<<');
+	const name = /^<<\/?([\w-]+)/.exec(before.slice(open))?.[1] ?? '';
+
+	return {macro: call ? `setup.${call[1]}` : name, word: /(\w+)\s+$/.exec(before)?.[1] ?? ''};
+};
+
+/** Все строки в кавычках на экране; eventName — это точно имя события. */
+function screenHits(p: {name: string; tags: string[]; text: string}): Array<{eventName: boolean; hit: ScreenHit}> {
+	const out: Array<{eventName: boolean; hit: ScreenHit}> = [];
+
+	for (const m of p.text.matchAll(/"((?:\\.|[^"\\])*)"/g)) {
+		if (!m[1].trim() || m[1].length > 600) {
+			continue;
+		}
+
+		const hit: ScreenHit = {at: m.index!, event: isEvent(p), name: p.name, text: p.text, ...macroAt(p.text, m.index!), value: m[1]};
+		const before = p.text.slice(Math.max(0, m.index! - 24), m.index);
+
+		out.push({eventName: (hit.macro === 'sg-net' && /<<sg-net\s+event\s+$/.test(before)) || (/^setup\.phone(New)?$/.test(hit.macro) && /\(\s*"event"\s*,\s*$/.test(before)), hit});
+	}
+	return out;
+}
+
+export function makeUses(game: AppGame, passages: Array<{name: string; tags: string[]; text: string}>): UseIndex {
+	const out: UseIndex = {events: [], game, hits: new Map(), screens: new Map(), texts: []};
+	const names = new Map<string, string>();
+	const event = (name: string) => names.has(normName(name)) || names.set(normName(name), name.trim());
+	const walk = (value: unknown, base: Omit<Hit, 'key' | 'owner' | 'path' | 'value'>, owner: AppGame, key: string, path: string[]) => {
+		if (Array.isArray(value)) {
+			value.forEach(x => walk(x, base, owner, key, path));
+		} else if (value && typeof value === 'object') {
+			Object.entries(value).forEach(([k, x]) => walk(x, base, value as AppGame, k, [...path, k]));
+		} else if (typeof value === 'string' && value.trim()) {
+			const hit: Hit = {...base, key, owner, path, value};
+
+			if (value.length > 60 || /\s/.test(value.trim())) {
+				out.texts.push(hit);
+			}
+			if (value.length <= 80) {
+				push(out.hits, normName(value), hit);
+				if (isEventHit(hit)) {
+					event(value);
+				}
+			}
+		}
+	};
+
+	Object.entries(game).forEach(([root, value]) => {
+		if (Array.isArray(value)) {
+			value.forEach((item, index) => item && typeof item === 'object' && walk(item, {index, item, root}, item, '', []));
+		} else if (value && typeof value === 'object') {
+			walk(value, {index: 0, item: value as AppGame, root}, value as AppGame, '', []);
+		}
+	});
+	passages.filter(isScreen).forEach(p =>
+		screenHits(p).forEach(({eventName, hit}) => {
+			push(out.screens, normName(hit.value), hit);
+			if (hit.value.includes(',')) {
+				hit.value.split(',').forEach(x => x.trim() && push(out.screens, normName(x), hit));
+			}
+			if (eventName) {
+				event(hit.value);
+			}
+		})
+	);
+	out.events = [...names.values()].sort((a, b) => a.localeCompare(b, 'ru'));
+	return out;
+}
+
+/* ----- Как называется место ----- */
+
+const clean = (s: unknown) => (/^\s*черновик агента/i.test(String(s ?? '')) ? '' : String(s ?? '').trim());
+
+/** Раздел пакета → что это и где открывается. */
+const roots: Record<string, {what: string; title?: (x: AppGame) => unknown; place: (h: Hit) => Place}> = {
+	accounts: {place: h => ({id: String(h.item.id), kind: 'person'}), title: x => x.name, what: 'Персонаж'},
+	alarms: {place: h => ({index: h.index, kind: 'app', tab: 'events/alarms'}), what: 'Авария'},
+	apps: {place: h => ({index: h.index, kind: 'app', tab: 'apps'}), what: 'Предмет или инструмент'},
+	bags: {place: () => ({index: 0, kind: 'app', tab: 'scenes'}), what: 'Вещи персонажа'},
+	blocks: {place: h => ({id: String(h.item.id), kind: 'file'}), what: 'Файл'},
+	boxes: {place: () => ({index: 0, kind: 'app', tab: 'res'}), what: 'Лоток с веществом'},
+	cabinet: {place: () => ({index: 0, kind: 'app', tab: 'scenes'}), title: () => 'медицинский шкаф', what: 'Приложение'},
+	cascade: {place: () => ({index: 0, kind: 'app', tab: 'scenes'}), title: () => 'каскад поломок', what: 'Приложение'},
+	chapters: {place: h => ({index: h.index, kind: 'app', tab: 'chapters'}), what: 'Глава'},
+	codes: {place: h => ({id: String(h.item.id), kind: 'code'}), title: x => clean(x.note) || clean(x.comment) || clean(x.label) || clean(x.qrName) || x.code, what: 'QR-код'},
+	deps: {place: h => ({index: h.index, kind: 'app', tab: 'deps'}), what: 'Зависимость'},
+	games: {place: h => ({id: String(h.item.id), kind: 'game'}), title: x => clean(x.name) || clean(x.title), what: 'Мини-игра'},
+	glitches: {place: h => ({index: h.index, kind: 'app', tab: 'events/glitches'}), what: 'Сбой'},
+	ideo: {place: () => ({id: '#ideo', kind: 'task'}), title: () => 'Особые задания', what: 'Задания'},
+	notices: {place: h => ({index: h.index, kind: 'app', tab: 'events/notices'}), what: 'Уведомление'},
+	psy: {place: () => ({index: 0, kind: 'app', tab: 'scenes'}), what: 'Психотест'},
+	rooms: {place: h => ({index: h.index, kind: 'app', tab: 'rooms'}), what: 'Отсек'},
+	rules: {place: h => ({id: String(h.item.id), kind: 'rule'}), what: 'Правило'},
+	tasks: {place: h => ({id: String(h.item.id), kind: 'task'}), what: 'Задание'},
+	termPlan: {place: () => ({kind: 'window', name: 'busy'}), title: x => [`глава ${x.ch || 1}`, clean(x.title)].filter(Boolean).join(', '), what: 'Карта занятости'},
+	trips: {place: () => ({index: 0, kind: 'app', tab: 'scenes'}), title: x => x.name, what: 'Экспедиция'}
+};
+
+const titleOf = (h: Hit) => {
+	const root = roots[h.root];
+
+	return clean(root?.title ? root.title(h.item) : h.item.title || h.item.name) || clean(h.item.comment) || String(h.item.id ?? '');
+};
+
+/** Когда выполняется список действий. */
+const lists: Record<string, string> = {
+	doneActions: 'когда пройдено',
+	failActions: 'при провале',
+	fixActions: 'когда починено',
+	getActions: 'при получении задания',
+	okActions: 'при победе',
+	readActions: 'когда прочитано',
+	startActions: 'в начале',
+	trapActions: 'если это ловушка'
+};
+const when = (h: Hit) => {
+	const step = h.path.find(p => lists[p]);
+
+	return step ? ` — ${lists[step]}` : h.root === 'tasks' && h.path[0] === 'actions' ? ' — за выполнение' : '';
+};
+
+const fromGame = (h: Hit, how: string, sends?: boolean): Use => ({
+	how: `${how}${when(h)}`,
+	place: roots[h.root]?.place(h) ?? {index: 0, kind: 'app', tab: 'general'},
+	sends,
+	title: titleOf(h),
+	what: roots[h.root]?.what ?? 'Приложение'
+});
+
+const fromScreen = (h: ScreenHit, how: string, sends?: boolean): Use => ({
+	how,
+	place: {at: h.at, kind: 'screen', name: h.name},
+	sends,
+	title: h.name,
+	what: h.event ? 'Событие терминала' : 'Экран'
+});
+
+/* ----- Задание ----- */
+
+const taskOps: Record<string, string> = {done: 'выполняет его', drop: 'снимает его', open: 'открывает его'};
+
+function taskUses(ix: UseIndex, id: string): Use[] {
+	const key = normName(id);
+	const game = (ix.hits.get(key) ?? []).flatMap(h => {
+		if (h.owner.type === 'task' && h.key === 'task') {
+			return [fromGame(h, taskOps[h.owner.op] ?? taskOps.done)];
+		}
+		if (h.root === 'tasks' && h.key === 'after') {
+			return [fromGame(h, 'ждёт, пока оно не выполнено')];
+		}
+		return h.root === 'ideo' && h.key === 'task' ? [fromGame(h, 'за него — «Благодарность»')] : [];
+	});
+	const screens = (ix.screens.get(key) ?? []).filter(h => h.word === 'tasks').map(h => fromScreen(h, 'плитка системы ждёт его выполнения'));
+
+	return unique([...game, ...screens]);
+}
+
+/* ----- Событие ----- */
+
+function eventHow(h: Hit): {how: string; sends?: boolean} {
+	if (h.owner.type === 'event') {
+		return {how: 'присылает его', sends: true};
+	}
+	if (h.key === 'evYes' || h.key === 'evNo') {
+		return {how: h.key === 'evYes' ? 'присылает, если согласились' : 'присылает, если отказались', sends: true};
+	}
+	if (h.root === 'tasks') {
+		return h.key === 'openEvent' ? {how: 'открывается от него'} : {how: 'выполнено, когда оно пришло'};
+	}
+	if (h.root === 'cascade') {
+		return h.key === 'miss' ? {how: 'присылает, если не успели', sends: true} : {how: 'поломка починена'};
+	}
+	if (h.root === 'termPlan') {
+		return {how: h.key === 'after' ? 'сцена на терминале — после него' : 'терминал ждёт его в этой сцене'};
+	}
+	return {how: 'срабатывает от него'};
+}
+
+function screenEventHow(h: ScreenHit): {how: string; sends?: boolean} | undefined {
+	switch (h.macro) {
+		case 'sg-net':
+			return {how: 'присылает его', sends: true};
+		case 'sg-after-video':
+			return {how: 'присылает его после видео', sends: true};
+		case 'sg-got':
+			return {how: 'делает вид, что оно пришло', sends: true};
+		case 'setup.phone':
+		case 'setup.phoneNew':
+			return {how: h.event ? 'случается от него' : 'ждёт его'};
+		case 'sg-message':
+			return h.word === 'to' ? undefined : {how: h.word === 'off' ? 'строка пропадает после него' : 'строка появляется после него'};
+		case 'sg-inbox-row':
+		case 'sg-scale-row':
+			return {how: 'начинается после него'};
+		case 'sg-silence':
+			return {how: h.word === 'off' ? 'присылает в конце тишины' : 'присылает в начале тишины', sends: true};
+		default:
+			return /^(on|off|after|event)$/.test(h.word) ? {how: 'связано с ним'} : undefined;
+	}
+}
+
+function eventUses(ix: UseIndex, name: string): Use[] {
+	const key = normName(name);
+
+	return unique([
+		...(ix.hits.get(key) ?? []).filter(isEventHit).map(h => {
+			const {how, sends} = eventHow(h);
+
+			return fromGame(h, how, sends);
+		}),
+		...(ix.screens.get(key) ?? []).flatMap(h => {
+			const found = screenEventHow(h);
+
+			return found ? [fromScreen(h, found.how, found.sends)] : [];
+		})
+	]);
+}
+
+/* ----- Код ----- */
+
+const codeWords: Record<string, string> = {
+	'setup.entered': 'ждёт, пока его введут',
+	'sg-cascade-row': 'QR-код поломки в каскаде',
+	'sg-code': 'его вводят здесь',
+	'sg-finale': 'им открывают это меню',
+	'sg-hack': 'им помогают во взломе',
+	'sg-heap': 'находка на этом экране'
+};
+
+function codeUses(ix: UseIndex, code: string, id: string): Use[] {
+	const key = normName(code);
+	const how = (h: Hit) =>
+		h.root === 'codes'
+			? 'тот же QR — другим прибором или в другой главе'
+			: h.root === 'rooms'
+			? 'QR-код этого отсека'
+			: h.root === 'games'
+			? 'его сканируют в этой игре'
+			: h.root === 'cascade'
+			? 'QR-код поломки'
+			: h.root === 'accounts'
+			? h.key === 'login'
+				? 'код входа'
+				: 'QR-код на бейдже'
+			: h.root === 'cabinet'
+			? 'QR-код на дверце'
+			: 'тот же QR-код';
+	const same = key
+		? (ix.hits.get(key) ?? []).filter(h => !(h.root === 'codes' && (h.key !== 'code' || String(h.item.id) === id))).map(h => fromGame(h, how(h)))
+		: [];
+	const byId = (ix.hits.get(normName(id)) ?? []).filter(h => h.root !== 'codes').map(h => fromGame(h, 'этот лист её снимает'));
+	// Короткий код в тексте — совпадение, а не ссылка.
+	const inText = key.length >= 6 ? ix.texts.filter(h => String(h.item.id) !== id && normName(h.value).includes(key)).map(h => fromGame(h, 'написан в тексте')) : [];
+	const screens = key ? (ix.screens.get(key) ?? []).map(h => fromScreen(h, codeWords[h.macro] ?? 'показывает этот QR-код')) : [];
+
+	return unique([...same, ...byId, ...inText, ...screens]);
+}
+
+/** Одно место одним и тем же способом — одна строка. */
+function unique(list: Use[]) {
+	const seen = new Set<string>();
+
+	return list.filter(u => {
+		const key = JSON.stringify([u.what, u.title, u.how, {...u.place, at: 0}]);
+
+		return !seen.has(key) && !!seen.add(key);
+	});
+}
+
+export const usesOf = (ix: UseIndex, target: Target): Use[] =>
+	target.kind === 'task' ? taskUses(ix, target.id) : target.kind === 'event' ? eventUses(ix, target.name) : codeUses(ix, target.code, target.id);
+
+/** Деталь экрана, в которой стоит найденное: её и выделить. */
+export const partOf = (text: string, at: number) => (findEvent(text) && at < findEvent(text)!.to ? undefined : pathAt(text, at));
+
+/** События, которых экран (или событие терминала) ждёт и которые присылает, — по его нынешнему тексту. */
+export function eventsIn(ix: UseIndex, passage: {name: string; tags: string[]; text: string}): string[] {
+	const known = new Set(ix.events.map(normName));
+	const out = new Map<string, string>();
+
+	screenHits(passage).forEach(({eventName, hit}) => {
+		if ((eventName || known.has(normName(hit.value))) && screenEventHow(hit)) {
+			out.set(normName(hit.value), hit.value);
+		}
+	});
+	return [...out.values()];
+}

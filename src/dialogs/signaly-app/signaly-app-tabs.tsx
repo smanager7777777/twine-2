@@ -37,6 +37,7 @@ import {awayOf} from '../../util/signaly/signaly-app-flow';
 import {toolsOf} from '../../util/signaly/signaly-app-rooms';
 import {sirenSecOf} from '../../util/signaly/signaly-app-scenes';
 import {CheckField, ChoiceField, TextField} from '../signaly-appearance/signaly-appearance-fields';
+import {useVarLabel} from './signaly-phone-words';
 import {ChapterFlowFields} from './signaly-app-flow-form';
 import {withVoiceMode, voiceModeOf} from '../signaly-codes/signaly-phone-person-form';
 import {Story} from '../../store/stories';
@@ -595,6 +596,7 @@ const eventLabel = (sub: EventsSub, x: AppGame, l: (k: string, o?: Record<string
 
 /** Сессия 35 (Т4-4 А): правило центра (условие на телефонах) — форма для окна «События». */
 export const PhoneRuleForm: React.FC<{rule: AppGame; set: (patch: AppGame) => void}> = ({rule: x, set}) => {
+	const varLabel = useVarLabel();
 	const l = usePhoneL();
 	const refs = React.useContext(AppRefsContext);
 	const str = (key: string) => String(x?.[key] ?? '');
@@ -636,7 +638,7 @@ export const PhoneRuleForm: React.FC<{rule: AppGame; set: (patch: AppGame) => vo
 						onChange={v => set({var: v})}
 						options={[
 							{label: '—', value: ''},
-							...refs.shared.map(v => ({label: `${v.label || v.name} ($${v.name})`, value: v.name})),
+							...refs.shared.map(v => ({label: varLabel(v), value: v.name})),
 							...(str('var') && !refs.shared.some(v => v.name === str('var')) ? [{label: `$${str('var')} ?`, value: str('var')}] : [])
 						]}
 						value={str('var')}
@@ -711,7 +713,7 @@ export const PhoneRuleForm: React.FC<{rule: AppGame; set: (patch: AppGame) => vo
 						onChange={v => set({var: v})}
 						options={[
 							{label: '—', value: ''},
-							...refs.shared.map(v => ({label: `${v.label || v.name} ($${v.name})`, value: v.name})),
+							...refs.shared.map(v => ({label: varLabel(v), value: v.name})),
 							...(str('var') && !refs.shared.some(v => v.name === str('var')) ? [{label: `$${str('var')} ?`, value: str('var')}] : [])
 						]}
 						value={str('var')}

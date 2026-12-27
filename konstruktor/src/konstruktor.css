@@ -1215,3 +1215,326 @@ body {
 	position: absolute;
 	right: 12px;
 }
+
+/* ----- Библиотеки: «Задания», «Коды», «События» (КН-07) ----- */
+
+.kk-body[hidden] {
+	display: none;
+}
+
+.kk-views {
+	background: var(--faint-gray);
+	border: 1px solid var(--kk-line);
+	border-radius: 6px;
+	display: flex;
+	padding: 2px;
+}
+
+.kk-views button {
+	background: none;
+	border: 0;
+	border-radius: 4px;
+	color: inherit;
+	cursor: pointer;
+	font: inherit;
+	min-height: 28px;
+	padding: 2px 12px;
+}
+
+.kk-views button:hover {
+	background: var(--light-gray-translucent);
+}
+
+.kk-views button[aria-current='true'] {
+	background: var(--dark-green);
+	color: var(--white);
+	font-weight: 600;
+}
+
+.kk-stack {
+	align-items: stretch;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.kk-stack .kk-row {
+	flex-wrap: nowrap;
+}
+
+.kk-stack .kk-button {
+	flex: none;
+}
+
+.kk-stack select {
+	min-width: 0;
+	width: 100%;
+}
+
+.kk-library {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+}
+
+.kk-library .kk-scroll {
+	flex: 1;
+}
+
+.kk-library .kk-chapter-name {
+	overflow-wrap: anywhere;
+	white-space: normal;
+}
+
+.kk-row-item .kk-screen-name {
+	white-space: normal;
+}
+
+.kk-row-item small {
+	color: var(--dark-gray);
+	display: block;
+	font-size: 12px;
+}
+
+.kk-row-item[aria-current='true'] small {
+	color: inherit;
+	opacity: 0.85;
+}
+
+.kk-pad {
+	padding: 12px;
+}
+
+.kk-card-page {
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+	padding: 4px 8px 40px;
+}
+
+.kk-card-page .kk-title {
+	flex-wrap: wrap;
+	margin-bottom: 10px;
+}
+
+.kk-card-page h3,
+.kk-file-body h3 {
+	font: 600 15px var(--font-system);
+	margin: 0 0 6px;
+}
+
+.kk-card-cols {
+	align-items: start;
+	display: grid;
+	gap: 20px;
+	grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
+}
+
+.kk-phone-card {
+	background: #06120b;
+	border: 1px solid #2c6b45;
+	border-radius: 14px;
+	color: #9ff0bd;
+	font: 14px/1.5 var(--font-monospaced);
+	padding: 16px;
+	white-space: pre-wrap;
+}
+
+.kk-phone-card h3 {
+	color: #d8ffe6;
+	font: 600 15px/1.35 var(--font-monospaced);
+}
+
+.kk-phone-card p {
+	margin: 0 0 10px;
+	overflow-wrap: anywhere;
+}
+
+.kk-facts {
+	margin: 0;
+}
+
+.kk-fact {
+	border-bottom: 1px solid var(--kk-line);
+	display: grid;
+	gap: 4px 14px;
+	grid-template-columns: 150px minmax(0, 1fr);
+	padding: 7px 0;
+}
+
+.kk-fact dt {
+	color: var(--dark-gray);
+}
+
+.kk-fact dd {
+	margin: 0;
+	overflow-wrap: anywhere;
+	white-space: pre-line;
+}
+
+.kk-fact dd p {
+	margin: 0 0 4px;
+}
+
+.kk-right .kk-fact {
+	grid-template-columns: 1fr;
+}
+
+.kk-does {
+	margin: 0;
+	padding-left: 18px;
+	white-space: normal;
+}
+
+.kk-does span {
+	color: var(--dark-gray);
+}
+
+.kk-uses {
+	margin-top: 22px;
+}
+
+.kk-uses h3 {
+	font: 600 15px var(--font-system);
+	margin: 0 0 6px;
+}
+
+.kk-props .kk-uses h3 {
+	font-size: 14px;
+	overflow-wrap: anywhere;
+}
+
+.kk-use {
+	align-items: baseline;
+	background: none;
+	border: 0;
+	border-bottom: 1px solid var(--kk-line);
+	color: inherit;
+	cursor: pointer;
+	display: flex;
+	flex-wrap: wrap;
+	font: inherit;
+	gap: 2px 8px;
+	min-height: 30px;
+	padding: 5px 4px;
+	text-align: left;
+	white-space: normal;
+	width: 100%;
+}
+
+.kk-use:hover {
+	background: var(--light-gray-translucent);
+}
+
+.kk-use b {
+	color: var(--dark-gray);
+	font-weight: normal;
+}
+
+.kk-use-title {
+	color: var(--dark-blue);
+	overflow-wrap: anywhere;
+}
+
+.kk-qr {
+	margin: 0;
+	text-align: center;
+}
+
+.kk-qr svg {
+	border: 1px solid var(--kk-line);
+	border-radius: 6px;
+	display: block;
+	width: 100%;
+}
+
+.kk-qr figcaption {
+	font: 14px var(--font-monospaced);
+	margin: 6px 0;
+	overflow-wrap: anywhere;
+}
+
+.kk-props .signaly-phrase,
+.signaly-app-window .signaly-phrase {
+	background: none;
+	border: 0;
+	color: inherit;
+	cursor: pointer;
+	font: inherit;
+	min-height: 28px;
+	overflow-wrap: anywhere;
+	padding: 2px 0;
+	text-align: left;
+	white-space: normal;
+}
+
+.kk-props .signaly-phrase::before {
+	color: var(--dark-gray);
+	content: '▸ ';
+}
+
+.kk-props .signaly-phrase[aria-expanded='true']::before {
+	content: '▾ ';
+}
+
+.kk-props .signaly-phrase:hover {
+	color: var(--kk-pick);
+}
+
+.kk-start {
+	border-bottom: 1px solid var(--kk-line);
+	margin-bottom: 8px;
+	padding-bottom: 8px;
+}
+
+.kk-start h3 {
+	width: 100%;
+}
+
+.kk-file-dialog {
+	background: var(--white);
+	border-radius: 8px;
+	display: flex;
+	flex-direction: column;
+	height: 90vh;
+	max-width: 1200px;
+	padding: 16px;
+	width: 94vw;
+}
+
+.kk-file-dialog .kk-dialog-head h2 {
+	flex: 1;
+}
+
+.kk-file-body {
+	display: grid;
+	flex: 1;
+	gap: 20px;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.kk-chip-line {
+	background: var(--kk-pick-soft);
+	border-radius: 4px;
+	margin: 6px 0;
+	padding: 4px 8px;
+}
+
+/* Правила и мини-игры открываются окнами Twine: фразы действий — и там. */
+.signaly-app-window .signaly-phrase::before {
+	color: var(--dark-gray);
+	content: '▸ ';
+}
+
+.signaly-app-window .signaly-phrase[aria-expanded='true']::before {
+	content: '▾ ';
+}
+
+@media (max-width: 1500px) {
+	.kk-card-cols {
+		grid-template-columns: minmax(150px, 210px) minmax(0, 1fr);
+	}
+
+	.kk-fact {
+		grid-template-columns: 1fr;
+	}
+}

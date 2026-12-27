@@ -387,7 +387,7 @@ const EventHead: React.FC<{lists: FormLists; onText: (text: string) => void; tex
 };
 
 /** Середина окна для события: у него нет своего экрана — есть фраза. */
-export const EventBoard: React.FC<{lists: FormLists; onText: (text: string) => void; passage: Passage; parts: Part[]}> = ({lists, onText, parts, passage}) => {
+export const EventBoard: React.FC<{lists: FormLists; onText: (text: string) => void; passage: Passage; parts: Part[]}> = ({children, lists, onText, parts, passage}) => {
 	const dict = useDict();
 	const text = passage.text;
 	const head = findEvent(text);
@@ -449,6 +449,7 @@ export const EventBoard: React.FC<{lists: FormLists; onText: (text: string) => v
 						)}
 					</section>
 					{rest.length > 0 && <p className="kk-notice">В этом событии есть и другое: {rest.map(p => partName(p).toLowerCase()).join(', ')}. Оно — в списке деталей слева.</p>}
+					{children}
 				</div>
 			</CondListsContext.Provider>
 		</CondEditorContext.Provider>

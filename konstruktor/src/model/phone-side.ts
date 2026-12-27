@@ -10,6 +10,8 @@ export type WayKind = 'code' | 'file' | 'game' | 'psy' | 'rule' | 'task' | 'trip
 /** Чем в игре присылают событие. */
 export interface Way {
 	kind: WayKind;
+	/** id записи: кода, файла, правила… */
+	id?: string;
 	title: string;
 	/** Код QR — у вида code. */
 	code?: string;
@@ -40,9 +42,9 @@ function waysTo(game: AppGame, test: Test): Way[] {
 	const add = (kind: WayKind, from: unknown, title: (x: AppGame) => unknown, who: (x: AppGame) => unknown, more: (x: AppGame) => Partial<Way> = () => ({})) =>
 		list(from)
 			.filter(x => has(x, test))
-			.forEach(x => out.push({kind, title: String(title(x) || x.id || ''), who: ids(who(x)), ...more(x)}));
+			.forEach(x => out.push({id: String(x.id ?? ''), kind, title: String(title(x) || x.id || ''), who: ids(who(x)), ...more(x)}));
 
-	add('code', game.codes, x => x.qrName || x.label || x.note || x.code, x => (ids(x.who).length ? x.who : list(x.variants).flatMap(v => ids(v.who))), x => ({app: String(x.app ?? ''), code: String(x.code ?? '')}));
+	add('code', game.codes, x => x.qrName || x.label || x.note || (/^\s*черновик агента/i.test(x.comment ?? '') ? '' : x.comment) || x.code, x => (ids(x.who).length ? x.who : list(x.variants).flatMap(v => ids(v.who))), x => ({app: String(x.app ?? ''), code: String(x.code ?? '')}));
 	add('task', game.tasks, x => x.title, x => x.who);
 	add('file', game.blocks, x => x.title, x => x.who);
 	add('game', game.games, x => x.name || x.title, x => x.partners);
@@ -68,9 +70,27 @@ export function sendersOf(game: AppGame, name: string): Way[] {
 			// «У каждого своё»: правило для одного персонажа — и вызвать его должен он.
 			const mine = found.map(w => (!w.who.length && r.acc ? {...w, who: ids(r.acc)} : w));
 
-			(mine.length ? mine : [{kind: 'rule' as const, title: String(r.name || r.id || ''), who: []}]).forEach(w => out.some(x => same(x, w)) || out.push(w));
+			(mine.length ? mine : [{id: String(r.id ?? ''), kind: 'rule' as const, title: String(r.name || r.id || ''), who: []}]).forEach(w => out.some(x => same(x, w)) || out.push(w));
 		});
 	return out.sort((x, y) => Number(x.kind === 'rule') - Number(y.kind === 'rule'));
+}
+
+/** Чем выполняют или открывают задание: коды, мини-игры, файлы…; правило — тем, что его запускает. */
+export function waysToTask(game: AppGame, id: string, op: 'done' | 'open'): Way[] {
+	const test: Test = a => a.type === 'task' && String(a.task) === id && (a.op === 'open' ? 'open' : a.op === 'drop' ? 'drop' : 'done') === op;
+	const task = list(game.tasks).find(t => String(t.id) === id);
+	const name = op === 'done' ? task?.doneEvent : task?.open === 'event' ? task?.openEvent : '';
+	const out = [
+		...waysTo(game, test),
+		...(name ? sendersOf(game, name) : []),
+		...list(game.rules).filter(r => has(r.actions, test)).flatMap(r => {
+			const found = r.on === 'event' && r.event ? sendersOf(game, r.event) : r.on === 'var' && r.var ? waysTo(game, a => a.type === 'term' && a.name === r.var) : [];
+
+			return found.length ? found : [{id: String(r.id ?? ''), kind: 'rule' as const, title: String(r.name || r.id || ''), who: []}];
+		})
+	];
+
+	return out.filter((w, i) => !(w.kind === 'task' && w.id === id) && out.findIndex(x => x.kind === w.kind && x.title === w.title && x.code === w.code) === i);
 }
 
 /** Кому на телефонах что-то даёт это событие: правила, задания. */

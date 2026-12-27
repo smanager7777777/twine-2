@@ -20,6 +20,7 @@ import {parseCond} from './model/cond';
 import {actionPhrase} from './model/names';
 import {chapterNumber, phoneSide, sendersOf, Way} from './model/phone-side';
 import {eventSetups, Setup} from './model/satisfy';
+import {TryStart} from './model/try-start';
 import {isEvent} from './model/story-file';
 import {startName, tryStory} from './model/try-story';
 import {goodName, terminalHears, wireNames} from './model/wire';
@@ -41,6 +42,8 @@ export interface Trial {
 	part: string;
 	screen: string;
 	setup: Setup;
+	/** КН-07: пробуют задание, QR-код или событие телефонов. */
+	start?: TryStart;
 	story: Story;
 	/** Запись детали (или всего экрана): по ней выбирается телефон. */
 	text: string;
@@ -80,7 +83,7 @@ const sideNames: Record<Side, string> = {center: 'Правила', phone: 'Те�
 const wayNames: Record<Way['kind'], string> = {code: 'QR-код', file: 'прочитать файл', game: 'мини-игра', psy: 'психотест', rule: 'правило', task: 'задание', trip: 'экспедиция'};
 
 export const TryPanel: React.FC<Trial & {baseUrl?: string; folder?: string; onClose: () => void}> = props => {
-	const {baseUrl, chapter: chapterName, event, folder, onClose, part, screen, setup, story, text} = props;
+	const {baseUrl, chapter: chapterName, event, folder, onClose, part, screen, setup, start, story, text} = props;
 	const dict = useDict();
 	const {dispatch, formats} = useStoryFormatsContext();
 	const terminal = React.useRef<HTMLIFrameElement>(null);
@@ -137,9 +140,9 @@ export const TryPanel: React.FC<Trial & {baseUrl?: string; folder?: string; onCl
 		if (!game) {
 			return;
 		}
-		setChapter(old => old ?? (event?.setup ?? setup).chapter ?? chapterNumber(chapterName, Math.max(1, chapters.length)));
-		setWho(old => old ?? need?.acc ?? (accounts.some(a => a.id === lastWho) ? lastWho : String(accounts[0]?.id ?? '')));
-	}, [game]); // eslint-disable-line react-hooks/exhaustive-deps
+		setChapter(old => old ?? start?.chapter ?? (event?.setup ?? setup).chapter ?? chapterNumber(chapterName, Math.max(1, chapters.length)));
+		setWho(old => old ?? start?.acc ?? need?.acc ?? (accounts.some(a => a.id === lastWho) ? lastWho : String(accounts[0]?.id ?? '')));
+	}, [game]); // eslint-disable-line
 
 	React.useEffect(() => {
 		bridge().mute(!sound);
@@ -181,7 +184,7 @@ export const TryPanel: React.FC<Trial & {baseUrl?: string; folder?: string; onCl
 					return;
 				}
 
-				const net: TryNet = new TryNet(loaded.game, loaded.logic, {chapter: run.fresh ? chapter - 1 : chapter, done: chapter, setup}, names, onRow, () =>
+				const net: TryNet = new TryNet(loaded.game, loaded.logic, {chapter: run.fresh ? chapter - 1 : chapter, done: chapter, setup, start: run.fresh ? undefined : start}, names, onRow, () =>
 					setLinks({phone: net.phoneOn, terminal: net.terminalOn})
 				);
 
@@ -204,7 +207,7 @@ export const TryPanel: React.FC<Trial & {baseUrl?: string; folder?: string; onCl
 			setSession(undefined);
 			setPhoneHtml('');
 		};
-	}, [baseUrl, chapter, event, loaded, names, run, screen, setup, story]); // eslint-disable-line react-hooks/exhaustive-deps
+	}, [baseUrl, chapter, event, loaded, names, run, screen, setup, start, story]); // eslint-disable-line
 
 	/* ----- Телефон ----- */
 
@@ -243,6 +246,9 @@ export const TryPanel: React.FC<Trial & {baseUrl?: string; folder?: string; onCl
 		}
 		if (links.phone === 'master') {
 			player()?.P?.console?.();
+		} else if (start?.task) {
+			// Задание видно сразу: вкладка заданий.
+			setTimeout(() => player()?.P?.setTab?.('tasks'), 900);
 		}
 		if (later.current && later.current.acc === links.phone) {
 			const {run: act} = later.current;
@@ -412,6 +418,20 @@ export const TryPanel: React.FC<Trial & {baseUrl?: string; folder?: string; onCl
 			session?.net.event(value.trim());
 		}
 	};
+	/** Чем это вызывают: код — кнопкой, остальное — словами. */
+	const wayRow = (way: Way, i: number) => {
+		const mine = !way.who.length || (who !== undefined && way.who.includes(who));
+
+		return way.kind === 'code' ? (
+			<button className="kk-link" key={i} onClick={() => as(mine ? undefined : way.who[0], () => scan(way.code!, way.app))} type="button">
+				Отсканировать «{start && way.title ? way.title : names?.code(way.code) || way.title}»{mine ? '' : ` — ${accName(way.who[0])}`}
+			</button>
+		) : (
+			<span className="kk-where" key={i}>
+				{wayNames[way.kind]} «{way.title}»{way.who.length ? ` — ${way.who.map(accName).join(', ')}` : ''}
+			</span>
+		);
+	};
 	const accName = (id: string) => String(accounts.find(a => a.id === id)?.name ?? id);
 	const caption = terminal.current?.contentDocument?.querySelector('.sg-qr-show .sg-qr-name')?.textContent;
 	const hears = (row: TryRow) => {
@@ -423,7 +443,7 @@ export const TryPanel: React.FC<Trial & {baseUrl?: string; folder?: string; onCl
 	return (
 		<div aria-label="Попробовать" aria-modal="true" className="kk-try" role="dialog">
 			<div className="kk-dialog-head">
-				<h2>Проба: {event ? `событие «${event.name}»` : part ? `${part} — «${screen}»` : `«${screen}»`}</h2>
+				<h2>Проба: {start ? part : event ? `событие «${event.name}»` : part ? `${part} — «${screen}»` : `«${screen}»`}</h2>
 				{now && now !== screen && <span className="kk-where">сейчас открыт «{now}»</span>}
 				<button className="kk-button" onClick={() => setRun({fresh: false, n: run.n + 1})} type="button">
 					Сначала
@@ -464,6 +484,34 @@ export const TryPanel: React.FC<Trial & {baseUrl?: string; folder?: string; onCl
 					</div>
 					<div className="kk-try-below">
 						<section aria-label="Ждёт с телефона" className="kk-try-waits">
+							{start && (
+								<div className="kk-wait kk-start" data-task={start.task?.id}>
+									<h3>{start.title}</h3>
+									{start.ways.slice(0, 8).map(wayRow)}
+									{start.say && (
+										<button className="kk-link" onClick={() => say(start.say!)} type="button">
+											Сказать «{start.say}»
+										</button>
+									)}
+									{start.note && <span className="kk-where">{start.note}</span>}
+									{!start.ways.length && !start.say && !start.note && <span className="kk-where">Пока ничем: ни код, ни игра, ни правило этого не делают.</span>}
+									{start.task && (
+										<button
+											className="kk-button"
+											onClick={() => session?.net.finishTask(start.task!.id, false, who === 'master' ? '' : who)}
+											title="Как с пульта мастера: награда выдаётся"
+											type="button"
+										>
+											Отметить выполненным
+										</button>
+									)}
+									{start.send && (
+										<button className="kk-button" onClick={() => send(start.send!)} title="Как будто это уже сделано на телефоне" type="button">
+											Прислать сразу
+										</button>
+									)}
+								</div>
+							)}
 							<h3>{waits.length ? 'Ждёт с телефона' : 'Прислать с телефона'}</h3>
 							{waits.slice(0, 12).map(w => (
 								<div className="kk-wait" key={w.name}>
@@ -471,19 +519,7 @@ export const TryPanel: React.FC<Trial & {baseUrl?: string; folder?: string; onCl
 									<button className="kk-button" onClick={() => send(w.name)} title="Как будто это уже сделано на телефоне" type="button">
 										Прислать
 									</button>
-									{w.ways.slice(0, 3).map((way, i) => {
-										const mine = !way.who.length || (who !== undefined && way.who.includes(who));
-
-										return way.kind === 'code' ? (
-											<button className="kk-link" key={i} onClick={() => as(mine ? undefined : way.who[0], () => scan(way.code!, way.app))} type="button">
-												Отсканировать «{names?.code(way.code) || way.title}»{mine ? '' : ` — ${accName(way.who[0])}`}
-											</button>
-										) : (
-											<span className="kk-where" key={i}>
-												{wayNames[way.kind]} «{way.title}»{way.who.length ? ` — ${way.who.map(accName).join(', ')}` : ''}
-											</span>
-										);
-									})}
+									{w.ways.slice(0, 3).map(wayRow)}
 								</div>
 							))}
 							<div className="kk-row">
@@ -548,7 +584,7 @@ export const TryPanel: React.FC<Trial & {baseUrl?: string; folder?: string; onCl
 					</div>
 					<div className="kk-phone" ref={phoneHolder}>
 						{game && !accounts.length ? (
-							<p className="kk-empty">В этой истории нет персонажей — телефон открыть не за кого. Они — в «Вся игра» → «Коды» → «Сотрудники».</p>
+							<p className="kk-empty">В этой истории нет персонажей — телефон открыть не за кого. Они — вверху, «Коды» → «Персонажи».</p>
 						) : (
 							<div className="kk-phone-screen" style={{height: phoneHeight * phoneScale, width: phoneWidth * phoneScale}}>
 								{phoneHtml && (

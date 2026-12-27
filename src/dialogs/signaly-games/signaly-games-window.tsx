@@ -39,6 +39,8 @@ import '../signaly-app/signaly-app.css';
 export interface SignalyGamesWindowProps {
 	onClose: () => void;
 	story: Story;
+	/** Конструктор (КН-07): открыть сразу эту игру (id). */
+	game?: string;
 }
 
 const fromText = (text: string | undefined): AppGame[] => {
@@ -47,7 +49,7 @@ const fromText = (text: string | undefined): AppGame[] => {
 	return (Array.isArray(list) ? list : []).filter(x => x && typeof x === 'object').map(x => normGame(x));
 };
 
-export const SignalyGamesWindow: React.FC<SignalyGamesWindowProps> = ({onClose, story}) => {
+export const SignalyGamesWindow: React.FC<SignalyGamesWindowProps> = ({game, onClose, story}) => {
 	const {t} = useTranslation();
 	const l = (key: string, options?: Record<string, unknown>) => t(`signaly.gamesWindow.${key}`, options);
 	const pl = usePhoneL();
@@ -56,7 +58,15 @@ export const SignalyGamesWindow: React.FC<SignalyGamesWindowProps> = ({onClose, 
 	const codesPassage = codesPassageOf(story.passages);
 	const [games, setGames] = React.useState<AppGame[]>(() => fromText(settingsPassage?.text));
 	const [dirty, setDirty] = React.useState(false);
-	const [sel, setSel] = React.useState(0);
+	const box = React.useRef<HTMLDivElement>(null);
+
+	React.useEffect(() => {
+		if (game) {
+			box.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView?.({block: 'center'});
+		}
+	}, [game]);
+
+	const [sel, setSel] = React.useState(() => Math.max(0, games.findIndex(g => String(g.id) === game)));
 	const i = Math.min(sel, games.length - 1);
 	const x = games[i];
 	const refs = React.useMemo(
@@ -155,7 +165,7 @@ export const SignalyGamesWindow: React.FC<SignalyGamesWindowProps> = ({onClose, 
 			<div className="signaly-app-main">
 				<p className="signaly-field-hint">{l('intro')}</p>
 				<AppRefsContext.Provider value={refs}>
-					<div className="signaly-phone-split">
+					<div className="signaly-phone-split" ref={box}>
 						<div className="signaly-phone-list">
 							<ItemList
 								addLabel={l('add')}
