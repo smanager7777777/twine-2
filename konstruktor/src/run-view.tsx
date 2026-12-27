@@ -158,7 +158,7 @@ export const RunView: React.FC<{baseUrl?: string; folder?: string; ix: UseIndex;
 					.map(([k, v]) => [k, shift(v)])
 			);
 			const past = {files: Object.fromEntries(before!.phones.map(p => [p.id, p])), state};
-			let driver: ChapterDriver | undefined;
+			let driver: ChapterDriver | undefined; // eslint-disable-line prefer-const
 			const net = new TryNet(
 				loaded.game,
 				loaded.logic,

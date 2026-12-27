@@ -99,6 +99,53 @@ export const BagForm: React.FC<{bag: AppGame; onRemove: () => void; set: (patch:
 	);
 };
 
+/** Психотест: своя форма у вкладки и у окна конструктора (КН-11). */
+export const PsyForm: React.FC<{set: (patch: AppGame) => void; story: Story; test: AppGame}> = ({set, story, test}) => {
+	const l = usePhoneL();
+	const k = (key: string, options?: Record<string, unknown>) => l(`scenes.${key}`, options);
+	const fields = useSceneFields(story);
+	const t = normPsy(test);
+	const f = fields(t, set, 'psy');
+	const button = (label: string, onClick: () => void) => (
+		<button className="signaly-button" onClick={onClick} type="button">
+			{label}
+		</button>
+	);
+
+	return (
+		<>
+			{[f.text('title'), f.person('by', 'choose')]}
+			<ChapterField label={k('bags.ch')} onChange={ch => set({ch})} value={t.ch} />
+			{[f.who('who', true), f.num('flashSec', 0.5)]}
+			{t.steps.map((q: AppGame, j: number) => {
+				const setStep = (patch: AppGame) => set({steps: t.steps.map((y: AppGame, n: number) => (n === j ? {...y, ...patch} : y))});
+				const g = fields(q, setStep, 'psyStep');
+
+				return (
+					<fieldset className="signaly-block-row" key={j}>
+						<legend>
+							{k('psyStep.legend', {n: j + 1})} {button(k('remove'), () => set({steps: t.steps.filter((_: AppGame, n: number) => n !== j)}))}
+						</legend>
+						{[g.text('q'), g.media('pic', 'image'), g.media('flash', 'image')]}
+						{q.a.map((a: AppGame, n: number) => {
+							const h = fields(a, patch => setStep({a: q.a.map((y: AppGame, m: number) => (m === n ? {...y, ...patch} : y))}), 'psyAnswer');
+
+							return (
+								<div key={n}>
+									<div className="signaly-field-label">{k('psyAnswer.legend', {n: n + 1})}</div>
+									{[h.text('short'), h.area('long'), h.text('par', true), h.check('stop', true)]}
+								</div>
+							);
+						})}
+					</fieldset>
+				);
+			})}
+			{button(k('psyStep.add'), () => set({steps: [...t.steps, {q: '', a: [{}, {}]}]}))}
+			{[f.area('result', true), f.actions('doneActions')]}
+		</>
+	);
+};
+
 export const ScenesTab: React.FC<Props> = props => {
 	const {game, probe, setGame, story, table} = props;
 	const l = usePhoneL();
@@ -352,7 +399,6 @@ export const ScenesTab: React.FC<Props> = props => {
 				{tests.list.map((raw, i) => {
 					const t = normPsy(raw);
 					const set = (patch: AppGame) => tests.set(i, patch);
-					const f = fields(t, set, 'psy');
 
 					return (
 						<fieldset className="signaly-block-row" key={t.id}>
@@ -360,34 +406,7 @@ export const ScenesTab: React.FC<Props> = props => {
 								{t.title} {button(k('remove'), () => tests.remove(i, t.title))}
 							</legend>
 							{tryRow(t.by, t.ch, k('psy.tryHint'))}
-							{[f.text('title'), f.person('by', 'choose')]}
-							<ChapterField label={k('bags.ch')} onChange={ch => set({ch})} value={t.ch} />
-							{[f.who('who', true), f.num('flashSec', 0.5)]}
-							{t.steps.map((q: AppGame, j: number) => {
-								const setStep = (patch: AppGame) => set({steps: t.steps.map((y: AppGame, n: number) => (n === j ? {...y, ...patch} : y))});
-								const g = fields(q, setStep, 'psyStep');
-
-								return (
-									<fieldset className="signaly-block-row" key={j}>
-										<legend>
-											{k('psyStep.legend', {n: j + 1})} {button(k('remove'), () => set({steps: t.steps.filter((_: AppGame, n: number) => n !== j)}))}
-										</legend>
-										{[g.text('q'), g.media('pic', 'image'), g.media('flash', 'image')]}
-										{q.a.map((a: AppGame, n: number) => {
-											const h = fields(a, patch => setStep({a: q.a.map((y: AppGame, m: number) => (m === n ? {...y, ...patch} : y))}), 'psyAnswer');
-
-											return (
-												<div key={n}>
-													<div className="signaly-field-label">{k('psyAnswer.legend', {n: n + 1})}</div>
-													{[h.text('short'), h.area('long'), h.text('par', true), h.check('stop', true)]}
-												</div>
-											);
-										})}
-									</fieldset>
-								);
-							})}
-							{button(k('psyStep.add'), () => set({steps: [...t.steps, {q: '', a: [{}, {}]}]}))}
-							{[f.area('result', true), f.actions('doneActions')]}
+							<PsyForm set={set} story={story} test={raw} />
 						</fieldset>
 					);
 				})}

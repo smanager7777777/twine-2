@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('konstruktor', {
 	pdf: (folder: string, name: string, html: string) => ipcRenderer.invoke('k-pdf', folder, name, html),
 	pick: () => ipcRenderer.invoke('k-pick'),
 	player: () => ipcRenderer.invoke('k-player'),
+	retirePacks: (folder: string, keep: string) => ipcRenderer.invoke('k-retire-packs', folder, keep),
 	recent: () => ipcRenderer.invoke('k-recent'),
 	save: (path: string, text: string, known: string, force: boolean) => ipcRenderer.invoke('k-save', path, text, known, force),
 	saveAs: (path: string, text: string) => ipcRenderer.invoke('k-save-as', path, text),

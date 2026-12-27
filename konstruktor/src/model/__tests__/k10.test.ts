@@ -9,6 +9,7 @@ import {changeWords} from '../change-words';
 import {openPieces, piecesOf, savePieces} from '../pieces';
 import {oldPrints, printRows, printSheet, shownCodes} from '../prints';
 import {readTwee} from '../story-file';
+import {makeUses} from '../uses';
 import {Change, compareStories, makeRelease, mergeLines, notesOf, Picks, takeChanges, withNotes} from '../take';
 
 const base = `:: StoryTitle
@@ -208,13 +209,15 @@ test('проверка перед сборкой: ошибки отдельно,
 			{detail: 'Файл «Записка», запись: нет файла doc/a.mp3', kind: 'app', level: 'error', passage: 'Записка'},
 			{detail: '$x', kind: 'variable', passage: 'Шлюз'}
 		],
-		readTwee(base).passages
+		readTwee(base).passages,
+		makeUses({}, readTwee(base).passages)
 	);
 
 	expect(check.bad).toEqual([{place: {at: 0, kind: 'screen', name: 'Главный'}, text: 'ведёт на экран «Нигде», которого нет', title: 'Экран «Главный»'}]);
 	expect(check.look).toHaveLength(1);
-	expect(check.files).toEqual(['media/app/doc/a.mp3', 'media/video/a.mp4']);
-	expect(filesWords(check.files)).toBe('видео — 1, звуки и голоса — 1');
+	expect(check.files.map(f => f.path)).toEqual(['media/app/doc/a.mp3', 'media/video/a.mp4']);
+	expect(check.files[0]).toMatchObject({place: {kind: 'file'}, where: 'Файл «Записка», запись'});
+	expect(filesWords(check.files.map(f => f.path))).toBe('видео — 1, звуки и голоса — 1');
 });
 
 test('QR для печати: что на бумагу, что показывает терминал, что уже напечатано', () => {

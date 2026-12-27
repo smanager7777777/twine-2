@@ -3,6 +3,7 @@
 
 import * as React from 'react';
 import type {Story} from '../../store/stories';
+import type {CodeTable} from '../../util/signaly/signaly-codes';
 import type {AppGame} from '../../util/signaly/signaly-app';
 import {randomDigits, uid} from '../../util/signaly/signaly-app-model';
 import {censorFind, normBox, normCabinet, normCensor, normDep, normRes, voiceStrict} from '../../util/signaly/signaly-app-needs';
@@ -57,17 +58,87 @@ export const RefField: React.FC<{hint?: string; items: Array<{id: string; name: 
 	);
 };
 
-export const ResTab: React.FC<TabProps> = ({game, sel, setGame, setSel, table}) => {
+/** Вещество: своя форма у вкладки и у окна конструктора (КН-11). */
+export const ResForm: React.FC<{res: AppGame; set: (patch: AppGame) => void}> = ({res, set}) => {
+	const l = usePhoneL();
+	const r = normRes(res);
+
+	return (
+		<div className="signaly-phone-form">
+			<TextField label={l('res.name')} onChange={name => set({name})} value={r.name} />
+			<VarField hint={l('res.varHint')} label={l('res.var')} onChange={v => set({var: v})} personal value={r.var} />
+			<AreaInput rich label={l('apps.desc')} onChange={desc => set({desc})} value={r.desc} />
+			<TextField hint={l('apps.voiceHint')} label={l('apps.voice')} onChange={voice => set({voice})} value={r.voice} />
+			<TextField label={l('res.takeText')} onChange={takeText => set({takeText})} value={r.takeText} />
+			<h5 className="signaly-block-subtitle">{l('res.takeActions')}</h5>
+			<AppActions actions={r.takeActions} onChange={takeActions => set({takeActions})} self />
+			<CheckField hint={l('res.anyHint')} label={l('res.any')} onChange={any => set({any})} value={r.any} />
+			<CheckField hint={l('res.keepHint')} label={l('res.keep')} onChange={keep => set({keep})} value={r.keep} />
+			<NumField hint={l('res.calmMinHint')} label={l('res.calmMin')} onChange={calmMin => set({calmMin: Math.max(0, calmMin)})} value={r.calmMin} />
+			<NumField hint={l('res.denyChHint')} label={l('res.denyCh')} onChange={v => set({denyCh: Math.max(0, Math.round(v))})} value={r.denyCh} />
+			{r.denyCh > 0 && (
+				<>
+					<NumField label={l('res.denyMin')} onChange={denyMin => set({denyMin: Math.max(0, denyMin)})} value={r.denyMin} />
+					<TextField label={l('res.denyText')} onChange={denyText => set({denyText})} value={r.denyText} />
+				</>
+			)}
+		</div>
+	);
+};
+
+/** Медицинский шкаф с веществом. */
+export const CabinetForm: React.FC<{game: AppGame; setGame: (g: AppGame) => void}> = ({game, setGame}) => {
 	const l = usePhoneL();
 	const refs = React.useContext(AppRefsContext);
 	const people = refs.accounts.map(a => ({id: a.id, name: accountLabel(a)}));
+	const cab = normCabinet(game.cabinet);
+	const setCab = (patch: AppGame) => setGame({...game, cabinet: {...(game.cabinet ?? {}), ...patch}});
+
+	return (
+		<>
+			<CheckField hint={l('res.cabinetHint')} label={l('res.cabinetOn')} onChange={on => setCab({on})} value={cab.on} />
+			{cab.on && (
+				<>
+					<TextField label={l('rooms.name')} onChange={name => setCab({name})} value={cab.name} />
+					<TextField label={l('res.code')} onChange={code => setCab({code})} value={cab.code} />
+					<RefField items={refs.res} label={l('res.cabRes')} none={l('res.choose')} onChange={v => setCab({res: v})} value={cab.res} />
+					<VarField hint={l('res.cabVarHint')} label={l('res.cabVar')} onChange={v => setCab({var: v})} personal={false} value={cab.var} />
+					<RefField items={people} label={l('res.medic')} none={l('res.choose')} onChange={medic => setCab({medic})} value={cab.medic} />
+					<AreaInput rich label={l('res.cabText')} onChange={text => setCab({text})} value={cab.text} />
+					<RefField hint={l('res.stealHint')} items={refs.games} label={l('res.steal')} none={l('res.stealNone')} onChange={stealGame => setCab({stealGame})} value={cab.stealGame} />
+					<h5 className="signaly-block-subtitle">{l('res.break')}</h5>
+					<AppActions actions={cab.breakActions} onChange={breakActions => setCab({breakActions})} self />
+				</>
+			)}
+		</>
+	);
+};
+
+/** Лоток (хранилище) с веществом. */
+export const BoxForm: React.FC<{box: AppGame; set: (patch: AppGame) => void}> = ({box, set}) => {
+	const l = usePhoneL();
+	const refs = React.useContext(AppRefsContext);
+	const b = normBox(box);
+
+	return (
+		<>
+			<TextField label={l('res.boxName')} onChange={name => set({name})} value={b.name} />
+			<TextField label={l('res.boxCode')} onChange={code => set({code})} value={b.code} />
+			<TextField label={l('res.boxText')} onChange={text => set({text})} value={b.text} />
+			{/* Экспресс Т22 (П-158; 06, 863): хранилище синтеза — «сколько отдать» в общую переменную. */}
+			<VarField hint={l('res.boxVarHint')} label={l('res.boxVar')} onChange={v => set({var: v})} personal={false} value={b.var} />
+			{!!b.var && <RefField items={refs.res} label={l('res.boxRes')} none={l('res.choose')} onChange={v => set({res: v})} value={b.res} />}
+		</>
+	);
+};
+
+export const ResTab: React.FC<TabProps> = ({game, sel, setGame, setSel, table}) => {
+	const l = usePhoneL();
 	const res = listOf(game.res);
 	const boxes = listOf(game.boxes);
 	const i = Math.min(sel.res ?? 0, Math.max(0, res.length - 1));
-	const r = res[i] ? normRes(res[i]) : undefined;
+	const r = res[i];
 	const set = (patch: AppGame) => setGame({...game, res: res.map((x, k) => (k === i ? {...x, ...patch} : x))});
-	const cab = normCabinet(game.cabinet);
-	const setCab = (patch: AppGame) => setGame({...game, cabinet: {...(game.cabinet ?? {}), ...patch}});
 	const setBox = (at: number, patch: AppGame) => setGame({...game, boxes: boxes.map((x, k) => (k === at ? {...x, ...patch} : x))});
 	const free = () => randomDigits(6, usedCodes(game, table));
 
@@ -95,43 +166,10 @@ export const ResTab: React.FC<TabProps> = ({game, sel, setGame, setSel, table}) 
 						selected={i}
 					/>
 				</div>
-				{r && (
-					<div className="signaly-phone-form">
-						<TextField label={l('res.name')} onChange={name => set({name})} value={r.name} />
-						<VarField hint={l('res.varHint')} label={l('res.var')} onChange={v => set({var: v})} personal value={r.var} />
-						<AreaInput rich label={l('apps.desc')} onChange={desc => set({desc})} value={r.desc} />
-						<TextField hint={l('apps.voiceHint')} label={l('apps.voice')} onChange={voice => set({voice})} value={r.voice} />
-						<TextField label={l('res.takeText')} onChange={takeText => set({takeText})} value={r.takeText} />
-						<h5 className="signaly-block-subtitle">{l('res.takeActions')}</h5>
-						<AppActions actions={r.takeActions} onChange={takeActions => set({takeActions})} self />
-						<CheckField hint={l('res.anyHint')} label={l('res.any')} onChange={any => set({any})} value={r.any} />
-						<CheckField hint={l('res.keepHint')} label={l('res.keep')} onChange={keep => set({keep})} value={r.keep} />
-						<NumField hint={l('res.calmMinHint')} label={l('res.calmMin')} onChange={calmMin => set({calmMin: Math.max(0, calmMin)})} value={r.calmMin} />
-						<NumField hint={l('res.denyChHint')} label={l('res.denyCh')} onChange={v => set({denyCh: Math.max(0, Math.round(v))})} value={r.denyCh} />
-						{r.denyCh > 0 && (
-							<>
-								<NumField label={l('res.denyMin')} onChange={denyMin => set({denyMin: Math.max(0, denyMin)})} value={r.denyMin} />
-								<TextField label={l('res.denyText')} onChange={denyText => set({denyText})} value={r.denyText} />
-							</>
-						)}
-					</div>
-				)}
+				{r && <ResForm res={r} set={set} />}
 			</div>
 			<h3>{l('res.cabinet')}</h3>
-			<CheckField hint={l('res.cabinetHint')} label={l('res.cabinetOn')} onChange={on => setCab({on})} value={cab.on} />
-			{cab.on && (
-				<>
-					<TextField label={l('rooms.name')} onChange={name => setCab({name})} value={cab.name} />
-					<TextField label={l('res.code')} onChange={code => setCab({code})} value={cab.code} />
-					<RefField items={refs.res} label={l('res.cabRes')} none={l('res.choose')} onChange={v => setCab({res: v})} value={cab.res} />
-					<VarField hint={l('res.cabVarHint')} label={l('res.cabVar')} onChange={v => setCab({var: v})} personal={false} value={cab.var} />
-					<RefField items={people} label={l('res.medic')} none={l('res.choose')} onChange={medic => setCab({medic})} value={cab.medic} />
-					<AreaInput rich label={l('res.cabText')} onChange={text => setCab({text})} value={cab.text} />
-					<RefField hint={l('res.stealHint')} items={refs.games} label={l('res.steal')} none={l('res.stealNone')} onChange={stealGame => setCab({stealGame})} value={cab.stealGame} />
-					<h5 className="signaly-block-subtitle">{l('res.break')}</h5>
-					<AppActions actions={cab.breakActions} onChange={breakActions => setCab({breakActions})} self />
-				</>
-			)}
+			<CabinetForm game={game} setGame={setGame} />
 			<h3>{l('res.boxes')}</h3>
 			<div className="signaly-field-hint">{l('res.boxesHint')}</div>
 			{boxes.map((raw, at) => {
@@ -145,12 +183,7 @@ export const ResTab: React.FC<TabProps> = ({game, sel, setGame, setSel, table}) 
 								{l('res.boxDel')}
 							</button>
 						</legend>
-						<TextField label={l('res.boxName')} onChange={name => setBox(at, {name})} value={b.name} />
-						<TextField label={l('res.boxCode')} onChange={code => setBox(at, {code})} value={b.code} />
-						<TextField label={l('res.boxText')} onChange={text => setBox(at, {text})} value={b.text} />
-						{/* Экспресс Т22 (П-158; 06, 863): хранилище синтеза — «сколько отдать» в общую переменную. */}
-						<VarField hint={l('res.boxVarHint')} label={l('res.boxVar')} onChange={v => setBox(at, {var: v})} personal={false} value={b.var} />
-						{!!b.var && <RefField items={refs.res} label={l('res.boxRes')} none={l('res.choose')} onChange={v => setBox(at, {res: v})} value={b.res} />}
+						<BoxForm box={raw} set={patch => setBox(at, patch)} />
 					</fieldset>
 				);
 			})}
@@ -161,22 +194,109 @@ export const ResTab: React.FC<TabProps> = ({game, sel, setGame, setSel, table}) 
 	);
 };
 
+/** Зависимость: своя форма у вкладки и у окна конструктора (КН-11). */
+export const DepForm: React.FC<{dep: AppGame; set: (patch: AppGame) => void; story: Story; table: CodeTable}> = ({dep, set, story, table}) => {
+	const l = usePhoneL();
+	const refs = React.useContext(AppRefsContext);
+	const d = normDep(dep);
+	const people = refs.accounts.map(a => ({id: a.id, name: accountLabel(a)}));
+	const glitches = refs.glitches.map(g => ({id: String(g.id), name: String(g.name || g.id)}));
+	// таблица «Коды» — рабочая (ещё не сохранённая)
+	const sheets = React.useMemo(() => storySheets(story.passages, table), [story.passages, table]);
+	const area = (key: string, hint = false) => <AreaInput hint={hint ? l(`deps.${key}Hint`) : undefined} label={l(`deps.${key}`)} onChange={v => set({[key]: v})} rows={4} value={d[key]} />;
+	const text = (key: string) => <TextField label={l(`deps.${key}`)} onChange={v => set({[key]: v})} value={d[key]} />;
+	const check = (key: string) => <CheckField label={l(`deps.${key}`)} onChange={v => set({[key]: v})} value={d[key]} />;
+	const number = (key: string, hint = false) => <NumField hint={hint ? l(`deps.${key}Hint`) : undefined} label={l(`deps.${key}`)} onChange={v => set({[key]: Math.max(0, v)})} value={d[key]} />;
+	const numbers = (key: string) => <NumbersField hint={l(`deps.${key}Hint`)} key={`${d.id}-${key}`} label={l(`deps.${key}`)} onChange={v => set({[key]: v})} value={d[key]} />;
+
+	return (
+		<div className="signaly-phone-form">
+			<TextField hint={l('deps.nameHint')} label={l('deps.name')} onChange={name => set({name})} value={d.name} />
+			<RefField items={people} label={l('deps.acc')} none={l('res.choose')} onChange={acc => set({acc})} value={d.acc} />
+			<Checks empty={l('deps.resNone')} items={refs.res.map(r => ({id: r.id, label: r.name}))} label={l('deps.res')} onChange={res => set({res})} value={d.res} />
+			{check('any')}
+			{check('say')}
+			{d.say && (
+				<>
+					<RefField items={people} label={l('deps.sayTo')} none={l('deps.sayAny')} onChange={sayTo => set({sayTo})} value={d.sayTo} />
+					{area('says')}
+					{text('sayHint')}
+					{check('soft')}
+					{number('sub')}
+				</>
+			)}
+			<h3>{l('deps.when')}</h3>
+			<NumField label={l('deps.fromCh')} min={1} onChange={v => set({fromCh: Math.max(1, Math.round(v))})} value={d.fromCh} />
+			{number('fromMin')}
+			{numbers('gap')}
+			{numbers('steps')}
+			{number('max')}
+			{number('calmRead')}
+			<h3>{l('deps.look')}</h3>
+			{area('lines1', true)}
+			{area('lines2')}
+			{area('lines3')}
+			<RefField items={glitches} label={l('deps.glitch2')} none={l('deps.none')} onChange={glitch2 => set({glitch2})} value={d.glitch2} />
+			<RefField items={glitches} label={l('deps.glitch3')} none={l('deps.none')} onChange={glitch3 => set({glitch3})} value={d.glitch3} />
+			{check('vib')}
+			{check('cam')}
+			{check('still')}
+			{d.still && area('stillLines')}
+			<AppMediaPick hint={l('deps.whisperHint')} label={l('deps.whisper')} onChange={whisper => set({whisper})} story={story} type="audio" value={d.whisper} />
+			{d.whisper && <RefField items={sheets} label={l('deps.stopSheet')} none={l('deps.none')} onChange={stopSheet => set({stopSheet})} value={d.stopSheet} />}
+			{[...d.voices, ''].map((file: string, k) => (
+				<AppMediaPick
+					key={k}
+					label={l('deps.voices', {n: k + 1})}
+					onChange={v => set({voices: [...d.voices.slice(0, k), v, ...d.voices.slice(k + 1)].filter(Boolean)})}
+					story={story}
+					type="audio"
+					value={file}
+				/>
+			))}
+			{area('fadeLines')}
+			<h3>{l('deps.late')}</h3>
+			{number('lateCh', true)}
+			{d.lateCh > 0 && (
+				<>
+					{number('lateFrom')}
+					{number('lateTo')}
+					{text('lateText')}
+					{text('lateText2')}
+				</>
+			)}
+		</div>
+	);
+};
+
+/** Счётчик, который глушит все зависимости разом. */
+export const DepFadeField: React.FC<{game: AppGame; setGame: (g: AppGame) => void}> = ({game, setGame}) => {
+	const l = usePhoneL();
+	const refs = React.useContext(AppRefsContext);
+
+	return (
+		<ChoiceField
+			hint={l('deps.fadeHint')}
+			label={l('deps.fade')}
+			onChange={depFade => setGame({...game, depFade: depFade || undefined})}
+			options={[
+				{label: l('res.varNone'), value: ''},
+				...(game.depFade && !refs.shared.some(v => v.name === game.depFade) ? [{label: `$${game.depFade}`, value: String(game.depFade)}] : []),
+				...refs.shared.map(v => ({label: v.label || `$${v.name}`, value: v.name}))
+			]}
+			value={String(game.depFade ?? '')}
+		/>
+	);
+};
+
 export const DepsTab: React.FC<TabProps & {story: Story}> = ({game, sel, setGame, setSel, story, table}) => {
 	const l = usePhoneL();
 	const refs = React.useContext(AppRefsContext);
 	const deps = listOf(game.deps);
 	const i = Math.min(sel.deps ?? 0, Math.max(0, deps.length - 1));
-	const d = deps[i] ? normDep(deps[i]) : undefined;
+	const d = deps[i];
 	const set = (patch: AppGame) => setGame({...game, deps: deps.map((x, k) => (k === i ? {...x, ...patch} : x))});
 	const people = refs.accounts.map(a => ({id: a.id, name: accountLabel(a)}));
-	const glitches = refs.glitches.map(g => ({id: String(g.id), name: String(g.name || g.id)}));
-	// таблица «Коды» — рабочая (ещё не сохранённая)
-	const sheets = React.useMemo(() => storySheets(story.passages, table), [story.passages, table]);
-	const area = (key: string, hint = false) => <AreaInput hint={hint ? l(`deps.${key}Hint`) : undefined} label={l(`deps.${key}`)} onChange={v => set({[key]: v})} rows={4} value={d![key]} />;
-	const text = (key: string) => <TextField label={l(`deps.${key}`)} onChange={v => set({[key]: v})} value={d![key]} />;
-	const check = (key: string) => <CheckField label={l(`deps.${key}`)} onChange={v => set({[key]: v})} value={d![key]} />;
-	const number = (key: string, hint = false) => <NumField hint={hint ? l(`deps.${key}Hint`) : undefined} label={l(`deps.${key}`)} onChange={v => set({[key]: Math.max(0, v)})} value={d![key]} />;
-	const numbers = (key: string) => <NumbersField hint={l(`deps.${key}Hint`)} key={`${d!.id}-${key}`} label={l(`deps.${key}`)} onChange={v => set({[key]: v})} value={d![key]} />;
 
 	return (
 		<div className="signaly-phone-split">
@@ -200,76 +320,9 @@ export const DepsTab: React.FC<TabProps & {story: Story}> = ({game, sel, setGame
 					onSelect={k => setSel('deps', k)}
 					selected={i}
 				/>
-				<ChoiceField
-					hint={l('deps.fadeHint')}
-					label={l('deps.fade')}
-					onChange={depFade => setGame({...game, depFade: depFade || undefined})}
-					options={[
-						{label: l('res.varNone'), value: ''},
-						...(game.depFade && !refs.shared.some(v => v.name === game.depFade) ? [{label: `$${game.depFade}`, value: String(game.depFade)}] : []),
-						...refs.shared.map(v => ({label: v.label || `$${v.name}`, value: v.name}))
-					]}
-					value={String(game.depFade ?? '')}
-				/>
+				<DepFadeField game={game} setGame={setGame} />
 			</div>
-			{d && (
-				<div className="signaly-phone-form">
-					<TextField hint={l('deps.nameHint')} label={l('deps.name')} onChange={name => set({name})} value={d.name} />
-					<RefField items={people} label={l('deps.acc')} none={l('res.choose')} onChange={acc => set({acc})} value={d.acc} />
-					<Checks empty={l('deps.resNone')} items={refs.res.map(r => ({id: r.id, label: r.name}))} label={l('deps.res')} onChange={res => set({res})} value={d.res} />
-					{check('any')}
-					{check('say')}
-					{d.say && (
-						<>
-							<RefField items={people} label={l('deps.sayTo')} none={l('deps.sayAny')} onChange={sayTo => set({sayTo})} value={d.sayTo} />
-							{area('says')}
-							{text('sayHint')}
-							{check('soft')}
-							{number('sub')}
-						</>
-					)}
-					<h3>{l('deps.when')}</h3>
-					<NumField label={l('deps.fromCh')} min={1} onChange={v => set({fromCh: Math.max(1, Math.round(v))})} value={d.fromCh} />
-					{number('fromMin')}
-					{numbers('gap')}
-					{numbers('steps')}
-					{number('max')}
-					{number('calmRead')}
-					<h3>{l('deps.look')}</h3>
-					{area('lines1', true)}
-					{area('lines2')}
-					{area('lines3')}
-					<RefField items={glitches} label={l('deps.glitch2')} none={l('deps.none')} onChange={glitch2 => set({glitch2})} value={d.glitch2} />
-					<RefField items={glitches} label={l('deps.glitch3')} none={l('deps.none')} onChange={glitch3 => set({glitch3})} value={d.glitch3} />
-					{check('vib')}
-					{check('cam')}
-					{check('still')}
-					{d.still && area('stillLines')}
-					<AppMediaPick hint={l('deps.whisperHint')} label={l('deps.whisper')} onChange={whisper => set({whisper})} story={story} type="audio" value={d.whisper} />
-					{d.whisper && <RefField items={sheets} label={l('deps.stopSheet')} none={l('deps.none')} onChange={stopSheet => set({stopSheet})} value={d.stopSheet} />}
-					{[...d.voices, ''].map((file: string, k) => (
-						<AppMediaPick
-							key={k}
-							label={l('deps.voices', {n: k + 1})}
-							onChange={v => set({voices: [...d.voices.slice(0, k), v, ...d.voices.slice(k + 1)].filter(Boolean)})}
-							story={story}
-							type="audio"
-							value={file}
-						/>
-					))}
-					{area('fadeLines')}
-					<h3>{l('deps.late')}</h3>
-					{number('lateCh', true)}
-					{d.lateCh > 0 && (
-						<>
-							{number('lateFrom')}
-							{number('lateTo')}
-							{text('lateText')}
-							{text('lateText2')}
-						</>
-					)}
-				</div>
-			)}
+			{d && <DepForm dep={d} set={set} story={story} table={table} />}
 		</div>
 	);
 };

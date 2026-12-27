@@ -13,8 +13,8 @@ import {Place} from './model/uses';
 
 export type OutPlace = Extract<Place, {kind: 'app' | 'window'}>;
 
-/** Вкладки «Приложения», у которых в конструкторе свои окна: «Файлы», «Предметы», «Отсеки». */
-export const ownTabs: AppTab[] = ['apps', 'blocks', 'rooms'];
+/** Вкладки «Приложения», у которых в конструкторе свои окна: «Файлы», «Предметы», «Отсеки», «Главы», «Вещества». */
+export const ownTabs: AppTab[] = ['apps', 'blocks', 'chapters', 'deps', 'res', 'rooms'];
 
 export const PlaceWindow: React.FC<{onClose: () => void; place: OutPlace; story: Story}> = ({onClose, place, story}) => {
 	switch (place.kind) {

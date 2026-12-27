@@ -10,6 +10,9 @@ import {generalKey, generalOf, generalText, notesTag} from './pieces';
 /** Логика приложения (public/signaly-app/logic.js): приводит пакет к тому виду, в каком его ждут телефоны. */
 export interface GameLogic {
 	normalize: (game: AppGame) => AppGame;
+	/** Пакет «до игры»: одному персонажу — только то, что читают дома. */
+	introPack?: (game: AppGame, id: string) => AppGame | null;
+	usedFiles?: (game: AppGame) => Record<string, unknown>;
 }
 
 /** Кем собрано: от номера программы игра не зависит. */
@@ -67,6 +70,8 @@ export interface Assembled {
 	pack: Uint8Array;
 	packName: string;
 	problems: string[];
+	/** Пакеты «до игры» — по одному на персонажа. */
+	intro: Array<{data: Uint8Array; name: string}>;
 	/** Сколько файлов положено в пакет. */
 	put: number;
 	/** Что в пакете, без номера версии: поменялось — нужен новый номер. */
@@ -79,6 +84,8 @@ export async function assemble(p: {
 	/** Файлы media/audio/ папки игры; нет папки — undefined. */
 	audio?: string[];
 	format: string;
+	/** КН-В17 (а): и маленькие пакеты «до игры». */
+	intro?: boolean;
 	logic: GameLogic;
 	/** Файл папки игры; нет его — undefined. */
 	read?: (path: string) => Promise<Uint8Array | undefined>;
@@ -101,12 +108,28 @@ export async function assemble(p: {
 
 	const game = packGame(built, p.logic);
 	const title = fileTitle(p.story.name);
+	const intro = !p.intro
+		? []
+		: (Array.isArray(game.accounts) ? game.accounts : [])
+				.filter((a: AppGame) => a.id && !a.tester)
+				.flatMap((a: AppGame) => {
+					const own = p.logic.introPack?.(JSON.parse(JSON.stringify(game)), String(a.id));
+
+					if (!own?.blocks?.length) {
+						return [];
+					}
+
+					const used = p.logic.usedFiles?.(own) ?? {};
+
+					return [{data: packBytes(own, Object.fromEntries(Object.entries(files).filter(([name]) => name in used))), name: `До игры/${fileTitle(String(a.name || a.id))} — до игры.sgpack`}];
+				});
 
 	return {
 		content: JSON.stringify([{...game, version: 0}, Object.keys(files).sort().map(name => [name, files[name].length])]),
 		game,
 		html: terminalPage(p.story, p.format),
 		htmlName: `${title}.html`,
+		intro,
 		missing,
 		pack: packBytes(game, files),
 		packName: `${title}-v${game.version}.sgpack`,

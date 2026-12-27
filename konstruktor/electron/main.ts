@@ -92,7 +92,7 @@ async function safeWrite(file: string, data: string | Uint8Array) {
 /* ----- Собранная игра (КН-10) ----- */
 
 /** Что программа кладёт в папку игры: терминал, пакет телефонов, листы и картинки QR. */
-const gameFile = /^(?:[^\\/:*?"<>|]+\.(?:html|sgpack)|QR\/[^\\/:*?"<>|]+\.(?:jpg|pdf))$/i;
+const gameFile = /^(?:(?:До игры\/)?[^\\/:*?"<>|]+\.sgpack|[^\\/:*?"<>|]+\.html|QR\/[^\\/:*?"<>|]+\.(?:jpg|pdf))$/i;
 
 async function writeGame(folder: string, files: Array<{name: string; data: string | Uint8Array}>) {
 	if (typeof folder !== 'string' || !isAbsolute(folder)) {
@@ -113,6 +113,35 @@ async function writeGame(folder: string, files: Array<{name: string; data: strin
 		out.push(path);
 	}
 	return out;
+}
+
+/** Прежние номера того же пакета — в подпапку: на телефон не попадёт старый (КН-В18 а). Вернёт, сколько убрано. */
+async function retirePacks(folder: string, keep: string): Promise<number> {
+	const base = /^(.+-v)\d+\.sgpack$/i.exec(keep)?.[1];
+	const old = 'Прежние пакеты';
+
+	if (!base || typeof folder !== 'string' || !isAbsolute(folder)) {
+		return 0;
+	}
+
+	const names = (await readdir(folder)).filter(n => n !== keep && n.startsWith(base) && /^\d+\.sgpack$/i.test(n.slice(base.length)));
+
+	for (const name of names) {
+		await mkdirp(join(folder, old));
+		// Файл на Windows бывает занят (проверяет антивирус, открыт проводником) — пробуем ещё.
+		for (let n = 0; ; n++) {
+			try {
+				await rename(join(folder, name), join(folder, old, name));
+				break;
+			} catch (error) {
+				if (n >= 20 || !/^(EPERM|EACCES|EBUSY)$/.test((error as NodeJS.ErrnoException).code ?? '')) {
+					throw error;
+				}
+				await new Promise(done => setTimeout(done, 100));
+			}
+		}
+	}
+	return names.length;
 }
 
 /** Папка media — в другую папку: новое и изменённое; описания .txt остаются дома. */
@@ -169,6 +198,7 @@ async function makePdf(folder: string, name: string, html: string) {
 
 function initGameIpc() {
 	ipcMain.handle('k-write-game', (event, folder: string, files: Array<{name: string; data: string | Uint8Array}>) => writeGame(folder, files));
+	ipcMain.handle('k-retire-packs', (event, folder: string, keep: string) => retirePacks(folder, keep));
 	ipcMain.handle('k-copy-media', (event, from: string, to: string) => copyMedia(from, to));
 	ipcMain.handle('k-pdf', (event, folder: string, name: string, html: string) => makePdf(folder, name, html));
 	ipcMain.on('k-open-file', async (event, path: string) => {
@@ -333,6 +363,10 @@ function initMenu() {
 					{type: 'separator'},
 					{accelerator: 'CmdOrCtrl+F', click: send('find'), label: 'Найти и заменить…'}
 				]
+			},
+			{
+				label: 'Справка',
+				submenu: [{accelerator: 'F1', click: send('help'), label: 'Справка по этому окну', registerAccelerator: false}]
 			},
 			{
 				label: 'Вид',

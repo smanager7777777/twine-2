@@ -574,7 +574,7 @@ export function replaceFound<P extends Passage>(passages: P[], picked: Found[], 
 				const put = o.exact ? now : likeWas(f.hit, now, query);
 
 				if (f.from < 0) {
-					name = name.slice(0, name.length + f.from) + put.replace(/\//g, '-').replace(/[\[\]|]/g, '') + (f.to ? name.slice(name.length + f.to) : '');
+					name = name.slice(0, name.length + f.from) + put.replace(/\//g, '-').replace(/[[\]|]/g, '') + (f.to ? name.slice(name.length + f.to) : '');
 				} else {
 					text = text.slice(0, f.from) + encoded(put, f.how, text.slice(f.from, f.to)) + text.slice(f.to);
 				}

@@ -42,7 +42,6 @@ export const NoticesLibrary: React.FC<RecordsProps & {folder?: string; onCode: (
 		setOnly('');
 		edit(k).add({...newItem[k](), name: about[k].made});
 	};
-	const usesFor = (k: Kind, item: AppGame) => usesOf(ix, {id: String(item.id), kind: about[k].one});
 	const itself = noticeItself;
 	const bad = (k: Kind, item: AppGame) => noticeBad(ix, k, item);
 	const effects = (item: AppGame) =>

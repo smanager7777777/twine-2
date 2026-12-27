@@ -43,7 +43,7 @@ export const announceBad = (ix: UseIndex, x: Announce): string | undefined =>
 		? 'Не выбрано, когда ему звучать'
 		: !x.text.trim() && !x.audio && !x.speech && !x.timer
 		? 'Пустое: нет ни текста, ни записи'
-		: lostEvents(ix, x.start === 'event' ? `setup.phone("event", ${JSON.stringify(x.event)})` : x.start === 'when' ? x.when : '').length
+		: (x.start === 'event' && isLost(ix, x.event)) || (x.start === 'when' && lostEvents(ix, x.when).length)
 		? 'Событие, которого оно ждёт, никто не присылает'
 		: undefined;
 

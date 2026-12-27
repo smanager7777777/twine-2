@@ -146,7 +146,7 @@ describe('файл, предмет, отсек, правило, мини-игр�
 		expect(short(usesOf(ix2, {id: 'tl', kind: 'item'}))).toEqual(['QR-код «Вентиль»: код для этого предмета', 'QR-код «Ящик»: даёт этот предмет']);
 		expect(short(usesOf(ix2, {id: 'look', kind: 'item'}))).toEqual(['QR-код «Вентиль: осмотреть»: код для этого предмета']);
 		expect(short(usesOf(ix2, {id: 'rm', kind: 'room'}))).toEqual(['QR-код «Вентиль»: QR-код внутри этого отсека', 'QR-код «Ящик»: открывает его']);
-		expect(short(usesOf(ix2, {id: 'g1', kind: 'game'}))).toEqual(['QR-код «Ящик»: запускает её', 'Приложение «медицинский шкаф»: в ней идёт эта игра']);
+		expect(short(usesOf(ix2, {id: 'g1', kind: 'game'}))).toEqual(['QR-код «Ящик»: запускает её', 'Вещества «медицинский шкаф»: в ней идёт эта игра']);
 		expect(short(usesOf(ix2, {kind: 'var', name: 'gate'}))).toEqual([
 			'QR-код «Вентиль»: смотрит на него',
 			'→ Правило «Записка сама»: меняет его',

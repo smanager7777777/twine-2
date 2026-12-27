@@ -9,7 +9,7 @@ import {normName} from './phone-side';
 import {isEvent, isScreen} from './story-file';
 
 /** Записи телефонов, у которых в конструкторе своё окно (КН-08); item — предмет или инструмент. */
-export type RecordKind = 'alarm' | 'file' | 'game' | 'glitch' | 'item' | 'notice' | 'person' | 'room' | 'rule';
+export type RecordKind = 'alarm' | 'box' | 'chapter' | 'dep' | 'file' | 'game' | 'glitch' | 'item' | 'notice' | 'person' | 'psy' | 'res' | 'room' | 'rule';
 /** Записи общих списков терминала (КН-09): объявление, сообщение строки событий, папка или трек, вид радио. */
 export type ServiceKind = 'announce' | 'music' | 'news' | 'radio';
 
@@ -213,23 +213,23 @@ const roots: Record<string, {what: string; title?: (x: AppGame) => unknown; plac
 	apps: {place: h => ({id: String(h.item.id), kind: 'item'}), what: 'Предмет'},
 	bags: {place: h => (h.item.owner ? {id: String(h.item.owner), kind: 'person'} : {index: 0, kind: 'app', tab: 'scenes'}), what: 'Вещи персонажа'},
 	blocks: {place: h => ({id: String(h.item.id), kind: 'file'}), what: 'Файл'},
-	boxes: {place: () => ({index: 0, kind: 'app', tab: 'res'}), what: 'Лоток с веществом'},
-	cabinet: {place: () => ({index: 0, kind: 'app', tab: 'scenes'}), title: () => 'медицинский шкаф', what: 'Приложение'},
+	boxes: {place: h => ({id: String(h.item.id), kind: 'box'}), what: 'Лоток с веществом'},
+	cabinet: {place: () => ({id: '#cabinet', kind: 'res'}), title: () => 'медицинский шкаф', what: 'Вещества'},
 	cascade: {place: () => ({index: 0, kind: 'app', tab: 'scenes'}), title: () => 'каскад поломок', what: 'Приложение'},
-	chapters: {place: h => ({index: h.index, kind: 'app', tab: 'chapters'}), what: 'Глава'},
+	chapters: {place: h => ({id: String(h.index + 1), kind: 'chapter'}), what: 'Глава'},
 	codes: {place: h => ({id: String(h.item.id), kind: 'code'}), title: x => clean(x.note) || clean(x.comment) || clean(x.label) || clean(x.qrName) || x.code, what: 'QR-код'},
-	deps: {place: h => ({index: h.index, kind: 'app', tab: 'deps'}), what: 'Зависимость'},
+	deps: {place: h => ({id: String(h.item.id), kind: 'dep'}), what: 'Зависимость'},
 	duel: {place: () => ({index: 0, kind: 'app', tab: 'scenes'}), title: () => 'потасовка', what: 'Приложение'},
 	games: {place: h => ({id: String(h.item.id), kind: 'game'}), title: x => clean(x.name) || clean(x.title), what: 'Мини-игра'},
 	glitches: {place: h => ({id: String(h.item.id), kind: 'glitch'}), what: 'Сбой'},
 	ideo: {place: () => ({id: '#ideo', kind: 'task'}), title: () => 'Особые задания', what: 'Задания'},
 	notices: {place: h => ({id: String(h.item.id), kind: 'notice'}), what: 'Уведомление'},
-	psy: {place: () => ({index: 0, kind: 'app', tab: 'scenes'}), what: 'Психотест'},
+	psy: {place: h => ({id: String(h.item.id), kind: 'psy'}), what: 'Психотест'},
 	rooms: {place: h => ({id: String(h.item.id), kind: 'room'}), what: 'Отсек'},
 	tools: {place: h => ({id: h.path[0] ?? 'look', kind: 'item'}), title: () => 'главный предмет', what: 'Предмет'},
 	rules: {place: h => ({id: String(h.item.id), kind: 'rule'}), what: 'Правило'},
 	tasks: {place: h => ({id: String(h.item.id), kind: 'task'}), what: 'Задание'},
-	res: {place: h => ({index: h.index, kind: 'app', tab: 'res'}), title: x => x.name, what: 'Вещество'},
+	res: {place: h => ({id: String(h.item.id), kind: 'res'}), title: x => x.name, what: 'Вещество'},
 	speeches: {place: h => ({index: h.index, kind: 'app', tab: 'scenes'}), title: x => x.name, what: 'Речь'},
 	votes: {place: h => ({index: h.index, kind: 'app', tab: 'events/votes'}), what: 'Голосование'},
 	termPlan: {place: () => ({kind: 'window', name: 'busy'}), title: x => [`глава ${x.ch || 1}`, clean(x.title)].filter(Boolean).join(', '), what: 'Карта занятости'},
@@ -411,7 +411,11 @@ function codeUses(ix: UseIndex, code: string, id: string): Use[] {
 const roomStates: Record<string, string> = {better: 'делает его улучшенным', locked: 'закрывает его', open: 'открывает его', truth: 'показывает в нём правду', unknown: 'делает его неизвестным'};
 
 /** Как запись телефона связана с тем, что на неё ссылается; undefined — совпадение, а не ссылка. */
-const recordHow: Record<Exclude<RecordKind, 'person' | 'rule'>, (h: Hit) => string | undefined> = {
+const recordHow: Record<Exclude<RecordKind, 'chapter' | 'person' | 'rule'>, (h: Hit) => string | undefined> = {
+	box: h => (h.owner.type ? 'связано с ним' : undefined),
+	dep: h => (h.owner.type === 'dep' ? 'меняет её' : undefined),
+	psy: h => (h.owner.type ? 'связано с ним' : undefined),
+	res: h => (h.root === 'deps' ? 'снимается им' : h.root === 'cabinet' ? 'лежит внутри' : h.root === 'boxes' ? 'сюда его отдают' : h.key === 'res' || h.owner.type ? 'связано с ним' : undefined),
 	alarm: h => (h.owner.type === 'alarm' ? (h.owner.on === false ? 'снимает её' : 'включает её') : 'связано с ней'),
 	glitch: h => (h.owner.type === 'fix' ? 'убирает его' : h.owner.type === 'glitch' ? 'включает его' : 'связано с ним'),
 	notice: h => (h.owner.type === 'notify' ? 'присылает его' : h.owner.type === 'unticker' ? 'убирает его из бегущей строки' : h.key === 'ads' ? 'реклама в бегущей строке телефона' : h.key === 'revOf' ? 'новая редакция этого уведомления' : 'связано с ним'),
@@ -439,14 +443,14 @@ const recordHow: Record<Exclude<RecordKind, 'person' | 'rule'>, (h: Hit) => stri
 	room: h => (h.owner.type === 'room' ? roomStates[h.owner.st || 'open'] ?? `состояние — ${roomWords[h.owner.st] ?? h.owner.st}` : h.key === 'room' ? 'QR-код внутри этого отсека' : 'связано с ним')
 };
 /** Где эти записи лежат. */
-export const recordRoots: Record<RecordKind, string> = {alarm: 'alarms', file: 'blocks', game: 'games', glitch: 'glitches', item: 'apps', notice: 'notices', person: 'accounts', room: 'rooms', rule: 'rules'};
+export const recordRoots: Record<RecordKind, string> = {alarm: 'alarms', box: 'boxes', chapter: 'chapters', dep: 'deps', file: 'blocks', game: 'games', glitch: 'glitches', item: 'apps', notice: 'notices', person: 'accounts', psy: 'psy', res: 'res', room: 'rooms', rule: 'rules'};
 const screenRecord: Record<string, string> = {
 	'sg-inbox-row': 'входящая запись на этом экране',
 	'sg-record': 'открывает его на терминале',
 	'sg-sheet': 'показывает этот лист'
 };
 
-function recordUses(ix: UseIndex, kind: Exclude<RecordKind, 'person' | 'rule'>, id: string): Use[] {
+function recordUses(ix: UseIndex, kind: Exclude<RecordKind, 'chapter' | 'person' | 'rule'>, id: string): Use[] {
 	const key = normName(id);
 	const base = kind === 'item' && ['look', 'spec', 'use'].includes(id);
 	const game = (ix.hits.get(key) ?? []).flatMap(h => {
@@ -560,6 +564,7 @@ export function usesOf(ix: UseIndex, target: Target): Use[] {
 			return eventUses(ix, target.name);
 		case 'person':
 			return personUses(ix, target.id);
+		case 'chapter':
 		case 'rule':
 			// На правило никто не ссылается: его связи — события и счётчики.
 			return [];

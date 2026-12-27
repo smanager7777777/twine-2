@@ -258,8 +258,9 @@ export class TryNet {
 
 	/** Сообщение центру — от имени телефона, которого рядом нет («Прогнать главу»). */
 	relay(m: AppGame) {
-		const {local: _, ...rest} = m;
+		const rest = {...m};
 
+		delete rest.local;
 		this.tell(rest.t === 'msg' ? {id: `kk-${++count}`, ...rest} : rest);
 	}
 
@@ -426,7 +427,7 @@ export async function preparePhone(slot: string, pack: Uint8Array, who: string, 
 			{
 				account: master ? null : who,
 				// «Первый вход» (проверка камеры и звука) на этом телефоне уже был.
-				byAccount: master ? {} : {[who]: {...(act?.kind === 'item' ? {apps: [act.id]} : past ? {apps: past.apps, storyRead: Object.fromEntries(past.read.map(id => [id, net.chapterAt]))} : {}), first: true, seen: files.filter(x => x !== tried), unlocked: tried && !files.includes(tried) ? [...files, tried] : files}},
+				byAccount: master ? {} : {[who]: {...(act?.kind === 'item' ? {apps: [act.id]} : past ? {apps: past.apps, storyRead: Object.fromEntries(past.read.map(id => [id, net.chapterAt])), tabOpen: Object.fromEntries(past.read.map(id => [id, net.chapterAt]))} : {}), first: true, seen: files.filter(x => x !== tried), unlocked: tried && !files.includes(tried) ? [...files, tried] : files}},
 				chapter: Math.max(1, chapter),
 				chapterAt: chapter > 0 ? net.chapterAt : 0,
 				dev: `kk-${slot}`,

@@ -28,6 +28,8 @@ import {PartTree, ScreenList, slotOf} from './left-column';
 import {OpenView, PageKind} from './library';
 import {PassageEvents} from './library-events';
 import {FindView} from './find-view';
+import {helpFor, HelpId} from './help-pages';
+import {HelpView} from './help-view';
 import {Library, LibraryHandle, TryKind} from './library-view';
 import {LiveScreen} from './live-screen';
 import {annotate, choiceFor} from './model/annotate';
@@ -235,6 +237,8 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 	const library = React.useRef<LibraryHandle>();
 	/** Где были в каждой библиотеке: вернулись — на то же место. */
 	const last = React.useRef<Record<string, string | undefined>>({});
+	/** Откуда открыли справку: «Вернуться». */
+	const before = React.useRef<OpenView>();
 	const props = React.useRef<HTMLDivElement>(null);
 	const folder = gameFolder(story.id);
 	const page = (['build', 'check', 'find', 'help', 'print', 'run', 'take'] as PageKind[]).includes(view.kind as PageKind);
@@ -303,6 +307,9 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 		setSelected(path);
 	};
 	const show = (next: OpenView) => {
+		if (next.kind === 'help' && view.kind !== 'help') {
+			before.current = view;
+		}
 		last.current[view.kind] = view.id;
 		setView(next.kind === 'screens' || next.id !== undefined ? next : {...next, id: last.current[next.kind]});
 	};
@@ -436,6 +443,14 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 				return show({id: to.id, kind: 'rooms'});
 			case 'rule':
 				return show({id: to.id, kind: 'rules'});
+			case 'chapter':
+				return show({id: to.id, kind: 'chapters'});
+			case 'box':
+			case 'dep':
+			case 'res':
+				return show({id: to.id, kind: 'needs'});
+			case 'psy':
+				return show({id: to.id, kind: 'psy'});
 			case 'alarm':
 			case 'glitch':
 			case 'notice':
@@ -459,6 +474,12 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 		}
 		const screens = story.passages.filter(p => isScreen(p) && !isEvent(p));
 		const home = (screens.find(p => /<<sg-bridge\b/.test(p.text)) ?? screens[0])?.name ?? '';
+
+		if (kind === 'chapter') {
+			setTrying({fresh: true, part: `глава ${id} с начала`, screen: home, setup: {...emptySetup(), chapter: Number(id) || 1}, story, text: ''});
+			return;
+		}
+
 		const service = kind === 'announce' || kind === 'music' || kind === 'news' || kind === 'radio' ? serviceTrial(uses, kind, id, home, story) : undefined;
 		const record = service ?? (kind === 'task' || kind === 'code' || kind === 'event' || kind === 'announce' || kind === 'music' || kind === 'news' || kind === 'radio' ? undefined : recordTrial(uses, kind, id, home));
 		const made = record ?? (kind === 'task' ? taskTrial(uses, id, home) : kind === 'code' ? codeTrial(uses, id, home) : kind === 'event' ? eventStart(uses, id, home) : undefined);
@@ -505,6 +526,9 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 		if (what === 'undo' && library.current?.cancel()) {
 			return undefined;
 		}
+		if (what === 'help' && view.kind === 'help') {
+			return undefined;
+		}
 		library.current?.flush();
 		if (view.kind !== 'screens' && ['copy', 'delete', 'down', 'up'].includes(what)) {
 			// Клавиши деталей: в библиотеках выбранная деталь не видна.
@@ -519,10 +543,12 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 				return project.saveAs();
 			case 'copies':
 				return bridge().showCopies(project.path);
+			case 'help':
+				// Справка — о том окне, из которого спросили.
+				return show({id: windows ? 'whole' : helpFor(view.kind), kind: 'help'});
 			case 'build':
 			case 'check':
 			case 'find':
-			case 'help':
 			case 'print':
 			case 'run':
 			case 'take':
@@ -551,6 +577,9 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 			if (ctrl && e.code === 'KeyZ') {
 				e.preventDefault();
 				latest.current(e.shiftKey ? 'redo' : 'undo');
+			} else if (e.key === 'F1') {
+				e.preventDefault();
+				latest.current('help');
 			} else if (ctrl && e.code === 'KeyY') {
 				e.preventDefault();
 				latest.current('redo');
@@ -612,17 +641,20 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 						↷
 					</button>
 					<span className="kk-grow" />
-					<span className="kk-where" title="Экраны и события, где что-то ещё правится только кодом">
-						Кодом: {codeTotal} из {Object.keys(code).length}
-					</span>
-					<button className="kk-button" onClick={() => chooseGameFolder(story.id)} title={folder ?? 'Папка с картинками, звуками и видео'} type="button">
+					{codeTotal > 0 && (
+						<span className="kk-where kk-codes" title="Экраны и события, где что-то ещё правится только кодом">
+							Кодом: {codeTotal} из {Object.keys(code).length}
+						</span>
+					)}
+					<button className="kk-button kk-folder" onClick={() => chooseGameFolder(story.id)} title={folder ?? 'Папка с картинками, звуками и видео'} type="button">
 						{folder ? `Папка игры: ${folder.split(/[\\/]/).pop()}` : 'Выбрать папку игры'}
 					</button>
 					<button aria-current={view.kind === 'take'} className="kk-button" onClick={() => command('take')} title="Сравнить с файлом, который прислал агент, и взять из него новое" type="button">
 						Взять новое…
 					</button>
+					<span className="kk-jobs">
 					<button aria-current={view.kind === 'find'} className="kk-button" onClick={() => command('find')} title="По всей игре: экраны, файлы, задания, коды… (Ctrl+F)" type="button">
-						Найти и заменить
+						Найти…
 					</button>
 					<button aria-current={view.kind === 'check'} className="kk-button" onClick={() => command('check')} title="Все ошибки и недоделки игры — со ссылками" type="button">
 						Проверка
@@ -633,8 +665,12 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 					<button aria-current={view.kind === 'build'} className="kk-button" onClick={() => command('build')} title="Терминал и пакет для телефонов (Ctrl+B)" type="button">
 						Собрать игру
 					</button>
+					</span>
 					<button aria-expanded={windows} className="kk-button" onClick={() => setWindows(!windows)} type="button">
 						Вся игра {windows ? '▴' : '▾'}
+					</button>
+					<button aria-label="Справка" className="kk-button kk-help-button" onClick={() => command('help')} title="Справка по этому окну (F1)" type="button">
+						?
 					</button>
 					{view.kind === 'screens' && (
 						<button className="kk-button kk-main" onClick={() => run()} type="button">
@@ -693,6 +729,7 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 					<div className="kk-body">
 						{view.kind === 'build' && <BuildView flush={() => library.current?.flush()} ix={uses} onOpen={openPlace} onPrint={() => show({kind: 'print'})} project={project} />}
 						{view.kind === 'check' && <CheckView home={folder} ix={uses} onBuild={() => show({kind: 'build'})} onOpen={openPlace} onRun={() => show({kind: 'run'})} story={story} />}
+						{view.kind === 'help' && <HelpView id={(view.id as HelpId) ?? 'start'} onBack={before.current ? () => show(before.current!) : undefined} onPick={id => show({id, kind: 'help'})} onWindow={id => show({kind: id as OpenView['kind']})} />}
 						{view.kind === 'find' && <FindView ix={uses} onOpen={openPlace} story={story} />}
 						{view.kind === 'run' && <RunView baseUrl={folder ? folderToFileUrl(folder) : undefined} folder={folder} ix={uses} onOpen={openPlace} story={story} />}
 						{view.kind === 'print' && <PrintView project={project} story={story} />}
@@ -918,7 +955,10 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 						<PlaceWindow onClose={() => setPlace(undefined)} place={place} story={story} />
 					</PhoneWordsContext.Provider>
 				)}
-				{trying && <TryPanel {...trying} baseUrl={folder ? folderToFileUrl(folder) : undefined} folder={folder} onClose={() => setTrying(undefined)} />}
+				{trying && <TryPanel {...trying} baseUrl={folder ? folderToFileUrl(folder) : undefined} folder={folder} onClose={() => setTrying(undefined)} onHelp={() => {
+					setTrying(undefined);
+					show({id: 'try', kind: 'help'});
+				}} />}
 			</div>
 			</PhoneRichContext.Provider>
 		</DictContext.Provider>
@@ -928,6 +968,7 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 /** Окна вверху: экраны терминала, всё, что есть в телефонах, звук, строка и вид терминала. */
 const views: Array<[OpenView['kind'], string]> = [
 	['screens', 'Экраны'],
+	['chapters', 'Главы'],
 	['files', 'Файлы'],
 	['tasks', 'Задания'],
 	['people', 'Персонажи'],
@@ -935,6 +976,8 @@ const views: Array<[OpenView['kind'], string]> = [
 	['rooms', 'Отсеки'],
 	['codes', 'Коды'],
 	['games', 'Мини-игры'],
+	['needs', 'Вещества'],
+	['psy', 'Психотесты'],
 	['rules', 'Правила'],
 	['notices', 'Уведомления'],
 	['events', 'События'],

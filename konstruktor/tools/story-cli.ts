@@ -8,6 +8,7 @@
 //   edit <история.twee> <правки.mjs>                правки агента по местам (см. ниже); не сошлось хоть одно — файл не тронут
 //   list <история.twee> <слово>                     адреса мест, где есть это слово
 //   prints <история.twee> <список.tsv> [--from]     QR для печати: список из истории; --from — подписи из списка в историю
+//   problems <история.twee>                         ошибки и недоделки — то же, что окно «Проверка»; у каждой есть место (иначе код 1)
 //   check <история.twee>                            куски складываются обратно буква в букву, у настроек есть названия, кода без движка нет
 import fs from 'fs';
 import path from 'path';
@@ -19,6 +20,7 @@ import {engineVersionIn, withEngine} from '../../src/util/signaly/signaly-appear
 import {readCodes, writeEntry, writePerson} from '../../src/util/signaly/signaly-codes';
 import {signalyEngineVersion} from '../../src/util/signaly/signaly-engine';
 import {assemble} from '../src/model/assemble';
+import {checkGame} from '../src/model/build-check';
 import {areas, changeWords, watchFields} from '../src/model/change-words';
 import {generalKey, generalOf, generalText, openPieces, piecesOf, savePieces, splitWhole} from '../src/model/pieces';
 import {printRows, shownCodes, typed} from '../src/model/prints';
@@ -439,6 +441,19 @@ async function main() {
 			say(`кусков ${piecesOf(homes).size}; выпуск ${notesOf(homes.map(h => h.p)).release}; настроек без названия ${Object.keys(unknown).filter(k => !['id', 'extra', 'raw', 'multiline', 'textsRaw'].includes(k)).length}`);
 			return bad.length ? 1 : 0;
 		}
+		case 'problems': {
+			const made = storyFromTwee(read(rest[0]));
+			const passages = made.passages.map(p => ({name: p.name, tags: p.tags, text: p.text}));
+			const check = checkGame({passages, script: made.script, start: made.passages.find(p => p.id === made.startPassage)?.name, stylesheet: made.stylesheet}, storyToGame(passages).game, [], []);
+			const lines = (title: string, list: typeof check.bad) => list.forEach(n => say(`${title}: ${n.title} — ${n.text}${n.place ? '' : ' (без места)'}`));
+
+			lines('мешает', check.bad);
+			lines('не доделано', check.todo);
+			lines('посмотреть', check.look);
+			say(`ошибок: ${check.bad.length}, не доделано: ${check.todo.length}, посмотреть: ${check.look.length}`);
+			process.exitCode = [...check.bad, ...check.todo, ...check.look].some(n => !n.place) ? 1 : 0;
+			break;
+		}
 		case 'engine': {
 			const homes = openPieces(read(rest[0]));
 			const script = homes.find(h => h.key === '=script')!;
@@ -452,7 +467,7 @@ async function main() {
 			return was > signalyEngineVersion ? 1 : 0;
 		}
 		default:
-			say('команды: build, take, release, diff, edit, list, prints, check, engine — описание в начале konstruktor/tools/story-cli.ts');
+			say('команды: build, take, release, diff, edit, list, prints, problems, check, engine — описание в начале konstruktor/tools/story-cli.ts');
 			return 2;
 	}
 }

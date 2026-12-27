@@ -7,7 +7,7 @@ import {ChapterRun, clock as clockWords, PlanRow, RunAct, RunStep, RunWay} from 
 import {parseCond} from './model/cond';
 import {pathAt} from './model/edit';
 import {condPhrase, Dict, partName} from './model/names';
-import {linkOf, Part, partAt, parseParts, rawOf} from './model/parts';
+import {codeBits, linkOf, Part, partAt, parseParts, rawOf} from './model/parts';
 import {normName} from './model/phone-side';
 import {isEvent} from './model/story-file';
 import {Place, UseIndex, usesOf} from './model/uses';
@@ -251,14 +251,15 @@ export class ChapterDriver {
 
 	private async happen(name: string, acc: string, msg?: AppGame) {
 		const senders = usesOf(this.p.ix, {kind: 'event', name}).filter(u => u.sends);
-		const screens = senders.flatMap(u => (u.place.kind === 'screen' ? [u.place] : []));
-		// Экран, где кнопок «прислать» много, — пульт мастера: туда — в последнюю очередь.
-		const buttons = (s: {name: string}) => new Set([...(this.passage(s.name)?.text ?? '').matchAll(/<<sg-net event "([^"]+)"/g)].map(m => m[1])).size;
-		const byHand = screens.filter(s => !isEvent(this.passage(s.name) ?? {tags: []})).sort((a, b) => buttons(a) - buttons(b));
+		const screens = senders.flatMap(u => (u.place.kind === 'screen' ? [{master: /^делает вид/.test(u.how), place: u.place}] : []));
+		const byHand = screens.filter(s => !isEvent(this.passage(s.place.name) ?? {tags: []}));
 		const itself = screens.length > byHand.length || senders.some(u => u.place.kind === 'announce');
+		// Телефон мог прислать его и без терминала — тогда терминал ни при чём.
+		const phones = senders.some(u => u.place.kind !== 'screen');
+		const players = byHand.filter(s => !s.master);
 
 		// Телефоны шлют одно и то же каждый от себя — терминал их считает.
-		if (acc && !screens.length) {
+		if (acc && !players.length) {
 			this.tell(name, acc, msg);
 			return;
 		}
@@ -266,19 +267,20 @@ export class ChapterDriver {
 		if (this.isHeard(name) || (itself && !byHand.length && !acc && (await this.wait(() => this.isHeard(name), 4)))) {
 			return;
 		}
-		if (byHand.length) {
-			let trouble: Omit<RunStop, 'at'> | undefined;
 
-			for (const place of byHand) {
-				trouble = await this.perform(place, name);
-				if (!trouble || this.stopped) {
-					return;
-				}
+		let trouble: Omit<RunStop, 'at'> | undefined;
+
+		// Кнопка «как будто пришло» на пульте мастера — только если больше негде.
+		for (const {place} of players.length ? players : phones ? [] : byHand) {
+			const found = await this.perform(place, name);
+
+			if (!found || this.stopped) {
+				return;
 			}
-			// Телефон мог прислать его и без терминала — тогда терминал ни при чём.
-			if (!senders.some(u => u.place.kind !== 'screen')) {
-				await this.halt(trouble!);
-			}
+			trouble = trouble ?? found;
+		}
+		if (trouble && !phones) {
+			await this.halt(trouble);
 		}
 		if (!this.isHeard(name)) {
 			this.tell(name, acc, msg);
@@ -335,7 +337,8 @@ export class ChapterDriver {
 		const parts = parseParts(text);
 		const path = pathAt(text, place.at);
 		const own = path === undefined ? undefined : partAt(parts, path);
-		const about = own ? `«${partName(own)}» на экране «${place.name}»` : `экран «${place.name}»`;
+		const label = own?.type === 'link' ? linkOf(text, own)?.label : '';
+		const about = own ? `${label ? `Кнопка «${label}»` : `«${partName(own)}»`} на экране «${place.name}»` : `экран «${place.name}»`;
 		const win = () => this.p.terminal();
 		const state = () => win().SugarCube.State;
 
@@ -356,7 +359,7 @@ export class ChapterDriver {
 			}
 			this.p.clock.hold('terminal', false);
 			if (path !== undefined && this.waits(parts, path) !== undefined && !(await this.wait(() => this.waits(parts, path) === undefined, 4))) {
-				return {place, text: `игроки его ещё не видят. Ждёт: ${this.waits(parts, path)}`, title: about};
+				return {place, text: `игроки его ещё не видят. Ждёт: ${(this.waits(parts, path) ?? '').replace(/\$(\w+)/g, '«$1»')}`, title: about};
 			}
 			this.p.clock.hold('terminal', true);
 			await sleep(350);
@@ -405,6 +408,14 @@ export class ChapterDriver {
 		return this.p.phone().SG.visibleBlocks(P.game, P.flatState()).some((b: AppGame) => b.id === id);
 	}
 
+	/** Файл пришёл сломанным планшетом. */
+	private tablet(id: string) {
+		const P = this.player().P;
+		const {SG} = this.p.phone();
+
+		return SG.visibleBlocks(P.game, P.flatState(), true).some((b: AppGame) => b.id === id);
+	}
+
 	private taskState(id: string) {
 		const {P, net} = this.player();
 		const t = P.game.tasks.find((x: AppGame) => x.id === id);
@@ -416,7 +427,18 @@ export class ChapterDriver {
 		const who = this.p.person(this.p.acc);
 
 		if (step.kind === 'file') {
-			if (!(await this.wait(() => this.has(step.id), 5))) {
+			const came = await this.wait(() => this.has(step.id) || this.tablet(step.id), 5);
+
+			// Чинить планшет — дело другого игрока: по расчёту он уже починен.
+			if (came && !this.safe(() => this.has(step.id))) {
+				this.say('others', `планшет с файлом «${step.title}» починен`);
+				this.safe(() => {
+					const {net, P} = this.player();
+
+					P.mine().tabOpen[step.id] = net.now();
+				});
+			}
+			if (!came) {
 				await this.halt({place: {id: step.id, kind: 'file'}, text: `не пришёл на телефон: ${who}. По расчёту — к ${clockWords(step.from)} от начала главы`, title: `Файл «${step.title}»`});
 				this.p.net.relay({body: {blocks: [step.id]}, kind: 'open', t: 'msg', to: [`acc:${this.p.acc}`]});
 				await this.wait(() => this.has(step.id), 1);
@@ -596,12 +618,20 @@ export class ChapterDriver {
 		}
 	}
 
+	/** Чего программа на экране не знает — скорее всего, там и ошибка. */
+	private broken(screen: string) {
+		const text = this.passage(screen)!.text;
+		const parts = parseParts(text);
+
+		return codeBits(text, parts).map(b => partAt(parts, b.path)?.from ?? 0)[0] ?? 0;
+	}
+
 	async error(screen: string, text: string) {
 		const key = `${screen}|${text}`;
 
 		if (!this.seenErrors.has(key)) {
 			this.seenErrors.add(key);
-			await this.halt({place: this.passage(screen) ? {at: 0, kind: 'screen', name: screen} : undefined, text: 'на экране красная надпись об ошибке: одна из деталей записана неправильно', title: `Экран «${screen}»`});
+			await this.halt({place: this.passage(screen) ? {at: this.broken(screen), kind: 'screen', name: screen} : undefined, text: 'на экране красная надпись об ошибке: одна из деталей записана неправильно', title: `Экран «${screen}»`});
 		}
 	}
 }

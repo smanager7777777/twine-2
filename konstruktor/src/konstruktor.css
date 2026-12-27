@@ -168,7 +168,8 @@ body {
 	background: var(--white);
 	border-bottom: 1px solid var(--kk-line);
 	display: flex;
-	gap: 8px;
+	flex-wrap: wrap;
+	gap: 6px 8px;
 	padding: 6px 10px;
 }
 
@@ -2139,6 +2140,7 @@ button.kk-note:not(:disabled) > b {
 
 .kk-run {
 	display: flex;
+	grid-column: 1 / -1;
 	flex: 1;
 	flex-direction: column;
 	gap: 8px;
@@ -2205,4 +2207,86 @@ button.kk-note:not(:disabled) > b {
 
 .kk-run-below .kk-notes {
 	max-height: none;
+}
+
+.kk-jobs {
+	display: contents;
+}
+
+.kk-help-button {
+	font-weight: 700;
+	min-width: 32px;
+}
+
+.kk-page.kk-help {
+	display: block;
+	grid-column: 2 / -1;
+	overflow: auto;
+}
+
+.kk-help .kk-card-page {
+	display: block;
+	max-width: 1060px;
+}
+
+.kk-help-lead {
+	font-size: 16px;
+	max-width: 76ch;
+}
+
+.kk-help figure {
+	margin: 12px 0;
+}
+
+.kk-help img {
+	border: 1px solid var(--kk-line);
+	border-radius: var(--corner-round);
+	display: block;
+	max-width: 100%;
+}
+
+.kk-help ol {
+	margin: 6px 0 14px;
+	padding-left: 22px;
+}
+
+.kk-help li {
+	margin: 5px 0;
+	max-width: 80ch;
+}
+
+.kk-help h3 {
+	margin: 16px 0 4px;
+}
+
+.kk-help-marks {
+	counter-reset: mark;
+	list-style: none;
+	padding-left: 0 !important;
+}
+
+.kk-help-marks li {
+	counter-increment: mark;
+	padding-left: 34px;
+	position: relative;
+}
+
+.kk-help-marks li::before {
+	background: #c62828;
+	border-radius: 50%;
+	color: #fff;
+	content: counter(mark);
+	font-size: 13px;
+	font-weight: 700;
+	height: 22px;
+	left: 0;
+	line-height: 22px;
+	position: absolute;
+	text-align: center;
+	top: -1px;
+	width: 22px;
+}
+
+.kk-codes {
+	white-space: nowrap;
 }

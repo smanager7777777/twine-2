@@ -27,6 +27,8 @@ const twine = () => (window as TwineElectronWindow).twineElectron!;
 /** Что помнит программа о последней сборке: собрано то же самое — номер пакета прежний. */
 interface Last {
 	folder?: string;
+	/** И пакеты «до игры». */
+	intro?: boolean;
 	/** Своя папка вместо папки игры. */
 	other?: boolean;
 	stamp?: string;
@@ -50,6 +52,8 @@ interface Done {
 	copied?: {copied: number; same: number};
 	folder: string;
 	notes: string[];
+	intro: number;
+	retired: number;
 	at: string;
 }
 
@@ -137,7 +141,7 @@ export const BuildView: React.FC<{flush: () => void; ix: UseIndex; onOpen: (plac
 
 			const read = async (path: string) => (home ? twine().signalyReadMedia(home, path).catch(() => undefined) : undefined);
 			// Из того же текста, что уходит в файл: зеркало из этого файла соберёт то же самое, байт в байт.
-			const make = () => assemble({appFiles, audio, format: properties.source, logic: logic as unknown as GameLogic, read, story: storyFromTwee(project.text(now))});
+			const make = () => assemble({appFiles, audio, format: properties.source, intro: !!last.intro, logic: logic as unknown as GameLogic, read, story: storyFromTwee(project.text(now))});
 			let made = await make();
 
 			// Телефоны узнают новый пакет по номеру: поменялось — номер на один больше.
@@ -153,7 +157,14 @@ export const BuildView: React.FC<{flush: () => void; ix: UseIndex; onOpen: (plac
 				throw new Error('Выберите папку.');
 			}
 
-			const [html, pack] = await bridge().writeGame(target, [{data: made.html, name: made.htmlName}, {data: made.pack, name: made.packName}]);
+			const [html, pack] = await bridge().writeGame(target, [{data: made.html, name: made.htmlName}, {data: made.pack, name: made.packName}, ...made.intro]);
+			// Пакет уже записан: прежний, который занят другой программой, сборке не помеха.
+			const retired = await bridge()
+				.retirePacks(target, made.packName)
+				.catch(() => {
+					notes.push('Прежний пакет не убрался в подпапку: он открыт другой программой. Удалите его сами.');
+					return 0;
+				});
 			let copied: Done['copied'];
 
 			if (other && home) {
@@ -166,9 +177,11 @@ export const BuildView: React.FC<{flush: () => void; ix: UseIndex; onOpen: (plac
 				copied,
 				folder: target,
 				html,
+				intro: made.intro.length,
 				notes: [...notes, ...made.problems],
 				pack,
 				put: made.put,
+				retired,
 				version: Number(made.game.version) || 0
 			});
 		} catch (e) {
@@ -210,6 +223,9 @@ export const BuildView: React.FC<{flush: () => void; ix: UseIndex; onOpen: (plac
 							Выбрать…
 						</button>
 					</label>
+					<label className="kk-check">
+						<input checked={!!last.intro} onChange={e => remember({intro: e.target.checked})} type="checkbox" /> и пакеты «до игры» — каждому свой, для чтения дома
+					</label>
 				</section>
 				<section data-testid="build-check">
 					<h3>Проверка</h3>
@@ -246,6 +262,18 @@ export const BuildView: React.FC<{flush: () => void; ix: UseIndex; onOpen: (plac
 									<p>Перепишите его на каждый телефон игроков и на телефон мастера. Игры на телефоне ещё нет — «ЗАГРУЗИТЬ ПАКЕТ»; уже есть — мастерский код, «Загрузить другой пакет». Мастер увидит на пульте, у кого пакет старый.</p>
 								</dd>
 							</div>
+							{done.intro > 0 && (
+								<div className="kk-fact">
+									<dt>До игры</dt>
+									<dd>Папка «До игры»: пакетов — {done.intro}, по одному на персонажа. Разошлите каждому его пакет заранее; в день игры они загрузят общий.</dd>
+								</div>
+							)}
+							{done.retired > 0 && (
+								<div className="kk-fact">
+									<dt>Прежние пакеты</dt>
+									<dd>Убраны в папку «Прежние пакеты»: {done.retired}. В папке игры остался один, нужный.</dd>
+								</div>
+							)}
 							<div className="kk-fact">
 								<dt>Пульт на втором ноутбуке</dt>
 								<dd>Тот же {nameOf(done.pack)}: «Загрузить другой пакет».</dd>
