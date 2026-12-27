@@ -29,7 +29,8 @@ jest.mock('../../../components/passage/passage-map/passage-map');
 describe('<MarqueeablePassageMap>', () => {
 	function renderComponent(props?: Partial<MarqueeablePassageMapProps>) {
 		const format = fakeUnloadedStoryFormat();
-		const story = fakeStory(1);
+		// Масштаб у поддельной истории случайный: при очень мелком рамка промахивается мимо пассажа.
+		const story = {...fakeStory(1), zoom: 1};
 
 		return render(
 			<TestMarqueeablePassageMap

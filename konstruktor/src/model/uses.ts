@@ -209,6 +209,7 @@ const roots: Record<string, {what: string; title?: (x: AppGame) => unknown; plac
 	chapters: {place: h => ({index: h.index, kind: 'app', tab: 'chapters'}), what: 'Глава'},
 	codes: {place: h => ({id: String(h.item.id), kind: 'code'}), title: x => clean(x.note) || clean(x.comment) || clean(x.label) || clean(x.qrName) || x.code, what: 'QR-код'},
 	deps: {place: h => ({index: h.index, kind: 'app', tab: 'deps'}), what: 'Зависимость'},
+	duel: {place: () => ({index: 0, kind: 'app', tab: 'scenes'}), title: () => 'потасовка', what: 'Приложение'},
 	games: {place: h => ({id: String(h.item.id), kind: 'game'}), title: x => clean(x.name) || clean(x.title), what: 'Мини-игра'},
 	glitches: {place: h => ({index: h.index, kind: 'app', tab: 'events/glitches'}), what: 'Сбой'},
 	ideo: {place: () => ({id: '#ideo', kind: 'task'}), title: () => 'Особые задания', what: 'Задания'},
@@ -398,6 +399,8 @@ const recordHow: Record<Exclude<RecordKind, 'person' | 'rule'>, (h: Hit) => stri
 	file: h =>
 		h.owner.type === 'open' || h.key === 'opens'
 			? 'открывает его'
+			: h.root === 'duel'
+			? 'открывает его тем, кто был рядом'
 			: h.key === 'deniedOpens'
 			? 'открывает его тем, кому нельзя'
 			: h.key === 'mOf'

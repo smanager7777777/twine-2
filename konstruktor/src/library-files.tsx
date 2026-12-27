@@ -69,7 +69,10 @@ const FileEditor: React.FC<{
 	const chapter = Math.max(1, head.chapter);
 	const theme = (Array.isArray(game.chapters) ? game.chapters : [])[chapter - 1]?.theme ?? {};
 	const uses = usesOf(ix, {id: entry.id, kind: 'file'});
-	const opens = uses.filter(u => /^открывает его|входящая/.test(u.how));
+	// «М» открывается сам — вместе со своей парой: на него самого ничто не ссылается.
+	const pair = more.mOf ? usesOf(ix, {id: more.mOf, kind: 'file'}).filter(u => /^открывает его/.test(u.how)) : [];
+	const byHand = uses.filter(u => /^открывает его|входящая/.test(u.how));
+	const opens = [...byHand, ...pair.filter(u => !byHand.some(x => x.title === u.title && x.what === u.what)).map(u => ({...u, how: 'открывает пару — и этот файл вместе с ней'}))];
 	const setText = (next: string) => next !== text && draft.set(next);
 
 	handle.current = {cancel: draft.cancel, flush: draft.flush};
@@ -175,9 +178,9 @@ const FileEditor: React.FC<{
 				<dl className="kk-facts">
 					<Fact label="Кому">{who || 'всем'}</Fact>
 					<Fact label="Появляется">
-						{fileWhen({chapter: head.chapter, start: head.start})}
+						{more.mOf && !head.start && head.chapter !== 0 ? `с главы ${head.chapter} — вместе со своей парой` : fileWhen({chapter: head.chapter, start: head.start})}
 						{more.story && more.openMin ? `; не позже ${more.openMin}-й минуты` : ''}
-						{!opens.length && !head.start && head.chapter !== 0 && !more.openMin && <p className="kk-notice">Пока его ничто не открывает: ни код, ни правило, ни задание.</p>}
+						{!opens.length && !head.start && head.chapter !== 0 && !more.openMin && !more.mOf && <p className="kk-notice">Пока его ничто не открывает: ни код, ни правило, ни задание.</p>}
 					</Fact>
 					{(head.hidden || head.garble > 0 || head.share) && (
 						<Fact label="Особое">
@@ -198,7 +201,7 @@ const FileEditor: React.FC<{
 				</dl>
 			</div>
 			<UseList onOpen={onOpen} title="Чем открывают" uses={opens} />
-			<UseList empty={opens.length ? undefined : 'На этот файл ничто не ссылается.'} onOpen={onOpen} title="Где используется" uses={uses.filter(u => !opens.includes(u))} />
+			<UseList empty={opens.length ? undefined : 'На этот файл ничто не ссылается.'} onOpen={onOpen} title="Где используется" uses={uses.filter(u => !byHand.includes(u))} />
 			{[...new Set((more.readActions as AppGame[]).filter(a => a.type === 'event' && a.name).map(a => String(a.name)))].map(name => (
 				<UseList key={name} onOpen={onOpen} title={`Что следует за событием ${names.event(name)}`} uses={usesOf(ix, {kind: 'event', name}).filter(u => !u.sends)} />
 			))}

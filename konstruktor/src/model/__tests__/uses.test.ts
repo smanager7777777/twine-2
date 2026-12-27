@@ -127,6 +127,7 @@ describe('файл, предмет, отсек, правило, мини-игр�
 		apps: [{chapter: 2, id: 'tl', name: 'Щуп', start: false, who: ['a1']}],
 		blocks: [...game.blocks, {chapter: 2, id: 'f2', mOf: 'f1', title: 'Записка', who: ['a1']}],
 		cabinet: {stealGame: 'g1'},
+		duel: {fallInfo: 'f2'},
 		codes: [...game.codes, {actions: [{app: 'tl', to: 'self', type: 'app'}, {room: 'rm', st: 'open', type: 'room'}, {game: 'g1', to: 'self', type: 'game'}], code: '555', id: 'k3', note: 'Ящик', opens: ['f1'], who: ['a1']}],
 		rooms: [{byCh: {2: 'open'}, code: '99', id: 'rm', name: 'Отсек', status: 'locked'}],
 		rules: [
@@ -141,6 +142,7 @@ describe('файл, предмет, отсек, правило, мини-игр�
 
 	it('где используется', () => {
 		expect(short(usesOf(ix2, {id: 'f1', kind: 'file'}))).toEqual(['Файл «Записка»: вариант «М» этого файла', 'QR-код «Ящик»: открывает его', 'Правило «Записка сама»: открывает его', 'Экран «Архив»: открывает его на терминале']);
+		expect(short(usesOf(ix2, {id: 'f2', kind: 'file'}))).toEqual(['Приложение «потасовка»: открывает его тем, кто был рядом']);
 		expect(short(usesOf(ix2, {id: 'tl', kind: 'item'}))).toEqual(['QR-код «Вентиль»: код для этого предмета', 'QR-код «Ящик»: даёт этот предмет']);
 		expect(short(usesOf(ix2, {id: 'look', kind: 'item'}))).toEqual(['QR-код «Вентиль: осмотреть»: код для этого предмета']);
 		expect(short(usesOf(ix2, {id: 'rm', kind: 'room'}))).toEqual(['QR-код «Вентиль»: QR-код внутри этого отсека', 'QR-код «Ящик»: открывает его']);
