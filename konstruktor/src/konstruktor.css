@@ -958,11 +958,6 @@ body {
 	width: 100%;
 }
 
-.kk-own .kk-photo {
-	object-fit: cover;
-	object-position: left top;
-}
-
 .kk-own-tools {
 	display: flex;
 	gap: 12px;

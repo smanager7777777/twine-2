@@ -250,6 +250,7 @@ for (const p of takeSamples ? [] : helpPages.filter(x => !only.length || only.in
 		await win.getByRole('button', {exact: true, name: 'Отмена'}).click();
 	} else if (p.id === 'own') {
 		await win.getByLabel('Закрыть каталог').click();
+		await win.getByRole('button', {name: 'Понятно'}).click();
 	} else if (p.id === 'whole') {
 		await top('Вся игра');
 	} else if (p.id === 'run') {

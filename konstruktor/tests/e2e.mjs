@@ -1101,7 +1101,14 @@ const docs = path.join(windows ? path.join(os.homedir(), 'Documents') : path.joi
 	await ready.click();
 	await win.getByTestId('taken').getByText('Сохранено в свои детали: «Табличка»').waitFor();
 	await win.getByRole('button', {exact: true, name: 'Добавить деталь'}).click();
-	check('своя деталь — первой в каталоге, с картинкой', await own.locator('.kk-own img').evaluate(async x => (await x.decode().catch(() => undefined), x.naturalWidth > 20)), await own.innerText());
+	{
+		// Снимок делает само окно; на сборке GitHub (Windows) экран меньше страницы — тогда вместо снимка картинка из каталога.
+		const photo = own.locator('.kk-own img');
+		const taken = (await photo.count()) > 0 && (await photo.evaluate(async x => (await x.decode().catch(() => undefined), x.naturalWidth > 20)));
+
+		check('своя деталь — первой в каталоге, с картинкой', taken || (windows && (await own.locator('.kk-own .kk-art').count()) === 1), await own.innerText());
+		taken || console.log('     (картинка — из каталога, снимка нет)');
+	}
 	await own.getByRole('button', {name: 'Переименовать'}).click();
 	await win.getByLabel('Как назвать деталь?').fill('Вывеска');
 	await ready.click();
@@ -1270,8 +1277,9 @@ await app.close();
 	await w.waitForFunction(() => !/записываю/.test(document.querySelector('.kk-status').textContent));
 	await pause(1200);
 	await again.close();
-	fs.rmSync(folder, {force: true, recursive: true});
-	fs.rmSync(`${folder} 2`, {force: true, recursive: true});
+	for (const dir of [folder, `${folder} 2`]) {
+		fs.rmSync(dir, {force: true, maxRetries: 5, recursive: true, retryDelay: 300});
+	}
 }
 fs.rmSync(home, {force: true, maxRetries: 5, recursive: true, retryDelay: 300});
 console.log(`${results.filter(Boolean).length} из ${results.length}`);

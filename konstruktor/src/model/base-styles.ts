@@ -10,6 +10,7 @@ export const baseCss = `.t-head { font-size: 1.3em; letter-spacing: 0.08em; text
 .t-foot { margin-top: 1.2em; text-align: center; }
 html.sg-top-on .t-foot { background: var(--t-bg, #000); bottom: calc(-1 * var(--sg-win-padding, 20px)); padding: 0.3em 0; position: sticky; z-index: 5; }
 .t-room { display: flow-root; line-height: 1.45; }
+.t-room:has(.t-find img) .t-photo:not(.t-find) { display: none; }
 .t-photo { float: left; margin: 0 24px 0.6em 0; width: 480px; }
 .t-photo:not(:has(img)) { display: none; }
 .t-photo img { display: block; max-height: 32vh; max-width: 100%; object-fit: contain; }

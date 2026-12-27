@@ -444,7 +444,7 @@ const Editor: React.FC<{born: boolean; onNew: () => void; project: Project; stor
 		}
 
 		const kept = text.slice(part.from, part.to);
-		const art = await photo();
+		const art = await photo(selected);
 
 		setAsk({
 			done: name =>
@@ -798,7 +798,7 @@ const Editor: React.FC<{born: boolean; onNew: () => void; project: Project; stor
 						</button>
 					</div>
 				)}
-				{taken && (
+				{taken && view.kind === 'screens' && (
 					<div className="kk-banner" data-testid="taken">
 						{taken}{' '}
 						<button className="kk-link" onClick={() => setTaken('')} type="button">
@@ -1072,24 +1072,64 @@ const Editor: React.FC<{born: boolean; onNew: () => void; project: Project; stor
 
 const frames = () => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
 
-/** Снимок выбранной детали с живого экрана — без рамки выбора; детали на экране не видно — ничего. */
-async function photo(): Promise<string | undefined> {
-	const box = document.querySelector('.kk-body:not([hidden]) .kk-live-screen');
-	const mark = box?.querySelector('.kk-selected')?.getBoundingClientRect();
-	const area = box?.getBoundingClientRect();
+/** Где на окне стоит то, что в детали видно: слова, кнопки, картинки — без пустого места вокруг. */
+function content(frame: HTMLIFrameElement, path: string): DOMRect | undefined {
+	const doc = frame.contentDocument;
+	const el = doc?.querySelector(`[data-kk="${path}"]`);
 
-	if (!mark || !area) {
+	if (!doc || !el) {
 		return undefined;
 	}
 
-	// Рамка выбора — на три точки шире детали.
-	const x = Math.max(area.left, mark.left + 3);
-	const y = Math.max(area.top, mark.top + 3);
+	const rects: DOMRect[] = [...el.querySelectorAll('img, video, canvas, svg, button, input')].map(x => x.getBoundingClientRect());
+	const words = doc.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+
+	while (words.nextNode()) {
+		const range = doc.createRange();
+
+		range.selectNodeContents(words.currentNode);
+		if (words.currentNode.textContent!.trim()) {
+			rects.push(range.getBoundingClientRect());
+		}
+	}
+
+	const seen = rects.filter(r => r.width > 1 && r.height > 1);
+
+	if (!seen.length) {
+		return undefined;
+	}
+
+	const at = frame.getBoundingClientRect();
+	const k = at.width / frame.offsetWidth;
+	const side = (pick: (...n: number[]) => number, key: 'bottom' | 'left' | 'right' | 'top') => pick(...seen.map(r => r[key])) * k;
+	const left = side(Math.min, 'left');
+	const top = side(Math.min, 'top');
+
+	return new DOMRect(at.left + left, at.top + top, side(Math.max, 'right') - left, side(Math.max, 'bottom') - top);
+}
+
+/** Снимок выбранной детали с живого экрана — без рамки выбора; детали на экране не видно — ничего. */
+async function photo(path: string): Promise<string | undefined> {
+	const box = document.querySelector('.kk-body:not([hidden]) .kk-live-screen');
+	const mark = box?.querySelector('.kk-selected')?.getBoundingClientRect();
+	const area = box?.getBoundingClientRect();
+	const frame = box?.querySelector('iframe');
+
+	if (!mark || !area || !frame) {
+		return undefined;
+	}
+
+	// Рамка выбора — на три точки шире детали. Внутри — от первых слов, и не слишком длинно: иначе на карточке ничего не прочесть.
+	const inner = content(frame, path) ?? mark;
+	const x = Math.max(area.left, mark.left + 3, inner.left - 14);
+	const y = Math.max(area.top, mark.top + 3, inner.top - 14);
+	const bottom = Math.min(area.bottom, mark.bottom - 3, inner.bottom + 14);
+	const right = Math.min(area.right, mark.right - 3, inner.right + 14, x + Math.max(260, (bottom - y) * 1.6));
 
 	document.body.classList.add('kk-shot');
 	try {
 		await frames();
-		return await bridge().capture({height: Math.min(area.bottom, mark.bottom - 3) - y, width: Math.min(area.right, mark.right - 3) - x, x, y});
+		return await bridge().capture({height: bottom - y, width: right - x, x, y});
 	} catch {
 		return undefined;
 	} finally {
