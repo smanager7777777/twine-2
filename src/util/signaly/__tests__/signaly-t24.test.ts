@@ -60,7 +60,7 @@ it('не дошло: файл без кода, задание без событ�
 	});
 
 	expect(r.lost).toEqual([{id: 'Потерян', title: 'Потерян', who: ['b', 'c']}]);
-	expect(r.undone).toEqual([{title: 'Ждёт мастера', why: 'closed'}]);
+	expect(r.undone).toEqual([{id: 't1', title: 'Ждёт мастера', why: 'closed'}]);
 	expect(r.late).toEqual([
 		{title: 'По сроку', at: 40, kind: 'task', only: true},
 		{title: 'По сроку', at: 45, kind: 'file', only: true}

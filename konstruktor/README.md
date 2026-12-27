@@ -24,10 +24,15 @@
 | `src/build-view.tsx`, `print-view.tsx`, `take-view.tsx` | «Собрать игру», «QR-коды для печати», «Взять новое из файла агента» |
 | `src/model/assemble.ts`, `build-check.ts`, `prints.ts` | сборка терминала и пакета (одна на программу и на `tools/story.mjs`: из одного файла — одно и то же, байт в байт); проверка словами; что печатать, лист A4 |
 | `src/model/pieces.ts`, `take.ts` | история кусками (экран, файл, запись списка) и обратно буква в букву; сравнение двух файлов с тем, что было общим, сложение правок, номер выпуска — экран «Для конструктора» с меткой `annotation` (в игру не идёт) |
+| `src/check-view.tsx`, `src/model/unfinished.ts` | «Проверка»: ошибки, недоделки и «посмотрите» — один список на это окно, на «Собрать игру» и на `story.mjs problems`; у каждой строки — её место |
+| `src/find-view.tsx`, `src/model/search.ts` | поиск и замена по всей игре: видимый текст, а не разметка; имена, на которые ссылаются, — только показывает; замена — одной отменой |
+| `src/run-view.tsx`, `run-driver.ts`, `run-clock.ts` | «Прогнать главу»: след прогона телефонов (`signaly-app-run.ts`: `onStart`, `onAct`) повторяется на живых терминале и телефоне; часы ускорены и стоят, пока страницы рисуют |
+| `src/library-chapters.tsx` | окна «Главы», «Вещества», «Психотесты» |
+| `src/help-pages.ts`, `help-view.tsx`, `help/*.webp` | справка: страница на окно (F1 или «?»); картинки снимает `tools/help-shots.mjs` с придуманной истории — вид окна поменялся, переснять |
 | `src/model/change-words.ts`, `field-words.ts`, `words-context.ts` | отличия словами; названия настроек |
 | `src/project.ts` | открытый файл: автосохранение, отмена, чужая правка |
 | `electron/` | главный процесс: файл, копии, меню; папка игры — функции Twine |
-| `tools/story.mjs` | то же без окон: `build`, `take`, `release`, `diff`, `edit`, `list`, `prints`, `check`, `engine` — описание в начале `tools/story-cli.ts` |
+| `tools/story.mjs` | то же без окон: `build`, `take`, `release`, `diff`, `edit`, `list`, `problems`, `prints`, `check`, `engine` — описание в начале `tools/story-cli.ts` |
 | `tools/razbor.mjs` | что в истории ещё правится только кодом: `node konstruktor/tools/razbor.mjs <файл.twee> [--full]` |
 
 Главное правило: текст экрана — единственный источник; деталь — его кусок. Нетронутое пишется буква в букву.
@@ -37,6 +42,7 @@
 node konstruktor/tools/build.mjs                                     # сборка
 npx electron konstruktor/build/app/konstruktor/electron/main.js      # запуск
 npx jest konstruktor                                                 # разбор
+LC_ALL=C.UTF-8 xvfb-run -a -s "-screen 0 1920x1080x24" node konstruktor/tools/help-shots.mjs   # картинки справки
 LC_ALL=C.UTF-8 xvfb-run -a -s "-screen 0 1920x1080x24" node konstruktor/tests/e2e.mjs   # программа целиком
 ```
 
