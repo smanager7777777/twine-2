@@ -6,8 +6,13 @@ import {badgeCode, baseTools} from '../../../src/util/signaly/signaly-app-model'
 import {roomStart} from '../../../src/util/signaly/signaly-app-rooms';
 import {ruleChapter, taskChapter} from './phone-phrases';
 import {sendersOf, Way, waysToTask} from './phone-side';
-import {emptySetup, Setup} from './satisfy';
-import {RecordKind, Use, UseIndex, usesOf} from './uses';
+import type {Story} from '../../../src/store/stories';
+import {parseCond} from './cond';
+import {announceChapter, announceEvents, exprChapter} from './event-chapter';
+import {parseParts} from './parts';
+import {emptySetup, satisfy, Setup, setupFor} from './satisfy';
+import {announceService, eventsOf, musicService, radioService, Service, tickerService, withoutTurn} from './services';
+import {partOf, RecordKind, ServiceKind, Use, UseIndex, usesOf} from './uses';
 
 export interface TryStart {
 	/** Чей телефон открыть. */
@@ -30,13 +35,15 @@ export interface TryStart {
 	/** Событие, которое пробуют. */
 	send?: string;
 	/** КН-08: что проба делает сама, когда обе стороны на связи, — и ещё раз по кнопке. */
-	act?: {id: string; kind: 'file' | 'game' | 'item' | 'rule'; label: string; title: string};
+	act?: {id: string; kind: 'alarm' | 'file' | 'game' | 'glitch' | 'item' | 'notice' | 'rule' | 'terminal'; label: string; title: string; /** КН-09: что делает сам терминал. */ run?: string};
 }
 
 export interface StartTrial {
 	screen: string;
 	setup: Setup;
 	start: TryStart;
+	/** КН-09: терминал пробы — с другой копией истории (в строке — одно это сообщение). */
+	terminal?: Story;
 }
 
 const list = (v: unknown): AppGame[] => (Array.isArray(v) ? v.filter(x => x && typeof x === 'object') : []);
@@ -170,12 +177,14 @@ export function eventStart(ix: UseIndex, name: string, home: string): StartTrial
 	};
 }
 
+export type NamedTrial = StartTrial & {title: string};
+
 /* ----- Файл, персонаж, предмет, отсек, правило, мини-игра (КН-08) ----- */
 
 const codeName = (c: AppGame) => String(c.note || c.qrName || c.label || c.code || '');
 const codeWay = (c: AppGame): Way => ({app: String(c.app ?? ''), code: String(c.code), kind: 'code', title: codeName(c), who: ids(c.who)});
 
-export function recordTrial(ix: UseIndex, kind: RecordKind, id: string, home: string): (StartTrial & {title: string}) | undefined {
+export function recordTrial(ix: UseIndex, kind: RecordKind, id: string, home: string): NamedTrial | undefined {
 	const {game} = ix;
 	const person = (who: unknown) => ids(who)[0] ?? (list(game.accounts)[0]?.id as string | undefined);
 	const by = (key: string) => list(game[key]).find(x => String(x.id) === id);
@@ -189,6 +198,25 @@ export function recordTrial(ix: UseIndex, kind: RecordKind, id: string, home: st
 	const near = (n: unknown) => Math.min(chapters, Math.max(1, Number(n) || 1));
 
 	switch (kind) {
+		case 'alarm':
+		case 'glitch':
+		case 'notice': {
+			const x = by(kind === 'alarm' ? 'alarms' : kind === 'glitch' ? 'glitches' : 'notices');
+			const name = String(x?.name || x?.title || id);
+			const who = usesOf(ix, {id, kind}).filter(u => !/^(убирает|снимает)/.test(u.how));
+			const code = who.map(u => u.place.kind === 'code' && list(game.codes).find(c => String(c.id) === (u.place as {id: string}).id)).find(Boolean);
+
+			return (
+				x &&
+				make(`${kind === 'alarm' ? 'авария' : kind === 'glitch' ? 'сбой' : 'уведомление'} «${name}»`, {
+					acc: person(ids(x.to).length ? x.to : x.who),
+					act: {id, kind, label: kind === 'notice' ? 'Прислать' : 'Включить', title: name},
+					chapter: near(x.chapter || (code && code.chapter)),
+					note: kind === 'glitch' && x.fix && x.fix !== 'time' ? 'Приходит сам. Снять — так, как снимают в игре.' : 'Приходит само — как в игре.',
+					title: kind === 'alarm' ? 'Эта авария' : kind === 'glitch' ? 'Этот сбой' : 'Это уведомление'
+				})
+			);
+		}
 		case 'file': {
 			const b = by('blocks');
 
@@ -304,4 +332,116 @@ function gameChapter(game: AppGame, id: string) {
 	const inside = (x: unknown): boolean => (Array.isArray(x) ? x.some(inside) : !!x && typeof x === 'object' && (((x as AppGame).type === 'game' && String((x as AppGame).game) === id) || Object.values(x).some(inside)));
 
 	return Math.min(3, ...list(game.codes).filter(inside).map(c => Number(c.chapter) || 1), ...list(game.rules).filter(inside).map(r => ruleChapter(r) || 1));
+}
+
+/* ----- Музыка, радио, объявление, сообщение строки событий (КН-09): звучит и видно сразу, на терминале ----- */
+
+export function serviceTrial(ix: UseIndex, kind: ServiceKind, id: string, home: string, story: Story): NamedTrial | undefined {
+	const {game} = ix;
+	const chapters = list(game.chapters).length || 1;
+	const near = (n: unknown) => Math.min(chapters, Math.max(1, Number(n) || 1));
+	const first = list(game.accounts)[0]?.id as string | undefined;
+	const read = <T>(service: Service<T>) => service.read(story.passages.find(p => p.tags.includes(service.tag))?.text ?? '');
+	const ways = (events: string[]) => events.flatMap(e => sendersOf(game, e));
+	const make = (title: string, start: Partial<TryStart>, more: Partial<StartTrial> = {}): NamedTrial => ({
+		screen: home,
+		setup: emptySetup(),
+		title,
+		...more,
+		start: {acc: first, chapter: 1, done: [], rooms: {}, title: '', ways: [], ...start}
+	});
+	/** Экран, на котором стоит это радио, — сразу там, где оно видно. */
+	const radioAt = (name: string): Partial<StartTrial> => {
+		const place = usesOf(ix, {kind: 'radio', name}).find(u => u.place.kind === 'screen')?.place;
+		const passage = place?.kind === 'screen' ? story.passages.find(p => p.name === place.name) : undefined;
+
+		if (!passage || place?.kind !== 'screen') {
+			// Ни на одном экране его нет — на своём.
+			const alone = 'Проба радио';
+
+			return {screen: alone, terminal: {...story, passages: [...story.passages, {...story.passages[0], id: 'kk-try-radio', name: alone, tags: [], text: `<<sg-radio ${JSON.stringify(name)}>>`}]}};
+		}
+
+		const path = partOf(passage.text, place.at);
+
+		return {screen: passage.name, setup: path === undefined ? emptySetup() : setupFor(parseParts(passage.text), path, passage.text)};
+	};
+
+	switch (kind) {
+		case 'announce': {
+			const a = read(announceService).list.find(x => x.name === id);
+			const from = a && ways(announceEvents(a));
+
+			return (
+				a &&
+				make(`объявление «${id}»`, {
+					acc: from!.flatMap(w => w.who)[0] ?? first,
+					act: {id, kind: 'terminal', label: 'Объявить', run: `<<sg-say ${JSON.stringify(id)}>>`, title: id},
+					chapter: near(announceChapter(ix, a)),
+					note: 'Звучит само, не дожидаясь своего часа. Второй раз подряд короткое — уже без голоса, как в игре.',
+					title: from!.length ? 'Кто его вызывает' : 'Это объявление',
+					ways: from
+				})
+			);
+		}
+		case 'news': {
+			const service = tickerService(story.passages.find(p => p.id === story.startPassage)?.name ?? '');
+			const data = read(service);
+			const n = data.news.find(x => x.name === id);
+
+			if (!n) {
+				return undefined;
+			}
+
+			const expr = withoutTurn(n.expr);
+			const setup = expr.trim() ? satisfy(parseCond(expr), true, emptySetup()) : emptySetup();
+			const from = ways(eventsOf(expr));
+
+			return make(
+				`строка «${id}»`,
+				{
+					acc: from.flatMap(w => w.who)[0] ?? first,
+					chapter: near(setup.chapter ?? exprChapter(ix, expr)),
+					note: 'В строке — только это сообщение: остальные в пробе молчат.',
+					title: from.length ? 'После чего оно появляется' : 'Это сообщение',
+					ways: from
+				},
+				{
+					screen: data.line.screen || home,
+					setup,
+					terminal: {...story, passages: story.passages.map(p => (p.tags.includes(service.tag) ? {...p, text: service.write(p.text, {...data, news: [{...n, expr}]})} : p))}
+				}
+			);
+		}
+		case 'radio':
+			return make(`радио «${id}»`, {note: 'Крутите ручки, как игроки: каталог, шкала, громкость.', title: 'Это радио'}, radioAt(id));
+		default: {
+			const {folders} = read(musicService);
+			const own = folders.find(f => f.name === id);
+			const folder = own ?? folders.find(f => id.startsWith(`${f.name}/`) && f.tracks.some(t => `${f.name}/${t.name}` === id));
+			const track = own ? undefined : folder?.tracks.find(t => `${folder.name}/${t.name}` === id);
+
+			if (!folder) {
+				return undefined;
+			}
+
+			const views = read(radioService).filter(v => v.type !== 'broken');
+			const view = folder.section === 'jam' ? views.find(v => v.name === folder.name) : folder.section === 'ambient' ? undefined : views[0];
+			const at: Partial<StartTrial> = view ? radioAt(view.name) : {};
+			const expr = track?.when ?? folder.tracks[0]?.when ?? '';
+			const setup = expr.trim() ? satisfy(parseCond(expr), true, at.setup ?? emptySetup()) : at.setup ?? emptySetup();
+			const plays = folder.section === 'ambient' || folder.section === 'radio';
+
+			return make(
+				track ? `трек «${track.name}»` : `папка «${folder.name}»`,
+				{
+					act: plays ? {id, kind: 'terminal', label: 'Включить', run: track ? `<<sg-mus play track ${JSON.stringify(id)}>>` : `<<sg-mus play folder ${JSON.stringify(folder.name)}>>`, title: track?.name ?? folder.name} : undefined,
+					chapter: near(setup.chapter ?? exprChapter(ix, expr)),
+					note: plays ? 'Включается само.' : 'Ловится шкалой: крутите ручку настройки на радио.',
+					title: track ? 'Этот трек' : 'Эта папка'
+				},
+				{...at, setup}
+			);
+		}
+	}
 }

@@ -23,7 +23,7 @@ export function listEdit(o: {
 	/** Записи одной группы: выше и ниже — внутри неё. */
 	group: (x: AppGame) => unknown;
 	id?: string;
-	key: 'apps' | 'games' | 'rooms' | 'rules';
+	key: 'alarms' | 'apps' | 'games' | 'glitches' | 'notices' | 'rooms' | 'rules';
 	onGame: (game: AppGame) => void;
 	onPick: (id: string) => void;
 	prefix: string;

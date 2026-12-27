@@ -12,15 +12,21 @@ import {AppRefs, appRefs, newPhoneCode} from '../../src/util/signaly/signaly-app
 import {CodeTable, newEntry, TableCode} from '../../src/util/signaly/signaly-codes';
 import {useDict} from './dict';
 import {OpenView} from './library';
+import {AnnounceLibrary} from './library-announce';
 import {codeKey, CodesLibrary, freeCode} from './library-codes';
 import {EventsLibrary} from './library-events';
 import {FilesLibrary} from './library-files';
 import {ItemsLibrary, RoomsLibrary} from './library-items';
+import {LooksLibrary} from './library-looks';
+import {MusicLibrary, RadioLibrary} from './library-music';
+import {NewsLibrary} from './library-news';
+import {NoticesLibrary} from './library-notices';
 import {PeopleLibrary} from './library-people';
 import {GamesLibrary, RulesLibrary} from './library-rules';
+import type {ServiceProps} from './library-service';
 import {TasksLibrary} from './library-tasks';
 import {PhoneNames, phoneNames, taskChapter} from './model/phone-phrases';
-import {Place, RecordKind, UseIndex} from './model/uses';
+import {Place, RecordKind, ServiceKind, UseIndex} from './model/uses';
 import {useCodesDraft, useSettingsDraft} from './use-draft';
 
 export interface LibraryHandle {
@@ -46,6 +52,9 @@ export interface RecordsProps {
 	table: CodeTable;
 }
 
+/** Чью пробу запускают; screen — просто открыть этот экран. */
+export type TryKind = RecordKind | ServiceKind | 'code' | 'event' | 'screen' | 'task';
+
 /** Окно → чью пробу запускает его «Попробовать». */
 const trials: Partial<Record<OpenView['kind'], RecordKind>> = {files: 'file', games: 'game', items: 'item', people: 'person', rooms: 'room', rules: 'rule'};
 
@@ -55,7 +64,7 @@ export const Library: React.FC<{
 	handle: React.MutableRefObject<LibraryHandle | undefined>;
 	ix: UseIndex;
 	onOpen: (place: Place) => void;
-	onTry: (kind: RecordKind | 'code' | 'event' | 'task', id: string) => void;
+	onTry: (kind: TryKind, id: string) => void;
 	onView: (view: OpenView) => void;
 	story: Story;
 	view: OpenView;
@@ -112,6 +121,19 @@ export const Library: React.FC<{
 		table: codes.value
 	};
 
+	const services = (kind: ServiceKind | 'screen'): ServiceProps => ({
+		folder,
+		game: settings.value,
+		handle: file,
+		id: view.id,
+		ix,
+		names,
+		onOpen: records.onOpen,
+		onPick: pick,
+		onTry: id => later(() => onTry(kind, id)),
+		story
+	});
+
 	return (
 		<AppRefsContext.Provider value={refs}>
 			<PhoneWordsContext.Provider value={names}>
@@ -159,6 +181,12 @@ export const Library: React.FC<{
 					{view.kind === 'rooms' && <RoomsLibrary {...records} />}
 					{view.kind === 'rules' && <RulesLibrary {...records} />}
 					{view.kind === 'games' && <GamesLibrary {...records} />}
+					{view.kind === 'notices' && <NoticesLibrary {...records} folder={folder} onCode={(label, data) => addCode({label}, {...data, chapter: 1})} onTryKind={(kind, id) => later(() => onTry(kind, id))} />}
+					{view.kind === 'music' && <MusicLibrary {...services('music')} />}
+					{view.kind === 'radio' && <RadioLibrary {...services('radio')} />}
+					{view.kind === 'announce' && <AnnounceLibrary {...services('announce')} />}
+					{view.kind === 'news' && <NewsLibrary {...services('news')} />}
+					{view.kind === 'looks' && <LooksLibrary {...services('screen')} />}
 					{view.kind === 'events' && <EventsLibrary id={view.id} ix={ix} onOpen={onOpen} onPick={pick} onTry={id => onTry('event', id)} />}
 				</div>
 			</PhoneWordsContext.Provider>

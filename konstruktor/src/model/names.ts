@@ -114,8 +114,12 @@ export const plainText = (s: string) =>
 		.replace(/&lt;/g, '<')
 		.replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)));
 
+/** Виды, которые автор завела в «Оформлении»: класс → название. */
+let ownNames: Record<string, string> = {};
+export const nameBoxes = (names: Record<string, string>) => void (ownNames = names);
+
 export function boxTitle(cls: string) {
-	return boxNames[cls] ?? boxNames[cls.split(' ')[0]] ?? (cls ? `Рамка «${cls}»` : 'Рамка');
+	return ownNames[cls] ?? boxNames[cls] ?? boxNames[cls.split(' ')[0]] ?? (cls ? `Рамка «${cls}»` : 'Рамка');
 }
 
 /** Название детали. */

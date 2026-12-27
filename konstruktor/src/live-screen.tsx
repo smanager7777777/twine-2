@@ -45,6 +45,8 @@ export interface LiveScreenProps {
 	onProperties: () => void;
 	parts: Part[];
 	passage: Passage;
+	/** Только образец: щелчок выбирает, но ничего не двигается и не правится. */
+	readOnly?: boolean;
 	selected?: string;
 	story: Story;
 	/** Показать весь экран 1920×1080, а не только окно терминала. */
@@ -354,7 +356,7 @@ export const LiveScreen: React.FC<LiveScreenProps> = props => {
 		const part = path === undefined ? undefined : partAt(list, path);
 		const holderEl = path === undefined ? undefined : (doc?.querySelector(`[data-kk="${path}"]`) as HTMLElement | null);
 
-		if (!part || !holderEl || !doc || path === undefined) {
+		if (!part || !holderEl || !doc || path === undefined || latest.current.readOnly) {
 			return;
 		}
 
@@ -462,7 +464,7 @@ export const LiveScreen: React.FC<LiveScreenProps> = props => {
 		let path = start;
 
 		dragging.current = undefined;
-		if (path === undefined) {
+		if (path === undefined || latest.current.readOnly) {
 			return;
 		}
 
@@ -667,10 +669,12 @@ export const LiveScreen: React.FC<LiveScreenProps> = props => {
 				{rects.hover && hover !== selected && <div className="kk-hover" style={place(rects.hover, 2)} />}
 				{rects.selected && part && (
 					<div className="kk-selected" style={place(rects.selected, 3)}>
-						<button aria-label="Перетащить деталь" className="kk-handle" onPointerDown={dragStart} title={`${partName(part)}: перетащить на другое место`} type="button">
-							⠿
-						</button>
-						{grip && <button aria-label="Растянуть деталь" className={`kk-grip${grip.left ? ' kk-left' : ''}`} onPointerDown={sizeStart} title="Потяните — изменится размер" type="button" />}
+						{!props.readOnly && (
+							<button aria-label="Перетащить деталь" className="kk-handle" onPointerDown={dragStart} title={`${partName(part)}: перетащить на другое место`} type="button">
+								⠿
+							</button>
+						)}
+						{grip && !props.readOnly && <button aria-label="Растянуть деталь" className={`kk-grip${grip.left ? ' kk-left' : ''}`} onPointerDown={sizeStart} title="Потяните — изменится размер" type="button" />}
 						{sizeNote && <span className="kk-size">{sizeNote}</span>}
 					</div>
 				)}

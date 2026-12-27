@@ -342,7 +342,7 @@ export const CycleForm: React.FC<FormProps<TickerCycle> & {cycle: TickerCycle}> 
 };
 
 /** Терминал-11: сообщения с телефонов — «кого ждём», конец дня, порицание, «Благодарность». onDemo — показать образец. */
-export const TickerPhonesForm: React.FC<FormProps<TickerPhones> & {onDemo: () => void; phones: TickerPhones}> = ({onDemo, phones: p, set, story}) => {
+export const TickerPhonesForm: React.FC<FormProps<TickerPhones> & {onDemo?: () => void; phones: TickerPhones}> = ({onDemo, phones: p, set, story}) => {
 	const {t} = useTranslation();
 	const l = (key: string, options?: Record<string, unknown>) => t(`signaly.ticker.${key}`, options);
 	const {media} = useLists(story);
@@ -455,9 +455,11 @@ export const TickerPhonesForm: React.FC<FormProps<TickerPhones> & {onDemo: () =>
 					{audio(l('phones.music'), p.music, p.musicVolume, music => set({music}), musicVolume => set({musicVolume}))}
 					{audio(l('phones.voice'), p.voice, p.voiceVolume, voice => set({voice}), voiceVolume => set({voiceVolume}))}
 					<RangeField hint={l('phones.lateHint')} label={l('phones.late')} max={300} min={0} onChange={late => set({late})} unit={l('phones.lateUnit')} value={p.late} />
-					<button className="signaly-button" onClick={onDemo} type="button">
-						{l('phones.demo')}
-					</button>
+					{onDemo && (
+						<button className="signaly-button" onClick={onDemo} type="button">
+							{l('phones.demo')}
+						</button>
+					)}
 				</>
 			)}
 		</>

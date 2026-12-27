@@ -2,12 +2,14 @@
 // весят сотни килобайт. Поэтому буквы ложатся в черновик в памяти, а в историю он уходит через треть секунды тишины.
 
 import * as React from 'react';
-import {Passage, Story, useStoriesContext} from '../../src/store/stories';
+import {Passage, Story, updateStory, useStoriesContext} from '../../src/store/stories';
 import {AppGame, appSettingsColor, appSettingsName, appSettingsTag, codesPassageOf, readSettings, settingsPassageOf, writeSettings} from '../../src/util/signaly/signaly-app';
 import {newSettings} from '../../src/util/signaly/signaly-app-model';
 import {CodeTable, codesHeader, codesPassageName, codesTag, readCodes, writeCodes} from '../../src/util/signaly/signaly-codes';
 import {freeSpot} from '../../src/util/signaly/signaly-keys';
 import {bridge} from './bridge';
+import type {Service} from './model/services';
+import {writeService} from './model/services';
 
 const quiet = 350;
 
@@ -144,6 +146,60 @@ export function usePassageDraft(story: Story, passage: Passage): Draft<string> {
 		text => {
 			if (text !== passage.text) {
 				dispatch({passageId: passage.id, props: {text}, storyId: story.id, type: 'updatePassage'});
+			}
+			return text;
+		}
+	);
+}
+
+/**
+ * Общий список терминала: музыка, радио, объявления, строка событий. renamed — что ещё поменять в истории вместе с ним: по
+ * прежнему и новому значению отдаёт правку для остальных экранов.
+ */
+export function useServiceDraft<T>(story: Story, service: Service<T>, renamed?: (was: T, now: T) => ((text: string, tags: string[]) => string) | undefined): Draft<T> {
+	const {dispatch} = useStoriesContext();
+	const passage = story.passages.find(p => p.tags.includes(service.tag)) ?? story.passages.find(p => p.name === service.name);
+
+	return useDraft<T>(
+		passage?.text,
+		text => service.read(text ?? ''),
+		value => {
+			const text = writeService(service, passage?.text ?? '', value);
+			const fix = passage && renamed?.(service.read(passage.text), value);
+
+			if (!passage) {
+				dispatch({
+					props: {name: service.name, story: story.id, tags: [service.tag], text, ...freeSpot(story.passages)},
+					storyId: story.id,
+					type: 'createPassage'
+				});
+			} else if (text !== passage.text) {
+				dispatch({passageId: passage.id, props: {text}, storyId: story.id, type: 'updatePassage'});
+			}
+			if (fix) {
+				story.passages.forEach(p => {
+					const next = p === passage ? p.text : fix(p.text, p.tags);
+
+					if (next !== p.text) {
+						dispatch({passageId: p.id, props: {text: next}, storyId: story.id, type: 'updatePassage'});
+					}
+				});
+			}
+			return text;
+		}
+	);
+}
+
+/** Стили истории целиком: их правит окно «Оформление». */
+export function useStylesDraft(story: Story): Draft<string> {
+	const {dispatch, stories} = useStoriesContext();
+
+	return useDraft<string>(
+		story.stylesheet,
+		text => text ?? '',
+		text => {
+			if (text !== story.stylesheet) {
+				dispatch(updateStory(stories, story, {stylesheet: text}));
 			}
 			return text;
 		}

@@ -42,6 +42,8 @@ export interface Trial {
 	part: string;
 	screen: string;
 	setup: Setup;
+	/** КН-09: копия истории только для терминала. */
+	terminal?: Story;
 	/** КН-07: пробуют задание, QR-код или событие телефонов. */
 	start?: TryStart;
 	story: Story;
@@ -83,7 +85,7 @@ const sideNames: Record<Side, string> = {center: 'Правила', phone: 'Те�
 const wayNames: Record<Way['kind'], string> = {code: 'QR-код', file: 'прочитать файл', game: 'мини-игра', psy: 'психотест', rule: 'правило', task: 'задание', trip: 'экспедиция'};
 
 export const TryPanel: React.FC<Trial & {baseUrl?: string; folder?: string; onClose: () => void}> = props => {
-	const {baseUrl, chapter: chapterName, event, folder, onClose, part, screen, setup, start, story, text} = props;
+	const {baseUrl, chapter: chapterName, event, folder, onClose, part, screen, setup, start, story, terminal: ownStory, text} = props;
 	const dict = useDict();
 	const {dispatch, formats} = useStoryFormatsContext();
 	const terminal = React.useRef<HTMLIFrameElement>(null);
@@ -191,7 +193,7 @@ export const TryPanel: React.FC<Trial & {baseUrl?: string; folder?: string; onCl
 				made = net;
 				camera = new TryCamera(() => terminalCode(terminal.current));
 
-				const copy = tryStory(story, {event: event?.name, net: {state: net.center.state(), url: tryUrl}, screen, setup});
+				const copy = tryStory(ownStory ?? story, {event: event?.name, net: {state: net.center.state(), url: tryUrl}, screen, setup});
 				const page = publishStoryWithFormat(copy, properties!.source, {name: 'Конструктор СИГНАЛЫ', version: ''}, {startId: 'kk-try'});
 				const base = baseUrl ? `<base href="${baseUrl.replace(/"/g, '&quot;')}">` : '';
 
@@ -270,7 +272,16 @@ export const TryPanel: React.FC<Trial & {baseUrl?: string; folder?: string; onCl
 			session.net.fireRule();
 			return;
 		}
+		if (a.kind === 'terminal') {
+			session.net.row('terminal', {text: `«${a.title}»`, whom: 'у себя'});
+			(terminal.current?.contentWindow as any)?.SugarCube?.Wikifier?.wikifyEval(a.run);
+			return;
+		}
 		if (!p?.P || who === 'master') {
+			return;
+		}
+		if (a.kind === 'alarm' || a.kind === 'glitch' || a.kind === 'notice') {
+			p.P.doActions([a.kind === 'alarm' ? {alarm: a.id, on: true, type: 'alarm'} : a.kind === 'glitch' ? {glitch: a.id, to: 'self', type: 'glitch'} : {notice: a.id, to: 'self', type: 'notify'}]);
 			return;
 		}
 		session.net.row('phone', {text: `${a.kind === 'file' ? 'открыт файл' : a.kind === 'game' ? 'запущена мини-игра' : 'в руках предмет'} «${a.title}»`, whom: 'у себя'});

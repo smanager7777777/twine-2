@@ -9,14 +9,16 @@ import {normName} from './phone-side';
 import {isEvent, isScreen} from './story-file';
 
 /** Записи телефонов, у которых в конструкторе своё окно (КН-08); item — предмет или инструмент. */
-export type RecordKind = 'file' | 'game' | 'item' | 'person' | 'room' | 'rule';
+export type RecordKind = 'alarm' | 'file' | 'game' | 'glitch' | 'item' | 'notice' | 'person' | 'room' | 'rule';
+/** Записи общих списков терминала (КН-09): объявление, сообщение строки событий, папка или трек, вид радио. */
+export type ServiceKind = 'announce' | 'music' | 'news' | 'radio';
 
 export type Place =
 	| {kind: 'screen'; name: string; at: number}
-	| {kind: RecordKind | 'code' | 'event' | 'task'; id: string}
+	| {kind: RecordKind | ServiceKind | 'code' | 'event' | 'task'; id: string}
 	/** Вкладка окна «Приложение»: раздел и номер в списке. */
 	| {kind: 'app'; tab: string; index: number}
-	| {kind: 'window'; name: 'announce' | 'busy' | 'music' | 'ticker'};
+	| {kind: 'window'; name: 'busy' | 'keys'};
 
 export interface Use {
 	/** Что это: «Экран», «Правило», «QR-код». */
@@ -29,7 +31,10 @@ export interface Use {
 	place: Place;
 }
 
-export type Target = {kind: 'code'; code: string; id: string} | {kind: 'event' | 'var'; name: string} | {kind: RecordKind | 'task'; id: string};
+export type Target = {kind: 'code'; code: string; id: string} | {kind: 'event' | 'var'; name: string} | {kind: RecordKind | 'task'; id: string}
+	/** Папка (track — трек в ней). */
+	| {kind: 'music'; folder: string; track?: string}
+	| {kind: 'announce' | 'radio'; name: string};
 
 interface Hit {
 	/** Название раздела пакета: rules, tasks, codes… */
@@ -55,7 +60,7 @@ interface ScreenHit {
 	/** Слово перед строкой: tasks, on, off, after, code, to. */
 	word: string;
 	/** Не экран, а общий список: объявления, строка событий, музыка — и какая это в нём запись. */
-	service?: {item: string; name: 'announce' | 'music' | 'ticker'};
+	service?: {item: string; kind: ServiceKind; title: string};
 	value: string;
 }
 
@@ -69,6 +74,8 @@ export interface UseIndex {
 	events: string[];
 	/** Экраны и события терминала: счётчики в них — «$имя», без кавычек. */
 	passages: Array<{name: string; tags: string[]; text: string}>;
+	/** И общие списки терминала: коды, горячие клавиши, главы. */
+	everything: Array<{name: string; tags: string[]; text: string}>;
 }
 
 const push = <T>(map: Map<string, T[]>, key: string, value: T) => {
@@ -96,10 +103,10 @@ const macroAt = (text: string, at: number): {macro: string; word: string} => {
 };
 
 /** Общие списки терминала: в них события тоже ждут и присылают. */
-const services: Record<string, {name: 'announce' | 'music' | 'ticker'; what: string; waits: string}> = {
-	'sg-announce': {name: 'announce', waits: 'звучит после него', what: 'Объявление'},
-	'sg-music': {name: 'music', waits: 'доступна после него', what: 'Музыка'},
-	'sg-ticker': {name: 'ticker', waits: 'строка идёт после него', what: 'Строка событий'}
+const services: Record<string, {kind: ServiceKind; what: string; waits: string}> = {
+	'sg-announce': {kind: 'announce', waits: 'звучит после него', what: 'Объявление'},
+	'sg-music': {kind: 'music', waits: 'доступна после него', what: 'Музыка'},
+	'sg-ticker': {kind: 'news', waits: 'строка идёт после него', what: 'Строка событий'}
 };
 const serviceOf = (p: {tags: string[]}) => services[p.tags.find(t => services[t]) ?? ''];
 
@@ -129,9 +136,12 @@ function screenHits(p: {name: string; tags: string[]; text: string}): Array<{eve
 		const service = serviceOf(p);
 
 		if (service) {
-			const items = [...p.text.slice(0, m.index).matchAll(/^<<sg-(?:announce|folder|news|track)\s+"((?:\\.|[^"\\])*)"/gm)];
+			const items = [...p.text.slice(0, m.index).matchAll(/^<<sg-(announce|folder|news|track)\s+"((?:\\.|[^"\\])*)"/gm)];
+			const last = items[items.length - 1];
+			const title = (last?.[2] ?? '').replace(/\\(.)/g, '$1');
+			const folder = last?.[1] === 'track' ? items.filter(x => x[1] === 'folder').pop()?.[2].replace(/\\(.)/g, '$1') : undefined;
 
-			hit.service = {item: items[items.length - 1]?.[1] ?? '', name: service.name};
+			hit.service = {item: folder === undefined ? title : `${folder}/${title}`, kind: service.kind, title};
 		}
 		if (sending[`${hit.macro} ${hit.word}`] || /^sg-(announce|cascade-row) event$/.test(`${hit.macro} ${hit.word}`)) {
 			// Решение присылает имя с номером итога: «итог-1».
@@ -147,7 +157,7 @@ function screenHits(p: {name: string; tags: string[]; text: string}): Array<{eve
 }
 
 export function makeUses(game: AppGame, passages: Array<{name: string; tags: string[]; text: string}>): UseIndex {
-	const out: UseIndex = {events: [], game, hits: new Map(), passages: passages.filter(isScreen), screens: new Map(), texts: []};
+	const out: UseIndex = {everything: passages.filter(p => isScreen(p) || p.tags.some(x => /^sg-(chapters|codes|keys)$/.test(x))), events: [], game, hits: new Map(), passages: passages.filter(isScreen), screens: new Map(), texts: []};
 	const names = new Map<string, string>();
 	const event = (name: string) => names.has(normName(name)) || names.set(normName(name), name.trim());
 	const walk = (value: unknown, base: Omit<Hit, 'key' | 'owner' | 'path' | 'value'>, owner: AppGame, key: string, path: string[]) => {
@@ -199,9 +209,9 @@ const clean = (s: unknown) => (/^\s*черновик агента/i.test(String(
 /** Раздел пакета → что это и где открывается. */
 const roots: Record<string, {what: string; title?: (x: AppGame) => unknown; place: (h: Hit) => Place}> = {
 	accounts: {place: h => ({id: String(h.item.id), kind: 'person'}), title: x => x.name, what: 'Персонаж'},
-	alarms: {place: h => ({index: h.index, kind: 'app', tab: 'events/alarms'}), what: 'Авария'},
+	alarms: {place: h => ({id: String(h.item.id), kind: 'alarm'}), what: 'Авария'},
 	apps: {place: h => ({id: String(h.item.id), kind: 'item'}), what: 'Предмет'},
-	bags: {place: () => ({index: 0, kind: 'app', tab: 'scenes'}), what: 'Вещи персонажа'},
+	bags: {place: h => (h.item.owner ? {id: String(h.item.owner), kind: 'person'} : {index: 0, kind: 'app', tab: 'scenes'}), what: 'Вещи персонажа'},
 	blocks: {place: h => ({id: String(h.item.id), kind: 'file'}), what: 'Файл'},
 	boxes: {place: () => ({index: 0, kind: 'app', tab: 'res'}), what: 'Лоток с веществом'},
 	cabinet: {place: () => ({index: 0, kind: 'app', tab: 'scenes'}), title: () => 'медицинский шкаф', what: 'Приложение'},
@@ -211,9 +221,9 @@ const roots: Record<string, {what: string; title?: (x: AppGame) => unknown; plac
 	deps: {place: h => ({index: h.index, kind: 'app', tab: 'deps'}), what: 'Зависимость'},
 	duel: {place: () => ({index: 0, kind: 'app', tab: 'scenes'}), title: () => 'потасовка', what: 'Приложение'},
 	games: {place: h => ({id: String(h.item.id), kind: 'game'}), title: x => clean(x.name) || clean(x.title), what: 'Мини-игра'},
-	glitches: {place: h => ({index: h.index, kind: 'app', tab: 'events/glitches'}), what: 'Сбой'},
+	glitches: {place: h => ({id: String(h.item.id), kind: 'glitch'}), what: 'Сбой'},
 	ideo: {place: () => ({id: '#ideo', kind: 'task'}), title: () => 'Особые задания', what: 'Задания'},
-	notices: {place: h => ({index: h.index, kind: 'app', tab: 'events/notices'}), what: 'Уведомление'},
+	notices: {place: h => ({id: String(h.item.id), kind: 'notice'}), what: 'Уведомление'},
 	psy: {place: () => ({index: 0, kind: 'app', tab: 'scenes'}), what: 'Психотест'},
 	rooms: {place: h => ({id: String(h.item.id), kind: 'room'}), what: 'Отсек'},
 	tools: {place: h => ({id: h.path[0] ?? 'look', kind: 'item'}), title: () => 'главный предмет', what: 'Предмет'},
@@ -256,7 +266,7 @@ const fromGame = (h: Hit, how: string, sends?: boolean): Use => ({
 
 const fromScreen = (h: ScreenHit, how: string, sends?: boolean): Use =>
 	h.service
-		? {how, place: {kind: 'window', name: h.service.name}, sends, title: h.service.item, what: Object.values(services).find(s => s.name === h.service!.name)!.what}
+		? {how, place: {id: h.service.item, kind: h.service.kind}, sends, title: h.service.title, what: Object.values(services).find(s => s.kind === h.service!.kind)!.what}
 		: {how, place: {at: h.at, kind: 'screen', name: h.name}, sends, title: h.name, what: h.event ? 'Событие терминала' : 'Экран'};
 
 /* ----- Задание ----- */
@@ -307,7 +317,7 @@ function screenEventHow(h: ScreenHit): {how: string; sends?: boolean} | undefine
 		return {how: sent, sends: true};
 	}
 	if (h.service) {
-		return h.word === 'event' || /^setup\.phone/.test(h.macro) ? {how: Object.values(services).find(s => s.name === h.service!.name)!.waits} : undefined;
+		return h.word === 'event' || /^setup\.phone/.test(h.macro) ? {how: Object.values(services).find(s => s.kind === h.service!.kind)!.waits} : undefined;
 	}
 	switch (h.macro) {
 		case 'sg-net':
@@ -396,6 +406,9 @@ const roomStates: Record<string, string> = {better: 'делает его улу�
 
 /** Как запись телефона связана с тем, что на неё ссылается; undefined — совпадение, а не ссылка. */
 const recordHow: Record<Exclude<RecordKind, 'person' | 'rule'>, (h: Hit) => string | undefined> = {
+	alarm: h => (h.owner.type === 'alarm' ? (h.owner.on === false ? 'снимает её' : 'включает её') : 'связано с ней'),
+	glitch: h => (h.owner.type === 'fix' ? 'убирает его' : h.owner.type === 'glitch' ? 'включает его' : 'связано с ним'),
+	notice: h => (h.owner.type === 'notify' ? 'присылает его' : h.owner.type === 'unticker' ? 'убирает его из бегущей строки' : h.key === 'ads' ? 'реклама в бегущей строке телефона' : h.key === 'revOf' ? 'новая редакция этого уведомления' : 'связано с ним'),
 	file: h =>
 		h.owner.type === 'open' || h.key === 'opens'
 			? 'открывает его'
@@ -420,7 +433,7 @@ const recordHow: Record<Exclude<RecordKind, 'person' | 'rule'>, (h: Hit) => stri
 	room: h => (h.owner.type === 'room' ? roomStates[h.owner.st || 'open'] ?? `состояние — ${roomWords[h.owner.st] ?? h.owner.st}` : h.key === 'room' ? 'QR-код внутри этого отсека' : 'связано с ним')
 };
 /** Где эти записи лежат. */
-export const recordRoots: Record<RecordKind, string> = {file: 'blocks', game: 'games', item: 'apps', person: 'accounts', room: 'rooms', rule: 'rules'};
+export const recordRoots: Record<RecordKind, string> = {alarm: 'alarms', file: 'blocks', game: 'games', glitch: 'glitches', item: 'apps', notice: 'notices', person: 'accounts', room: 'rooms', rule: 'rules'};
 const screenRecord: Record<string, string> = {
 	'sg-inbox-row': 'входящая запись на этом экране',
 	'sg-record': 'открывает его на терминале',
@@ -498,8 +511,43 @@ function unique(list: Use[]) {
 	});
 }
 
+/* ----- Музыка, радио, объявление (КН-09): где их включают ----- */
+
+/** Все места текста: экран, горячая клавиша, действие кода. */
+function textUses(ix: UseIndex, re: RegExp, how: (m: RegExpMatchArray) => string): Use[] {
+	return unique(
+		ix.everything.flatMap(p =>
+			[...p.text.matchAll(re)].map((m): Use => {
+				if (p.tags.includes('sg-keys')) {
+					return {how: how(m), place: {kind: 'window', name: 'keys'}, title: /^<<sg-key\s+"?([^"\s>]+)/m.exec(p.text.slice(p.text.lastIndexOf('<<sg-key', m.index), m.index))?.[1] ?? '', what: 'Горячая клавиша'};
+				}
+				if (p.tags.includes('sg-codes')) {
+					const entry = p.text.slice(p.text.lastIndexOf('<<sg-entry', m.index), m.index);
+
+					return {how: how(m), place: {id: /<<sg-phone>>\{"id":"([^"]*)"/.exec(p.text.slice(m.index! - entry.length))?.[1] ?? '', kind: 'code'}, title: /label\s+"([^"]*)"/.exec(entry)?.[1] ?? '', what: 'Код'};
+				}
+				return {how: how(m), place: {at: m.index!, kind: 'screen', name: p.name}, title: p.name, what: isEvent(p) ? 'Событие терминала' : 'Экран'};
+			})
+		)
+	);
+}
+
+const quote = (s: string) => `"${s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`;
+
+function musicUses(ix: UseIndex, folder: string, track?: string): Use[] {
+	const target = quote(track === undefined ? folder : `${folder}/${track}`);
+
+	return textUses(ix, new RegExp(`<<sg-(mus|screen-music)[^>]*?play\\s+${track === undefined ? 'folder' : 'track'}\\s+${target}`, 'g'), m => (m[1] === 'mus' ? 'включает её' : 'включает её, когда открыт'));
+}
+
 export function usesOf(ix: UseIndex, target: Target): Use[] {
 	switch (target.kind) {
+		case 'announce':
+			return textUses(ix, new RegExp(`<<sg-say\\s+${quote(target.name)}\\s*>>`, 'g'), () => 'запускает его');
+		case 'music':
+			return musicUses(ix, target.folder, target.track);
+		case 'radio':
+			return textUses(ix, new RegExp(`<<sg-radio\\s+${quote(target.name)}`, 'g'), () => 'стоит на нём');
 		case 'code':
 			return codeUses(ix, target.code, target.id);
 		case 'event':

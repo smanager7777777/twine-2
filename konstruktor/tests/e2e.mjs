@@ -728,17 +728,111 @@ check('окно Twine открывается здесь же', await win.getByRo
 await shot('5-окно');
 await win.keyboard.press('Escape');
 await win.getByRole('dialog').first().waitFor({state: 'detached'});
-if (!(await win.locator('.kk-windows').isVisible())) {
-	await win.getByText('Вся игра').click();
-}
-await win.locator('.kk-windows').getByText('Строка событий').click();
-{
-	const ticker = win.getByRole('dialog').first();
 
-	await ticker.locator('.signaly-kinds-item').first().click();
-	await ticker.getByLabel('Показывать', {exact: true}).selectOption('cond');
-	await ticker.getByLabel('Что проверить').first().selectOption('not');
-	check('условие в окне «Строка событий» — теми же списками, текст — без команд', (await ticker.locator('.kk-phrase').first().innerText()).includes('не пришло событие') && (await ticker.locator('.kk-rich').count()) === 1 && !(await ticker.innerText()).includes('<<'), await ticker.innerText());
+/* ----- Конструктор-09: «Строка событий», «Объявления», «Музыка», «Радио», «Уведомления», «Оформление» ----- */
+{
+	const nav = name => win.getByRole('navigation', {name: 'Что править'}).getByText(name, {exact: true}).click();
+	const form = win.getByTestId('library-form');
+	const row = name => win.locator('.kk-row-item', {hasText: name}).first();
+	const tool = name => win.locator('.kk-tools >> visible=true').getByRole('button', {exact: true, name});
+	const until = async test => {
+		for (let i = 0; i < 150; i++) {
+			if (await test().catch(() => false)) {
+				return true;
+			}
+			await wait(100);
+		}
+		return false;
+	};
+	const terminal = win.frameLocator('iframe[title="Проба терминала"]');
+	const tryIt = () => win.getByRole('button', {name: '▶ Попробовать'}).filter({visible: true}).click();
+	const back = () => win.getByRole('button', {name: 'Вернуться к правке'}).click();
+	const turns = () => [...passage('Строка событий').matchAll(/setup\.turn\((\d+, \d+)\)/g)].map(m => m[1]).join(' | ');
+
+	// Реклама: «которая из скольких» считает программа.
+	await nav('Строка событий');
+	await win.getByRole('button', {name: '+ Сообщение'}).click();
+	await form.getByLabel('Название', {exact: true}).fill('Реклама: Насосы');
+	await form.getByRole('textbox', {name: /^Текст/}).fill('Насосы «Вечность».');
+	await form.getByLabel('По очереди с другой рекламой').check();
+	check('реклама: одна в очереди', await saved(() => read().includes('Насосы «Вечность».') && turns() === '1, 1'), turns());
+	await win.getByRole('button', {name: '+ Сообщение'}).click();
+	check('добавили вторую — пересчитались обе', await saved(() => turns() === '1, 2 | 2, 2'), turns());
+	win.once('dialog', d => d.accept());
+	await tool('Удалить').click();
+	check('убрали — снова одна', await saved(() => turns() === '1, 1'), turns());
+	await row('Насосы').click();
+	await form.getByLabel('Показывать', {exact: true}).selectOption('cond');
+	await form.getByLabel('Что проверить').first().selectOption('not');
+	check('условие строки — теми же списками, очередь на месте', (await saved(() => /<<sg-news "Реклама: Насосы"[^\n]*>>not [^\n]* and setup\.turn\(1, 1\)<<sg-text>>/.test(read()))) && !(await form.innerText()).includes('<<'), passage('Строка событий').slice(-400));
+	await shot('11-строка');
+	await tryIt();
+	check('проба: на терминале — эта строка', await until(async () => (await terminal.locator('#sg-ticker').innerText()).includes('Вечность')), await win.locator('.kk-try').innerText());
+	await back();
+
+	// Объявление: звучит в пробе само; переименовали — действие на экране зовёт его по-новому.
+	await nav('Объявления');
+	await win.getByRole('button', {name: '+ Объявление'}).click();
+	await form.getByLabel('Название', {exact: true}).fill('Насос');
+	await form.getByLabel('Текст', {exact: true}).fill('Насос пущен.\nСпасибо.');
+	check('объявление: в списке, на карточке, в файле', (await saved(() => /<<sg-announce "Насос" manual text "Насос пущен\.\\nСпасибо\."/.test(read()))) && /Насос пущен/.test(await win.getByTestId('announce-card').innerText()), passage('Объявления'));
+	await nav('Экраны');
+	await win.locator('.kk-screen', {hasText: 'Е: сбор'}).click();
+	await win.locator('.kk-event-board').getByText(/объявление «не выбрано»/).first().click();
+	await win.locator('.kk-event-board').getByRole('combobox', {name: 'Объявление'}).selectOption('Насос');
+	check('действие зовёт объявление', await saved(() => passage('Е: сбор').includes('<<sg-say "Насос">>')), passage('Е: сбор'));
+	await nav('Объявления');
+	await row('Насос').click();
+	check('«Где его запускают» — событие терминала', /Е: сбор/.test(await win.getByTestId('announce-card').innerText()), await win.getByTestId('announce-card').innerText());
+	await form.getByLabel('Название', {exact: true}).fill('Насос пущен');
+	check('переименовали — и в событии', await saved(() => passage('Е: сбор').includes('<<sg-say "Насос пущен">>') && read().includes('<<sg-announce "Насос пущен"')), passage('Е: сбор'));
+	await tryIt();
+	check('проба: объявление на терминале', await until(async () => (await terminal.locator('body').innerText()).includes('Спасибо.')), await win.locator('.kk-try').innerText());
+	await back();
+
+	// Музыка: папка и трек; пустой файл виден в списке.
+	await nav('Музыка');
+	await win.getByRole('button', {name: '+ Папка'}).click();
+	await form.getByLabel('Название папки').fill('Записи');
+	await win.getByRole('button', {name: '+ Трек'}).click();
+	await form.getByLabel('Название трека').fill('Гул');
+	check('музыка: папка и трек в файле, без файла — «!»', (await saved(() => /<<sg-folder "Записи" section radio>>\s*<<sg-track "Гул"/.test(read()))) && (await row('Гул').getByText('!').isVisible()), passage('Музыка').slice(-300));
+
+	// Радио: живое, крупно.
+	await nav('Радио');
+	await win.getByRole('button', {name: '+ Радио'}).click();
+	check('радио: живой образец', await until(() => win.getByTestId('radio-card').frameLocator('iframe').locator('.sg-radio').first().isVisible()));
+	await shot('12-радио');
+
+	// Уведомление: приходит на телефон в пробе.
+	await nav('Уведомления');
+	await win.getByRole('button', {name: '+ Уведомление'}).click();
+	await form.getByLabel('Заголовок', {exact: true}).fill('ПРОВЕРКА НАСОСА');
+	check('уведомление: в файле; никто не присылает — «!»', (await saved(() => read().includes('ПРОВЕРКА НАСОСА'))) && /Никто не вызывает/.test(await win.getByTestId('notice-card').innerText()));
+	await tryIt();
+	check('проба: уведомление на телефоне', await until(async () => (await win.frameLocator('iframe[title="Проба телефона"]').locator('body').innerText()).includes('ПРОВЕРКА НАСОСА')));
+	await back();
+
+	// Оформление: своя рамка — без кода; образец — настоящий экран.
+	await nav('Оформление');
+	await win.getByRole('button', {name: 'Новый вид рамки'}).click();
+	await form.getByLabel('Название', {exact: true}).fill('Записка');
+	await form.getByLabel('Добавить настройку').selectOption('color');
+	await form.getByLabel('Цвет текста', {exact: true}).first().fill('#ff8800');
+
+	const box = win.getByTestId('look-sample').frameLocator('iframe').locator('.vid-1').first();
+
+	check('оформление: рамка видна на образце своим цветом', await until(async () => (await box.evaluate(e => getComputedStyle(e).color)) === 'rgb(255, 136, 0)'));
+	check('рамка — в стилях истории, с названием', await saved(() => /\/\* вид «Записка» \*\/\s*\.vid-1 \{[^}]*color: #ff8800;/.test(read())));
+	await shot('13-оформление');
+	await row('Цвет букв, фон, шрифт').click();
+	await form.getByLabel('Цвет текста', {exact: true}).first().fill('#00ccaa');
+	check('цвет всего терминала', await saved(() => read().includes('--sg-text: #00ccaa;')));
+	await win.getByLabel('Отменить').click();
+	check('отмена вернула цвет', await saved(() => !read().includes('--sg-text: #00ccaa;')));
+	await nav('Экраны');
+	await win.locator('.kk-screen', {hasText: 'Коридор'}).click();
+	await live.getByText('Простой текст коридора').waitFor();
 }
 
 check('ошибок в программе нет', errors.length === 0, errors.join('\n'));

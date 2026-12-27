@@ -5,7 +5,7 @@ import * as React from 'react';
 import {qrMatrix} from '../../src/util/signaly/signaly-app-qr';
 import {Place, Use} from './model/uses';
 
-export type LibraryView = 'codes' | 'events' | 'files' | 'games' | 'items' | 'people' | 'rooms' | 'rules' | 'tasks';
+export type LibraryView = 'announce' | 'codes' | 'events' | 'files' | 'games' | 'items' | 'looks' | 'music' | 'news' | 'notices' | 'people' | 'radio' | 'rooms' | 'rules' | 'tasks';
 
 /** Что открыто вверху: экраны или одна из библиотек. */
 export interface OpenView {

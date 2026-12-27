@@ -1,18 +1,12 @@
 // Конструктор СИГНАЛЫ: рабочее окно — слева главы и экраны, в центре живой экран, справа настройки детали.
 
 import * as React from 'react';
-import {SignalyAnnounceButton} from '../../src/dialogs/signaly-announce';
 import {SignalyAppButton} from '../../src/dialogs/signaly-app';
 import {PhoneRichContext, PhoneWordsContext} from '../../src/dialogs/signaly-app/signaly-phone-words';
-import {SignalyAppearanceButton} from '../../src/dialogs/signaly-appearance';
 import {SignalyBusyButton} from '../../src/dialogs/signaly-busy';
 import {SignalyCheckButton} from '../../src/dialogs/signaly-check';
 import {SignalyKeysButton} from '../../src/dialogs/signaly-keys';
-import {SignalyKindsButton} from '../../src/dialogs/signaly-kinds';
-import {SignalyMusicButton} from '../../src/dialogs/signaly-music';
-import {SignalyRadioButton} from '../../src/dialogs/signaly-radio';
 import {SignalySoundsButton} from '../../src/dialogs/signaly-sounds';
-import {SignalyTickerButton} from '../../src/dialogs/signaly-ticker';
 import {SignalyVariablesButton} from '../../src/dialogs/signaly-variables';
 import {CheckField, ChoiceField} from '../../src/dialogs/signaly-appearance/signaly-appearance-fields';
 import {useDialogsContext} from '../../src/dialogs';
@@ -21,7 +15,10 @@ import {useGameFolder} from '../../src/store/use-game-folder';
 import {writeLink} from '../../src/util/signaly/signaly-actions';
 import {appBlockTag, storyToGame} from '../../src/util/signaly/signaly-app';
 import {readBlockHead} from '../../src/util/signaly/signaly-app-model';
+import {readAppearance} from '../../src/util/signaly/signaly-appearance';
+import {firstTag, tagsWithWay} from '../../src/util/signaly/signaly-first';
 import {folderToFileUrl} from '../../src/util/signaly/signaly-preview';
+import {screenTag} from '../../src/util/signaly/signaly-screens';
 import {bridge} from './bridge';
 import {Catalog} from './catalog';
 import {CatalogItem} from './catalog-items';
@@ -29,18 +26,19 @@ import {DictContext, makeDict} from './dict';
 import {PartTree, ScreenList, slotOf} from './left-column';
 import {OpenView} from './library';
 import {PassageEvents} from './library-events';
-import {Library, LibraryHandle} from './library-view';
+import {Library, LibraryHandle, TryKind} from './library-view';
 import {LiveScreen} from './live-screen';
 import {annotate, choiceFor} from './model/annotate';
 import {Chapter, chaptersName, chaptersOf, chaptersTag, writeChapters} from './model/chapters';
 import {duplicatePart, Edited, insertPart, movePart, pathAt, removePart, replacePart, stepPart} from './model/edit';
-import {boxTitle, partName} from './model/names';
+import {boxTitle, nameBoxes, partName} from './model/names';
 import {codeBits, linkOf, partAt, parseParts} from './model/parts';
 import {phoneNames} from './model/phone-phrases';
 import {emptySetup, setupFor} from './model/satisfy';
 import {isEvent, isScreen} from './model/story-file';
-import {codeTrial, eventStart, recordTrial, taskTrial} from './model/try-start';
-import {makeUses, partOf, Place, RecordKind, UseIndex} from './model/uses';
+import {codeTrial, eventStart, recordTrial, serviceTrial, taskTrial} from './model/try-start';
+import {ownBoxes} from './model/styles';
+import {makeUses, partOf, Place, UseIndex} from './model/uses';
 import {PhoneRich} from './phone-field';
 import {OutPlace, ownTabs, PlaceWindow} from './places';
 import {EventBoard, Properties, useFormLists} from './properties';
@@ -131,7 +129,12 @@ const ScreenProps: React.FC<{
 	story: Story;
 	uses: UseIndex;
 }> = ({chapters, onChapter, onCopy, onDelete, onOpen, onRename, onSelect, onStart, onTags, passage, story, uses}) => {
-	const looks = [['t-black', 'Чёрный'], ['t-red', 'Красный'], ['t-blue', 'Синий']].filter(([tag]) => story.stylesheet.includes(`data-tags~="${tag}"`));
+	const appearance = readAppearance(story.stylesheet);
+	const looks = [
+		...[['t-black', 'Чёрный'], ['t-red', 'Красный'], ['t-blue', 'Синий']].filter(([tag]) => story.stylesheet.includes(`data-tags~="${tag}"`)),
+		...(appearance?.screens ?? []).map(v => [screenTag(v), v.name])
+	];
+	const ways = appearance?.firstWays ?? [];
 	const look = passage.tags.find(t => looks.some(l => l[0] === t)) ?? '';
 	const bits = codeBits(passage.text);
 	const from = story.passages.filter(p => p.id !== passage.id && isScreen(p) && [`|${passage.name}]`, `[[${passage.name}]`, `"${passage.name}"`].some(s => p.text.includes(s))).map(p => p.name);
@@ -156,6 +159,14 @@ const ScreenProps: React.FC<{
 					onChange={tag => onTags([...(tag ? [tag] : []), ...passage.tags.filter(t => !looks.some(l => l[0] === t))])}
 					options={[{label: 'Обычный', value: ''}, ...looks.map(([value, label]) => ({label, value}))]}
 					value={look}
+				/>
+			)}
+			{!isEvent(passage) && ways.length > 0 && (
+				<ChoiceField
+					label="Как появляется впервые"
+					onChange={tag => onTags(tagsWithWay(passage.tags, ways.find(w => firstTag(w) === tag)))}
+					options={[{label: 'Сразу', value: ''}, ...ways.map(w => ({label: w.name, value: firstTag(w)}))]}
+					value={ways.map(firstTag).find(tag => passage.tags.includes(tag)) ?? ''}
 				/>
 			)}
 			{!isEvent(passage) &&
@@ -239,6 +250,9 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 			formStory.current = story;
 		}
 	}
+
+	// Названия своих рамок — до того, как их покажут списки.
+	React.useMemo(() => nameBoxes(ownBoxes(story.stylesheet)), [story.stylesheet]);
 
 	const lists = useFormLists(formStory.current);
 	const dict = React.useMemo(() => makeDict(formStory.current), [formStory.current]); // eslint-disable-line
@@ -414,15 +428,29 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 				return show({id: to.id, kind: 'rooms'});
 			case 'rule':
 				return show({id: to.id, kind: 'rules'});
+			case 'alarm':
+			case 'glitch':
+			case 'notice':
+				return show({id: to.id, kind: 'notices'});
+			case 'announce':
+			case 'music':
+			case 'news':
+			case 'radio':
+				return show({id: to.id, kind: to.kind});
 			default:
 				setPlace(to);
 		}
 	};
 	/** Проба задания, QR-кода или события: терминал и телефон — сразу там, где это работает. */
-	const runStart = (kind: RecordKind | 'code' | 'event' | 'task', id: string) => {
+	const runStart = (kind: TryKind, id: string) => {
+		if (kind === 'screen') {
+			setTrying({chapter: chapters.find(c => c.items.includes(id))?.name, part: '', screen: id, setup: emptySetup(), story, text: story.passages.find(p => p.name === id)?.text ?? ''});
+			return;
+		}
 		const screens = story.passages.filter(p => isScreen(p) && !isEvent(p));
 		const home = (screens.find(p => /<<sg-bridge\b/.test(p.text)) ?? screens[0])?.name ?? '';
-		const record = kind === 'task' || kind === 'code' || kind === 'event' ? undefined : recordTrial(uses, kind, id, home);
+		const service = kind === 'announce' || kind === 'music' || kind === 'news' || kind === 'radio' ? serviceTrial(uses, kind, id, home, story) : undefined;
+		const record = service ?? (kind === 'task' || kind === 'code' || kind === 'event' || kind === 'announce' || kind === 'music' || kind === 'news' || kind === 'radio' ? undefined : recordTrial(uses, kind, id, home));
 		const made = record ?? (kind === 'task' ? taskTrial(uses, id, home) : kind === 'code' ? codeTrial(uses, id, home) : kind === 'event' ? eventStart(uses, id, home) : undefined);
 
 		if (made) {
@@ -434,7 +462,7 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 					? `код «${made.start.ways[0]?.title || made.start.say || id}»`
 					: `событие «${id}»`;
 
-			setTrying({...made, part, story, text: ''});
+			setTrying({...made, part, story, terminal: record?.terminal, text: ''});
 		}
 	};
 	const fresh = React.useRef({openPlace, runStart});
@@ -601,17 +629,11 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 							<SignalyBusyButton story={story} />
 						</div>
 						<div>
-							<h3>Звук и объявления</h3>
-							<SignalyMusicButton story={story} />
-							<SignalyRadioButton story={story} />
+							<h3>Звук</h3>
 							<SignalySoundsButton story={story} />
-							<SignalyAnnounceButton story={story} />
-							<SignalyTickerButton story={story} />
 						</div>
 						<div>
-							<h3>Вид и проверка</h3>
-							<SignalyAppearanceButton story={story} />
-							<SignalyKindsButton story={story} />
+							<h3>Проверка</h3>
 							<SignalyCheckButton story={story} />
 						</div>
 					</nav>
@@ -847,7 +869,7 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 	);
 };
 
-/** Окна вверху: экраны терминала и всё, что есть в телефонах. */
+/** Окна вверху: экраны терминала, всё, что есть в телефонах, звук, строка и вид терминала. */
 const views: Array<[OpenView['kind'], string]> = [
 	['screens', 'Экраны'],
 	['files', 'Файлы'],
@@ -858,7 +880,13 @@ const views: Array<[OpenView['kind'], string]> = [
 	['codes', 'Коды'],
 	['games', 'Мини-игры'],
 	['rules', 'Правила'],
-	['events', 'События']
+	['notices', 'Уведомления'],
+	['events', 'События'],
+	['music', 'Музыка'],
+	['radio', 'Радио'],
+	['announce', 'Объявления'],
+	['news', 'Строка событий'],
+	['looks', 'Оформление']
 ];
 
 const usesIndex = (story: Story) => {

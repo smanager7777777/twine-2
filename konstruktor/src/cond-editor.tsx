@@ -4,7 +4,7 @@
 import * as React from 'react';
 import {CondListsContext} from '../../src/dialogs/passage-edit/signaly-logic-form';
 import {Cond} from '../../src/util/signaly/signaly-logic';
-import {KnownVariable, parseLiteral, variableTitle, VarValue} from '../../src/util/signaly/signaly-variables';
+import {KnownVariable, parseLiteral, VarValue} from '../../src/util/signaly/signaly-variables';
 import {CompareOp, CondNode, parseCond, writeCond} from './model/cond';
 import {condPhrase} from './model/names';
 import {useDict} from './dict';
@@ -132,7 +132,7 @@ const Row: React.FC<{node: CondNode; onChange: (n: CondNode) => void; variables:
 	const dict = useDict();
 	const inEvent = React.useContext(InEventContext);
 	const kind = kindOf(node);
-	const vars = variables.map((v): [string, string] => [v.name, variableTitle(v)]);
+	const vars = variables.map((v): [string, string] => [v.name, v.label || v.name]);
 	const people = lists.people.map((p): [string, string] => [p, dict.people[p] ?? `№ ${p}`]);
 	const screens = lists.passages.map((p): [string, string] => [p, p]);
 	const value = (v: VarValue | undefined, onValue: (v: VarValue) => void, name: string) =>

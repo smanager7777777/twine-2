@@ -9,7 +9,10 @@ import {CheckField, ChoiceField, RangeField, TextField} from '../../src/dialogs/
 import {Passage, Story} from '../../src/store/stories';
 import {Action, writeAction, writeActions} from '../../src/util/signaly/signaly-actions';
 import {findEvent, findEventDo, setEventDo, setEventHead} from '../../src/util/signaly/signaly-events';
+import {readAppearance} from '../../src/util/signaly/signaly-appearance';
 import {readKinds} from '../../src/util/signaly/signaly-kinds';
+import {textStyleClass} from '../../src/util/signaly/signaly-screens';
+import {ownBoxes} from './model/styles';
 import {findAudioInit} from '../../src/util/signaly/signaly-sounds';
 import {KnownVariable, knownVariables} from '../../src/util/signaly/signaly-variables';
 import {isPlainText} from './live-dom';
@@ -38,11 +41,15 @@ export function useFormLists(story: Story): FormLists {
 	const boxes = React.useMemo(() => {
 		const inStyles = new Set([...story.stylesheet.matchAll(/\.((?:t|n\d+a?|center|side)-[a-z][\w-]*)/g)].map(m => m[1]));
 		const kinds = readKinds(story.stylesheet)?.kinds ?? [];
+		const own = ownBoxes(story.stylesheet);
+		const styles = readAppearance(story.stylesheet)?.textStyles ?? [];
 
 		return [
 			...Object.entries(boxNames).filter(([cls]) => cls.split(' ').every(c => inStyles.has(c) || c.startsWith('sg-'))).map(([value, label]) => ({label, value})),
 			...kinds.filter(k => k.cls).map(k => ({label: `Стиль: ${k.name}`, value: k.cls})),
-			...[...inStyles].filter(c => !(c in boxNames)).sort().map(c => ({label: `Вид «${c}»`, value: c}))
+			...Object.entries(own).map(([value, label]) => ({label, value})),
+			...styles.map(s => ({label: `Вид текста: ${s.name}`, value: textStyleClass(s)})),
+			...[...inStyles].filter(c => !(c in boxNames) && !(c in own) && !styles.some(s => textStyleClass(s) === c)).sort().map(c => ({label: `Вид «${c}»`, value: c}))
 		];
 	}, [story.stylesheet]);
 

@@ -4,7 +4,10 @@
 import * as React from 'react';
 import {PersonForm, withoutPerson, withPerson} from '../../src/dialogs/signaly-codes/signaly-code-form';
 import type {AppGame} from '../../src/util/signaly/signaly-app';
-import {badgeCode, parseObject} from '../../src/util/signaly/signaly-app-model';
+import {badgeCode, parseObject, randomDigits, uid} from '../../src/util/signaly/signaly-app-model';
+import {normBag} from '../../src/util/signaly/signaly-app-scenes';
+import {BagForm} from '../../src/dialogs/signaly-app/signaly-app-scenes-tab';
+import {usedCodes} from '../../src/dialogs/signaly-app/signaly-app-tabs';
 import {newPerson} from '../../src/util/signaly/signaly-codes';
 import {i18n} from '../../src/util/i18n';
 import {codeProblems} from '../../src/dialogs/signaly-codes/signaly-code-form';
@@ -17,7 +20,8 @@ import {listIn} from './use-list';
 const mine = (who: unknown, acc: string) => Array.isArray(who) && who.map(String).includes(acc);
 const chapterWord = (n: number) => (n ? `глава ${n}` : 'до игры');
 
-export const PeopleLibrary: React.FC<RecordsProps> = ({id, ix, names, onOpen, onPick, onTable, onTry, refs, story, table}) => {
+export const PeopleLibrary: React.FC<RecordsProps> = p => {
+	const {id, ix, names, onOpen, onPick, onTable, onTry, refs, story, table} = p;
 	const [search, setSearch] = React.useState('');
 	const q = search.trim().toLowerCase();
 	const at = table.people.findIndex(p => p.id === id);
@@ -49,6 +53,18 @@ export const PeopleLibrary: React.FC<RecordsProps> = ({id, ix, names, onOpen, on
 		onTable({...table, people});
 	};
 
+	/** Вещи, которые правят сейчас: их форма — вместо формы персонажа. */
+	const [bagId, setBag] = React.useState('');
+	const allBags = listIn(p.game, 'bags');
+	const bag = allBags.find(b => String(b.id) === bagId && b.owner === acc?.id);
+	const putBags = (bags: AppGame[]) => p.onGame({...p.game, bags});
+	const addBag = () => {
+		const made = {ch: 1, code: randomDigits(16, usedCodes(ix.game, table)), id: uid('bg'), items: [], n: 1, name: `Вещи: ${title}`, owner: acc!.id, text: ''};
+
+		putBags([...allBags, made]);
+		setBag(made.id);
+	};
+
 	const card = () => {
 		const who = acc?.id ?? '';
 		const game = ix.game;
@@ -64,7 +80,7 @@ export const PeopleLibrary: React.FC<RecordsProps> = ({id, ix, names, onOpen, on
 			listIn(game, 'codes').filter(c => mine(c.who, who) || listIn(c, 'variants').some(v => mine(v.who, who))),
 			n
 		).map(({n: ch, x}): Use => ({how: mine(x.who, who) ? '' : 'для него — свой ответ', place: {id: String(x.id), kind: 'code'}, title: String(x.note || x.qrName || x.label || x.code), what: chapterWord(ch)}));
-		const bags = listIn(game, 'bags').filter(b => b.owner === who);
+		const bags = listIn(p.game, 'bags').filter(b => b.owner === who);
 		const later = Object.entries((phone?.names ?? {}) as Record<string, string>).filter(([, name]) => name);
 		const plus = (key: string) => (everyone(key) ? ` и ${everyone(key)} на всех` : '');
 
@@ -87,6 +103,17 @@ export const PeopleLibrary: React.FC<RecordsProps> = ({id, ix, names, onOpen, on
 				<UseList empty="Своих файлов нет." onOpen={onOpen} title="Файлы" uses={files} />
 				<UseList empty="Своих предметов нет." onOpen={onOpen} title="Предметы" uses={items} />
 				<UseList empty="Кодов только для него нет." onOpen={onOpen} title="QR-коды" uses={codes} />
+				{!bags.length && who && (
+					<section className="kk-uses">
+						<h3>Вещи</h3>
+						<p className="kk-empty">Своих вещей нет.</p>
+					</section>
+				)}
+				{who && (
+					<button className="kk-link" onClick={addBag} type="button">
+						+ Вещи (ящик с QR-кодом)
+					</button>
+				)}
 				{bags.map(b => (
 					<section className="kk-uses" key={b.id}>
 						<h3>{`Вещи — глава ${b.ch || 1}`}</h3>
@@ -98,7 +125,7 @@ export const PeopleLibrary: React.FC<RecordsProps> = ({id, ix, names, onOpen, on
 								</Fact>
 							))}
 						</dl>
-						<button className="kk-link" onClick={() => onOpen({index: 0, kind: 'app', tab: 'scenes'})} type="button">
+						<button className="kk-link" onClick={() => setBag(String(b.id))} type="button">
 							Поменять вещи
 						</button>
 					</section>
@@ -130,7 +157,24 @@ export const PeopleLibrary: React.FC<RecordsProps> = ({id, ix, names, onOpen, on
 			current={man?.id}
 			empty={table.people.length ? 'Ничего не нашлось.' : 'Персонажей пока нет.'}
 			form={
-				man && (
+				man && bag ? (
+					<>
+						<button className="kk-button" onClick={() => setBag('')} type="button">
+							← К настройкам персонажа
+						</button>
+						<BagForm
+							bag={normBag(bag)}
+							onRemove={() => {
+								if (window.confirm(`Удалить вещи «${bag.name}»? Вернуть можно кнопкой ↶.`)) {
+									putBags(allBags.filter(b => b !== bag));
+									setBag('');
+								}
+							}}
+							set={patch => putBags(allBags.map(b => (b === bag ? {...b, ...patch} : b)))}
+							story={story}
+						/>
+					</>
+				) : man && (
 					<PersonForm
 						key={at}
 						onChange={patch => {
