@@ -8,6 +8,7 @@ import {parseCond} from '../cond';
 import {accOf, answersOf, chapterNumber, phoneSide, sendersOf} from '../phone-side';
 import {emptySetup, eventSetups, satisfy} from '../satisfy';
 import {tryStory} from '../try-story';
+import {openedFiles, pastRules} from '../../try-net';
 import {goodName, terminalHears, wireNames, wireText, wireWhom} from '../wire';
 
 const game = {
@@ -109,6 +110,36 @@ describe('журнал', () => {
 	it('ждёт ли терминал событие', () => {
 		expect(terminalHears(['<<sg-event setup.phone("event", "valve") gt 0>>'], 'VALVE')).toBe(true);
 		expect(terminalHears(['текст valve'], 'valve')).toBe(false);
+	});
+});
+
+describe('прошедшие главы', () => {
+	const rules = [
+		{
+			emit: [
+				{key: 'var:tile', t: 'set', value: 2},
+				{delay: 60000, key: 'var:late', t: 'set', value: 1},
+				{key: 'alarm', t: 'set', value: {on: true}},
+				{body: {blocks: ['f1']}, kind: 'open', t: 'msg', to: ['acc:a1']}
+			],
+			id: 'c1',
+			key: 'chapter',
+			n: 1,
+			on: 'state'
+		},
+		{emit: [{body: {blocks: ['f2', 'f3']}, delay: 5, kind: 'open', t: 'msg', to: ['all']}], id: 'c2', key: 'chapter', n: 2, on: 'state'},
+		{emit: [{key: 'room:rm', t: 'set', value: {st: 'open'}}], id: 'v', key: 'var:tile', on: 'state', test: {}},
+		{emit: [{key: 'var:x', t: 'set', value: 1}], event: 'pump', id: 'e', on: 'event'}
+	];
+
+	it('от начала глав остаются переменные и отсеки — без тревог, сообщений и сроков', () => {
+		expect(pastRules(rules).map(r => [r.id, r.emit.map((e: any) => e.key)])).toEqual([['c1', ['var:tile']], ['v', ['room:rm']]]); // eslint-disable-line @typescript-eslint/no-explicit-any
+	});
+
+	it('файлы прежних глав у телефона уже открыты, нынешней — только те, что сразу', () => {
+		expect(openedFiles(rules, 1)).toEqual({a1: ['f1']});
+		expect(openedFiles(rules, 2)).toEqual({a1: ['f1']});
+		expect(openedFiles(rules, 3)).toEqual({a1: ['f1'], all: ['f2', 'f3']});
 	});
 });
 

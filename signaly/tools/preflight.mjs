@@ -109,6 +109,10 @@ const enStems = stems(en);
 // Старые строки без перевода (--all) — предупреждение: в en-US есть запасной язык.
 for (const k of fresh(ru, ruBase)) if (!enStems.has(stem(k))) (ruBase[k] !== ru[k] ? err : warn)(`строка ${k} есть в ru.json, нет в en-US.json`);
 for (const k of fresh(en, enBase)) if (!ruStems.has(stem(k))) warn(`строка ${k} есть в en-US.json, нет в ru.json`);
+
+// Конструктор-06: центр пробы переведён с Java приложения — рядом лежит клон новее, значит отстал.
+if (existsSync(join(root, '../signaly-app/android')) && spawnSync('node', ['konstruktor/tools/center.mjs', '../signaly-app', '--check'], {cwd: root}).status !== 0)
+	warn('центр пробы отстал от signaly-app: node konstruktor/tools/center.mjs ../signaly-app');
 for (const [name, now, was] of [['ru.json', ru, ruBase], ['en-US.json', en, enBase]]) {
 	for (const k of fresh(now, was)) {
 		const m = MARK.exec(now[k]);

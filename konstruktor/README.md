@@ -11,7 +11,10 @@
 | `locales/ru.json` | подсказки конструктора поверх общих (без команд); накладывает `tools/build.mjs` |
 | `src/properties.tsx`, `cond-editor.tsx` | правый столбец; блоки, кнопки и эффекты правят формы Twine из `src/dialogs/passage-edit` |
 | `src/catalog-items.tsx` | каталог деталей с картинками |
-| `src/try-panel.tsx` | «Попробовать»: настоящая игра с этого экрана и журнал команд телефонам |
+| `src/try-panel.tsx` | «Попробовать»: терминал с этого экрана и рядом настоящий телефон (`public/signaly-app/player.html`), журнал между ними |
+| `src/try-net.ts` | сеть пробы: «сокет», память и камера страниц, вход телефона, состояние «до» (глава, прежние задания, события) |
+| `src/model/try-story.ts`, `phone-side.ts`, `wire.ts` | копия истории для пробы; чей телефон нужен детали и чем присылают событие; журнал словами |
+| `src/net/center-java.ts` | центр сети телефона мастера (`SgCenter.java` из signaly-app) на JavaScript — переводит `tools/center.mjs`, руками не править; библиотека Java — `java.ts`, обёртка — `center.ts` |
 | `src/project.ts` | открытый файл: автосохранение, отмена, чужая правка |
 | `electron/` | главный процесс: файл, копии, меню; папка игры — функции Twine |
 | `tools/razbor.mjs` | что в истории ещё правится только кодом: `node konstruktor/tools/razbor.mjs <файл.twee> [--full]` |
@@ -24,6 +27,14 @@ node konstruktor/tools/build.mjs                                     # сбор�
 npx electron konstruktor/build/app/konstruktor/electron/main.js      # запуск
 npx jest konstruktor                                                 # разбор
 LC_ALL=C.UTF-8 xvfb-run -a -s "-screen 0 1920x1080x24" node konstruktor/tests/e2e.mjs   # программа целиком
+```
+
+Приложение или его центр поменялись — обновить пробу (нужен клон signaly-app и JDK 17+):
+
+```
+python3 signaly/tools/sync-app-player.py ../signaly-app              # телефон (после node tools/build.mjs в клоне); общий с Twine
+node konstruktor/tools/center.mjs ../signaly-app                     # центр; --check — не отстал ли
+node konstruktor/tests/center-parity.mjs ../signaly-app              # проверки настоящего центра — по нашему, ~1 мин
 ```
 
 Релизы — `konstruktor-<номер>` (`.github/workflows/konstruktor.yml`); «последним» остаётся релиз «Twine СИГНАЛЫ 2».

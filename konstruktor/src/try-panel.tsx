@@ -3,12 +3,11 @@
 // сети с телефона мастера, но внутри программы (try-net.ts). Ничего из пробы в файл истории и в сеть игры не попадает.
 
 import * as React from 'react';
-import {buildPack} from '../../src/dialogs/signaly-app/signaly-app-preview';
 import {loadAppLogic} from '../../src/dialogs/signaly-busy/signaly-app-logic';
 import {Story} from '../../src/store/stories';
 import {formatWithNameAndVersion, loadFormatProperties, useStoryFormatsContext} from '../../src/store/story-formats';
 import {publishStoryWithFormat} from '../../src/util/publish';
-import {AppGame, appSettingsName, readSettings} from '../../src/util/signaly/signaly-app';
+import type {AppGame} from '../../src/util/signaly/signaly-app';
 import {qrList} from '../../src/util/signaly/signaly-app-qr';
 import type {AppLogic} from '../../src/util/signaly/signaly-app-run';
 import {codesTag, readCodes} from '../../src/util/signaly/signaly-codes';
@@ -25,6 +24,7 @@ import {isEvent} from './model/story-file';
 import {startName, tryStory} from './model/try-story';
 import {goodName, terminalHears, wireNames} from './model/wire';
 import {closePhone, headScript, preparePhone, Side, TryCamera, TryNet, TryRow, tryUrl} from './try-net';
+import {tryPack} from './try-pack';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -57,13 +57,11 @@ interface Loaded {
 
 let packCache: {folder?: string; loaded: Promise<Loaded>; story: Story} | undefined;
 
-/** Пакет собирается один раз на правку: файлов в папке игры может быть много. */
+/** Собранное для этой истории — до следующей правки. */
 function load(story: Story, folder?: string) {
 	if (packCache?.story !== story || packCache.folder !== folder) {
 		const make = async (): Promise<Loaded> => {
-			const game = readSettings(story.passages.find(p => p.name === appSettingsName)?.text ?? '').game;
-			const table = readCodes(story.passages.find(p => p.tags.includes(codesTag))?.text ?? '');
-			const [logic, player, pack] = await Promise.all([loadAppLogic(), bridge().player(), buildPack(story, game, table, folder)]);
+			const [logic, player, pack] = await Promise.all([loadAppLogic(), bridge().player(), tryPack(story, folder)]);
 
 			return {data: pack.data, game: logic.normalize(JSON.parse(JSON.stringify(pack.game))), logic, missing: pack.missing, player};
 		};
@@ -183,7 +181,7 @@ export const TryPanel: React.FC<Trial & {baseUrl?: string; folder?: string; onCl
 					return;
 				}
 
-				const net: TryNet = new TryNet(loaded.game, loaded.logic, {chapter: run.fresh ? chapter - 1 : chapter, setup}, names, onRow, () =>
+				const net: TryNet = new TryNet(loaded.game, loaded.logic, {chapter: run.fresh ? chapter - 1 : chapter, done: chapter, setup}, names, onRow, () =>
 					setLinks({phone: net.phoneOn, terminal: net.terminalOn})
 				);
 
@@ -223,7 +221,7 @@ export const TryPanel: React.FC<Trial & {baseUrl?: string; folder?: string; onCl
 		setPhoneHtml('');
 		(async () => {
 			try {
-				await preparePhone(slot, loaded.data, who, session.net.base.chapter, session.net.chapterAt);
+				await preparePhone(slot, loaded.data, who, session.net);
 				if (!cancelled) {
 					setPhoneHtml(loaded.player.replace('<head>', m => `${m}${headScript(session.net.page('phone', session.camera.open), slot)}`));
 				}

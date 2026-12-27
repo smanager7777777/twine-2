@@ -62,11 +62,36 @@ export const headScript = (key: string, slot = '') => `<script>(function () {
 export interface TryBase {
 	/** 0 — игра ещё не началась. */
 	chapter: number;
+	/** Задания глав до этой закрыты (глава начнётся в пробе — и той, что идёт сейчас). */
+	done: number;
 	setup: Setup;
 }
 
 /** Служебное у мастера пробы: номера сообщений. */
 let count = 0;
+
+const isStart = (r: AppGame) => r.on === 'state' && r.key === 'chapter';
+
+/** Правила начала глав и то, что за ними тянется, — только переменные и отсеки и только сразу. */
+export const pastRules = (rules: AppGame[]): AppGame[] =>
+	rules
+		.filter(r => isStart(r) || (r.on === 'state' && /^var:/.test(String(r.key ?? ''))))
+		.map(r => ({...r, emit: (r.emit ?? []).filter((e: AppGame) => e.t === 'set' && !e.delay && /^(var|room):/.test(String(e.key)))}))
+		.filter(r => r.emit.length);
+
+/** Файлы, открытые правилами начала глав: прежних — со всеми сроками, нынешней — сразу. */
+export function openedFiles(rules: AppGame[], chapter: number) {
+	const out: Record<string, string[]> = {};
+
+	rules.filter(r => isStart(r) && r.n <= chapter).forEach(r =>
+		(r.emit ?? [])
+			.filter((e: AppGame) => e.t === 'msg' && e.kind === 'open' && (r.n < chapter || !e.delay))
+			.forEach((e: AppGame) =>
+				(e.to ?? []).forEach((to: string) => (out[to.replace(/^acc:/, '')] = [...(out[to.replace(/^acc:/, '')] ?? []), ...(e.body?.blocks ?? [])]))
+			)
+	);
+	return out;
+}
 
 export class TryNet {
 	readonly center: LocalCenter;
@@ -81,6 +106,8 @@ export class TryNet {
 	 * раньше, чем через минуту, терминал показал бы экран «ГЛАВА N».
 	 */
 	readonly chapterAt = Date.now() - 90000;
+	/** Файлы, которые прежние главы уже открыли: кому (персонаж или all) → id. */
+	readonly files: Record<string, string[]>;
 	/** С какого персонажа телефон на связи. */
 	phoneOn = '';
 	terminalOn = false;
@@ -97,9 +124,22 @@ export class TryNet {
 		this.master = this.center.connect('you', () => undefined, () => undefined);
 		this.tell({t: 'hello', role: 'master', dev: 'kk-master', acc: null, name: 'Проба', epoch: null, since: 0});
 
-		// Сначала — что в игре уже произошло, потом правила: центр не сочтёт прошлое новостью.
+		// Сначала — что в игре уже произошло, потом настоящие правила: центр не сочтёт прошлое новостью.
 		const {chapter, setup} = base;
+		const rules: AppGame[] = logic.centerRules(game);
 
+		// Начальные значения всех общих переменных: иначе терминал прислал бы их сотней строк.
+		(Array.isArray(game.shared) ? game.shared : []).forEach((v: AppGame) => {
+			if (!v.personal && v.value !== undefined && v.value !== null) {
+				this.set(`var:${v.name}`, v.value);
+			}
+		});
+		// Начала прошедших глав: что они сразу ставят переменным и отсекам (плитки, открытые отсеки). Тревоги и сообщения уже позади.
+		this.rules(pastRules(rules));
+		for (let n = 1; n <= chapter; n++) {
+			this.set('chapter', {n, at: this.chapterAt + n});
+		}
+		this.rules([]);
 		if (chapter > 0) {
 			this.set('chapter', {n: chapter, at: this.chapterAt});
 		}
@@ -107,20 +147,20 @@ export class TryNet {
 			this.trip(setup.trip);
 		}
 		(Array.isArray(game.shared) ? game.shared : []).forEach((v: AppGame) => {
-			// Начальные значения всех общих переменных — тоже: иначе терминал прислал бы их сотней строк.
-			if (!v.personal && (v.name in setup.vars || (v.value !== undefined && v.value !== null))) {
-				this.set(`var:${v.name}`, v.name in setup.vars ? setup.vars[v.name] : v.value);
+			if (!v.personal && v.name in setup.vars) {
+				this.set(`var:${v.name}`, setup.vars[v.name]);
 			}
 		});
 		// Прежние главы пройдены: их задания закрыты и награды выданы, иначе телефон закрывал бы их прямо в пробе.
 		(Array.isArray(game.tasks) ? game.tasks : [])
 			.map((t: AppGame): AppGame => logic.taskNorm(t))
-			.filter((t: AppGame) => logic.taskLast(t) < chapter)
+			.filter((t: AppGame) => logic.taskLast(t) < base.done)
 			.forEach((t: AppGame) =>
 				logic.taskKeysOf(game, t, {}).forEach((k: {acc: string; key: string}) => this.set(k.key, {acc: k.acc, at: this.chapterAt, by: 'phone', rw: true, st: 'done'}))
 			);
 		(setup.personal ?? []).forEach(p => this.set(`var:${p.name}@${accOf(game, p.acc) ?? p.acc}`, p.value));
-		this.tell({t: 'rules', ver: 'kk', list: logic.centerRules(game)});
+		this.files = openedFiles(rules, chapter);
+		this.rules(rules);
 		// То, что «уже пришло»: правила отвечают телефонам, как в игре; терминал получит это готовым.
 		Object.keys(setup.got).forEach(key => {
 			const [kind, name, who] = key.split('|');
@@ -138,6 +178,10 @@ export class TryNet {
 
 	set(key: string, value: unknown) {
 		this.tell({t: 'set', key, value});
+	}
+
+	private rules(list: AppGame[]) {
+		this.tell({t: 'rules', ver: `kk-${++count}`, list});
 	}
 
 	/** Экспедиция: стадия; пусто — никто никуда не собирается. */
@@ -257,8 +301,10 @@ const openDb = (name: string) =>
 	});
 
 /** Телефон, на котором игра уже стоит: пакет загружен, вход выполнен, глава идёт. who — id персонажа или master. */
-export async function preparePhone(slot: string, pack: Uint8Array, who: string, chapter: number, chapterAt: number) {
+export async function preparePhone(slot: string, pack: Uint8Array, who: string, net: TryNet) {
 	const master = who === 'master';
+	const {chapter} = net.base;
+	const files = [...new Set([...(net.files.all ?? []), ...(net.files[who] ?? [])])];
 
 	active = slot;
 
@@ -272,9 +318,9 @@ export async function preparePhone(slot: string, pack: Uint8Array, who: string, 
 			{
 				account: master ? null : who,
 				// «Первый вход» (проверка камеры и звука) на этом телефоне уже был.
-				byAccount: master ? {} : {[who]: {first: true, seen: [], unlocked: []}},
+				byAccount: master ? {} : {[who]: {first: true, seen: files, unlocked: files}},
 				chapter: Math.max(1, chapter),
-				chapterAt: chapter > 0 ? chapterAt : 0,
+				chapterAt: chapter > 0 ? net.chapterAt : 0,
 				dev: `kk-${slot}`,
 				masterDev: master,
 				net: {epoch: null, seq: 0, url: tryUrl}
