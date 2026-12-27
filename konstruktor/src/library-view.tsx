@@ -1,4 +1,4 @@
-// Конструктор СИГНАЛЫ (КН-07): библиотеки игры вместо экранов — «Задания», «Коды», «События». Здесь их общие данные:
+// Конструктор СИГНАЛЫ (КН-07, КН-08): библиотеки игры вместо экранов — «Файлы», «Задания», «Персонажи»… Здесь их общие данные:
 // черновики («Приложение» и «Коды»), названия, ошибки, «где используется» — и создание одного из другого.
 
 import * as React from 'react';
@@ -8,15 +8,19 @@ import {taskProblemMap} from '../../src/dialogs/signaly-tasks/signaly-tasks-card
 import {Story} from '../../src/store/stories';
 import type {AppGame} from '../../src/util/signaly/signaly-app';
 import {jsonText} from '../../src/util/signaly/signaly-app';
-import {appRefs, newPhoneCode} from '../../src/util/signaly/signaly-app-model';
-import {newEntry, TableCode} from '../../src/util/signaly/signaly-codes';
+import {AppRefs, appRefs, newPhoneCode} from '../../src/util/signaly/signaly-app-model';
+import {CodeTable, newEntry, TableCode} from '../../src/util/signaly/signaly-codes';
 import {useDict} from './dict';
 import {OpenView} from './library';
 import {codeKey, CodesLibrary, freeCode} from './library-codes';
 import {EventsLibrary} from './library-events';
+import {FilesLibrary} from './library-files';
+import {ItemsLibrary, RoomsLibrary} from './library-items';
+import {PeopleLibrary} from './library-people';
+import {GamesLibrary, RulesLibrary} from './library-rules';
 import {TasksLibrary} from './library-tasks';
-import {phoneNames, taskChapter} from './model/phone-phrases';
-import {Place, UseIndex} from './model/uses';
+import {PhoneNames, phoneNames, taskChapter} from './model/phone-phrases';
+import {Place, RecordKind, UseIndex} from './model/uses';
 import {useCodesDraft, useSettingsDraft} from './use-draft';
 
 export interface LibraryHandle {
@@ -25,25 +29,50 @@ export interface LibraryHandle {
 	flush: () => void;
 }
 
+/** Что нужно окнам записей телефона: файлам, персонажам, предметам, отсекам, правилам, мини-играм. */
+export interface RecordsProps {
+	/** «Приложение» — с недописанным. */
+	game: AppGame;
+	id?: string;
+	ix: UseIndex;
+	names: PhoneNames;
+	onGame: (game: AppGame) => void;
+	onOpen: (place: Place) => void;
+	onPick: (id: string) => void;
+	onTable: (table: CodeTable) => void;
+	onTry: (id: string) => void;
+	refs: AppRefs;
+	story: Story;
+	table: CodeTable;
+}
+
+/** Окно → чью пробу запускает его «Попробовать». */
+const trials: Partial<Record<OpenView['kind'], RecordKind>> = {files: 'file', games: 'game', items: 'item', people: 'person', rooms: 'room', rules: 'rule'};
+
 export const Library: React.FC<{
+	/** Папка игры: картинки файлов. */
+	folder?: string;
 	handle: React.MutableRefObject<LibraryHandle | undefined>;
 	ix: UseIndex;
 	onOpen: (place: Place) => void;
-	onTry: (kind: 'code' | 'event' | 'task', id: string) => void;
+	onTry: (kind: RecordKind | 'code' | 'event' | 'task', id: string) => void;
 	onView: (view: OpenView) => void;
 	story: Story;
 	view: OpenView;
-}> = ({handle, ix, onOpen, onTry, onView, story, view}) => {
+}> = ({folder, handle, ix, onOpen, onTry, onView, story, view}) => {
 	const dict = useDict();
 	const settings = useSettingsDraft(story);
 	const codes = useCodesDraft(story);
+	/** Текст открытого файла — у него свой черновик. */
+	const file = React.useRef<LibraryHandle>();
 	const flush = () => {
+		file.current?.flush();
 		settings.flush();
 		codes.flush();
 	};
 
 	handle.current = {
-		cancel: () => [settings.cancel(), codes.cancel()].some(Boolean),
+		cancel: () => [file.current?.cancel() ?? false, settings.cancel(), codes.cancel()].some(Boolean),
 		flush
 	};
 	React.useEffect(() => () => void (handle.current = undefined), [handle]);
@@ -51,7 +80,7 @@ export const Library: React.FC<{
 	// Списки и ошибки — по записанному: на каждую букву они не пересчитываются.
 	const refs = React.useMemo(() => appRefs(story.passages, codes.value, settings.value), [story.passages]); // eslint-disable-line
 	const checked = React.useMemo(() => taskProblemMap(ix.game), [ix]);
-	const self = view.kind === 'tasks' ? 'тому, чьё это задание' : 'тому, кто отсканировал';
+	const self = view.kind === 'tasks' ? 'тому, чьё это задание' : view.kind === 'files' ? 'тому, кто прочитал' : view.kind === 'games' ? 'тому, кто играл' : view.kind === 'rooms' ? 'тому, кто проник' : 'тому, кто отсканировал';
 	const names = React.useMemo(() => phoneNames(ix.game, dict, self), [dict, ix, self]);
 	const pick = (id: string) => onView({id, kind: view.kind});
 	const addCode = (more: Partial<TableCode>, phone: AppGame) => {
@@ -66,6 +95,21 @@ export const Library: React.FC<{
 	const later = (act: () => void) => {
 		flush();
 		setTimeout(act, 60);
+	};
+
+	const records: RecordsProps = {
+		game: settings.value,
+		id: view.id,
+		ix,
+		names,
+		onGame: settings.set,
+		onOpen: place => later(() => onOpen(place)),
+		onPick: pick,
+		onTable: codes.set,
+		onTry: id => later(() => onTry(trials[view.kind]!, id)),
+		refs,
+		story,
+		table: codes.value
 	};
 
 	return (
@@ -109,6 +153,12 @@ export const Library: React.FC<{
 							table={codes.value}
 						/>
 					)}
+					{view.kind === 'files' && <FilesLibrary {...records} folder={folder} handle={file} />}
+					{view.kind === 'people' && <PeopleLibrary {...records} />}
+					{view.kind === 'items' && <ItemsLibrary {...records} />}
+					{view.kind === 'rooms' && <RoomsLibrary {...records} />}
+					{view.kind === 'rules' && <RulesLibrary {...records} />}
+					{view.kind === 'games' && <GamesLibrary {...records} />}
 					{view.kind === 'events' && <EventsLibrary id={view.id} ix={ix} onOpen={onOpen} onPick={pick} onTry={id => onTry('event', id)} />}
 				</div>
 			</PhoneWordsContext.Provider>

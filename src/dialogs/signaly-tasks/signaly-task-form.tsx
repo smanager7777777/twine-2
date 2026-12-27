@@ -46,8 +46,8 @@ export const TaskForm: React.FC<TaskFormProps> = ({chapterMin, problems, set, ta
 			<fieldset className="signaly-block-row">
 				<legend>{l('tasks.task')}</legend>
 				<TextField label={l('tasks.title')} onChange={title => set({title})} value={String(x.title ?? '')} />
-				<AreaInput label={l('tasks.text')} onChange={text => set({text})} rows={4} value={String(x.text ?? '')} />
-				<AreaInput hint={l('tasks.rewardHint')} label={l('tasks.reward')} onChange={reward => set({reward})} rows={2} value={String(x.reward ?? '')} />
+				<AreaInput rich label={l('tasks.text')} onChange={text => set({text})} rows={4} value={String(x.text ?? '')} />
+				<AreaInput rich hint={l('tasks.rewardHint')} label={l('tasks.reward')} onChange={reward => set({reward})} rows={2} value={String(x.reward ?? '')} />
 				<TextField label={l('tasks.note')} onChange={note => set({note})} value={String(x.note ?? '')} />
 				<ChapterField
 					label={l('tasks.chapter')}

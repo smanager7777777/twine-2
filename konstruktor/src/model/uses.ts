@@ -4,12 +4,16 @@
 import type {AppGame} from '../../../src/util/signaly/signaly-app';
 import {findEvent} from '../../../src/util/signaly/signaly-events';
 import {pathAt} from './edit';
+import {roomWords} from './phone-phrases';
 import {normName} from './phone-side';
 import {isEvent, isScreen} from './story-file';
 
+/** Записи телефонов, у которых в конструкторе своё окно (КН-08); item — предмет или инструмент. */
+export type RecordKind = 'file' | 'game' | 'item' | 'person' | 'room' | 'rule';
+
 export type Place =
 	| {kind: 'screen'; name: string; at: number}
-	| {kind: 'code' | 'event' | 'file' | 'game' | 'person' | 'rule' | 'task'; id: string}
+	| {kind: RecordKind | 'code' | 'event' | 'task'; id: string}
 	/** Вкладка окна «Приложение»: раздел и номер в списке. */
 	| {kind: 'app'; tab: string; index: number}
 	| {kind: 'window'; name: 'announce' | 'busy' | 'music' | 'ticker'};
@@ -25,7 +29,7 @@ export interface Use {
 	place: Place;
 }
 
-export type Target = {kind: 'code'; code: string; id: string} | {kind: 'event'; name: string} | {kind: 'task'; id: string};
+export type Target = {kind: 'code'; code: string; id: string} | {kind: 'event' | 'var'; name: string} | {kind: RecordKind | 'task'; id: string};
 
 interface Hit {
 	/** Название раздела пакета: rules, tasks, codes… */
@@ -63,6 +67,8 @@ export interface UseIndex {
 	texts: Hit[];
 	/** Имена всех событий телефонов и терминала, как записаны. */
 	events: string[];
+	/** Экраны и события терминала: счётчики в них — «$имя», без кавычек. */
+	passages: Array<{name: string; tags: string[]; text: string}>;
 }
 
 const push = <T>(map: Map<string, T[]>, key: string, value: T) => {
@@ -141,7 +147,7 @@ function screenHits(p: {name: string; tags: string[]; text: string}): Array<{eve
 }
 
 export function makeUses(game: AppGame, passages: Array<{name: string; tags: string[]; text: string}>): UseIndex {
-	const out: UseIndex = {events: [], game, hits: new Map(), screens: new Map(), texts: []};
+	const out: UseIndex = {events: [], game, hits: new Map(), passages: passages.filter(isScreen), screens: new Map(), texts: []};
 	const names = new Map<string, string>();
 	const event = (name: string) => names.has(normName(name)) || names.set(normName(name), name.trim());
 	const walk = (value: unknown, base: Omit<Hit, 'key' | 'owner' | 'path' | 'value'>, owner: AppGame, key: string, path: string[]) => {
@@ -194,7 +200,7 @@ const clean = (s: unknown) => (/^\s*черновик агента/i.test(String(
 const roots: Record<string, {what: string; title?: (x: AppGame) => unknown; place: (h: Hit) => Place}> = {
 	accounts: {place: h => ({id: String(h.item.id), kind: 'person'}), title: x => x.name, what: 'Персонаж'},
 	alarms: {place: h => ({index: h.index, kind: 'app', tab: 'events/alarms'}), what: 'Авария'},
-	apps: {place: h => ({index: h.index, kind: 'app', tab: 'apps'}), what: 'Предмет или инструмент'},
+	apps: {place: h => ({id: String(h.item.id), kind: 'item'}), what: 'Предмет'},
 	bags: {place: () => ({index: 0, kind: 'app', tab: 'scenes'}), what: 'Вещи персонажа'},
 	blocks: {place: h => ({id: String(h.item.id), kind: 'file'}), what: 'Файл'},
 	boxes: {place: () => ({index: 0, kind: 'app', tab: 'res'}), what: 'Лоток с веществом'},
@@ -208,7 +214,8 @@ const roots: Record<string, {what: string; title?: (x: AppGame) => unknown; plac
 	ideo: {place: () => ({id: '#ideo', kind: 'task'}), title: () => 'Особые задания', what: 'Задания'},
 	notices: {place: h => ({index: h.index, kind: 'app', tab: 'events/notices'}), what: 'Уведомление'},
 	psy: {place: () => ({index: 0, kind: 'app', tab: 'scenes'}), what: 'Психотест'},
-	rooms: {place: h => ({index: h.index, kind: 'app', tab: 'rooms'}), what: 'Отсек'},
+	rooms: {place: h => ({id: String(h.item.id), kind: 'room'}), what: 'Отсек'},
+	tools: {place: h => ({id: h.path[0] ?? 'look', kind: 'item'}), title: () => 'главный предмет', what: 'Предмет'},
 	rules: {place: h => ({id: String(h.item.id), kind: 'rule'}), what: 'Правило'},
 	tasks: {place: h => ({id: String(h.item.id), kind: 'task'}), what: 'Задание'},
 	termPlan: {place: () => ({kind: 'window', name: 'busy'}), title: x => [`глава ${x.ch || 1}`, clean(x.title)].filter(Boolean).join(', '), what: 'Карта занятости'},
@@ -382,6 +389,101 @@ function codeUses(ix: UseIndex, code: string, id: string): Use[] {
 	return unique([...same, ...byId, ...inText, ...screens]);
 }
 
+/* ----- Файл, персонаж, предмет, отсек, правило, мини-игра (КН-08) ----- */
+
+const roomStates: Record<string, string> = {better: 'делает его улучшенным', locked: 'закрывает его', open: 'открывает его', truth: 'показывает в нём правду', unknown: 'делает его неизвестным'};
+
+/** Как запись телефона связана с тем, что на неё ссылается; undefined — совпадение, а не ссылка. */
+const recordHow: Record<Exclude<RecordKind, 'person' | 'rule'>, (h: Hit) => string | undefined> = {
+	file: h =>
+		h.owner.type === 'open' || h.key === 'opens'
+			? 'открывает его'
+			: h.key === 'deniedOpens'
+			? 'открывает его тем, кому нельзя'
+			: h.key === 'mOf'
+			? 'вариант «М» этого файла'
+			: h.key === 'revOf'
+			? 'новая редакция этого файла'
+			: 'связано с ним',
+	game: h => (h.owner.type === 'game' ? 'запускает её' : h.key === 'game' || h.key === 'stealGame' ? 'в ней идёт эта игра' : 'связано с ней'),
+	item: h =>
+		h.owner.type === 'app'
+			? 'даёт этот предмет'
+			: h.root === 'codes' && h.key === 'app'
+			? 'код для этого предмета'
+			: h.key === 'examApp'
+			? 'осмотреть этим прибором'
+			: 'связано с ним',
+	room: h => (h.owner.type === 'room' ? roomStates[h.owner.st || 'open'] ?? `состояние — ${roomWords[h.owner.st] ?? h.owner.st}` : h.key === 'room' ? 'QR-код внутри этого отсека' : 'связано с ним')
+};
+/** Где эти записи лежат. */
+export const recordRoots: Record<RecordKind, string> = {file: 'blocks', game: 'games', item: 'apps', person: 'accounts', room: 'rooms', rule: 'rules'};
+const screenRecord: Record<string, string> = {
+	'sg-inbox-row': 'входящая запись на этом экране',
+	'sg-record': 'открывает его на терминале',
+	'sg-sheet': 'показывает этот лист'
+};
+
+function recordUses(ix: UseIndex, kind: Exclude<RecordKind, 'person' | 'rule'>, id: string): Use[] {
+	const key = normName(id);
+	const base = kind === 'item' && ['look', 'spec', 'use'].includes(id);
+	const game = (ix.hits.get(key) ?? []).flatMap(h => {
+		if (h.key === 'id' || (h.root === recordRoots[kind] && String(h.item.id) === id)) {
+			return [];
+		}
+		// «look», «use», «spec» — слова короткие: только там, где они прибор.
+		if (base && !(h.root === 'codes' && h.key === 'app')) {
+			return [];
+		}
+
+		const how = recordHow[kind](h);
+
+		return how ? [fromGame(h, how)] : [];
+	});
+
+	return unique([...game, ...(base ? [] : (ix.screens.get(key) ?? []).map(h => fromScreen(h, screenRecord[h.macro] ?? 'показывает его состояние')))]);
+}
+
+const personKeys: Record<string, string> = {
+	acc: 'по его счётчику',
+	accs: 'действие — ему',
+	by: 'от него',
+	owner: 'это его',
+	partners: 'участвует',
+	taskBoss: 'назначает задания',
+	to: 'действие — ему',
+	trapWho: 'ловушка — для него',
+	who: 'для него'
+};
+
+/** Что ещё есть у персонажа, кроме заданий, файлов, предметов и кодов: их окно показывает само. */
+function personUses(ix: UseIndex, id: string): Use[] {
+	return unique(
+		(ix.hits.get(normName(id)) ?? [])
+			.filter(h => h.key !== 'id' && !['accounts', 'apps', 'blocks', 'codes', 'tasks'].includes(h.root) && personKeys[h.key])
+			.map(h => fromGame(h, personKeys[h.key]))
+	);
+}
+
+/** Счётчик: кто его меняет (sends) и кто за ним следит. */
+function varUses(ix: UseIndex, name: string): Use[] {
+	const key = normName(name.replace(/^\$/, ''));
+	const game = (ix.hits.get(key) ?? []).flatMap(h => {
+		if (h.owner.type === 'term' && h.key === 'name') {
+			return [fromGame(h, 'меняет его', true)];
+		}
+		return h.key === 'var' ? [fromGame(h, h.root === 'rules' ? 'срабатывает от него' : h.root === 'limits' ? 'его пределы' : 'смотрит на него')] : [];
+	});
+	const re = new RegExp(`\\$${name.replace(/^\$/, '').replace(/[^\w]/g, '')}\\b`);
+	const screens = ix.passages.flatMap((p): Use[] => {
+		const at = p.text.search(re);
+
+		return at < 0 ? [] : [{how: isEvent(p) ? 'случается от него' : 'на экране', place: {at, kind: 'screen', name: p.name}, title: p.name, what: isEvent(p) ? 'Событие терминала' : 'Экран'}];
+	});
+
+	return unique([...game, ...screens]);
+}
+
 /** Одно место одним и тем же способом — одна строка. */
 function unique(list: Use[]) {
 	const seen = new Set<string>();
@@ -393,8 +495,25 @@ function unique(list: Use[]) {
 	});
 }
 
-export const usesOf = (ix: UseIndex, target: Target): Use[] =>
-	target.kind === 'task' ? taskUses(ix, target.id) : target.kind === 'event' ? eventUses(ix, target.name) : codeUses(ix, target.code, target.id);
+export function usesOf(ix: UseIndex, target: Target): Use[] {
+	switch (target.kind) {
+		case 'code':
+			return codeUses(ix, target.code, target.id);
+		case 'event':
+			return eventUses(ix, target.name);
+		case 'person':
+			return personUses(ix, target.id);
+		case 'rule':
+			// На правило никто не ссылается: его связи — события и счётчики.
+			return [];
+		case 'task':
+			return taskUses(ix, target.id);
+		case 'var':
+			return varUses(ix, target.name);
+		default:
+			return recordUses(ix, target.kind, target.id);
+	}
+}
 
 /** Деталь экрана, в которой стоит найденное: её и выделить. */
 export const partOf = (text: string, at: number) => (findEvent(text) && at < findEvent(text)!.to ? undefined : pathAt(text, at));

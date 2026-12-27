@@ -86,7 +86,7 @@ export const PhoneButtons: React.FC<{
 								/>
 							) : (
 								<>
-									<AreaInput label={l('btn.text')} onChange={text => setStep(bi, si, {text})} value={st.text} />
+									<AreaInput rich label={l('btn.text')} onChange={text => setStep(bi, si, {text})} value={st.text} />
 									<BlocksField label={l('btn.opens')} onChange={opens => setStep(bi, si, {opens})} value={st.opens} />
 								</>
 							)}

@@ -5,7 +5,7 @@ import * as React from 'react';
 import {qrMatrix} from '../../src/util/signaly/signaly-app-qr';
 import {Place, Use} from './model/uses';
 
-export type LibraryView = 'codes' | 'events' | 'tasks';
+export type LibraryView = 'codes' | 'events' | 'files' | 'games' | 'items' | 'people' | 'rooms' | 'rules' | 'tasks';
 
 /** Что открыто вверху: экраны или одна из библиотек. */
 export interface OpenView {
@@ -32,6 +32,9 @@ export interface Group {
 	/** «+» у заголовка. */
 	onAdd?: () => void;
 	addLabel?: string;
+	/** «✎» у заголовка: настройки самой группы (папка файлов). */
+	onEdit?: () => void;
+	editLabel?: string;
 	/** Служебная группа: без счётчика. */
 	plain?: boolean;
 	/** Свёрнута, пока внутри не выбрано. */
@@ -57,6 +60,11 @@ export const GroupList: React.FC<{current?: string; empty: string; groups: Group
 							<button aria-expanded={!hidden} className="kk-chapter-name" onClick={() => setClosed({...closed, [g.key]: !hidden})} type="button">
 								{g.title} {!g.plain && <span className="kk-count">{g.rows.length}</span>}
 							</button>
+							{g.onEdit && (
+								<button aria-label={g.editLabel} className="kk-x" onClick={g.onEdit} title={g.editLabel} type="button">
+									✎
+								</button>
+							)}
 							{g.onAdd && (
 								<button aria-label={g.addLabel} className="kk-x" onClick={g.onAdd} title={g.addLabel} type="button">
 									+
@@ -79,6 +87,113 @@ export const GroupList: React.FC<{current?: string; empty: string; groups: Group
 			{!groups.some(g => g.rows.length) && <p className="kk-empty kk-pad">{empty}</p>}
 		</div>
 	);
+};
+
+/* ----- Окно целиком ----- */
+
+/** Поиск, отборы и список; середина; справа — кнопки и форма. Одно на все окна КН-08. */
+export const Shell: React.FC<{
+	/** «Предмет»: на кнопке «+ Предмет». */
+	add?: {label: string; run: () => void};
+	center: React.ReactNode;
+	current?: string;
+	empty: string;
+	filters?: React.ReactNode;
+	form: React.ReactNode;
+	groups: Group[];
+	onPick: (id: string) => void;
+	onSearch: (text: string) => void;
+	open: boolean;
+	/** Подпись поля поиска. */
+	searchLabel: string;
+	placeholder: string;
+	search: string;
+	tools?: React.ReactNode;
+}> = p => (
+	<>
+		<aside className="kk-left kk-library">
+			<div className="kk-column-head kk-stack">
+				<div className="kk-row">
+					<input aria-label={p.searchLabel} className="kk-input" onChange={e => p.onSearch(e.target.value)} placeholder={p.placeholder} value={p.search} />
+					{p.add && (
+						<button className="kk-button kk-main" onClick={p.add.run} type="button">
+							+ {p.add.label}
+						</button>
+					)}
+				</div>
+				{p.filters && <div className="kk-row">{p.filters}</div>}
+			</div>
+			<GroupList current={p.current} empty={p.empty} groups={p.groups} onPick={p.onPick} open={p.open} />
+		</aside>
+		<main className="kk-center">{p.center}</main>
+		<aside className="kk-right">
+			{p.tools && <div className="kk-tools">{p.tools}</div>}
+			<div className="kk-scroll">
+				<div className="kk-props" data-testid="library-form">
+					{p.form}
+				</div>
+			</div>
+		</aside>
+	</>
+);
+
+export const Pick: React.FC<{all: string; label: string; onChange: (value: string) => void; options: Array<[string, string]>; value: string}> = ({all, label, onChange, options, value}) => (
+	<select aria-label={label} className="kk-input" onChange={e => onChange(e.target.value)} value={value}>
+		<option value="">{all}</option>
+		{options.map(([v, name]) => (
+			<option key={v} value={v}>
+				{name}
+			</option>
+		))}
+	</select>
+);
+
+/** Кнопки записи: попробовать, выше, ниже, копия, удалить. */
+export const Tools: React.FC<{down?: () => void; onCopy?: () => void; onRemove?: () => void; onTry: () => void; up?: () => void}> = ({children, down, onCopy, onRemove, onTry, up}) => (
+	<>
+		<button className="kk-button kk-main" onClick={onTry} type="button">
+			▶ Попробовать
+		</button>
+		{(up || down) && (
+			<>
+				<button aria-label="Выше" className="kk-button" disabled={!up} onClick={up} title="Выше в списке" type="button">
+					↑
+				</button>
+				<button aria-label="Ниже" className="kk-button" disabled={!down} onClick={down} title="Ниже в списке" type="button">
+					↓
+				</button>
+			</>
+		)}
+		{onCopy && (
+			<button className="kk-button" onClick={onCopy} type="button">
+				Копия
+			</button>
+		)}
+		{onRemove && (
+			<button className="kk-button" onClick={onRemove} type="button">
+				Удалить
+			</button>
+		)}
+		{children}
+	</>
+);
+
+/** Середина: название и что это. */
+export const CardPage: React.FC<{note?: React.ReactNode; testId?: string; title: string}> = ({children, note, testId, title}) => (
+	<div className="kk-card-page" data-testid={testId}>
+		<div className="kk-title">
+			<h1>{title}</h1>
+			{note && <span className="kk-where">{note}</span>}
+		</div>
+		{children}
+	</div>
+);
+
+/** «Глава 2 — Название» для заголовка группы. */
+export const chapterTitle = (chapters: Array<{n: number; name?: string}>, n: number) => {
+	const own = chapters.find(c => c.n === n)?.name ?? '';
+
+	return /^глава/i.test(own) ? own : own ? `Глава ${n} — ${own}` : `Глава ${n}`;
 };
 
 /* ----- Середина: фразы ----- */

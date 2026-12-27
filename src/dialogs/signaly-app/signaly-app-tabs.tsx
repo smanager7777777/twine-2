@@ -182,7 +182,7 @@ export const GeneralTab: React.FC<TabProps & {story?: Story}> = ({game, setGame,
 			)}
 			{/* Терминал-05 (06, 544; Т61-5 б): «Общие правила» — в настройках игрока и кнопкой «ПРАВИЛА» на экране ожидания. */}
 			<h3>{l('general.rules')}</h3>
-			<AreaInput hint={l('general.rulesHint')} label={l('general.rulesText')} onChange={rulesText => set({rulesText: rulesText || undefined})} rows={8} value={game.rulesText ?? ''} />
+			<AreaInput rich hint={l('general.rulesHint')} label={l('general.rulesText')} onChange={rulesText => set({rulesText: rulesText || undefined})} rows={8} value={game.rulesText ?? ''} />
 			<h3>{l('general.chat')}</h3>
 			<TextField hint={l('general.masterHint')} label={l('general.master')} onChange={master => setSub('chat', {master})} value={String(chat.master)} />
 			<TextField label={l('general.masterProf')} onChange={masterProf => setSub('chat', {masterProf})} value={String(chat.masterProf)} />
@@ -372,19 +372,178 @@ export const ChaptersTab: React.FC<TabProps> = ({game, sel, setGame, setSel, tab
 
 /* ----- Приборы ----- */
 
+const phoneOf = (e: TableCode) => (e.where === 'phone' || e.where === 'both' ? parseObject(e.phone) : undefined);
+
+/** Главный предмет («Осмотреть», «Использовать», «Особое»): описание и голосовая команда. */
+export const BaseToolForm: React.FC<{game: AppGame; id: string; setGame: (game: AppGame) => void; title?: boolean}> = ({game, id, setGame, title}) => {
+	const l = usePhoneL();
+	const set = (patch: AppGame) => setGame({...game, tools: {...toolsOf(game), [id]: {...toolsOf(game)[id], ...patch}}});
+
+	return (
+		<>
+			{title && <h5 className="signaly-block-subtitle">{l(`code.appTool.${id}`)}</h5>}
+			<AreaInput label={l('apps.desc')} onChange={desc => set({desc})} rich value={toolsOf(game)[id].desc} />
+			<TextField label={l('apps.voice')} onChange={voice => set({voice})} value={toolsOf(game)[id].voice} />
+		</>
+	);
+};
+
+/** Предмет целиком (Конструктор-08: та же форма — в окне «Предметы»). */
+export const DeviceForm: React.FC<{
+	game: AppGame;
+	index: number;
+	setGame: (game: AppGame) => void;
+	setTable: (table: CodeTable) => void;
+	table: CodeTable;
+}> = ({game, index: i, setGame, setTable, table}) => {
+	const l = usePhoneL();
+	const refs = React.useContext(AppRefsContext);
+	const apps = list(game, 'apps');
+	const a = apps[i];
+	const set = (patch: AppGame) => setGame({...game, apps: apps.map((x, k) => (k === i ? {...x, ...patch} : x))});
+	const codes = table.codes.filter(e => phoneOf(e)?.app === a.id);
+	const openers = table.codes.filter(e => (phoneOf(e)?.actions ?? []).some((x: AppGame) => x?.type === 'app' && x.app === a.id));
+	const add = (entries: TableCode[]) => setTable({...table, codes: [...table.codes, ...entries]});
+
+	return (
+		<>
+			<TextField label={l('apps.name')} onChange={name => set({name})} value={String(a.name ?? '')} />
+			<TextField label={l('apps.title')} onChange={title => set({title})} value={String(a.title ?? '')} />
+			<TextField label={l('apps.hint')} onChange={hint => set({hint})} value={String(a.hint ?? '')} />
+			{/* Экспресс Т18 (П-150; 06, 177, 415, 864): описание по «?», голосовая команда. */}
+			<AreaInput hint={l('apps.descHint')} label={l('apps.desc')} onChange={desc => set({desc})} rich value={a.desc} />
+			<TextField hint={l('apps.voiceHint')} label={l('apps.voice')} onChange={voice => set({voice})} value={String(a.voice ?? '')} />
+			<TextField hint={l('apps.unknownHint')} label={l('apps.unknown')} onChange={unknown => set({unknown})} value={String(a.unknown ?? '')} />
+			<ColorInput
+				extra={
+					<button className="signaly-button" onClick={() => set({color: ''})} type="button">
+						{l('apps.colorChapter')}
+					</button>
+				}
+				label={a.color ? l('apps.color') : l('apps.colorNone')}
+				onChange={color => set({color})}
+				value={String(a.color || '#33ff66')}
+			/>
+			<h3>{l('apps.whoTitle')}</h3>
+			<AccountsField label={l('apps.who')} onChange={who => set({who})} value={a.who} />
+			<ChapterField label={l('apps.chapter')} onChange={chapter => set({chapter})} value={a.chapter} />
+			<ChoiceField
+				label={l('apps.till')}
+				onChange={v => set({till: Number(v)})}
+				options={[{label: l('apps.tillNone'), value: '0'}, ...refs.chapters.map(c => ({label: `${c.n}. ${c.name}`, value: String(c.n)}))]}
+				value={String(Number(a.till) || 0)}
+			/>
+			<CheckField label={l('apps.start')} onChange={start => set({start})} value={a.start !== false} />
+			{a.start === false && (
+				<div className="signaly-field">
+					<div className="signaly-field-label">{l('apps.openers')}</div>
+					<div className="signaly-field-hint">{openers.length ? openers.map(e => e.code || '—').join(', ') : l('apps.openersNone')}</div>
+					<button
+						className="signaly-button"
+						onClick={() =>
+							add([
+								phoneEntry(randomDigits(4, usedCodes(game, table)), l('apps.openNote', {name: a.name}), {
+									who: Array.isArray(a.who) ? [...a.who] : [],
+									deniedAsWrong: true,
+									chapter: Number(a.chapter) || 1,
+									actions: [{type: 'app', app: a.id, to: 'self'}]
+								})
+							])
+						}
+						type="button"
+					>
+						{l('apps.addOpener')}
+					</button>
+				</div>
+			)}
+			<h3>{l('apps.usesTitle')}</h3>
+			<NumField hint={l('apps.usesHint')} label={l('apps.uses')} onChange={uses => set({uses: Math.round(uses)})} value={Number(a.uses) || 0} />
+			<CheckField label={l('apps.showUses')} onChange={showUses => set({showUses})} value={!!a.showUses} />
+			{/* Сессия 39 (П17, Т8-5 А): скрытый прибор — только кодом, сразу на экране. */}
+			<CheckField label={l('apps.hidden')} onChange={hidden => set({hidden})} value={!!a.hidden} />
+			<TextField label={l('apps.emptyText')} onChange={emptyText => set({emptyText})} value={String(a.emptyText ?? '')} />
+			<CheckField label={l('apps.gone')} onChange={gone => set({gone})} value={!!a.gone} />
+			{/* Сверка-2 (П25; 06, 149): «держи ровно» — было только в редакторе приложения. */}
+			<NumField hint={l('apps.steadyHint')} label={l('apps.steady')} onChange={v => set({steady: Math.min(60, v)})} value={Number(a.steady) || 0} />
+			{Number(a.steady) > 0 && (
+				<ChoiceField
+					label={l('apps.steadyLevel')}
+					onChange={v => set({steadyLevel: Number(v)})}
+					options={['1', '2', '3'].map(value => ({label: l(`apps.steadyLevels.${value}`), value}))}
+					value={String(Number(a.steadyLevel) || 2)}
+				/>
+			)}
+			<h3>{l('apps.giveTitle')}</h3>
+			<CheckField hint={l('apps.keyHint')} label={l('apps.key')} onChange={key => set(key ? {key, give: false} : {key})} value={!!a.key} />
+			{!a.key && <CheckField hint={l('apps.giveHint')} label={l('apps.give')} onChange={give => set({give})} value={!!a.give} />}
+			{!a.key && !!a.give && (
+				<>
+					<ChoiceField
+						hint={l('apps.priceHint')}
+						label={l('apps.price')}
+						onChange={v => set({price: {n: 1, ...(a.price ?? {}), var: v}})}
+						options={[
+							{label: l('apps.priceNone'), value: ''},
+							...(a.price?.var && !refs.shared.some(x => x.personal && x.name === a.price.var) ? [{label: l('apps.priceGone', {name: a.price.var}), value: String(a.price.var)}] : []),
+							...refs.shared.filter(x => x.personal).map(x => ({label: x.label || `$${x.name}`, value: x.name}))
+						]}
+						value={String(a.price?.var ?? '')}
+					/>
+					{!!a.price?.var && <NumField label={l('apps.priceN')} min={1} onChange={n => set({price: {...a.price, n: Math.max(1, Math.round(n))}})} value={Number(a.price?.n) || 1} />}
+				</>
+			)}
+			<h3>{l('apps.codesTitle', {n: codes.length})}</h3>
+			<div className="signaly-field-hint">{l('apps.codesHint')}</div>
+			<table className="signaly-phone-table">
+				<tbody>
+					{codes.map((e, k) => (
+						<tr key={k}>
+							<td>
+								<b>{e.code || '—'}</b>
+							</td>
+							<td>{e.label}</td>
+							<td>{String(phoneOf(e)?.answer ?? '').slice(0, 40)}</td>
+						</tr>
+					))}
+				</tbody>
+			</table>
+			<div className="signaly-sound-actions">
+				<button className="signaly-button" onClick={() => add([phoneEntry(randomDigits(4, usedCodes(game, table)), String(a.name ?? ''), {app: a.id})])} type="button">
+					{l('apps.addCode')}
+				</button>
+				<button
+					className="signaly-button"
+					onClick={() => {
+						const made = table.people
+							.map(p => {
+								const acc = parseObject(p.phone);
+
+								return acc && {...acc, id: acc.id || `n${p.id}`};
+							})
+							.filter((acc): acc is AppGame & {id: string} => !!acc)
+							// Терминал-11 (П-142; 06, 925): на груди — код бейджа, а не код входа.
+							.filter(acc => !codes.some(e => normCode(e.code) === normCode(badgeCode(acc))))
+							.map(acc => phoneEntry(badgeCode(acc), `${a.name}: ${acc.name ?? ''}`, {app: a.id}));
+
+						add(made);
+						window.alert(made.length ? l('apps.badgesMade', {n: made.length}) : l('apps.badgesNone'));
+					}}
+					type="button"
+				>
+					{l('apps.addBadges')}
+				</button>
+			</div>
+			<div className="signaly-field-hint">{l('apps.codesWhere')}</div>
+		</>
+	);
+};
+
 export const DevicesTab: React.FC<TabProps> = ({game, sel, setGame, setSel, setTable, table}) => {
 	const l = usePhoneL();
 	const refs = React.useContext(AppRefsContext);
 	const apps = list(game, 'apps');
 	const i = Math.min(sel.apps ?? 0, Math.max(0, apps.length - 1));
 	const a = apps[i];
-	const set = (patch: AppGame) => setGame({...game, apps: apps.map((x, k) => (k === i ? {...x, ...patch} : x))});
-	const phoneOf = (e: TableCode) => (e.where === 'phone' || e.where === 'both' ? parseObject(e.phone) : undefined);
-	const codes = a ? table.codes.filter(e => phoneOf(e)?.app === a.id) : [];
-	const openers = a
-		? table.codes.filter(e => (phoneOf(e)?.actions ?? []).some((x: AppGame) => x?.type === 'app' && x.app === a.id))
-		: [];
-	const add = (entries: TableCode[]) => setTable({...table, codes: [...table.codes, ...entries]});
 
 	return (
 		<div className="signaly-phone-split">
@@ -394,11 +553,7 @@ export const DevicesTab: React.FC<TabProps> = ({game, sel, setGame, setSel, setT
 				<details>
 					<summary>{l('apps.baseTitle')}</summary>
 					{baseTools.map(t => (
-						<React.Fragment key={t.id}>
-							<h5 className="signaly-block-subtitle">{l(`code.appTool.${t.id}`)}</h5>
-							<AreaInput label={l('apps.desc')} onChange={desc => setGame({...game, tools: {...toolsOf(game), [t.id]: {...toolsOf(game)[t.id], desc}}})} value={toolsOf(game)[t.id].desc} />
-							<TextField label={l('apps.voice')} onChange={voice => setGame({...game, tools: {...toolsOf(game), [t.id]: {...toolsOf(game)[t.id], voice}}})} value={toolsOf(game)[t.id].voice} />
-						</React.Fragment>
+						<BaseToolForm game={game} id={t.id} key={t.id} setGame={setGame} title />
 					))}
 				</details>
 				<ItemList
@@ -429,133 +584,7 @@ export const DevicesTab: React.FC<TabProps> = ({game, sel, setGame, setSel, setT
 			</div>
 			{a && (
 				<div className="signaly-phone-form">
-					<TextField label={l('apps.name')} onChange={name => set({name})} value={String(a.name ?? '')} />
-					<TextField label={l('apps.title')} onChange={title => set({title})} value={String(a.title ?? '')} />
-					<TextField label={l('apps.hint')} onChange={hint => set({hint})} value={String(a.hint ?? '')} />
-					{/* Экспресс Т18 (П-150; 06, 177, 415, 864): описание по «?», голосовая команда. */}
-					<AreaInput hint={l('apps.descHint')} label={l('apps.desc')} onChange={desc => set({desc})} value={a.desc} />
-					<TextField hint={l('apps.voiceHint')} label={l('apps.voice')} onChange={voice => set({voice})} value={String(a.voice ?? '')} />
-					<TextField hint={l('apps.unknownHint')} label={l('apps.unknown')} onChange={unknown => set({unknown})} value={String(a.unknown ?? '')} />
-					<ColorInput
-						extra={
-							<button className="signaly-button" onClick={() => set({color: ''})} type="button">
-								{l('apps.colorChapter')}
-							</button>
-						}
-						label={a.color ? l('apps.color') : l('apps.colorNone')}
-						onChange={color => set({color})}
-						value={String(a.color || '#33ff66')}
-					/>
-					<h3>{l('apps.whoTitle')}</h3>
-					<AccountsField label={l('apps.who')} onChange={who => set({who})} value={a.who} />
-					<ChapterField label={l('apps.chapter')} onChange={chapter => set({chapter})} value={a.chapter} />
-					<ChoiceField
-						label={l('apps.till')}
-						onChange={v => set({till: Number(v)})}
-						options={[{label: l('apps.tillNone'), value: '0'}, ...refs.chapters.map(c => ({label: `${c.n}. ${c.name}`, value: String(c.n)}))]}
-						value={String(Number(a.till) || 0)}
-					/>
-					<CheckField label={l('apps.start')} onChange={start => set({start})} value={a.start !== false} />
-					{a.start === false && (
-						<div className="signaly-field">
-							<div className="signaly-field-label">{l('apps.openers')}</div>
-							<div className="signaly-field-hint">{openers.length ? openers.map(e => e.code || '—').join(', ') : l('apps.openersNone')}</div>
-							<button
-								className="signaly-button"
-								onClick={() =>
-									add([
-										phoneEntry(randomDigits(4, usedCodes(game, table)), l('apps.openNote', {name: a.name}), {
-											who: Array.isArray(a.who) ? [...a.who] : [],
-											deniedAsWrong: true,
-											chapter: Number(a.chapter) || 1,
-											actions: [{type: 'app', app: a.id, to: 'self'}]
-										})
-									])
-								}
-								type="button"
-							>
-								{l('apps.addOpener')}
-							</button>
-						</div>
-					)}
-					<h3>{l('apps.usesTitle')}</h3>
-					<NumField hint={l('apps.usesHint')} label={l('apps.uses')} onChange={uses => set({uses: Math.round(uses)})} value={Number(a.uses) || 0} />
-					<CheckField label={l('apps.showUses')} onChange={showUses => set({showUses})} value={!!a.showUses} />
-					{/* Сессия 39 (П17, Т8-5 А): скрытый прибор — только кодом, сразу на экране. */}
-					<CheckField label={l('apps.hidden')} onChange={hidden => set({hidden})} value={!!a.hidden} />
-					<TextField label={l('apps.emptyText')} onChange={emptyText => set({emptyText})} value={String(a.emptyText ?? '')} />
-					<CheckField label={l('apps.gone')} onChange={gone => set({gone})} value={!!a.gone} />
-					{/* Сверка-2 (П25; 06, 149): «держи ровно» — было только в редакторе приложения. */}
-					<NumField hint={l('apps.steadyHint')} label={l('apps.steady')} onChange={v => set({steady: Math.min(60, v)})} value={Number(a.steady) || 0} />
-					{Number(a.steady) > 0 && (
-						<ChoiceField
-							label={l('apps.steadyLevel')}
-							onChange={v => set({steadyLevel: Number(v)})}
-							options={['1', '2', '3'].map(value => ({label: l(`apps.steadyLevels.${value}`), value}))}
-							value={String(Number(a.steadyLevel) || 2)}
-						/>
-					)}
-					<h3>{l('apps.giveTitle')}</h3>
-					<CheckField hint={l('apps.keyHint')} label={l('apps.key')} onChange={key => set(key ? {key, give: false} : {key})} value={!!a.key} />
-					{!a.key && <CheckField hint={l('apps.giveHint')} label={l('apps.give')} onChange={give => set({give})} value={!!a.give} />}
-					{!a.key && !!a.give && (
-						<>
-							<ChoiceField
-								hint={l('apps.priceHint')}
-								label={l('apps.price')}
-								onChange={v => set({price: {n: 1, ...(a.price ?? {}), var: v}})}
-								options={[
-									{label: l('apps.priceNone'), value: ''},
-									...(a.price?.var && !refs.shared.some(x => x.personal && x.name === a.price.var) ? [{label: l('apps.priceGone', {name: a.price.var}), value: String(a.price.var)}] : []),
-									...refs.shared.filter(x => x.personal).map(x => ({label: x.label || `$${x.name}`, value: x.name}))
-								]}
-								value={String(a.price?.var ?? '')}
-							/>
-							{!!a.price?.var && <NumField label={l('apps.priceN')} min={1} onChange={n => set({price: {...a.price, n: Math.max(1, Math.round(n))}})} value={Number(a.price?.n) || 1} />}
-						</>
-					)}
-					<h3>{l('apps.codesTitle', {n: codes.length})}</h3>
-					<div className="signaly-field-hint">{l('apps.codesHint')}</div>
-					<table className="signaly-phone-table">
-						<tbody>
-							{codes.map((e, k) => (
-								<tr key={k}>
-									<td>
-										<b>{e.code || '—'}</b>
-									</td>
-									<td>{e.label}</td>
-									<td>{String(phoneOf(e)?.answer ?? '').slice(0, 40)}</td>
-								</tr>
-							))}
-						</tbody>
-					</table>
-					<div className="signaly-sound-actions">
-						<button className="signaly-button" onClick={() => add([phoneEntry(randomDigits(4, usedCodes(game, table)), String(a.name ?? ''), {app: a.id})])} type="button">
-							{l('apps.addCode')}
-						</button>
-						<button
-							className="signaly-button"
-							onClick={() => {
-								const made = table.people
-									.map(p => {
-										const acc = parseObject(p.phone);
-
-										return acc && {...acc, id: acc.id || `n${p.id}`};
-									})
-									.filter((acc): acc is AppGame & {id: string} => !!acc)
-									// Терминал-11 (П-142; 06, 925): на груди — код бейджа, а не код входа.
-									.filter(acc => !codes.some(e => normCode(e.code) === normCode(badgeCode(acc))))
-									.map(acc => phoneEntry(badgeCode(acc), `${a.name}: ${acc.name ?? ''}`, {app: a.id}));
-
-								add(made);
-								window.alert(made.length ? l('apps.badgesMade', {n: made.length}) : l('apps.badgesNone'));
-							}}
-							type="button"
-						>
-							{l('apps.addBadges')}
-						</button>
-					</div>
-					<div className="signaly-field-hint">{l('apps.codesWhere')}</div>
+					<DeviceForm game={game} index={i} setGame={setGame} setTable={setTable} table={table} />
 				</div>
 			)}
 			{!a && <div className="signaly-field-hint">{l('apps.none')}</div>}
@@ -784,7 +813,7 @@ export const EventsTab: React.FC<TabProps & {sub: EventsSub; setSub: (s: EventsS
 					<>
 						<TextField label={l('events.name')} onChange={name => set({name})} value={str('name')} />
 						<TextField label={l('notices.title')} onChange={title => set({title})} value={str('title')} />
-						<AreaInput label={l('notices.text')} onChange={text => set({text})} value={x.text} />
+						<AreaInput rich label={l('notices.text')} onChange={text => set({text})} value={x.text} />
 						<AccountsField label={l('notices.to')} onChange={to => set({to})} value={x.to} />
 						<ChapterField label={l('notices.chapter')} onChange={chapter => set({chapter})} value={x.chapter} zero={l('notices.manual')} />
 						<NumField label={l('notices.minutes')} onChange={minutes => set({minutes})} value={Number(x.minutes) || 0} />

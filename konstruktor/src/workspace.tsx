@@ -1,15 +1,12 @@
 // Конструктор СИГНАЛЫ: рабочее окно — слева главы и экраны, в центре живой экран, справа настройки детали.
 
 import * as React from 'react';
-import {IconBolt} from '@tabler/icons';
-import {IconButton} from '../../src/components/control/icon-button';
 import {SignalyAnnounceButton} from '../../src/dialogs/signaly-announce';
 import {SignalyAppButton} from '../../src/dialogs/signaly-app';
-import {PhoneWordsContext} from '../../src/dialogs/signaly-app/signaly-phone-words';
+import {PhoneRichContext, PhoneWordsContext} from '../../src/dialogs/signaly-app/signaly-phone-words';
 import {SignalyAppearanceButton} from '../../src/dialogs/signaly-appearance';
 import {SignalyBusyButton} from '../../src/dialogs/signaly-busy';
 import {SignalyCheckButton} from '../../src/dialogs/signaly-check';
-import {SignalyGamesButton} from '../../src/dialogs/signaly-games';
 import {SignalyKeysButton} from '../../src/dialogs/signaly-keys';
 import {SignalyKindsButton} from '../../src/dialogs/signaly-kinds';
 import {SignalyMusicButton} from '../../src/dialogs/signaly-music';
@@ -42,9 +39,10 @@ import {codeBits, linkOf, partAt, parseParts} from './model/parts';
 import {phoneNames} from './model/phone-phrases';
 import {emptySetup, setupFor} from './model/satisfy';
 import {isEvent, isScreen} from './model/story-file';
-import {codeTrial, eventStart, taskTrial} from './model/try-start';
-import {makeUses, partOf, Place, UseIndex} from './model/uses';
-import {OutPlace, PlaceWindow} from './places';
+import {codeTrial, eventStart, recordTrial, taskTrial} from './model/try-start';
+import {makeUses, partOf, Place, RecordKind, UseIndex} from './model/uses';
+import {PhoneRich} from './phone-field';
+import {OutPlace, ownTabs, PlaceWindow} from './places';
 import {EventBoard, Properties, useFormLists} from './properties';
 import {Project, useProject} from './project';
 import {eventTrial, Trial, TryPanel} from './try-panel';
@@ -404,21 +402,33 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 			case 'person': {
 				const num = uses.game.accounts?.find((a: {id?: string}) => String(a.id) === to.id)?.num;
 
-				return show({id: `@${num ?? to.id}`, kind: 'codes'});
+				return show({id: String(num ?? to.id), kind: 'people'});
 			}
+			case 'file':
+				return show({id: to.id, kind: 'files'});
+			case 'game':
+				return show({id: to.id, kind: 'games'});
+			case 'item':
+				return show({id: to.id, kind: 'items'});
+			case 'room':
+				return show({id: to.id, kind: 'rooms'});
+			case 'rule':
+				return show({id: to.id, kind: 'rules'});
 			default:
-				setPlace(to as OutPlace);
+				setPlace(to);
 		}
 	};
 	/** Проба задания, QR-кода или события: терминал и телефон — сразу там, где это работает. */
-	const runStart = (kind: 'code' | 'event' | 'task', id: string) => {
+	const runStart = (kind: RecordKind | 'code' | 'event' | 'task', id: string) => {
 		const screens = story.passages.filter(p => isScreen(p) && !isEvent(p));
 		const home = (screens.find(p => /<<sg-bridge\b/.test(p.text)) ?? screens[0])?.name ?? '';
-		const made = kind === 'task' ? taskTrial(uses, id, home) : kind === 'code' ? codeTrial(uses, id, home) : eventStart(uses, id, home);
+		const record = kind === 'task' || kind === 'code' || kind === 'event' ? undefined : recordTrial(uses, kind, id, home);
+		const made = record ?? (kind === 'task' ? taskTrial(uses, id, home) : kind === 'code' ? codeTrial(uses, id, home) : kind === 'event' ? eventStart(uses, id, home) : undefined);
 
 		if (made) {
-			const part =
-				kind === 'task'
+			const part = record
+				? record.title
+				: kind === 'task'
 					? `задание «${made.start.task!.title}»`
 					: kind === 'code'
 					? `код «${made.start.ways[0]?.title || made.start.say || id}»`
@@ -442,7 +452,7 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 
 			dialogs.dispatch({index: asked, type: 'removeDialog'});
 			if (wanted?.tags.includes(appBlockTag)) {
-				setPlace({id: readBlockHead(wanted.text)?.id ?? '', kind: 'file'});
+				fresh.current.openPlace({id: readBlockHead(wanted.text)?.id ?? '', kind: 'file'});
 			} else if (wanted && isScreen(wanted)) {
 				fresh.current.openPlace({at: 0, kind: 'screen', name: wanted.name});
 			}
@@ -537,6 +547,7 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 
 	return (
 		<DictContext.Provider value={dict}>
+			<PhoneRichContext.Provider value={PhoneRich}>
 			<div className="kk-app">
 				<header className="kk-top">
 					<button className="kk-button" onClick={() => project.open()} type="button">
@@ -554,20 +565,6 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 					<button aria-label="Вернуть" className="kk-button" disabled={!project.redo} onClick={project.redo} title="Вернуть (Ctrl+Shift+Z)" type="button">
 						↷
 					</button>
-					<nav aria-label="Что править" className="kk-views">
-						{(
-							[
-								['screens', 'Экраны'],
-								['tasks', 'Задания'],
-								['codes', 'Коды'],
-								['events', 'События']
-							] as const
-						).map(([kind, label]) => (
-							<button aria-current={view.kind === kind} key={kind} onClick={() => show({kind})} type="button">
-								{label}
-							</button>
-						))}
-					</nav>
 					<span className="kk-grow" />
 					<span className="kk-where" title="Экраны и события, где что-то ещё правится только кодом">
 						Кодом: {codeTotal} из {Object.keys(code).length}
@@ -584,6 +581,13 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 						</button>
 					)}
 				</header>
+				<nav aria-label="Что править" className="kk-views">
+					{views.map(([kind, label]) => (
+						<button aria-current={view.kind === kind} key={kind} onClick={() => show({kind})} type="button">
+							{label}
+						</button>
+					))}
+				</nav>
 				{windows && (
 					<nav aria-label="Окна всей игры" className="kk-windows">
 						<div>
@@ -593,9 +597,7 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 						</div>
 						<div>
 							<h3>Телефоны</h3>
-							<SignalyAppButton story={story} />
-							<IconButton icon={<IconBolt />} label="Правила телефонов" onClick={() => setPlace({id: '', kind: 'rule'})} />
-							<SignalyGamesButton story={story} />
+							<SignalyAppButton story={story} without={ownTabs} />
 							<SignalyBusyButton story={story} />
 						</div>
 						<div>
@@ -630,6 +632,7 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 				{project.error && <div className="kk-banner kk-warn">{project.error}</div>}
 				{view.kind !== 'screens' && (
 					<Library
+						folder={folder}
 						handle={library}
 						ix={uses}
 						onOpen={to => fresh.current.openPlace(to)}
@@ -839,9 +842,24 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 				)}
 				{trying && <TryPanel {...trying} baseUrl={folder ? folderToFileUrl(folder) : undefined} folder={folder} onClose={() => setTrying(undefined)} />}
 			</div>
+			</PhoneRichContext.Provider>
 		</DictContext.Provider>
 	);
 };
+
+/** Окна вверху: экраны терминала и всё, что есть в телефонах. */
+const views: Array<[OpenView['kind'], string]> = [
+	['screens', 'Экраны'],
+	['files', 'Файлы'],
+	['tasks', 'Задания'],
+	['people', 'Персонажи'],
+	['items', 'Предметы'],
+	['rooms', 'Отсеки'],
+	['codes', 'Коды'],
+	['games', 'Мини-игры'],
+	['rules', 'Правила'],
+	['events', 'События']
+];
 
 const usesIndex = (story: Story) => {
 	try {

@@ -99,7 +99,7 @@ export const PhoneCodeForm: React.FC<{
 			<CheckField hint={l('code.trapHint')} label={l('code.trap')} onChange={trap => set({trap: trap || undefined})} value={!!data.trap} />
 			{!!data.trap && (
 				<>
-					<AreaInput label={l('code.trapText')} onChange={trapText => set({trapText})} value={data.trapText} />
+					<AreaInput rich label={l('code.trapText')} onChange={trapText => set({trapText})} value={data.trapText} />
 					<CheckField label={l('code.trapAny')} onChange={trapAny => set({trapAny: trapAny || undefined})} value={!!data.trapAny} />
 					<AccountsField label={l('code.trapWho')} onChange={trapWho => set({trapWho})} value={list('trapWho')} />
 					<AppActions actions={data.trapActions} onChange={trapActions => set({trapActions})} self />
@@ -128,7 +128,7 @@ export const PhoneCodeForm: React.FC<{
 			<h5 className="signaly-block-subtitle">{l('code.opensTitle')}</h5>
 			<AccountsField label={l('code.who')} onChange={v => set({who: v})} value={who} hint={who.length ? l('code.whoHint') : undefined} />
 			<BlocksField label={l('code.opens')} onChange={opens => set({opens})} value={data.opens} />
-			<AreaInput hint={l('code.answerHint')} label={l('code.answer')} onChange={answer => set({answer})} value={data.answer} />
+			<AreaInput rich hint={l('code.answerHint')} label={l('code.answer')} onChange={answer => set({answer})} value={data.answer} />
 			<StringsField
 				addLabel={l('code.addAnswer')}
 				itemLabel={i => l('code.nth', {n: i + 2})}
@@ -174,7 +174,7 @@ export const PhoneCodeForm: React.FC<{
 				/>
 			)}
 			{when.length > 0 && data.whenMode !== 'wrong' && (
-				<AreaInput hint={l('code.whenTextHint', {v: '{{имя}}', interpolation: {skipOnVariables: true}})} label={l('code.whenText')} onChange={whenText => set({whenText})} value={data.whenText} />
+				<AreaInput rich hint={l('code.whenTextHint', {v: '{{имя}}', interpolation: {skipOnVariables: true}})} label={l('code.whenText')} onChange={whenText => set({whenText})} value={data.whenText} />
 			)}
 			<h5 className="signaly-block-subtitle">{l(needNet ? 'code.limitsNet' : 'code.limits')}</h5>
 			<NumField hint={l('code.limitHint')} label={l('code.limit')} onChange={v => set({limit: Math.round(v)})} value={limit} />
@@ -208,7 +208,7 @@ export const PhoneCodeForm: React.FC<{
 					</legend>
 					<AccountsField label={l('code.variantWho')} onChange={w => setVariant(i, {who: w})} value={v.who} />
 					<ChapterField label={l('code.variantChapter')} onChange={chapter => setVariant(i, {chapter})} value={v.chapter} />
-					<AreaInput label={l('code.variantAnswer')} onChange={answer => setVariant(i, {answer})} value={v.answer} />
+					<AreaInput rich label={l('code.variantAnswer')} onChange={answer => setVariant(i, {answer})} value={v.answer} />
 					<StringsField
 						addLabel={l('code.addAnswer')}
 						itemLabel={k => l('code.nth', {n: k + 2})}
@@ -234,7 +234,7 @@ export const PhoneCodeForm: React.FC<{
 					<CheckField label={l('code.deniedAsWrong')} onChange={deniedAsWrong => set({deniedAsWrong})} value={!!data.deniedAsWrong} />
 					{!data.deniedAsWrong && (
 						<>
-							<AreaInput label={l('code.denied')} onChange={denied => set({denied})} value={data.denied} />
+							<AreaInput rich label={l('code.denied')} onChange={denied => set({denied})} value={data.denied} />
 							<BlocksField label={l('code.deniedOpens')} onChange={deniedOpens => set({deniedOpens})} value={data.deniedOpens} />
 						</>
 					)}

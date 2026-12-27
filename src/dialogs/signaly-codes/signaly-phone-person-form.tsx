@@ -86,7 +86,7 @@ export const ProfileItems: React.FC<{
 							)}
 						</>
 					) : (
-						<AreaInput hint={l('person.profileTextHint')} label={l('person.profileText')} onChange={text => put(i, {...item, text})} rows={5} value={item.text} />
+						<AreaInput rich hint={l('person.profileTextHint')} label={l('person.profileText')} onChange={text => put(i, {...item, text})} rows={5} value={item.text} />
 					)}
 					<div className="signaly-block-buttons">
 						<button className="signaly-button" disabled={i === 0} onClick={() => move(i, -1)} type="button">
@@ -180,7 +180,7 @@ export const PhonePersonForm: React.FC<{
 			/>
 			{/* Терминал-05 (06, 544; П40 — a.rulesText): «Личные правила» — психопортрет персонажа, один текст на игру (Т61-6 а). Свой код
 			    настроек и «Раздать 1111…8888» сняты (06, 791): код настроек у всех 0000. */}
-			<AreaInput hint={l('person.rulesHint')} label={l('person.rulesText')} onChange={rulesText => set({rulesText: rulesText || undefined})} rows={6} value={data.rulesText ?? ''} />
+			<AreaInput rich hint={l('person.rulesHint')} label={l('person.rulesText')} onChange={rulesText => set({rulesText: rulesText || undefined})} rows={6} value={data.rulesText ?? ''} />
 			{/* Экспресс Т16 (П54; 06, 206, 244): имя с главы N — с этой главы и дальше. */}
 			{/* Экспресс Т18 (П-150, П-152): имя в голосовых командах; как проникает в чужую каюту. */}
 			<TextField hint={l('person.callHint')} label={l('person.call')} onChange={call => set({call: call || undefined})} value={String(data.call ?? '')} />

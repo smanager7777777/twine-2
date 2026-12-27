@@ -22,3 +22,6 @@ export function useVarLabel() {
 
 	return (v: {label?: string; name: string}) => (words ? v.label || v.name : `${v.label || v.name} ($${v.name})`);
 }
+
+/** Поле с разметкой телефона (Конструктор-08): слова так, как их увидит игрок. В Twine его нет — там обычное поле. */
+export const PhoneRichContext = React.createContext<React.ComponentType<{hint?: string; label: string; onChange: (value: string) => void; value: string}> | undefined>(undefined);

@@ -57,7 +57,7 @@ export const BoardForm: React.FC<BoardFormProps> = ({block, blocks, names, passa
 	);
 	// Конструктор-04: в описаниях бывают абзацы — в однострочном поле первая же правка склеила бы их.
 	const long = (o: PickOption, index: number, key: string, hint = false) => (
-		<AreaField hint={hint ? l(`${key}Hint`) : undefined} label={l(key)} onChange={v => setRow(index, key, v.trim() === '' ? undefined : v)} value={String(o.values[key] ?? '')} />
+		<AreaField hint={hint ? l(`${key}Hint`) : undefined} label={l(key)} onChange={v => setRow(index, key, v.trim() === '' ? undefined : v)} phone value={String(o.values[key] ?? '')} />
 	);
 
 	return (
@@ -327,9 +327,9 @@ export const EndingForm: React.FC<CascadeFormProps & {variables: KnownVariable[]
 						<IconButton disabled={rows.length === 1} icon={<IconTrash />} iconOnly label={t('signaly.blocks.pick.remove')} onClick={() => setRows(rows.filter((_, k) => k !== i))} />
 					</legend>
 					{(finale ? ['label', 'who', 'text'] : ['label', 'text', 'a', 'b', 'c']).map(key => {
-						const Field = key === 'text' ? AreaField : TextField;
+						const props = {label: l(`row.${key}`), onChange: (x: string) => setRow(i, key, x), value: String(o.values[key] ?? '')};
 
-						return <Field key={key} label={l(`row.${key}`)} onChange={(x: string) => setRow(i, key, x)} value={String(o.values[key] ?? '')} />;
+						return key === 'text' ? <AreaField key={key} phone {...props} /> : <TextField key={key} {...props} />;
 					})}
 					{!finale && (
 						<>
@@ -338,7 +338,7 @@ export const EndingForm: React.FC<CascadeFormProps & {variables: KnownVariable[]
 							{o.values.when !== undefined && (
 								<>
 									<ExprField label={l('row.when')} onChange={x => setRow(i, 'when', x)} value={String(o.values.when ?? '')} variables={variables} />
-									<AreaField label={l('row.alt')} onChange={x => setRow(i, 'alt', x)} value={String(o.values.alt ?? '')} />
+									<AreaField label={l('row.alt')} onChange={x => setRow(i, 'alt', x)} phone value={String(o.values.alt ?? '')} />
 								</>
 							)}
 						</>

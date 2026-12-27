@@ -12,7 +12,7 @@ import {actionTypes, appModules, AppRefs, defaultPalette, defaultVoice} from '..
 import {roomRank, roomStatuses} from '../../util/signaly/signaly-app-rooms';
 import {CheckField, ChoiceField, TextField} from '../signaly-appearance/signaly-appearance-fields';
 import {EventField} from './signaly-event-field';
-import {PhoneWordsContext, useVarLabel} from './signaly-phone-words';
+import {PhoneRichContext, PhoneWordsContext, useVarLabel} from './signaly-phone-words';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -97,14 +97,31 @@ export const Checks: React.FC<{
 	onChange: (value: string[]) => void;
 	value: string[];
 }> = ({empty, hint, items, label, onChange, value}) => {
+	const {t} = useTranslation();
 	const missing = value.filter(v => !items.some(i => i.id === v));
+	// Конструктор-08: сотни файлов галочками не найти — отмеченные видны всегда, остальные по слову.
+	const [search, setSearch] = React.useState('');
+	const long = items.length > 40;
+	const q = search.trim().toLowerCase();
+	const found = q ? items.filter(i => i.label.toLowerCase().includes(q)) : [];
+	const shown = long ? [...items.filter(i => value.includes(i.id)), ...found.filter(i => !value.includes(i.id)).slice(0, 30)] : items;
 
 	return (
 		<div className="signaly-field">
 			<div className="signaly-field-label">{label}</div>
+			{long && (
+				<input
+					aria-label={t('signaly.phone.checksFind', {label})}
+					className="signaly-text"
+					onChange={e => setSearch(e.target.value)}
+					placeholder={t('signaly.phone.checksFindHint', {n: items.length})}
+					type="search"
+					value={search}
+				/>
+			)}
 			<div className="signaly-codes-people signaly-phone-checks" role="group" aria-label={label}>
 				{items.length === 0 && empty && <div className="signaly-field-hint">{empty}</div>}
-				{items.map(i => (
+				{shown.map(i => (
 					<CheckField
 						key={i.id}
 						label={i.label}
@@ -252,10 +269,17 @@ export const AreaInput: React.FC<{
 	hint?: string;
 	label: string;
 	onChange: (value: string) => void;
+	/** Телефон показывает этот текст с разметкой (**жирный**, _курсив_): в конструкторе — поле с кнопкой «Ж». */
+	rich?: boolean;
 	rows?: number;
 	value: unknown;
-}> = ({hint, label, onChange, rows = 3, value}) => {
+}> = ({hint, label, onChange, rich, rows = 3, value}) => {
 	const id = useAreaId();
+	const Rich = React.useContext(PhoneRichContext);
+
+	if (rich && Rich) {
+		return <Rich hint={hint} label={label} onChange={onChange} value={String(value ?? '')} />;
+	}
 
 	return (
 		<div className="signaly-field">
@@ -906,7 +930,7 @@ const ActionBody: React.FC<{a: AppGame; hit?: boolean; self: boolean; set: (patc
 			return (
 				<>
 					{text('title', l('act.askTitle'))}
-					<AreaInput label={l('act.askText')} onChange={v => set({text: v})} value={a.text} />
+					<AreaInput rich label={l('act.askText')} onChange={v => set({text: v})} value={a.text} />
 					{text('yes', l('act.askYes'))}
 					{text('no', l('act.askNo'))}
 					{text('evYes', l('act.askEvYes'))}

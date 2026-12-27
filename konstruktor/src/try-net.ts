@@ -73,6 +73,28 @@ export interface TryBase {
 /** Служебное у мастера пробы: номера сообщений. */
 let count = 0;
 
+/** Событие, которым проба запускает одно правило в обход его условия (КН-08). */
+const ruleEvent = 'kk-rule';
+
+/** Правила центра и ещё одно: то, что пробуют, — но сразу, без своего условия и срока. */
+export function withTried(rules: AppGame[], game: AppGame, logic: AppLogic, id: string, acc = ''): AppGame[] {
+	const source = (game.rules ?? []).find((r: AppGame) => String(r.id) === id);
+
+	if (!source) {
+		return rules;
+	}
+
+	const own = rules.filter(r => r.id === id || String(r.id).startsWith(`${id}@`));
+	const found = own.find(r => r.id === `${id}@${acc}`) ?? own[0];
+	const wait = source.on === 'chapter' || source.on === 'interend' ? (Number(source.minutes) || 0) * 60000 : 0;
+	const emit = found
+		? (found.emit ?? []).map((e: AppGame) => ({...e, delay: Math.max(0, (e.delay || 0) - wait)}))
+		: // «На телефоне»: его ведёт сам телефон, у центра такого правила нет.
+		  logic.centerRules({...game, rules: [{...source, chapters: [], event: ruleEvent, id: ruleEvent, on: 'event'}]}).find((r: AppGame) => r.id === ruleEvent)?.emit ?? [];
+
+	return [...rules, {chapters: [], emit, event: ruleEvent, id: ruleEvent, on: 'event'}];
+}
+
 const isStart = (r: AppGame) => r.on === 'state' && r.key === 'chapter';
 
 /** Правила начала глав и то, что за ними тянется, — только переменные и отсеки и только сразу. */
@@ -165,7 +187,7 @@ export class TryNet {
 		base.start?.done.forEach(id => this.finishTask(id, true));
 		Object.entries(base.start?.rooms ?? {}).forEach(([id, st]) => this.set(`room:${id}`, {at: this.chapterAt, ch: chapter, st}));
 		this.files = openedFiles(rules, chapter);
-		this.rules(rules);
+		this.rules(base.start?.act?.kind === 'rule' ? withTried(rules, game, logic, base.start.act.id, base.start.acc) : rules);
 		// То, что «уже пришло»: правила отвечают телефонам, как в игре; терминал получит это готовым.
 		Object.keys(setup.got).forEach(key => {
 			const [kind, name, who] = key.split('|');
@@ -232,6 +254,11 @@ export class TryNet {
 		this.tell({t: 'msg', id: `kk-${++count}`, to: ['role:terminal'], kind: 'event', body: {name, ...(num ? {num} : {})}});
 	}
 
+	/** Правило, которое пробуют, — сработать сейчас. */
+	fireRule() {
+		this.tell({t: 'msg', id: `kk-${++count}`, to: ['role:master'], kind: 'event', body: {name: ruleEvent}});
+	}
+
 	/** Глава началась — как с пульта мастера. */
 	startChapter(n: number) {
 		this.set('chapter', {n, at: Date.now(), force: true});
@@ -290,7 +317,8 @@ export class TryNet {
 			return;
 		}
 
-		const text = wireText(m, this.names, from);
+		const tried = m.t === 'msg' && m.body?.name === ruleEvent;
+		const text = tried ? {text: `сработало правило «${this.base.start?.act?.title ?? ''}»`, whom: 'всем'} : wireText(m, this.names, from);
 
 		if (!text) {
 			return;
@@ -343,6 +371,10 @@ export async function preparePhone(slot: string, pack: Uint8Array, who: string, 
 	const master = who === 'master';
 	const {chapter} = net.base;
 	const files = [...new Set([...(net.files.all ?? []), ...(net.files[who] ?? [])])];
+	const act = net.base.start?.act;
+	// Файл, который пробуют, уже открыт, но ещё не прочитан: вспышка и «Прочтено» — как в игре.
+	const tried = act?.kind === 'file' ? act.id : '';
+	// Предмет, который пробуют, уже дали: окно «Доступен прибор» не нужно.
 
 	active = slot;
 
@@ -356,7 +388,7 @@ export async function preparePhone(slot: string, pack: Uint8Array, who: string, 
 			{
 				account: master ? null : who,
 				// «Первый вход» (проверка камеры и звука) на этом телефоне уже был.
-				byAccount: master ? {} : {[who]: {first: true, seen: files, unlocked: files}},
+				byAccount: master ? {} : {[who]: {...(act?.kind === 'item' ? {apps: [act.id]} : {}), first: true, seen: files.filter(x => x !== tried), unlocked: tried && !files.includes(tried) ? [...files, tried] : files}},
 				chapter: Math.max(1, chapter),
 				chapterAt: chapter > 0 ? net.chapterAt : 0,
 				dev: `kk-${slot}`,

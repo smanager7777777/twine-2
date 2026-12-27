@@ -208,6 +208,49 @@ export function taskOpensWhen(t: AppGame, n: PhoneNames, chapterMin = 0): string
 	return `${parts.join(' и ')}${min && t.open !== '' ? `; не позже ${min}-й минуты главы` : min && after.length ? `; не позже ${min}-й минуты главы` : ''}`;
 }
 
+/* ----- Файл, предмет, правило (КН-08) ----- */
+
+/** Когда файл появляется: «до игры», «с главы 2», «сразу в начале главы 1». */
+export function fileWhen(b: AppGame): string {
+	const n = b.chapter === undefined || b.chapter === '' ? 1 : Number(b.chapter) || 0;
+
+	return n === 0 ? 'выдан до игры' : b.start ? `сам, в начале главы ${n}` : `с главы ${n} — когда его откроют`;
+}
+
+/** Глава правила: 0 — работает в любой. */
+export const ruleChapter = (r: AppGame): number => (r.on === 'chapter' ? Math.max(1, Number(r.chapter) || 1) : ids(r.chapters).length === 1 ? Number(r.chapters[0]) || 0 : 0);
+
+/** Отчего срабатывает правило. sensor — название датчика телефона. */
+export function ruleWhen(r: AppGame, n: PhoneNames, sensor: (id: string) => string = id => id): string {
+	const min = Number(r.minutes) || 0;
+	const after = min ? `через ${min} мин после ` : 'сразу в ';
+	const only = r.on !== 'chapter' && ids(r.chapters).length ? `, только в ${ids(r.chapters).length > 1 ? 'главах' : 'главе'} ${ids(r.chapters).join(', ')}` : '';
+	const what = () => {
+		switch (r.on) {
+			case 'chapter':
+				return `${after}начал${min ? 'а' : 'е'} главы ${ruleChapter(r)}`;
+			case 'dayend':
+				return 'когда день завершён: все нажали «Закончить день»';
+			case 'every':
+				return `каждые ${min} мин`;
+			case 'interend':
+				return min ? `через ${min} мин после интерлюдии` : 'когда интерлюдия закончилась';
+			case 'limit':
+				return `когда счётчик ${n.variable(r.var)} дошёл до ${r.side === 'min' ? 'нижнего' : 'верхнего'} предела`;
+			case 'phone':
+				return `когда на телефоне: ${sensor(String(r.sensor || 'shake'))}${ids(r.who).length ? ` — ${n.people(r.who)}` : ''}`;
+			case 'skew':
+				return r.side ? `когда перекос влияния: ${n.people(r.acc ? [r.acc] : [], 'любой')} стал «${r.side === 'top' ? 'верхним' : 'нижним'}»` : 'когда у кого-то перекос влияния';
+			case 'var':
+				return r.var ? `когда ${n.when({...r, op: r.op || '='}).replace(/ — у того, кто сканирует$/, ' — у любого персонажа')}` : 'когда счётчик (не выбран)…';
+			default:
+				return r.event ? `когда пришло событие ${n.event(r.event)}` : 'когда пришло событие (не названо)';
+		}
+	};
+
+	return `${what()}${only}`;
+}
+
 /* ----- QR-код целиком ----- */
 
 export const toolWords: Record<string, string> = {look: 'осмотреть', spec: 'особое', use: 'использовать'};

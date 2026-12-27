@@ -3556,6 +3556,8 @@
 			"saveFirst": "Save the form changes first",
 			"noAccounts": "No app characters yet: in «Коды» → Employees, tick «App character on the phone».",
 			"allAccounts": "Nothing ticked — all characters.",
+			"checksFind": "Find: {{label}}",
+			"checksFindHint": "Find by word ({{n}} in all)",
 			"noBlocks": "No app blocks yet: a passage with the «App block» button above the text.",
 			"confirmDelete": "Delete «{{name}}»?",
 			"confirmTerminalOnly": "The code will be terminal-only: its phone part (phone answer and actions) will be removed. Continue?",

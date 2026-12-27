@@ -639,6 +639,85 @@ check('записано моё, чужое — в копиях', (await saved(()
 	const texts = await win.evaluate(() => [...document.querySelectorAll('.kk-library input, .kk-library textarea, [data-testid="library-form"] textarea')].map(e => e.value).join('\n'));
 
 	check('в полях нет команд', !/<<|setup\./.test(texts), texts);
+
+	/* ----- Конструктор-08: файлы, персонажи, предметы, отсеки, правила, мини-игры ----- */
+
+	// Файл: слова правят прямо на экране телефона, знаков разметки не видно.
+	await nav('Файлы');
+	await win.getByRole('button', {name: '+ Файл'}).click();
+
+	const paper = win.getByRole('textbox', {name: 'Текст файла'});
+
+	await paper.click();
+	await win.keyboard.type('Отчёт');
+	await win.getByRole('button', {exact: true, name: 'Заголовок'}).click();
+	await win.keyboard.press('End');
+	await win.keyboard.press('Enter');
+	await win.keyboard.type('Насос ');
+	await win.getByTestId('file-phone').getByRole('button', {name: 'Жирный'}).click();
+	await win.keyboard.type('стоит');
+	await win.getByTestId('file-phone').getByRole('button', {name: 'Жирный'}).click();
+	await win.keyboard.type('.');
+	check('файл: заголовок и жирное кнопками, в поле — без знаков', (await saved(() => read().includes('# Отчёт\nНасос **стоит**.'))) && !/[#*<]/.test(await paper.innerText()), read().split('[app-block]').pop().slice(0, 400));
+	await win.getByLabel('Вставить картинку или звук').selectOption('image|');
+	check('картинка — плашкой, команды не видно', (await paper.locator('.kk-plate').count()) === 1 && !(await paper.innerText()).includes('<<') && (await saved(() => /\*\*\.\n<<app-img /.test(read()))), await paper.innerText());
+	await win.getByLabel('Название файла').fill('Отчёт о насосе');
+	await win.keyboard.press('Enter');
+	check('файл переименован, текст на месте', (await saved(() => /^:: (?:[^\n]*\/)?Отчёт о насосе \[app-block\]/m.test(read()) && read().includes('Насос **стоит**.'))) && (await row('Отчёт о насосе').isVisible()));
+	await shot('8-файл');
+
+	// Правило: пришло событие — открыть файл; «где используется» — с обеих сторон.
+	await nav('Правила');
+	await win.getByRole('button', {name: '+ Правило'}).click();
+	await form.getByLabel('Название (для мастера)').fill('Насос встал');
+	await form.getByLabel('Название события').fill('valve-open');
+	await form.getByLabel(/^Добавить действие/).selectOption('open');
+	await form.locator('.signaly-phone-actions').getByLabel(/Отчёт о насосе/).check();
+
+	const rule = win.getByTestId('rule-card');
+
+	check(
+		'правило словами: когда и что делает',
+		(await saved(() => read().includes('Насос встал'))) && /когда пришло событие «valve-open»[^]*открыть файл «Отчёт о насосе»[^]*Кто присылает[^]*Вентиль/.test(await rule.innerText()),
+		await rule.innerText()
+	);
+	await nav('Файлы');
+	check('файл: видно, что его открывает правило', /Чем открывают 1\s*Правило\s*Насос встал/.test(await win.getByTestId('file-card').innerText()), await win.getByTestId('file-card').innerText());
+
+	// Проба: правило срабатывает само — файл приходит на телефон; файл открывается сам.
+	const inPhone = test => async () => (await phone()).evaluate(test);
+
+	await nav('Правила');
+	await win.locator('.kk-tools .kk-main >> visible=true').click();
+	check('проба правила: файл открылся на телефоне', await until(inPhone(() => window.sgPlayer.game().blocks.some(b => b.title === 'Отчёт о насосе' && window.sgPlayer.P.mine().unlocked.includes(b.id)))), await win.locator('.kk-try').innerText());
+	check('в журнале — правило по имени', /сработало правило «Насос встал»/.test(await win.locator('.kk-try-log').innerText()), await win.locator('.kk-try-log').innerText());
+	await win.getByRole('button', {name: 'Вернуться к правке'}).click();
+	await nav('Файлы');
+	await win.locator('.kk-tools .kk-main >> visible=true').click();
+	check('проба файла: он открыт на телефоне таким же', await until(inPhone(() => /Отчёт[^]*Насос стоит\./.test(document.querySelector('#view.on #view-body')?.innerText ?? ''))), await win.locator('.kk-try').innerText());
+	await shot('9-проба-файла');
+	await win.getByRole('button', {name: 'Вернуться к правке'}).click();
+
+	// Предмет, отсек, мини-игра: новая запись, карточка, файл истории.
+	await nav('Предметы');
+	await win.getByRole('button', {name: '+ Предмет'}).click();
+	await form.getByLabel(/^Название/).fill('Щуп');
+	await form.getByRole('textbox', {name: /^Описание/}).fill('Длинный');
+	check('предмет: в списке и в файле', (await saved(() => /"name":\s*"Щуп"/.test(read()) && read().includes('Длинный'))) && (await row('Щуп').isVisible()));
+	await nav('Отсеки');
+	await win.getByRole('button', {name: '+ Отсек'}).click();
+	await form.getByLabel('Название', {exact: true}).fill('Трюм');
+	check('отсек: QR двери рядом', (await saved(() => /"name":\s*"Трюм"/.test(read()))) && (await win.getByTestId('room-card').locator('.kk-qr svg').isVisible()));
+	await nav('Мини-игры');
+	await win.getByRole('button', {name: '+ Игра'}).click();
+	await form.getByLabel(/^Название/).fill('Искра');
+	check('мини-игра: карточка словами', (await saved(() => /"name":\s*"Искра"/.test(read()))) && /Её пока никто не запускает/.test(await win.getByTestId('game-card').innerText()), await win.getByTestId('game-card').innerText());
+
+	// Персонаж: бейдж и что у него есть; щелчок ведёт к заданию.
+	await nav('Персонажи');
+	await win.locator('.kk-row-item').first().click();
+	check('персонаж: бейдж и списки', (await win.getByTestId('person-card').locator('.kk-qr svg').isVisible()) && /Задания[^]*Файлы[^]*Предметы[^]*QR-коды/.test(await win.getByTestId('person-card').innerText()), await win.getByTestId('person-card').innerText());
+	await shot('10-персонаж');
 	await nav('Экраны');
 }
 

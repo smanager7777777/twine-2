@@ -81,6 +81,7 @@ import {docSecNames, docSecOrder} from '../../util/signaly/signaly-app-story';
 import {hasBlockHead, removeBlockHead} from '../../util/signaly/signaly-app-model';
 import {addPassageEditors, useDialogsContext} from '../context';
 import {MarkupContext, MarkupInsert} from './signaly-markup-context';
+import {PhoneRichContext} from '../signaly-app/signaly-phone-words';
 
 export type PanelTarget =
 	| {kind: 'block'; index: number}
@@ -143,14 +144,20 @@ export const AreaField: React.FC<{
 	label: string;
 	/** Текст с деталями внутри: в конструкторе — своё поле, без команд. */
 	markup?: boolean;
+	/** Конструктор-08: разметка как на телефоне (**жирный**) — в конструкторе поле с кнопкой «Ж». */
+	phone?: boolean;
 	onChange: (value: string) => void;
 	rows?: number;
 	value: string;
-}> = ({hint, inserts, label, markup, onChange, rows = 3, value}) => {
+}> = ({hint, inserts, label, markup, onChange, phone, rows = 3, value}) => {
 	const Markup = React.useContext(MarkupContext);
+	const Rich = React.useContext(PhoneRichContext);
 
 	if (markup && Markup) {
 		return <Markup hint={hint} inserts={inserts} label={label} onChange={onChange} value={value} />;
+	}
+	if (phone && Rich) {
+		return <Rich hint={hint} label={label} onChange={onChange} value={value} />;
 	}
 	return (
 		<div className="signaly-field">

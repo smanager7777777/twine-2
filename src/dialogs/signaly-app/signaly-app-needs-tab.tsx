@@ -99,7 +99,7 @@ export const ResTab: React.FC<TabProps> = ({game, sel, setGame, setSel, table}) 
 					<div className="signaly-phone-form">
 						<TextField label={l('res.name')} onChange={name => set({name})} value={r.name} />
 						<VarField hint={l('res.varHint')} label={l('res.var')} onChange={v => set({var: v})} personal value={r.var} />
-						<AreaInput label={l('apps.desc')} onChange={desc => set({desc})} value={r.desc} />
+						<AreaInput rich label={l('apps.desc')} onChange={desc => set({desc})} value={r.desc} />
 						<TextField hint={l('apps.voiceHint')} label={l('apps.voice')} onChange={voice => set({voice})} value={r.voice} />
 						<TextField label={l('res.takeText')} onChange={takeText => set({takeText})} value={r.takeText} />
 						<h5 className="signaly-block-subtitle">{l('res.takeActions')}</h5>
@@ -126,7 +126,7 @@ export const ResTab: React.FC<TabProps> = ({game, sel, setGame, setSel, table}) 
 					<RefField items={refs.res} label={l('res.cabRes')} none={l('res.choose')} onChange={v => setCab({res: v})} value={cab.res} />
 					<VarField hint={l('res.cabVarHint')} label={l('res.cabVar')} onChange={v => setCab({var: v})} personal={false} value={cab.var} />
 					<RefField items={people} label={l('res.medic')} none={l('res.choose')} onChange={medic => setCab({medic})} value={cab.medic} />
-					<AreaInput label={l('res.cabText')} onChange={text => setCab({text})} value={cab.text} />
+					<AreaInput rich label={l('res.cabText')} onChange={text => setCab({text})} value={cab.text} />
 					<RefField hint={l('res.stealHint')} items={refs.games} label={l('res.steal')} none={l('res.stealNone')} onChange={stealGame => setCab({stealGame})} value={cab.stealGame} />
 					<h5 className="signaly-block-subtitle">{l('res.break')}</h5>
 					<AppActions actions={cab.breakActions} onChange={breakActions => setCab({breakActions})} self />

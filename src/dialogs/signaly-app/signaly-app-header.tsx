@@ -299,7 +299,7 @@ export const HeaderTab: React.FC<TabProps> = ({game, setGame}) => {
 						</button>
 					</legend>
 					<TextField label={l('header.secTitle')} onChange={title => setInfo(i, {title})} value={String(s.title ?? '')} />
-					<AreaInput hint={l('header.secTextHint', {v: '{{имя}}', interpolation: {skipOnVariables: true}})} label={l('header.secText')} onChange={text => setInfo(i, {text})} value={s.text} />
+					<AreaInput rich hint={l('header.secTextHint', {v: '{{имя}}', interpolation: {skipOnVariables: true}})} label={l('header.secText')} onChange={text => setInfo(i, {text})} value={s.text} />
 					<ChapterField label={l('header.fromChapter')} onChange={chapter => setInfo(i, {chapter})} value={s.chapter} />
 					<AccountsField label={l('header.who')} onChange={who => setInfo(i, {who})} value={s.who} />
 				</fieldset>

@@ -82,6 +82,8 @@ export interface SignalyAppWindowProps {
 	story: Story;
 	/** Конструктор (КН-07): открыть сразу на этом: «rooms» и номер в списке, «events/alarms» и номер. */
 	start?: {tab: string; index: number};
+	/** Конструктор (КН-08): без этих вкладок — у них там свои окна. */
+	without?: AppTab[];
 }
 
 interface Pending {
@@ -97,7 +99,7 @@ function bridge() {
 }
 
 export const SignalyAppWindow: React.FC<SignalyAppWindowProps> = props => {
-	const {onClose, start, story} = props;
+	const {onClose, start, story, without = []} = props;
 	const [startTab, startSub] = (start?.tab ?? '').split('/');
 	const {t} = useTranslation();
 	const l = (key: string, options?: Record<string, unknown>) =>
@@ -644,7 +646,7 @@ export const SignalyAppWindow: React.FC<SignalyAppWindowProps> = props => {
 			<div className={phone ? 'signaly-app-body with-phone' : 'signaly-app-body'}>
 				<div className="signaly-app-main">
 				<div className="signaly-tabs" role="tablist">
-					{appTabs.map(name => (
+					{appTabs.filter(name => !without.includes(name)).map(name => (
 						<button aria-selected={tab === name} className="signaly-tab" key={name} onClick={() => setTab(name)} role="tab" type="button">
 							{pl(`tabs.${name}`)}
 						</button>

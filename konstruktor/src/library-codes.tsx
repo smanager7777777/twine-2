@@ -1,14 +1,14 @@
 // Конструктор СИГНАЛЫ (КН-07): окно «Коды» — слева QR-коды (один напечатанный код — одна строка, внутри — что он делает
-// разными приборами и в разных главах), персонажи и ответы терминала; в середине сам QR и карточка словами; справа —
+// разными приборами и в разных главах) и ответы терминала; в середине сам QR и карточка словами; справа —
 // форма, та же, что в Twine.
 
 import * as React from 'react';
-import {CodeForm, codeProblems, CodeTextsForm, PersonForm, usedCodesOf, withoutPerson, withPerson} from '../../src/dialogs/signaly-codes/signaly-code-form';
+import {CodeForm, codeProblems, CodeTextsForm, usedCodesOf} from '../../src/dialogs/signaly-codes/signaly-code-form';
 import {Story} from '../../src/store/stories';
 import type {AppGame} from '../../src/util/signaly/signaly-app';
 import {jsonText} from '../../src/util/signaly/signaly-app';
-import {AppRefs, badgeCode, normCode, parseObject, randomDigits, uid} from '../../src/util/signaly/signaly-app-model';
-import {CodeTable, newPerson, TableCode} from '../../src/util/signaly/signaly-codes';
+import {AppRefs, normCode, parseObject, randomDigits, uid} from '../../src/util/signaly/signaly-app-model';
+import {CodeTable, TableCode} from '../../src/util/signaly/signaly-codes';
 import {i18n} from '../../src/util/i18n';
 import {useDict} from './dict';
 import {Fact, Group, GroupList, PhoneText, Phrases, QrPicture, UseList} from './library';
@@ -64,8 +64,6 @@ export const CodesLibrary: React.FC<CodesProps> = props => {
 	const at = keys.indexOf(id ?? '');
 	const entry = table.codes[at];
 	const phone = entry && phoneOf(entry);
-	const manAt = id?.startsWith('@') ? table.people.findIndex(p => `@${p.id}` === id) : -1;
-	const man = table.people[manAt];
 	const problems = React.useMemo(() => codeProblems(table, (key, options) => i18n.t(key, options) as string), [table]);
 	const q = search.trim().toLowerCase();
 	const accountOf = (num: string) => refs.accounts.find(a => a.num === num);
@@ -118,19 +116,6 @@ export const CodesLibrary: React.FC<CodesProps> = props => {
 		...(q || person || tool
 			? []
 			: [
-					{
-						addLabel: 'Новый персонаж',
-						folded: true,
-						key: 'people',
-						onAdd: () => {
-							const made = newPerson(table.people);
-
-							onTable({...table, people: [...table.people, made]});
-							onPick(`@${made.id}`);
-						},
-						rows: table.people.map(p => ({id: `@${p.id}`, note: `№ ${p.id}`, title: accountOf(p.id)?.name || p.id})),
-						title: 'Персонажи'
-					},
 					{folded: true, key: 'texts', plain: true, rows: [{id: '#texts', title: 'Что отвечает терминал'}], title: 'Ответы на неверный код'}
 			  ])
 	];
@@ -156,9 +141,6 @@ export const CodesLibrary: React.FC<CodesProps> = props => {
 
 			onTable({...table, codes: table.codes.filter((_, i) => i !== at)});
 			onPick(next ?? '');
-		} else if (man && window.confirm(`Удалить персонажа «${accountOf(man.id)?.name || man.id}»? Вернуть можно кнопкой ↶.`)) {
-			onTable(withoutPerson(table, manAt));
-			onPick('');
 		}
 	};
 
@@ -256,34 +238,6 @@ export const CodesLibrary: React.FC<CodesProps> = props => {
 			</div>
 		);
 	};
-	const personCard = () => {
-		const a = accountOf(man.id);
-		const badge = badgeCode(parseObject(man.phone) ?? {});
-		const tasks: AppGame[] = (Array.isArray(ix.game.tasks) ? ix.game.tasks : []).filter((t: AppGame) => a && Array.isArray(t.who) && t.who.includes(a.id));
-
-		return (
-			<div className="kk-card-page">
-				<div className="kk-title">
-					<h1>{a?.name || man.id}</h1>
-					<span className="kk-where">Персонаж № {man.id}</span>
-				</div>
-				<div className="kk-card-cols">
-					<div className="kk-qr-side">{badge && <QrPicture code={badge} name={`Бейдж ${a?.name || man.id}`} />}</div>
-					<dl className="kk-facts">
-						<Fact label="Личный код">{man.pin || 'нет — на терминале не спрашивается'}</Fact>
-						<Fact label="Задания">
-							{tasks.map(t => (
-								<button className="kk-use" key={t.id} onClick={() => onOpen({id: String(t.id), kind: 'task'})} type="button">
-									<b>глава {taskChapter(t)}</b> <span className="kk-use-title">{t.title}</span>
-								</button>
-							))}
-							{!tasks.length && 'своих нет'}
-						</Fact>
-					</dl>
-				</div>
-			</div>
-		);
-	};
 
 	return (
 		<>
@@ -328,8 +282,6 @@ export const CodesLibrary: React.FC<CodesProps> = props => {
 				))}
 				{entry ? (
 					card()
-				) : man ? (
-					personCard()
 				) : (
 					<div className="kk-card-page">
 						<div className="kk-title">
@@ -340,7 +292,7 @@ export const CodesLibrary: React.FC<CodesProps> = props => {
 				)}
 			</main>
 			<aside className="kk-right">
-				{(entry || man) && (
+				{entry && (
 					<div className="kk-tools">
 						{entry && (
 							<button className="kk-button kk-main" disabled={!phone} onClick={() => onTry(keys[at])} title={phone ? undefined : 'Код терминала пробуют на экране, где его вводят'} type="button">
@@ -360,19 +312,6 @@ export const CodesLibrary: React.FC<CodesProps> = props => {
 				<div className="kk-scroll">
 					<div className="kk-props" data-testid="library-form">
 						{entry && <CodeForm entry={entry} index={at} key={keys[at]} onChange={setEntry} story={story} table={table} />}
-						{man && (
-							<PersonForm
-								onChange={patch => {
-									onTable(withPerson(table, manAt, patch));
-									if (patch.id !== undefined) {
-										onPick(`@${patch.id}`);
-									}
-								}}
-								person={man}
-								story={story}
-								table={table}
-							/>
-						)}
 						{id === '#texts' && <CodeTextsForm onChange={patch => onTable({...table, texts: {...table.texts, ...patch}})} texts={table.texts} />}
 					</div>
 				</div>

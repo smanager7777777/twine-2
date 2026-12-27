@@ -2,7 +2,7 @@
 // весят сотни килобайт. Поэтому буквы ложатся в черновик в памяти, а в историю он уходит через треть секунды тишины.
 
 import * as React from 'react';
-import {Story, useStoriesContext} from '../../src/store/stories';
+import {Passage, Story, useStoriesContext} from '../../src/store/stories';
 import {AppGame, appSettingsColor, appSettingsName, appSettingsTag, codesPassageOf, readSettings, settingsPassageOf, writeSettings} from '../../src/util/signaly/signaly-app';
 import {newSettings} from '../../src/util/signaly/signaly-app-model';
 import {CodeTable, codesHeader, codesPassageName, codesTag, readCodes, writeCodes} from '../../src/util/signaly/signaly-codes';
@@ -128,6 +128,22 @@ export function useCodesDraft(story: Story): Draft<CodeTable> {
 					storyId: story.id,
 					type: 'createPassage'
 				});
+			}
+			return text;
+		}
+	);
+}
+
+/** Текст одного файла телефона. На каждый файл — своя форма (key), черновик между файлами не переходит. */
+export function usePassageDraft(story: Story, passage: Passage): Draft<string> {
+	const {dispatch} = useStoriesContext();
+
+	return useDraft<string>(
+		passage.text,
+		text => text ?? '',
+		text => {
+			if (text !== passage.text) {
+				dispatch({passageId: passage.id, props: {text}, storyId: story.id, type: 'updatePassage'});
 			}
 			return text;
 		}

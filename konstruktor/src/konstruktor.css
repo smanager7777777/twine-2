@@ -1223,11 +1223,12 @@ body {
 }
 
 .kk-views {
-	background: var(--faint-gray);
-	border: 1px solid var(--kk-line);
-	border-radius: 6px;
+	border-bottom: 1px solid var(--kk-line);
 	display: flex;
-	padding: 2px;
+	flex: none;
+	gap: 2px;
+	overflow-x: auto;
+	padding: 5px 12px 6px;
 }
 
 .kk-views button {
@@ -1316,8 +1317,7 @@ body {
 	margin-bottom: 10px;
 }
 
-.kk-card-page h3,
-.kk-file-body h3 {
+.kk-card-page h3 {
 	font: 600 15px var(--font-system);
 	margin: 0 0 6px;
 }
@@ -1490,36 +1490,177 @@ body {
 	width: 100%;
 }
 
-.kk-file-dialog {
+/* ----- Файл как на телефоне (КН-08); цвета — главы, в которой он появляется ----- */
+
+.kk-file-cols {
+	grid-template-columns: minmax(300px, 440px) minmax(0, 1fr);
+}
+
+.kk-file-phone {
+	background: var(--ph-bg);
+	border: 1px solid var(--ph-dim);
+	border-radius: 14px;
+	color: var(--ph-text);
+	font: 16px/1.45 Consolas, 'Lucida Console', 'Courier New', var(--font-monospaced);
+	overflow: hidden;
+	padding: 0 14px 16px;
+}
+
+.kk-file-bar {
+	background: var(--ph-panel);
+	border-bottom: 1px solid var(--ph-dim);
+	color: var(--ph-dim);
+	font-size: 12px;
+	margin: 0 -14px 14px;
+	padding: 8px 14px;
+}
+
+.kk-file-phone h2 {
+	color: var(--ph-accent);
+	font: 700 20px/1.3 Consolas, 'Lucida Console', 'Courier New', var(--font-monospaced);
+	margin: 0 0 12px;
+	overflow-wrap: anywhere;
+}
+
+.kk-file-phone .kk-marks {
+	flex-wrap: wrap;
+	font: 13px var(--font-system);
+	margin-bottom: 8px;
+}
+
+.kk-file-phone .kk-marks .signaly-field-label {
+	display: none;
+}
+
+.kk-file-phone .kk-marks button,
+.kk-file-phone .kk-marks select {
+	background: transparent;
+	border: 1px solid var(--ph-dim);
+	color: var(--ph-text);
+	height: 28px;
+	padding: 0 8px;
+}
+
+.kk-file-phone .kk-marks select {
+	max-width: none;
+	width: 150px;
+}
+
+.kk-file-phone .kk-marks select option,
+.kk-file-phone .kk-marks select optgroup {
 	background: var(--white);
-	border-radius: 8px;
-	display: flex;
-	flex-direction: column;
-	height: 90vh;
-	max-width: 1200px;
-	padding: 16px;
-	width: 94vw;
+	color: var(--black);
 }
 
-.kk-file-dialog .kk-dialog-head h2 {
-	flex: 1;
+.kk-file-phone .kk-phone-text {
+	background: transparent;
+	border: 1px dashed transparent;
+	color: inherit;
+	font: inherit;
+	margin: 0 -8px;
+	max-height: none;
+	min-height: 160px;
+	padding: 6px 7px;
+	width: auto;
 }
 
-.kk-file-body {
-	display: grid;
-	flex: 1;
-	gap: 20px;
-	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+.kk-file-phone .kk-phone-text:hover,
+.kk-file-phone .kk-phone-text:focus {
+	border-color: var(--ph-dim);
+	outline: 0;
 }
 
-.kk-chip-line {
+.kk-file-phone .kk-phone-text b,
+.kk-file-phone .kk-h1,
+.kk-file-phone .kk-h2 {
+	color: var(--ph-accent);
+}
+
+.kk-file-phone .kk-plate {
+	border-color: var(--ph-dim);
+	background: var(--ph-panel);
+	color: var(--ph-accent);
+}
+
+.kk-file-read {
+	border: 1px solid var(--ph-text);
+	letter-spacing: 0.12em;
+	margin-top: 14px;
+	padding: 10px;
+	text-align: center;
+}
+
+/* Поле текста телефона: строка — строка, лишних отступов нет. */
+.kk-phone-text {
+	background: var(--white);
+	border: 1px solid var(--gray);
+	border-radius: 2px;
+	padding: 4px 6px;
+	max-height: 420px;
+	min-height: 58px;
+	overflow: auto;
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+}
+
+.kk-phone-text .kk-h1 {
+	font-size: 1.12em;
+	font-weight: 700;
+}
+
+.kk-phone-text .kk-h2 {
+	font-weight: 700;
+}
+
+.kk-phone-text .kk-rule hr {
+	border: 0;
+	border-top: 1px dashed currentcolor;
+	margin: 8px 0;
+	opacity: 0.6;
+}
+
+.kk-plate {
 	background: var(--kk-pick-soft);
+	border: 1px solid var(--kk-line);
 	border-radius: 4px;
+	cursor: pointer;
+	font-size: 13px;
 	margin: 6px 0;
-	padding: 4px 8px;
+	padding: 6px 8px;
+	user-select: none;
 }
 
-/* Правила и мини-игры открываются окнами Twine: фразы действий — и там. */
+.kk-plate.kk-solid {
+	cursor: default;
+	margin-bottom: 10px;
+}
+
+.kk-plate img {
+	display: block;
+	margin-bottom: 4px;
+	max-height: 320px;
+	max-width: 100%;
+}
+
+.kk-contents {
+	display: contents;
+}
+
+.kk-dim {
+	opacity: 0.7;
+}
+
+.kk-wide {
+	margin-bottom: 18px;
+}
+
+/* Таблица «точка × персонаж» широкая: листается сама, а не вся карточка. */
+.kk-points {
+	margin-top: 18px;
+	overflow-x: auto;
+}
+
+/* «Приложение» открывается окном Twine: фразы действий — и там. */
 .signaly-app-window .signaly-phrase::before {
 	color: var(--dark-gray);
 	content: '▸ ';
@@ -1532,6 +1673,10 @@ body {
 @media (max-width: 1500px) {
 	.kk-card-cols {
 		grid-template-columns: minmax(150px, 210px) minmax(0, 1fr);
+	}
+
+	.kk-file-cols {
+		grid-template-columns: minmax(280px, 1.4fr) minmax(0, 1fr);
 	}
 
 	.kk-fact {

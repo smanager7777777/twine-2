@@ -66,7 +66,7 @@ export const IdeoForm: React.FC<{ideo: AppGame; onChange: (ideo: AppGame) => voi
 						/>
 						{!th.task && <ChapterField label={l('thanksChapter')} onChange={chapter => setThanks({chapter})} value={th.chapter} />}
 						<TextField hint={l('thanksTitleHint')} label={l('thanksTitle')} onChange={title => setThanks({title})} value={th.title} />
-						<AreaInput label={l('thanksText')} onChange={text => setThanks({text})} rows={8} value={th.text} />
+						<AreaInput rich label={l('thanksText')} onChange={text => setThanks({text})} rows={8} value={th.text} />
 					</>
 				)}
 			</fieldset>

@@ -2,10 +2,12 @@
 // где это работает: нужная глава, прежние задания выполнены, условия верны, на терминале — экран, который с этим связан.
 
 import type {AppGame} from '../../../src/util/signaly/signaly-app';
-import {taskChapter} from './phone-phrases';
+import {badgeCode, baseTools} from '../../../src/util/signaly/signaly-app-model';
+import {roomStart} from '../../../src/util/signaly/signaly-app-rooms';
+import {ruleChapter, taskChapter} from './phone-phrases';
 import {sendersOf, Way, waysToTask} from './phone-side';
 import {emptySetup, Setup} from './satisfy';
-import {Use, UseIndex, usesOf} from './uses';
+import {RecordKind, Use, UseIndex, usesOf} from './uses';
 
 export interface TryStart {
 	/** Чей телефон открыть. */
@@ -27,6 +29,8 @@ export interface TryStart {
 	say?: string;
 	/** Событие, которое пробуют. */
 	send?: string;
+	/** КН-08: что проба делает сама, когда обе стороны на связи, — и ещё раз по кнопке. */
+	act?: {id: string; kind: 'file' | 'game' | 'item' | 'rule'; label: string; title: string};
 }
 
 export interface StartTrial {
@@ -164,4 +168,140 @@ export function eventStart(ix: UseIndex, name: string, home: string): StartTrial
 			ways
 		}
 	};
+}
+
+/* ----- Файл, персонаж, предмет, отсек, правило, мини-игра (КН-08) ----- */
+
+const codeName = (c: AppGame) => String(c.note || c.qrName || c.label || c.code || '');
+const codeWay = (c: AppGame): Way => ({app: String(c.app ?? ''), code: String(c.code), kind: 'code', title: codeName(c), who: ids(c.who)});
+
+export function recordTrial(ix: UseIndex, kind: RecordKind, id: string, home: string): (StartTrial & {title: string}) | undefined {
+	const {game} = ix;
+	const person = (who: unknown) => ids(who)[0] ?? (list(game.accounts)[0]?.id as string | undefined);
+	const by = (key: string) => list(game[key]).find(x => String(x.id) === id);
+	const make = (title: string, start: Partial<TryStart>, screen = home): StartTrial & {title: string} => ({
+		screen,
+		setup: emptySetup(),
+		start: {chapter: 1, done: [], rooms: {}, title: '', ways: [], ...start},
+		title
+	});
+	const chapters = list(game.chapters).length || 1;
+	const near = (n: unknown) => Math.min(chapters, Math.max(1, Number(n) || 1));
+
+	switch (kind) {
+		case 'file': {
+			const b = by('blocks');
+
+			return (
+				b &&
+				make(`файл «${b.title || id}»`, {
+					acc: person(b.who),
+					act: {id, kind, label: 'Открыть файл', title: String(b.title || id)},
+					chapter: near(b.chapter),
+					note: 'Открывается сам. Прочитанный второй раз — без вспышки и без «Прочтено».',
+					title: 'Этот файл'
+				})
+			);
+		}
+		case 'game': {
+			const g = by('games');
+			const alone = ids(g?.partners).length;
+
+			return (
+				g &&
+				make(`мини-игра «${g.name || g.title || id}»`, {
+					acc: person(g.partners),
+					act: {id, kind, label: 'Запустить игру', title: String(g.name || g.title || id)},
+					chapter: near(/глава (\d)/i.exec(String(g.name ?? ''))?.[1] ?? gameChapter(game, id)),
+					note: alone ? 'Игра не на одного: второй телефон в пробе не открыть, поэтому она начнётся, но до конца её не пройти.' : 'Запускается сама. Победа и провал делают то же, что в игре.',
+					title: 'Эта мини-игра'
+				})
+			);
+		}
+		case 'item': {
+			const base = baseTools.find(t => t.id === id);
+			const a = base ? {id, name: base.name} : by('apps');
+
+			return (
+				a &&
+				make(`предмет «${a.name || id}»`, {
+					acc: person(a.who),
+					act: {id, kind, label: 'Достать предмет', title: String(a.name || id)},
+					chapter: near(a.chapter),
+					title: 'Что им сканируют',
+					ways: list(game.codes)
+						.filter(c => String(c.app ?? '') === id && c.code && Number(c.chapter || 1) <= near(a.chapter))
+						.map(codeWay)
+				})
+			);
+		}
+		case 'person': {
+			const a = by('accounts');
+
+			return (
+				a &&
+				make(`телефон: ${a.name || id}`, {
+					acc: id,
+					note: `Бейдж этого персонажа — ${badgeCode(a)}: его сканируют другие.`,
+					title: 'QR-коды только для него',
+					ways: list(game.codes)
+						.filter(c => ids(c.who).length === 1 && ids(c.who)[0] === id && c.code)
+						.sort((x, y) => Number(x.chapter || 1) - Number(y.chapter || 1))
+						.map(codeWay)
+				})
+			);
+		}
+		case 'room': {
+			const r = by('rooms');
+
+			if (!r) {
+				return undefined;
+			}
+
+			// Глава, в которой в отсек уже можно войти; такой нет — открыть для пробы.
+			const inside = (n: number) => ['better', 'open', 'truth'].includes(roomStart(r, n));
+			const at = Array.from({length: chapters}, (_, i) => i + 1).find(inside);
+			const points = list(game.codes).filter(c => c.room === id && c.code);
+
+			return make(`отсек «${r.name || id}»`, {
+				acc: person([]),
+				chapter: at ?? 1,
+				note: at ? undefined : 'С начала глав он закрыт — для пробы открыт.',
+				rooms: at ? {} : {[id]: 'open'},
+				title: 'QR отсека и того, что внутри',
+				ways: [...(r.code ? [{app: '', code: String(r.code), kind: 'code' as const, title: `Дверь: ${r.name || id}`, who: []}] : []), ...points.map(codeWay)]
+			});
+		}
+		default: {
+			const r = by('rules');
+
+			if (!r) {
+				return undefined;
+			}
+
+			const first = list(r.actions).flatMap(a => ids(a.to === 'self' || a.to === 'hit' || a.to === 'hands' ? [] : a.to))[0];
+			const named = /глава (\d)/i.exec(String(r.name ?? ''))?.[1];
+			// На терминале — экран, который ждёт того, что пришлёт правило.
+			const sent = list(r.actions).filter(a => a.type === 'event' && a.name).flatMap(a => usesOf(ix, {kind: 'event', name: String(a.name)}).filter(u => !u.sends));
+
+			return make(
+				`правило «${r.name || id}»`,
+				{
+					acc: r.acc || (list(game.accounts).some(a => a.id === first) ? first : person(r.who)),
+					act: {id, kind: 'rule', label: 'Сработать', title: String(r.name || id)},
+					chapter: near(ruleChapter(r) || named),
+					note: 'Срабатывает само, без своего условия: видно, что оно делает.',
+					title: 'Это правило'
+				},
+				screenFor(sent, home, ['Пульт'])
+			);
+		}
+	}
+}
+
+/** Глава мини-игры — самая ранняя из тех, где её запускают. */
+function gameChapter(game: AppGame, id: string) {
+	const inside = (x: unknown): boolean => (Array.isArray(x) ? x.some(inside) : !!x && typeof x === 'object' && (((x as AppGame).type === 'game' && String((x as AppGame).game) === id) || Object.values(x).some(inside)));
+
+	return Math.min(3, ...list(game.codes).filter(inside).map(c => Number(c.chapter) || 1), ...list(game.rules).filter(inside).map(r => ruleChapter(r) || 1));
 }

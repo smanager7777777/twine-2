@@ -258,12 +258,45 @@ export const TryPanel: React.FC<Trial & {baseUrl?: string; folder?: string; onCl
 		}
 	}, [links, session]);
 
+	/** КН-08: открыть файл, запустить игру, достать предмет, сработать правилу. */
+	const act = () => {
+		const a = start?.act;
+		const p = player();
+
+		if (!a || !session) {
+			return;
+		}
+		if (a.kind === 'rule') {
+			session.net.fireRule();
+			return;
+		}
+		if (!p?.P || who === 'master') {
+			return;
+		}
+		session.net.row('phone', {text: `${a.kind === 'file' ? 'открыт файл' : a.kind === 'game' ? 'запущена мини-игра' : 'в руках предмет'} «${a.title}»`, whom: 'у себя'});
+		if (a.kind === 'file') {
+			const file = p.game().blocks.find((b: AppGame) => b.id === a.id);
+
+			file && p.P.openBlock(file);
+		} else if (a.kind === 'game') {
+			p.P.doActions([{game: a.id, to: 'self', type: 'game'}]);
+		} else {
+			const item = p.game().apps.find((x: AppGame) => x.id === a.id);
+
+			if (item) {
+				p.P.openApp(item);
+			} else {
+				p.P.useTool(a.id);
+			}
+		}
+	};
+
 	/* ----- Обе стороны на связи: глава начинается, событие случается ----- */
 
 	const ready = links.terminal && !!now && (!!links.phone || !accounts.length);
 
 	React.useEffect(() => {
-		if (!ready || !session || fired.current === session.net || (!event && !run.fresh)) {
+		if (!ready || !session || fired.current === session.net || (!event && !run.fresh && !start?.act)) {
 			return;
 		}
 
@@ -272,6 +305,9 @@ export const TryPanel: React.FC<Trial & {baseUrl?: string; folder?: string; onCl
 			fired.current = net;
 			if (run.fresh) {
 				net.startChapter(chapter!);
+			}
+			if (start?.act && !run.fresh) {
+				act();
 			}
 			if (event) {
 				const vars = (terminal.current?.contentWindow as any)?.SugarCube?.State?.variables;
@@ -494,7 +530,12 @@ export const TryPanel: React.FC<Trial & {baseUrl?: string; folder?: string; onCl
 										</button>
 									)}
 									{start.note && <span className="kk-where">{start.note}</span>}
-									{!start.ways.length && !start.say && !start.note && <span className="kk-where">Пока ничем: ни код, ни игра, ни правило этого не делают.</span>}
+									{start.act && (
+										<button className="kk-button" onClick={act} type="button">
+											{start.act.label} ещё раз
+										</button>
+									)}
+									{!start.ways.length && !start.say && !start.note && !start.act && <span className="kk-where">Пока ничем: ни код, ни игра, ни правило этого не делают.</span>}
 									{start.task && (
 										<button
 											className="kk-button"
@@ -584,7 +625,7 @@ export const TryPanel: React.FC<Trial & {baseUrl?: string; folder?: string; onCl
 					</div>
 					<div className="kk-phone" ref={phoneHolder}>
 						{game && !accounts.length ? (
-							<p className="kk-empty">В этой истории нет персонажей — телефон открыть не за кого. Они — вверху, «Коды» → «Персонажи».</p>
+							<p className="kk-empty">В этой истории нет персонажей — телефон открыть не за кого. Они — вверху, «Персонажи».</p>
 						) : (
 							<div className="kk-phone-screen" style={{height: phoneHeight * phoneScale, width: phoneWidth * phoneScale}}>
 								{phoneHtml && (

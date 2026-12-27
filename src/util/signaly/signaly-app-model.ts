@@ -1160,6 +1160,31 @@ export function renameFolder(passages: Array<StoryPassage & {id: string}>, from:
 	});
 }
 
+/** Конструктор-08: другое название или папка одного блока. Имя пассажа занято — настоящие остаются словами title и folder. */
+export function renameBlock(passages: Array<StoryPassage & {id: string}>, id: string, title: string, folder: string): PassageChange | undefined {
+	const b = blockEntries(passages).find(x => x.passage.id === id);
+	const dst = folder
+		.split('/')
+		.map(x => x.trim())
+		.filter(Boolean)
+		.join('/');
+	const name = title.replace(/\s+/g, ' ').trim();
+
+	if (!b || !name || (name === b.title && dst === b.folder)) {
+		return undefined;
+	}
+
+	const head = readBlockHead(b.passage.text)!;
+	const plainRest = head.rest.filter((w, i, all) => !['title', 'folder'].includes(w) && !['title', 'folder'].includes(all[i - 1]));
+	const want = (dst ? `${dst}/` : '') + name;
+	const got = name.includes('/') ? want.replace(name, name.replace(/\//g, '-')) : want;
+	const free = freeName(got, new Set(passages.filter(p => p.id !== id).map(p => p.name)));
+	const rest = free === want ? plainRest : withWord(withWord(plainRest, 'title', name), 'folder', dst);
+	const text = rest.join(' ') === head.rest.join(' ') ? undefined : writeBlockHead(b.passage.text, {...head, rest});
+
+	return {id, ...(free === b.passage.name ? {} : {name: free}), ...(text === undefined ? {} : {text})};
+}
+
 /** Новый блок в папке: имя пассажа и текст с первой строкой. */
 export function newBlockIn(passages: StoryPassage[], folder: string, title: string) {
 	const taken = new Set(passages.map(p => p.name));
