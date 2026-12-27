@@ -10,7 +10,7 @@ export interface PhoneWords {
 	action: (a: AppGame, self: boolean) => {what: string; whom: string};
 	/** «Тот, кто ввёл код» — своими словами: у задания это тот, чьё оно. */
 	self: string;
-	/** «Ловушка» = 1, за 10 мин. */
+	/** «Давление» не меньше 1 за последние 10 мин. */
 	when: (w: AppGame) => string;
 }
 

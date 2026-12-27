@@ -1,5 +1,5 @@
 // Конструктор СИГНАЛЫ (КН-07): телефон — словами. Действия и условия кодов, заданий и правил — фразами («открыть файл
-// «…» → Инженеру»), и целиком: когда задание появляется, как его выполняют, что делает QR-код.
+// «…» → Первому»), и целиком: когда задание появляется, как его выполняют, что делает QR-код.
 
 import type {AppGame} from '../../../src/util/signaly/signaly-app';
 import type {PhoneWords} from '../../../src/dialogs/signaly-app/signaly-phone-words';
@@ -182,7 +182,7 @@ export function phoneNames(game: AppGame, dict: Dict, self = 'тому, кто �
 
 export const taskChapter = (t: AppGame) => Math.max(1, parseInt(t.chapter, 10) || 1);
 
-/** Кому и как: «Инженер, Медик — вместе». */
+/** Кому и как: «Первый, Второй — вместе». */
 export function taskWhom(t: AppGame, n: PhoneNames): string {
 	const who = n.people(t.who, 'все персонажи');
 	const many = ids(t.who).length !== 1;
@@ -212,7 +212,7 @@ export function taskOpensWhen(t: AppGame, n: PhoneNames, chapterMin = 0): string
 
 export const toolWords: Record<string, string> = {look: 'осмотреть', spec: 'особое', use: 'использовать'};
 
-/** Чем сканируют: «осмотреть», «Пусковой ключ», «сканер». */
+/** Чем сканируют: «осмотреть», «Щуп», «сканер». */
 export const codeTool = (c: AppGame, game: AppGame) => {
 	const app = String(c.app ?? '');
 

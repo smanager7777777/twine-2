@@ -86,7 +86,7 @@ export const CodesLibrary: React.FC<CodesProps> = props => {
 	const note = (c: TableCode) => {
 		const p = phoneOf(c);
 
-		return [p ? codeTool(p, ix.game) : 'терминал', Number(p?.chapter) > 1 ? `с главы ${p!.chapter}` : '', p?.who?.length ? names.people(p.who) : ''].filter(Boolean).join(' · ');
+		return [p ? (p.voice && !c.code ? 'голосом' : codeTool(p, ix.game)) : 'терминал', Number(p?.chapter) > 1 ? `с главы ${p!.chapter}` : '', p?.who?.length ? names.people(p.who) : ''].filter(Boolean).join(' · ');
 	};
 	const byCode = new Map<string, number[]>();
 
@@ -244,7 +244,7 @@ export const CodesLibrary: React.FC<CodesProps> = props => {
 						)}
 					</dl>
 				</div>
-				<UseList empty="Больше нигде: этот код только сканируют." onOpen={onOpen} title="Где используется" uses={uses} />
+				<UseList empty="Больше нигде." onOpen={onOpen} title="Где используется" uses={uses} />
 				{events.map(name => (
 					<UseList
 						key={name}

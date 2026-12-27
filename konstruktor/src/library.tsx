@@ -83,7 +83,7 @@ export const GroupList: React.FC<{current?: string; empty: string; groups: Group
 
 /* ----- Середина: фразы ----- */
 
-/** Строка карточки: «Кому — Инженер, Медик». */
+/** Строка карточки: «Кому — Первый, Второй». */
 export const Fact: React.FC<{label: string}> = ({children, label}) => (
 	<div className="kk-fact">
 		<dt>{label}</dt>
