@@ -1,0 +1,343 @@
+// Конструктор СИГНАЛЫ (КН-06): сеть пробы. Центр — внутри программы (net/center.ts), терминал и телефон — страницы рядом;
+// у каждой своя память, свой «сокет» и своя камера, наружу не выходит ничего. Настоящая сеть игры и файл истории ни при чём.
+
+import type {AppGame} from '../../src/util/signaly/signaly-app';
+import {qrMatrix} from '../../src/util/signaly/signaly-app-qr';
+import type {AppLogic} from '../../src/util/signaly/signaly-app-run';
+import {accOf} from './model/phone-side';
+import {Setup} from './model/satisfy';
+import {WireNames, WireText, wireText} from './model/wire';
+import {LocalCenter, Link} from './net/center';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
+export type Side = 'center' | 'phone' | 'terminal' | 'you';
+
+export interface TryRow extends WireText {
+	at: string;
+	from: Side;
+	id: number;
+}
+
+/** Адрес центра пробы: такой сети нет, «сокет» всё равно ведёт внутрь программы. */
+export const tryUrl = 'ws://proba:8790';
+
+interface Hub {
+	/** Что видит камера телефона. */
+	camera?: () => Promise<MediaStream>;
+	socket: typeof WebSocket;
+}
+
+const hubs = () => ((window as any).kkTry = ((window as any).kkTry ?? {}) as Record<string, Hub>);
+
+/**
+ * Начало страницы пробы: своя память вместо общей (автокопия игры и настройки программы целы), «сокет» — в центр пробы,
+ * камера — что покажет проба. key — чья это страница в hubs().
+ */
+export const headScript = (key: string, slot = '') => `<script>(function () {
+	var hub = window.parent.kkTry[${JSON.stringify(key)}];
+	window.WebSocket = hub.socket;
+	${slot ? `window.SG_SLOT = ${JSON.stringify(slot)}; window.SG_NET_FIND = [${JSON.stringify(tryUrl)}];` : ''}
+	['localStorage', 'sessionStorage'].forEach(function (name) {
+		var data = {};
+		var store = {
+			getItem: function (k) { return k in data ? data[k] : null; },
+			setItem: function (k, v) { data[k] = String(v); },
+			removeItem: function (k) { delete data[k]; },
+			clear: function () { data = {}; },
+			key: function (i) { return Object.keys(data)[i] || null; }
+		};
+		Object.defineProperty(store, 'length', {get: function () { return Object.keys(data).length; }});
+		Object.defineProperty(window, name, {configurable: true, value: store});
+	});
+	// Игра просит полный экран — в пробе он не нужен.
+	Element.prototype.requestFullscreen = function () { return Promise.resolve(); };
+	var md = navigator.mediaDevices;
+	if (hub.camera && md) {
+		var real = md.getUserMedia.bind(md);
+		md.getUserMedia = function (o) { return o && o.video ? hub.camera() : real(o); };
+	}
+})();</script>`;
+
+export interface TryBase {
+	/** 0 — игра ещё не началась. */
+	chapter: number;
+	setup: Setup;
+}
+
+/** Служебное у мастера пробы: номера сообщений. */
+let count = 0;
+
+export class TryNet {
+	readonly center: LocalCenter;
+	private master: Link;
+	private seen = new Set<string>();
+	private last = '';
+	private quiet = true;
+	private offs: Array<() => void> = [];
+	private rowId = 0;
+	/**
+	 * Когда глава началась: такое же время ставится телефону — он входит в уже идущую главу. Полторы минуты назад:
+	 * раньше, чем через минуту, терминал показал бы экран «ГЛАВА N».
+	 */
+	readonly chapterAt = Date.now() - 90000;
+	/** С какого персонажа телефон на связи. */
+	phoneOn = '';
+	terminalOn = false;
+
+	constructor(
+		readonly game: AppGame,
+		logic: AppLogic,
+		readonly base: TryBase,
+		private names: WireNames,
+		private onRow: (row: TryRow) => void,
+		private onState: () => void
+	) {
+		this.center = new LocalCenter((who, way, m) => this.watch(who, way, m));
+		this.master = this.center.connect('you', () => undefined, () => undefined);
+		this.tell({t: 'hello', role: 'master', dev: 'kk-master', acc: null, name: 'Проба', epoch: null, since: 0});
+
+		// Сначала — что в игре уже произошло, потом правила: центр не сочтёт прошлое новостью.
+		const {chapter, setup} = base;
+
+		if (chapter > 0) {
+			this.set('chapter', {n: chapter, at: this.chapterAt});
+		}
+		if (setup.trip) {
+			this.set('trip', {id: setup.trip.id, st: setup.trip.st || 'end', at: this.chapterAt});
+		}
+		(Array.isArray(game.shared) ? game.shared : []).forEach((v: AppGame) => {
+			// Начальные значения всех общих переменных — тоже: иначе терминал прислал бы их сотней строк.
+			if (!v.personal && (v.name in setup.vars || (v.value !== undefined && v.value !== null))) {
+				this.set(`var:${v.name}`, v.name in setup.vars ? setup.vars[v.name] : v.value);
+			}
+		});
+		// Прежние главы пройдены: их задания закрыты и награды выданы, иначе телефон закрывал бы их прямо в пробе.
+		(Array.isArray(game.tasks) ? game.tasks : [])
+			.map((t: AppGame): AppGame => logic.taskNorm(t))
+			.filter((t: AppGame) => logic.taskLast(t) < chapter)
+			.forEach((t: AppGame) =>
+				logic.taskKeysOf(game, t, {}).forEach((k: {acc: string; key: string}) => this.set(k.key, {acc: k.acc, at: this.chapterAt, by: 'phone', rw: true, st: 'done'}))
+			);
+		(setup.personal ?? []).forEach(p => this.set(`var:${p.name}@${accOf(game, p.acc) ?? p.acc}`, p.value));
+		this.tell({t: 'rules', ver: 'kk', list: logic.centerRules(game)});
+		// То, что «уже пришло»: правила отвечают телефонам, как в игре; терминал получит это готовым.
+		Object.keys(setup.got).forEach(key => {
+			const [kind, name, who] = key.split('|');
+
+			if (kind === 'event' && setup.got[key] > 0) {
+				this.event(name, who);
+			}
+		});
+		this.quiet = false;
+	}
+
+	private tell(m: object) {
+		this.master.send(JSON.stringify(m));
+	}
+
+	set(key: string, value: unknown) {
+		this.tell({t: 'set', key, value});
+	}
+
+	/** Событие — будто с другого телефона. */
+	event(name: string, num = '') {
+		this.tell({t: 'msg', id: `kk-${++count}`, to: ['role:terminal'], kind: 'event', body: {name, ...(num ? {num} : {})}});
+	}
+
+	/** Глава началась — как с пульта мастера. */
+	startChapter(n: number) {
+		this.set('chapter', {n, at: Date.now(), force: true});
+	}
+
+	/** Страница пробы: её «сокет» и камера. Возвращает ключ для headScript. */
+	page(who: 'phone' | 'terminal', camera?: Hub['camera']) {
+		const key = `${who}-${++count}`;
+
+		hubs()[key] = {camera, socket: this.center.socket(who)};
+		this.offs.push(() => delete hubs()[key]);
+		return key;
+	}
+
+	stop() {
+		this.center.stop();
+		this.offs.forEach(off => off());
+	}
+
+	row(from: Side, text: WireText) {
+		this.onRow({...text, at: new Date().toLocaleTimeString('ru'), from, id: ++this.rowId});
+	}
+
+	private watch(who: string, way: 'from' | 'to', m: Record<string, any>) {
+		if (way === 'from' && m.t === 'hello') {
+			if (who === 'terminal') {
+				this.terminalOn = true;
+			} else if (who === 'phone') {
+				this.phoneOn = String(m.acc ?? (m.role === 'master' ? 'master' : ''));
+			} else {
+				return;
+			}
+			this.onState();
+			return;
+		}
+
+		let from: Side = who as Side;
+
+		if (way === 'from') {
+			if (m.t === 'msg') {
+				this.seen.add(String(m.id));
+			}
+		} else if (m.t === 'msg') {
+			// Пришло от правил центра: то, что прислали сами, в журнале уже есть.
+			if (this.seen.has(String(m.id))) {
+				return;
+			}
+			this.seen.add(String(m.id));
+			from = 'center';
+		} else if (m.t === 'state' && m.by === 'center' && who !== 'you') {
+			from = 'center';
+		} else {
+			return;
+		}
+		if (this.quiet) {
+			return;
+		}
+
+		const text = wireText(m, this.names, from);
+
+		if (!text) {
+			return;
+		}
+
+		// Одно и то же состояние центр шлёт каждой стороне.
+		const same = JSON.stringify([from, text, m.t === 'msg' ? m.id : m.value]);
+
+		if (from === 'center' && same === this.last) {
+			return;
+		}
+		this.last = same;
+		this.row(from, text);
+	}
+}
+
+/* ----- Телефон ----- */
+
+const slotRe = /^(signaly-player|sg-vox)-kk/;
+
+/** Память телефонов прошлых проб — убрать. */
+export async function cleanPhones() {
+	const all = (await indexedDB.databases?.()) ?? [];
+
+	all.filter(d => slotRe.test(d.name ?? '')).forEach(d => indexedDB.deleteDatabase(d.name!));
+}
+
+const openDb = (name: string) =>
+	new Promise<IDBDatabase>((resolve, reject) => {
+		const r = indexedDB.open(name, 1);
+
+		r.onupgradeneeded = () => r.result.createObjectStore('kv');
+		r.onsuccess = () => resolve(r.result);
+		r.onerror = () => reject(r.error);
+	});
+
+/** Телефон, на котором игра уже стоит: пакет загружен, вход выполнен, глава идёт. who — id персонажа или master. */
+export async function preparePhone(slot: string, pack: Uint8Array, who: string, chapter: number, chapterAt: number) {
+	const master = who === 'master';
+	const db = await openDb(`signaly-player-${slot}`);
+
+	await new Promise<void>((resolve, reject) => {
+		const t = db.transaction('kv', 'readwrite');
+
+		t.objectStore('kv').put(new Blob([pack as BlobPart]), 'pack');
+		t.objectStore('kv').put(
+			{
+				account: master ? null : who,
+				// «Первый вход» (проверка камеры и звука) на этом телефоне уже был.
+				byAccount: master ? {} : {[who]: {first: true, seen: [], unlocked: []}},
+				chapter: Math.max(1, chapter),
+				chapterAt: chapter > 0 ? chapterAt : 0,
+				dev: `kk-${slot}`,
+				masterDev: master,
+				net: {epoch: null, seq: 0, url: tryUrl}
+			},
+			'state'
+		);
+		t.oncomplete = () => resolve();
+		t.onerror = () => reject(t.error);
+	});
+	db.close();
+}
+
+/** Камера телефона пробы: QR-код с терминала или выбранный в списке. */
+export class TryCamera {
+	private canvas = document.createElement('canvas');
+	private timer: ReturnType<typeof setInterval> | undefined;
+	private streams: MediaStream[] = [];
+	private drawn: string | undefined;
+	/** Код, который показали камере, и до какого времени. */
+	private shown = {code: '', until: 0};
+
+	constructor(private onTerminal: () => string) {
+		this.canvas.width = this.canvas.height = 320;
+	}
+
+	private get on() {
+		return this.streams.some(s => s.getTracks().some(t => t.readyState === 'live'));
+	}
+
+	show(code: string) {
+		this.shown = {code, until: Date.now() + 6000};
+	}
+
+	open = async () => {
+		const stream = this.canvas.captureStream(10);
+
+		this.streams = [...this.streams.filter(s => s.active), stream];
+		this.drawn = undefined;
+		this.timer = this.timer ?? setInterval(() => this.draw(), 120);
+		this.draw();
+		return stream;
+	};
+
+	close() {
+		clearInterval(this.timer);
+		this.timer = undefined;
+		this.streams.forEach(s => s.getTracks().forEach(t => t.stop()));
+		this.streams = [];
+	}
+
+	private draw() {
+		if (!this.on) {
+			clearInterval(this.timer);
+			this.timer = undefined;
+			return;
+		}
+
+		const code = this.shown.until > Date.now() ? this.shown.code : this.onTerminal();
+		const g = this.canvas.getContext('2d')!;
+		const size = this.canvas.width;
+
+		// Без перерисовки у потока нет новых кадров — точка в углу меняется всегда.
+		if (code !== this.drawn) {
+			this.drawn = code;
+			g.fillStyle = code ? '#fff' : '#101820';
+			g.fillRect(0, 0, size, size);
+			if (code) {
+				const cells = qrMatrix(code);
+				const cell = Math.floor(size / (cells.length + 8));
+				const from = Math.floor((size - cell * cells.length) / 2);
+
+				g.fillStyle = '#000';
+				cells.forEach((row, y) => row.forEach((on, x) => on && g.fillRect(from + x * cell, from + y * cell, cell, cell)));
+			} else {
+				g.fillStyle = '#7f96a8';
+				g.font = '16px sans-serif';
+				g.textAlign = 'center';
+				g.fillText('Камера смотрит на терминал:', size / 2, size / 2 - 12);
+				g.fillText('QR-кода на нём сейчас нет', size / 2, size / 2 + 12);
+			}
+		}
+		g.fillStyle = Date.now() % 240 < 120 ? '#888' : '#999';
+		g.fillRect(0, 0, 3, 3);
+	}
+}

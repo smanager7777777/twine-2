@@ -9,8 +9,12 @@ export interface StoryOnDisk {
 export interface Bridge {
 	copy(path: string, text: string): Promise<void>;
 	dirty(value: boolean): void;
+	/** Выключить звук всего окна (проба без звука). */
+	mute(value: boolean): void;
 	onMenu(callback: (command: string) => void): void;
 	open(path?: string): Promise<StoryOnDisk | undefined>;
+	/** Страница приложения игрока. */
+	player(): Promise<string>;
 	recent(): Promise<string[]>;
 	/** changed — файл поменяла другая программа; hash — записано. */
 	save(path: string, text: string, known: string, force: boolean): Promise<{changed?: boolean; hash?: string}>;

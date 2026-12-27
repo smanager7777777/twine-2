@@ -19,11 +19,17 @@ export interface Setup {
 	trip?: {id: string; st: string};
 	/** Конструктор-05: «случайно» — из скольких → который выпадет при первом показе. */
 	chance?: Record<string, number>;
+	/** КН-06: личные переменные «у каждого своя» — держит центр: имя, персонаж (номер или id), значение. */
+	personal?: Array<{name: string; acc: string; value: number}>;
+	/** КН-06: какой экран должен быть открыт («когда открыт экран …»). */
+	screen?: string;
 	/** Условия, которые сами поставить не смогли. */
 	unknown: string[];
 }
 
 export const emptySetup = (): Setup => ({vars: {}, got: {}, visits: {}, marks: {}, unknown: []});
+
+const kindNames: Record<string, string> = {entered: 'кто ввёл код', personal: 'сколько набрал персонаж за последние минуты', turn: 'показ по очереди'};
 
 const number = (op: CompareOp, n: number, want: boolean): number => {
 	const need = want ? op : ({eq: 'ne', ne: 'eq', gt: 'le', lt: 'ge', ge: 'lt', le: 'gt'} as const)[op];
@@ -51,6 +57,12 @@ export function satisfy(node: CondNode, want: boolean, s: Setup): Setup {
 		case 'chapter':
 			s.chapter = Math.max(1, number(node.op, node.value, want));
 			return s;
+		case 'screen':
+			// «Любой, кроме этого» — подойдёт и тот, что открыт.
+			if ((node.op === 'eq') === want) {
+				s.screen = node.screen;
+			}
+			return s;
 		case 'simple': {
 			const c = node.cond;
 			const n = Number(c.value) || 0;
@@ -76,8 +88,10 @@ export function satisfy(node: CondNode, want: boolean, s: Setup): Setup {
 				s.chance = {...s.chance, [of]: want ? n : (n % of) + 1};
 			} else if (c.kind === 'music') {
 				s.vars.sgMusic = want === (c.op === 'on') ? {playing: true} : {playing: false};
+			} else if (c.kind === 'personal' && !c.minutes) {
+				s.personal = [...(s.personal ?? []), {name: c.name, acc: c.person ?? '', value: Math.max(0, count)}];
 			} else if (c.kind) {
-				s.unknown.push(c.kind);
+				s.unknown.push(kindNames[c.kind] ?? c.kind);
 			} else if (c.op === 'on' || c.op === 'off') {
 				s.vars[c.name] = (c.op === 'on') === want;
 			} else if (typeof c.value === 'number') {
@@ -88,7 +102,7 @@ export function satisfy(node: CondNode, want: boolean, s: Setup): Setup {
 			return s;
 		}
 		default:
-			s.unknown.push(node.kind === 'code' ? node.code : node.kind);
+			s.unknown.push('условие, записанное кодом');
 			return s;
 	}
 }

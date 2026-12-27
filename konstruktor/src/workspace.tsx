@@ -33,11 +33,13 @@ import {Chapter, chaptersName, chaptersOf, chaptersTag, writeChapters} from './m
 import {duplicatePart, Edited, insertPart, movePart, pathAt, removePart, replacePart, stepPart} from './model/edit';
 import {boxTitle, partName} from './model/names';
 import {codeBits, linkOf, partAt, parseParts} from './model/parts';
-import {emptySetup, Setup, setupFor} from './model/satisfy';
+import {findEvent, parseEventArgs} from '../../src/util/signaly/signaly-events';
+import {parseCond} from './model/cond';
+import {emptySetup, satisfy, setupFor} from './model/satisfy';
 import {isEvent, isScreen} from './model/story-file';
 import {EventBoard, Properties, useFormLists} from './properties';
 import {Project, useProject} from './project';
-import {TryPanel} from './try-panel';
+import {eventTrial, Trial, TryPanel} from './try-panel';
 
 /* ----- Пока ничего не открыто ----- */
 
@@ -200,7 +202,7 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 	const [branches, setBranches] = React.useState<Record<string, string>>({});
 	const [adding, setAdding] = React.useState<string>();
 	const [ask, setAsk] = React.useState<Ask>();
-	const [trying, setTrying] = React.useState<{part: string; screen: string; setup: Setup; story: Story}>();
+	const [trying, setTrying] = React.useState<Trial>();
 	const [windows, setWindows] = React.useState(false);
 	const [whole, setWhole] = React.useState(false);
 	const props = React.useRef<HTMLDivElement>(null);
@@ -323,14 +325,35 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 		setAdding(undefined);
 	};
 	const run = (from?: string) => {
-		if (passage) {
-			setTrying({
-				part: from === undefined ? '' : partName(partAt(parts, from)!),
-				screen: passage.name,
-				setup: from === undefined ? emptySetup() : setupFor(parts, from, text),
-				story
-			});
+		if (!passage) {
+			return;
 		}
+
+		const chapter = chapters.find(c => c.items.includes(passage.name));
+		const base = {chapter: chapter?.name, part: from === undefined ? '' : partName(partAt(parts, from)!), story};
+
+		if (isEvent(passage)) {
+			// Событие пробуют целиком: терминал — на экране, где его ждут, потом оно случается.
+			const head = findEvent(text);
+			const home = story.passages.find(p => isScreen(p) && /<<sg-bridge\b/.test(p.text)) ?? story.passages.find(p => isScreen(p) && !isEvent(p) && chapter?.items.includes(p.name));
+
+			setTrying({...base, text, ...eventTrial(story, passage.name, satisfy(parseCond(head ? parseEventArgs(text.slice(head.from + '<<sg-event'.length, head.to - 2)).expr : ''), true, emptySetup()), home?.name ?? passage.name)});
+			return;
+		}
+
+		const part = from === undefined ? undefined : partAt(parts, from);
+		// Экран целиком ждёт и того, чего ждут события «когда открыт этот экран».
+		const around = story.passages
+			.filter(p => isEvent(p) && p.text.includes(`passage() is ${JSON.stringify(passage.name)}`))
+			.map(p => p.text.split('\n')[0])
+			.join('\n');
+
+		setTrying({
+			...base,
+			screen: passage.name,
+			setup: from === undefined ? emptySetup() : setupFor(parts, from, text),
+			text: part ? text.slice(part.from, part.to) : `${text}\n${around}`
+		});
 	};
 	const focusProps = () => (props.current?.querySelector('textarea, input, select') as HTMLElement | null)?.focus();
 
@@ -440,7 +463,7 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 						Вся игра {windows ? '▴' : '▾'}
 					</button>
 					<button className="kk-button kk-main" onClick={() => run()} type="button">
-						▶ Попробовать экран
+						▶ Попробовать {event ? 'событие' : 'экран'}
 					</button>
 				</header>
 				{windows && (

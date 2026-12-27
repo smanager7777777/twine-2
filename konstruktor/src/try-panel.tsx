@@ -1,153 +1,312 @@
-// Конструктор СИГНАЛЫ: «Попробовать» — настоящая игра с этого экрана, без центра сети.
-// Слева терминал: всё нажимается, звучит, действия выполняются. Справа — что ушло телефонам, «прислать
-// событие с телефона» и сам телефон игрока. Ничего из пробы в файл истории не попадает.
+// Конструктор СИГНАЛЫ: «Попробовать» — настоящий терминал и настоящий телефон игрока рядом (КН-06).
+// Терминал — игра с выбранного экрана, телефон — приложение signaly-app с пакетом из этой же истории; между ними — центр
+// сети с телефона мастера, но внутри программы (try-net.ts). Ничего из пробы в файл истории и в сеть игры не попадает.
 
 import * as React from 'react';
-import {AppPreview} from '../../src/dialogs/signaly-app/signaly-app-preview';
+import {buildPack} from '../../src/dialogs/signaly-app/signaly-app-preview';
+import {loadAppLogic} from '../../src/dialogs/signaly-busy/signaly-app-logic';
 import {Story} from '../../src/store/stories';
 import {formatWithNameAndVersion, loadFormatProperties, useStoryFormatsContext} from '../../src/store/story-formats';
 import {publishStoryWithFormat} from '../../src/util/publish';
-import {appSettingsName, readSettings} from '../../src/util/signaly/signaly-app';
+import {AppGame, appSettingsName, readSettings} from '../../src/util/signaly/signaly-app';
+import {qrList} from '../../src/util/signaly/signaly-app-qr';
+import type {AppLogic} from '../../src/util/signaly/signaly-app-run';
 import {codesTag, readCodes} from '../../src/util/signaly/signaly-codes';
 import {parseAction} from '../../src/util/signaly/signaly-actions';
+import {bridge} from './bridge';
 import {useDict} from './dict';
 import {screenHeight, screenWidth} from './live-screen';
 import {actionPhrase} from './model/names';
-import {Setup} from './model/satisfy';
+import {chapterNumber, phoneSide, sendersOf, Way} from './model/phone-side';
+import {emptySetup, Setup} from './model/satisfy';
+import {isEvent} from './model/story-file';
+import {startName, tryStory} from './model/try-story';
+import {goodName, terminalHears, wireNames} from './model/wire';
+import {cleanPhones, headScript, preparePhone, Side, TryCamera, TryNet, TryRow, tryUrl} from './try-net';
 
-const startName = 'Проба конструктора';
+/* eslint-disable @typescript-eslint/no-explicit-any */
 
-/** Своя память вместо общей: проба не трогает автокопию игры и настройки программы. */
-const headScript = (sound: boolean) => `<script>(function () {
-	['localStorage', 'sessionStorage'].forEach(function (name) {
-		var data = {};
-		var store = {
-			getItem: function (k) { return k in data ? data[k] : null; },
-			setItem: function (k, v) { data[k] = String(v); },
-			removeItem: function (k) { delete data[k]; },
-			clear: function () { data = {}; },
-			key: function (i) { return Object.keys(data)[i] || null; }
-		};
-		Object.defineProperty(store, 'length', {get: function () { return Object.keys(data).length; }});
-		Object.defineProperty(window, name, {configurable: true, value: store});
-	});
-	// Игра просит полный экран — в пробе он не нужен.
-	Element.prototype.requestFullscreen = function () { return Promise.resolve(); };
-	${sound ? '' : `var play = HTMLMediaElement.prototype.play;
-	HTMLMediaElement.prototype.play = function () { this.muted = true; return play.apply(this, arguments); };`}
-})();</script>`;
+/** Размер экрана телефона, точек. */
+const phoneWidth = 360;
+const phoneHeight = 740;
 
-/** История для пробы: первый экран ставит нужные значения и открывает выбранный. */
-export function tryStory(story: Story, screen: string, setup: Setup): Story {
-	const script = `
-setup.kkTry = function () {
-	var s = ${JSON.stringify(setup)};
-	var v = SugarCube.State.variables;
-	var N = window.SgTermNet;
-	Object.assign(v, s.vars);
-	v.sgNet = v.sgNet || {};
-	v.sgNet.got = Object.assign(v.sgNet.got || {}, s.got);
-	v.sgVisits = Object.assign(v.sgVisits || {}, s.visits);
-	Object.keys(s.marks).forEach(function (list) {
-		var key = list.toLowerCase().replace(/ё/g, 'е').replace(/\\s+/g, ' ').trim();
-		v.sgMarks = v.sgMarks || {};
-		v.sgMarks[key] = {};
-		s.marks[list].forEach(function (item) {
-			v.sgMarks[key][item.toLowerCase().replace(/ё/g, 'е')] = 1;
-		});
-	});
-	if (s.chapter && N) {
-		N.state = N.state || {};
-		N.state.chapter = {n: s.chapter};
-	}
-	if (s.trip && N) {
-		N.state = N.state || {};
-		N.state.trip = s.trip;
-	}
-	if (s.chance) {
-		setup.signaly.chanceFirst = s.chance;
-	}
-	if (s.messages) {
-		// пришли все сообщения истории, и ни одно ещё не прочли
-		setup.signaly.messageRows().forEach(function (r) {
-			if (r.on) {
-				v.sgNet.got['event|' + String(r.on).toLowerCase().replace(/ё/g, 'е').replace(/\\s+/g, ' ').trim() + '|'] = 1;
-			}
-		});
-	}
-};`;
-	const first = {...story.passages[0], id: 'kk-try', name: startName, tags: ['nobr'], text: `<<run setup.kkTry()>><<goto ${JSON.stringify(screen)}>>`};
-
-	return {...story, passages: [first, ...story.passages], script: story.script + script, startPassage: 'kk-try'};
-}
-
-interface LogRow {
-	at: string;
-	text: string;
-	whom: string;
-}
-
-export const TryPanel: React.FC<{
-	baseUrl?: string;
-	folder?: string;
-	onClose: () => void;
+export interface Trial {
+	/** Глава слева, из которой экран: «Глава 2». */
+	chapter?: string;
+	/** Пробуют событие: его имя и что для него должно случиться. */
+	event?: {name: string; setup: Setup};
 	/** Чья это проба: «Замок по порядку» или пусто — весь экран. */
 	part: string;
 	screen: string;
 	setup: Setup;
 	story: Story;
-}> = ({baseUrl, folder, onClose, part, screen, setup, story}) => {
+	/** Запись детали (или всего экрана): по ней выбирается телефон. */
+	text: string;
+}
+
+interface Loaded {
+	data: Uint8Array;
+	/** Пакет с умолчаниями — как его видит телефон. */
+	game: AppGame;
+	logic: AppLogic;
+	missing: string[];
+	player: string;
+}
+
+let packCache: {folder?: string; loaded: Promise<Loaded>; story: Story} | undefined;
+
+/** Пакет собирается один раз на правку: файлов в папке игры может быть много. */
+function load(story: Story, folder?: string) {
+	if (packCache?.story !== story || packCache.folder !== folder) {
+		const make = async (): Promise<Loaded> => {
+			const game = readSettings(story.passages.find(p => p.name === appSettingsName)?.text ?? '').game;
+			const table = readCodes(story.passages.find(p => p.tags.includes(codesTag))?.text ?? '');
+			const [logic, player, pack] = await Promise.all([loadAppLogic(), bridge().player(), buildPack(story, game, table, folder)]);
+
+			return {data: pack.data, game: logic.normalize(JSON.parse(JSON.stringify(pack.game))), logic, missing: pack.missing, player};
+		};
+
+		packCache = {folder, loaded: make(), story};
+		packCache.loaded.catch(() => (packCache = undefined));
+	}
+	return packCache!.loaded;
+}
+
+/** Кто был на телефоне в прошлой пробе. */
+let lastWho = '';
+let slots = 0;
+
+const sideNames: Record<Side, string> = {center: 'Правила', phone: 'Телефон', terminal: 'Терминал', you: 'Вы'};
+const wayNames: Record<Way['kind'], string> = {code: 'QR-код', file: 'прочитать файл', game: 'мини-игра', psy: 'психотест', rule: 'правило', task: 'задание', trip: 'экспедиция'};
+
+export const TryPanel: React.FC<Trial & {baseUrl?: string; folder?: string; onClose: () => void}> = props => {
+	const {baseUrl, chapter: chapterName, event, folder, onClose, part, screen, setup, story, text} = props;
 	const dict = useDict();
 	const {dispatch, formats} = useStoryFormatsContext();
-	const frame = React.useRef<HTMLIFrameElement>(null);
+	const terminal = React.useRef<HTMLIFrameElement>(null);
+	const phone = React.useRef<HTMLIFrameElement>(null);
 	const holder = React.useRef<HTMLDivElement>(null);
+	const phoneHolder = React.useRef<HTMLDivElement>(null);
 	const [scale, setScale] = React.useState(0.5);
-	const [html, setHtml] = React.useState('');
+	const [phoneScale, setPhoneScale] = React.useState(0.8);
+	const [loaded, setLoaded] = React.useState<Loaded>();
 	const [error, setError] = React.useState('');
-	const [log, setLog] = React.useState<LogRow[]>([]);
-	const [event, setEvent] = React.useState('');
-	const [phone, setPhone] = React.useState(false);
-	const [sound, setSound] = React.useState(true);
-	const [run, setRun] = React.useState(0);
+	const [chapter, setChapter] = React.useState<number>();
+	const [who, setWho] = React.useState<string>();
+	const [run, setRun] = React.useState({fresh: false, n: 0});
+	const [session, setSession] = React.useState<{camera: TryCamera; html: string; net: TryNet}>();
+	const [phoneHtml, setPhoneHtml] = React.useState('');
+	const [log, setLog] = React.useState<TryRow[]>([]);
+	const [links, setLinks] = React.useState({phone: '', terminal: false});
 	const [now, setNow] = React.useState('');
-	const game = React.useMemo(() => readSettings(story.passages.find(p => p.name === appSettingsName)?.text ?? '').game, [story]);
-	const table = React.useMemo(() => readCodes(story.passages.find(p => p.tags.includes(codesTag))?.text ?? ''), [story]);
+	const [qr, setQr] = React.useState('');
+	const [code, setCode] = React.useState('');
+	const [name, setName] = React.useState('');
+	const [sound, setSound] = React.useState(true);
+	/** Что сделать, когда телефон этого персонажа выйдет на связь. */
+	const later = React.useRef<{acc: string; run: () => void}>();
+	const fired = React.useRef<TryNet>();
+
+	/* ----- Что нужно для пробы ----- */
 
 	React.useEffect(() => {
 		let cancelled = false;
 
+		load(story, folder).then(
+			next => !cancelled && setLoaded(next),
+			e => !cancelled && setError(`Проба не собралась: ${(e as Error).message}`)
+		);
+		return () => {
+			cancelled = true;
+		};
+	}, [folder, story]);
+
+	const game = loaded?.game;
+	const accounts: AppGame[] = React.useMemo(() => (game?.accounts ?? []).filter((a: AppGame) => a.id), [game]);
+	const chapters: AppGame[] = game?.chapters ?? [];
+	const names = React.useMemo(() => game && wireNames(game, dict), [dict, game]);
+	const need = React.useMemo(() => game && phoneSide(text, event?.setup ?? setup, game), [event, game, setup, text]);
+	const waits = React.useMemo(() => (game && need ? need.waits.map(w => ({name: w, ways: sendersOf(game, w)})) : []), [game, need]);
+	const screens = React.useMemo(() => story.passages.filter(p => !/^(app-|sg-(?!event|stay|solo))/.test(p.tags.join(' ')) && p.name !== 'StoryInit').map(p => p.text), [story]);
+	const codes = React.useMemo(
+		() => (game && names ? qrList(game, readCodes(story.passages.find(p => p.tags.includes(codesTag))?.text ?? '')).map(c => ({...c, label: goodName(c.label) || names.code(c.code)})) : []),
+		[game, names, story]
+	);
+
+	React.useEffect(() => {
+		if (!game) {
+			return;
+		}
+		setChapter(old => old ?? (event?.setup ?? setup).chapter ?? chapterNumber(chapterName, Math.max(1, chapters.length)));
+		setWho(old => old ?? need?.acc ?? (accounts.some(a => a.id === lastWho) ? lastWho : String(accounts[0]?.id ?? '')));
+	}, [game]); // eslint-disable-line react-hooks/exhaustive-deps
+
+	React.useEffect(() => {
+		bridge().mute(!sound);
+		return () => bridge().mute(false);
+	}, [sound]);
+
+	/* ----- Терминал и сеть ----- */
+
+	const onRow = React.useCallback(
+		(row: TryRow) =>
+			setLog(rows => {
+				const [top] = rows;
+
+				// Одно и то же нескольким подряд («авария» каждому) — одной строкой.
+				return top && top.from === row.from && top.text === row.text && top.at === row.at
+					? [{...top, whom: top.whom.split(', ').includes(row.whom) ? top.whom : `${top.whom}, ${row.whom}`}, ...rows.slice(1)]
+					: [row, ...rows].slice(0, 200);
+			}),
+		[]
+	);
+
+	React.useEffect(() => {
+		if (!loaded || !names || chapter === undefined) {
+			return;
+		}
+
+		let cancelled = false;
+		let made: TryNet | undefined;
+		let camera: TryCamera | undefined;
+
+		setLog([]);
+		setLinks({phone: '', terminal: false});
+		setNow('');
 		(async () => {
 			try {
 				const properties = await loadFormatProperties(formatWithNameAndVersion(formats, story.storyFormat, story.storyFormatVersion))(dispatch);
-				const made = tryStory(story, screen, setup);
-				const page = publishStoryWithFormat(made, properties!.source, {name: 'Конструктор СИГНАЛЫ', version: ''}, {startId: 'kk-try'});
 
+				if (cancelled) {
+					return;
+				}
+
+				const net: TryNet = new TryNet(loaded.game, loaded.logic, {chapter: run.fresh ? chapter - 1 : chapter, setup}, names, onRow, () =>
+					setLinks({phone: net.phoneOn, terminal: net.terminalOn})
+				);
+
+				made = net;
+				camera = new TryCamera(() => terminalCode(terminal.current));
+
+				const copy = tryStory(story, {event: event?.name, net: {state: net.center.state(), url: tryUrl}, screen, setup});
+				const page = publishStoryWithFormat(copy, properties!.source, {name: 'Конструктор СИГНАЛЫ', version: ''}, {startId: 'kk-try'});
+				const base = baseUrl ? `<base href="${baseUrl.replace(/"/g, '&quot;')}">` : '';
+
+				setSession({camera, html: page.replace(/<head[^>]*>/i, m => `${m}${base}${headScript(net.page('terminal'))}`), net});
+			} catch (e) {
+				setError(`Проба не собралась: ${(e as Error).message}`);
+			}
+		})();
+		return () => {
+			cancelled = true;
+			made?.stop();
+			camera?.close();
+			setSession(undefined);
+			setPhoneHtml('');
+		};
+	}, [baseUrl, chapter, event, loaded, names, run, screen, setup, story]); // eslint-disable-line react-hooks/exhaustive-deps
+
+	/* ----- Телефон ----- */
+
+	React.useEffect(() => {
+		if (!session || !loaded || !who) {
+			return;
+		}
+
+		let cancelled = false;
+		const slot = `kk${++slots}`;
+
+		lastWho = who === 'master' ? lastWho : who;
+		session.camera.close();
+		setPhoneHtml('');
+		(async () => {
+			try {
+				await cleanPhones();
+				await preparePhone(slot, loaded.data, who, session.net.base.chapter, session.net.chapterAt);
 				if (!cancelled) {
-					setLog([]);
-					setHtml(page.replace(/<head[^>]*>/i, m => `${m}${baseUrl ? `<base href="${baseUrl.replace(/"/g, '&quot;')}">` : ''}${headScript(sound)}<!-- ${run} -->`));
+					setPhoneHtml(loaded.player.replace('<head>', m => `${m}${headScript(session.net.page('phone', session.camera.open), slot)}`));
 				}
 			} catch (e) {
-				setError((e as Error).message);
+				setError(`Телефон не открылся: ${(e as Error).message}`);
 			}
 		})();
 		return () => {
 			cancelled = true;
 		};
-	}, [baseUrl, run, screen, setup, sound, story]); // eslint-disable-line
+	}, [loaded, session, who]);
 
-	const add = React.useCallback((text: string, whom: string) => setLog(rows => [{at: new Date().toLocaleTimeString('ru'), text, whom}, ...rows].slice(0, 60)), []);
+	React.useEffect(
+		() => () => {
+			setTimeout(cleanPhones, 1000);
+		},
+		[]
+	);
+
+	const player = () => (phone.current?.contentWindow as any)?.sgPlayer;
+
+	React.useEffect(() => {
+		if (!session || !links.phone) {
+			return;
+		}
+		if (links.phone === 'master') {
+			player()?.P?.console?.();
+		}
+		if (later.current && later.current.acc === links.phone) {
+			const {run: act} = later.current;
+
+			later.current = undefined;
+			setTimeout(act, 700);
+		}
+	}, [links, session]);
+
+	/* ----- Обе стороны на связи: глава начинается, событие случается ----- */
+
+	const ready = links.terminal && !!now && (!!links.phone || !accounts.length);
+
+	React.useEffect(() => {
+		if (!ready || !session || fired.current === session.net || (!event && !run.fresh)) {
+			return;
+		}
+
+		const {net} = session;
+		const timer = setTimeout(() => {
+			fired.current = net;
+			if (run.fresh) {
+				net.startChapter(chapter!);
+			}
+			if (event) {
+				const vars = (terminal.current?.contentWindow as any)?.SugarCube?.State?.variables;
+				const shared = new Set((net.game.shared ?? []).map((v: AppGame) => v.name));
+
+				Object.entries(event.setup.vars).forEach(([key, value]) => (shared.has(key) ? net.set(`var:${key}`, value) : vars && (vars[key] = value)));
+				Object.keys(event.setup.got).forEach(key => {
+					const [kind, what, num] = key.split('|');
+
+					if (kind === 'event' && event.setup.got[key] > 0) {
+						net.event(what, num);
+					}
+				});
+			}
+		}, 1200);
+
+		return () => clearTimeout(timer);
+	}, [chapter, event, ready, run, session]);
+
+	/* ----- Терминал: запуск, что открыто, свои действия ----- */
 
 	const attach = () => {
-		const win = frame.current?.contentWindow as any;
-		const doc = frame.current?.contentDocument;
+		const frame = terminal.current;
+		const win = frame?.contentWindow as any;
+		const net = session?.net;
+		let open = '';
 		const wait = () => {
-			if (!win || win !== frame.current?.contentWindow) {
+			if (!win || !net || win !== terminal.current?.contentWindow || !win.document?.documentElement?.isConnected) {
 				return;
 			}
 
-			// Команда телефонам видна справа; центра нет, поэтому дальше она никуда не идёт.
-			for (const name of ['sg-net', 'sg-record', 'sg-got', 'sg-mark', 'sg-sheet', 'sg-say']) {
-				const macro = win.SugarCube?.Macro?.get?.(name);
+			// То, что терминал делает сам у себя и по сети не видно.
+			for (const macroName of ['sg-got', 'sg-mark', 'sg-say']) {
+				const macro = win.SugarCube?.Macro?.get?.(macroName);
 
 				if (!macro || macro.kkLog) {
 					continue;
@@ -157,44 +316,42 @@ export const TryPanel: React.FC<{
 
 				macro.kkLog = true;
 				macro.handler = function (...args: unknown[]) {
-					const phrase = actionPhrase(parseAction(`<<${name} ${this.args.raw}>>`), dict);
+					const phrase = actionPhrase(parseAction(`<<${macroName} ${this.args.raw}>>`), dict);
 
-					add(phrase.what, phrase.whom);
-					try {
-						return handler.apply(this, args);
-					} catch (e) {
-						console.warn('Проба: команда телефонам без сети', e);
-					}
+					net.row('terminal', {text: phrase.what, whom: 'у себя'});
+					return handler.apply(this, args);
 				};
 			}
-
-			const start = doc?.getElementById('sg-start');
-
-			if (start) {
-				start.click();
-			}
+			win.document.getElementById('sg-start')?.click();
 
 			const title = win.SugarCube?.State?.passage;
 
-			if (title && title !== startName) {
+			if (title && title !== startName && title !== open) {
+				if (open) {
+					net.row('terminal', {text: `открыт экран «${title}»`, whom: 'у себя'});
+				}
+				open = title;
 				setNow(title);
 			}
+			setQr(terminalCode(terminal.current));
 			setTimeout(wait, title ? 300 : 50);
 		};
 
 		wait();
 	};
 
+	/* ----- Размеры, клавиши ----- */
+
 	React.useEffect(() => {
-		const el = holder.current;
-
-		if (!el) {
-			return;
-		}
-
-		const observer = new ResizeObserver(() => setScale(Math.max(0.1, Math.min(el.clientWidth / screenWidth, el.clientHeight / screenHeight))));
+		const el = holder.current!;
+		const side = phoneHolder.current!;
+		const observer = new ResizeObserver(() => {
+			setScale(Math.max(0.1, Math.min(el.clientWidth / screenWidth, el.clientHeight / screenHeight)));
+			setPhoneScale(Math.max(0.3, Math.min(side.clientWidth / phoneWidth, side.clientHeight / phoneHeight, 1.15)));
+		});
 
 		observer.observe(el);
+		observer.observe(side);
 		return () => observer.disconnect();
 	}, []);
 
@@ -205,88 +362,254 @@ export const TryPanel: React.FC<{
 		return () => window.removeEventListener('keydown', close);
 	}, [onClose]);
 
-	/** Событие «с телефона»: движок видит его так же, как настоящее. */
-	const send = () => {
-		const vars = (frame.current?.contentWindow as any)?.SugarCube?.State?.variables;
-		const name = event.trim();
+	/* ----- Что можно сделать на телефоне отсюда ----- */
 
-		if (!vars || !name) {
+	/** Телефон этого персонажа; сейчас другой — сначала сменить. */
+	const as = (acc: string | undefined, act: () => void) => {
+		if (!acc || acc === who) {
+			return act();
+		}
+		later.current = {acc, run: act};
+		setWho(acc);
+	};
+	const scan = (value: string, app = '') => {
+		const typed = value.trim();
+		// В поле — код или подпись из списка.
+		const found = codes.find(c => c.code === typed || `${c.label} — ${c.code}` === typed || c.label === typed)?.code ?? typed;
+
+		if (!found || !player()) {
 			return;
 		}
-		vars.sgNet = vars.sgNet || {};
-		vars.sgNet.got = vars.sgNet.got || {};
+		session?.net.row('phone', {text: `отсканирован QR «${names?.code(found)}»`, whom: 'у себя'});
+		if (phone.current?.contentDocument?.querySelector('.scanning')) {
+			// Сканер на телефоне открыт (обычный или прибор): код — перед камерой, прочтёт сам.
+			session?.camera.show(found);
+		} else if (app) {
+			player().enter(found, 'scan', app);
+		} else {
+			player().found(found);
+		}
+	};
+	/** Сказать телефону вслух: на ноутбуке он не слушает (распознавание — в самом телефоне), слова отдаются ему готовыми. */
+	const say = (value: string) => {
+		if (value.trim() && player()?.P?.voiceHeard) {
+			session?.net.row('phone', {text: `услышал: «${value.trim()}»`, whom: 'у себя'});
+			player().P.voiceHeard(value.trim(), false);
+		}
+	};
+	const send = (value: string) => {
+		if (!value.trim()) {
+			return;
+		}
+		if (links.phone && links.phone !== 'master' && player()?.P?.doActions) {
+			player().P.doActions([{name: value.trim(), type: 'event'}]);
+		} else {
+			session?.net.event(value.trim());
+		}
+	};
+	const accName = (id: string) => String(accounts.find(a => a.id === id)?.name ?? id);
+	const caption = terminal.current?.contentDocument?.querySelector('.sg-qr-show .sg-qr-name')?.textContent;
+	const hears = (row: TryRow) => {
+		const m = row.from !== 'terminal' && /^событие «([^»]+)»/.exec(row.text);
 
-		const key = `event|${name.toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ')}|`;
-
-		vars.sgNet.got[key] = (Number(vars.sgNet.got[key]) || 0) + 1;
-		add(`с телефона пришло событие «${dict.events[name] ?? name}»`, 'терминал');
+		return !m || !/терминал/.test(row.whom) || terminalHears(screens, m[1]);
 	};
 
 	return (
 		<div aria-label="Попробовать" aria-modal="true" className="kk-try" role="dialog">
 			<div className="kk-dialog-head">
-				<h2>Проба: {part ? `${part} — «${screen}»` : `«${screen}»`}</h2>
+				<h2>Проба: {event ? `событие «${event.name}»` : part ? `${part} — «${screen}»` : `«${screen}»`}</h2>
 				{now && now !== screen && <span className="kk-where">сейчас открыт «{now}»</span>}
-				<button className="kk-button" onClick={() => setRun(run + 1)} type="button">
+				<button className="kk-button" onClick={() => setRun({fresh: false, n: run.n + 1})} type="button">
 					Сначала
+				</button>
+				<button
+					className="kk-button"
+					disabled={!chapter}
+					onClick={() => setRun({fresh: true, n: run.n + 1})}
+					title="Как с пульта мастера: тревога, первые задания — всё, что бывает в начале главы"
+					type="button"
+				>
+					Начать главу с начала
 				</button>
 				<label className="kk-check">
 					<input checked={sound} onChange={e => setSound(e.target.checked)} type="checkbox" /> со звуком
-				</label>
-				<label className="kk-check">
-					<input checked={phone} onChange={e => setPhone(e.target.checked)} type="checkbox" /> показать телефон
 				</label>
 				<button className="kk-button kk-main" onClick={onClose} type="button">
 					Вернуться к правке
 				</button>
 			</div>
 			<div className="kk-try-body">
-				<div className="kk-live" ref={holder}>
-					<div className="kk-live-screen" style={{height: screenHeight * scale, width: screenWidth * scale}}>
-						{html && (
-							<iframe
-								allow="autoplay; camera; microphone; display-capture"
-								onLoad={attach}
-								ref={frame}
-								srcDoc={html}
-								style={{height: screenHeight, transform: `scale(${scale})`, width: screenWidth}}
-								title="Проба терминала"
-							/>
-						)}
-						{error && <div className="kk-live-wait">{error}</div>}
+				<div className="kk-try-left">
+					<div className="kk-live" ref={holder}>
+						<div className="kk-live-screen" style={{height: screenHeight * scale, width: screenWidth * scale}}>
+							{session && (
+								<iframe
+									allow="autoplay *; camera *; microphone *; display-capture *"
+									key={session.html.length + run.n * 1e9}
+									onLoad={attach}
+									ref={terminal}
+									srcDoc={session.html}
+									style={{height: screenHeight, transform: `scale(${scale})`, width: screenWidth}}
+									title="Проба терминала"
+								/>
+							)}
+							{(error || !session) && <div className="kk-live-wait">{error || 'Собираю терминал и телефон…'}</div>}
+						</div>
+					</div>
+					<div className="kk-try-below">
+						<section aria-label="Ждёт с телефона" className="kk-try-waits">
+							<h3>{waits.length ? 'Ждёт с телефона' : 'Прислать с телефона'}</h3>
+							{waits.slice(0, 12).map(w => (
+								<div className="kk-wait" key={w.name}>
+									<b title={w.name}>{goodName(dict.events[w.name]) || w.name}</b>
+									<button className="kk-button" onClick={() => send(w.name)} title="Как будто это уже сделано на телефоне" type="button">
+										Прислать
+									</button>
+									{w.ways.slice(0, 3).map((way, i) => {
+										const mine = !way.who.length || (who !== undefined && way.who.includes(who));
+
+										return way.kind === 'code' ? (
+											<button className="kk-link" key={i} onClick={() => as(mine ? undefined : way.who[0], () => scan(way.code!, way.app))} type="button">
+												Отсканировать «{names?.code(way.code) || way.title}»{mine ? '' : ` — ${accName(way.who[0])}`}
+											</button>
+										) : (
+											<span className="kk-where" key={i}>
+												{wayNames[way.kind]} «{way.title}»{way.who.length ? ` — ${way.who.map(accName).join(', ')}` : ''}
+											</span>
+										);
+									})}
+								</div>
+							))}
+							<div className="kk-row">
+								<input
+									aria-label="Событие с телефона"
+									className="kk-input"
+									list="kk-try-events"
+									onChange={e => setName(e.target.value)}
+									onKeyDown={e => e.key === 'Enter' && send(name)}
+									placeholder={waits.length ? 'другое событие' : 'событие'}
+									value={name}
+								/>
+								<datalist id="kk-try-events">
+									{Object.entries(dict.events).map(([v, label]) => (
+										<option key={v} label={label} value={v} />
+									))}
+								</datalist>
+								<button className="kk-button" onClick={() => send(name)} type="button">
+									Прислать
+								</button>
+							</div>
+							{setup.unknown.length > 0 && <p className="kk-notice">Не удалось подготовить: {setup.unknown.join('; ')}. Деталь может быть не видна.</p>}
+						</section>
+						<section aria-label="Журнал" className="kk-try-log">
+							<h3>Что произошло</h3>
+							{log.length === 0 && <p className="kk-empty">Пока ничего. Нажимайте на терминале и на телефоне — здесь видно, что одна сторона прислала другой.</p>}
+							<ol className="kk-log">
+								{log.map(row => (
+									<li className={`kk-from-${row.from}`} key={row.id}>
+										<time>{row.at}</time> <b>{sideNames[row.from]}</b> <span>→ {row.whom}:</span> {row.text}
+										{!hears(row) && <span> — терминал его не ждёт</span>}
+									</li>
+								))}
+							</ol>
+						</section>
 					</div>
 				</div>
-				{phone && (
-					<div className="kk-try-phone">
-						<AppPreview folder={folder} game={game} story={story} table={table} version={run} />
+				<div className="kk-try-right">
+					<div className="kk-try-who">
+						<label>
+							Телефон
+							<select aria-label="Чей телефон" className="kk-input" onChange={e => setWho(e.target.value)} value={who ?? ''}>
+								{accounts.map(a => (
+									<option key={a.id} value={a.id}>
+										{[a.num, a.name].filter(Boolean).join(' · ')}
+									</option>
+								))}
+								<option value="master">Пульт мастера</option>
+							</select>
+						</label>
+						<label>
+							Глава
+							<select aria-label="Глава пробы" className="kk-input" onChange={e => setChapter(Number(e.target.value))} value={chapter ?? 1}>
+								<option value={0}>До начала игры</option>
+								{chapters.map((c, i) => (
+									<option key={i} value={i + 1}>
+										{/^глава/i.test(c.name ?? '') ? c.name : `${i + 1}. ${c.name ?? ''}`}
+									</option>
+								))}
+							</select>
+						</label>
 					</div>
-				)}
-				<div className="kk-try-side">
-					<h3>Прислать с телефона</h3>
-					<div className="kk-row">
-						<input aria-label="Событие с телефона" className="kk-input" list="kk-try-events" onChange={e => setEvent(e.target.value)} onKeyDown={e => e.key === 'Enter' && send()} placeholder="событие" value={event} />
-						<datalist id="kk-try-events">
-							{Object.entries(dict.events).map(([v, name]) => (
-								<option key={v} label={name} value={v} />
-							))}
-						</datalist>
-						<button className="kk-button" onClick={send} type="button">
-							Прислать
+					<div className="kk-phone" ref={phoneHolder}>
+						{game && !accounts.length ? (
+							<p className="kk-empty">В этой истории нет персонажей — телефон открыть не за кого. Они — в «Вся игра» → «Коды» → «Сотрудники».</p>
+						) : (
+							<div className="kk-phone-screen" style={{height: phoneHeight * phoneScale, width: phoneWidth * phoneScale}}>
+								{phoneHtml && (
+									<iframe
+										allow="autoplay *; camera *; microphone *"
+										key={phoneHtml.length + slots * 1e8}
+										ref={phone}
+										srcDoc={phoneHtml}
+										style={{height: phoneHeight, transform: `scale(${phoneScale})`, width: phoneWidth}}
+										title="Проба телефона"
+									/>
+								)}
+							</div>
+						)}
+					</div>
+					<div className="kk-try-scan">
+						<button className="kk-button kk-main" disabled={!qr} onClick={() => scan(qr)} type="button">
+							{qr ? `Отсканировать с терминала: ${caption || names?.code(qr) || qr}` : 'На терминале сейчас нет QR-кода'}
 						</button>
+						<div className="kk-row">
+							<input
+								aria-label="QR-код или слова для телефона"
+								className="kk-input"
+								list="kk-try-codes"
+								onChange={e => setCode(e.target.value)}
+								onKeyDown={e => e.key === 'Enter' && scan(code)}
+								placeholder="QR-код или слова вслух"
+								value={code}
+							/>
+							<datalist id="kk-try-codes">
+								{codes.map(c => (
+									<option key={c.key} value={`${c.label} — ${c.code}`} />
+								))}
+							</datalist>
+							<button className="kk-button" onClick={() => scan(code)} title="Как будто телефон навели на этот QR-код" type="button">
+								Скан
+							</button>
+							<button className="kk-button" onClick={() => say(code)} title="Как будто игрок сказал это вслух телефону" type="button">
+								Сказать
+							</button>
+						</div>
+						{!!loaded?.missing.length && (
+							<p className="kk-where" title={loaded.missing.join('\n')}>
+								Нет файлов в папке игры: {loaded.missing.length}
+							</p>
+						)}
 					</div>
-					<h3>Что произошло</h3>
-					{log.length === 0 && <p className="kk-empty">Пока ничего. Нажимайте на терминале — здесь появится то, что он отправит телефонам.</p>}
-					<ol className="kk-log">
-						{log.map((row, i) => (
-							<li key={log.length - i}>
-								<time>{row.at}</time> {row.text} <span>→ {row.whom}</span>
-							</li>
-						))}
-					</ol>
-					{setup.unknown.length > 0 && <p className="kk-notice">Не удалось подготовить: {setup.unknown.join('; ')}. Деталь может быть не видна.</p>}
 				</div>
 			</div>
 		</div>
 	);
 };
 
+/** QR-код, который сейчас на терминале. */
+function terminalCode(frame: HTMLIFrameElement | null) {
+	return frame?.contentDocument?.querySelector('.sg-qr-show')?.getAttribute('data-code') ?? '';
+}
+
+/** Проба события: экран, на котором его ждут, и что для него должно случиться. */
+export function eventTrial(story: Story, name: string, setup: Setup, home: string): Pick<Trial, 'event' | 'screen' | 'setup'> {
+	const before = emptySetup();
+
+	// Глава, экспедиция, экраны — раньше события; переменные и то, что приходит с телефонов, — в самый миг.
+	return {
+		event: {name, setup},
+		screen: setup.screen && story.passages.some(p => p.name === setup.screen && !isEvent(p)) ? setup.screen : home,
+		setup: {...before, chapter: setup.chapter, marks: setup.marks, personal: setup.personal, trip: setup.trip, unknown: setup.unknown, visits: setup.visits}
+	};
+}

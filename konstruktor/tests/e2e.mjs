@@ -96,6 +96,22 @@ const screens = `
 <<link "Окно">><<sg-open "Справка">><div class='t-mid'>Слова ''окна''</div><</sg-open>><</link>>
 
 
+:: Помпа {"position":"950,3000","size":"100,100"}
+<div class="t-head">НАСОС</div>Вентиль закрыт.
+
+<<link "Прорыв">><<sg-net event "breach">><</link>>
+<<link "Код вентиля">><<run setup.signaly.qrShow("4711", "ВЕНТИЛЬ", 30)>><</link>>
+
+
+:: Вода {"position":"960,3000","size":"100,100"}
+Вода пошла.
+
+
+:: Е: вентиль [sg-event] {"position":"970,3000","size":"100,100"}
+<<sg-event passage() is "Помпа" and setup.phone("event", "valve-open") gt 0>>
+<<goto "Вода">>
+
+
 :: Главы [sg-chapters] {"position":"0,3000","size":"100,100"}
 /* Главы и порядок экранов — меняются в программе «Конструктор СИГНАЛЫ» */
 # Проба
@@ -109,8 +125,13 @@ const screens = `
 Связь
 Е: сбор
 Стенд
+Помпа
+Вода
+Е: вентиль
 `;
-const source = fs.readFileSync('signaly/tests/test-terminal/test-terminal.twee', 'utf8').replace(/\r\n/g, '\n').replace(/\s*$/, '\n') + screens;
+/** КН-06: код на телефоне, на который ждёт терминал. */
+const valve = '<<sg-entry "4711" "Вентиль" where phone>>\n<<sg-phone>>{"id":"kValve","answer":"Вентиль повёрнут","qrName":"Вентиль","actions":[{"type":"event","name":"valve-open"}]}\n<</sg-entry>>\n';
+const source = fs.readFileSync('signaly/tests/test-terminal/test-terminal.twee', 'utf8').replace(/\r\n/g, '\n').replace(/\s*$/, '\n').replace('<<sg-entry "BADGE-A"', `${valve}<<sg-entry "BADGE-A"`) + screens;
 
 fs.mkdirSync(conf, {recursive: true});
 fs.mkdirSync(path.join(home, 'Documents'), {recursive: true});
@@ -208,6 +229,81 @@ check('проба: событие с телефона открыло экран'
 await shot('3-проба');
 await win.getByText('Вернуться к правке').click();
 check('проба файла не меняет', !read().includes('Проба конструктора'));
+
+/* ----- Конструктор-06: рядом с терминалом — настоящий телефон ----- */
+const phone = win.frameLocator('iframe[title="Проба телефона"]');
+const journal = win.locator('.kk-log');
+const memory = () => win.evaluate(() => JSON.stringify(Object.entries(localStorage).sort()));
+const before = {file: read(), memory: await memory()};
+
+await win.locator('.kk-screen', {hasText: 'Помпа'}).click();
+await win.getByRole('button', {name: '▶ Попробовать экран'}).click();
+await phone.locator('#bar-net.up').waitFor();
+await phone.locator('#scr-main.on').waitFor();
+await game.getByText('Вентиль закрыт.').waitFor();
+check('проба: телефон вошёл сам и на связи', true);
+check('проба: видно, чего экран ждёт с телефона и чем это присылают', /Ждёт с телефона[^]*Вентиль[^]*Отсканировать «Вентиль»/.test(await win.locator('.kk-try-waits').innerText()), await win.locator('.kk-try-waits').innerText());
+await win.getByLabel('Чей телефон').selectOption({label: '2 · Медик Тест'});
+await phone.locator('#bar-name', {hasText: 'Медик Тест'}).waitFor();
+await phone.locator('#bar-net.up').waitFor();
+check('проба: телефон другого персонажа, терминал остался на месте', await game.getByText('Вентиль закрыт.').isVisible());
+await wait(500);
+await game.getByText('Прорыв').click();
+check('нажали на терминале — телефон ответил', await phone.locator('#dlg.on', {hasText: 'Пробой корпуса!'}).waitFor().then(() => true, () => false), await journal.innerText());
+check('журнал: событие терминала и ответ правил', /Терминал → правилам телефонов: событие «breach»/.test(await journal.innerText()) && /Правила → всем: уведомление «ПРОБОЙ»/.test(await journal.innerText()), await journal.innerText());
+await shot('3а-телефон');
+await phone.locator('#dlg.on .dlg-btns .btn').last().click();
+await phone.locator('#dlg:not(.on)').waitFor({state: 'attached'});
+// Камера телефона видит QR-код, который сейчас на терминале.
+await phone.locator('body').evaluate(() => document.getElementById('code-scan').click());
+await phone.locator('.scanning').waitFor();
+await game.getByText('Код вентиля').click();
+check('отсканировали на телефоне — терминал ответил', await game.getByText('Вода пошла.').waitFor().then(() => true, () => false), await journal.innerText());
+await journal.getByText('открыт экран «Вода»').waitFor();
+check('журнал: код и событие с телефона, экран терминала', /Телефон → терминалу: введён код «Вентиль»/.test(await journal.innerText()) && /Телефон → терминалу: событие «valve-open»/.test(await journal.innerText()) && /открыт экран «Вода»/.test(await journal.innerText()), await journal.innerText());
+await shot('3б-скан');
+await win.getByText('Сначала', {exact: true}).click();
+await game.getByText('Вентиль закрыт.').waitFor();
+await phone.locator('#bar-name', {hasText: 'Медик Тест'}).waitFor();
+await phone.locator('#bar-net.up').waitFor();
+await wait(500);
+await win.getByRole('button', {name: 'Отсканировать «Вентиль»'}).click();
+check('то же — кнопкой из списка «Ждёт с телефона»', await game.getByText('Вода пошла.').waitFor().then(() => true, () => false), await journal.innerText());
+await win.getByLabel('Глава пробы').selectOption({label: 'Глава 2'});
+await phone.locator('#bar-chap', {hasText: 'Глава 2'}).waitFor();
+check('проба: другая глава — на телефоне и на терминале', await win.locator('iframe[title="Проба терминала"]').evaluate(async f => {
+	for (let i = 0; i < 60; i++) {
+		if (f.contentWindow.SgTermNet?.on && f.contentWindow.SgTermNet.state.chapter?.n === 2) {
+			return true;
+		}
+		await new Promise(done => setTimeout(done, 100));
+	}
+	return false;
+}));
+await win.getByLabel('Чей телефон').selectOption('master');
+check('проба: вместо телефона — пульт мастера', await phone.locator('#console.on').waitFor().then(() => true, () => false));
+await win.getByText('Вернуться к правке').click();
+const events = win.locator('.kk-events .kk-chapter-name').first();
+
+await events.click();
+await win.locator('.kk-screen', {hasText: 'Е: вентиль'}).click();
+await win.getByRole('button', {name: '▶ Попробовать событие'}).click();
+await game.getByText('Вентиль закрыт.').waitFor();
+check('проба события: сначала экран, где его ждут, потом оно случилось', await game.getByText('Вода пошла.').waitFor().then(() => true, () => false), await journal.innerText());
+await win.getByText('Вернуться к правке').click();
+await events.click();
+check('проба не тронула ни файл, ни память программы', read() === before.file && (await memory()) === before.memory);
+check('память телефонов проб убрана', await win.evaluate(async () => {
+	for (let i = 0; i < 80; i++) {
+		if (!(await indexedDB.databases()).some(d => /-kk\d/.test(d.name))) {
+			return true;
+		}
+		await new Promise(done => setTimeout(done, 100));
+	}
+	return false;
+}));
+await win.locator('.kk-screen', {hasText: 'Шлюз'}).first().click();
+await live.locator('.sg-order').waitFor();
 
 /* ----- Каталог, перестановка, отмена ----- */
 await win.locator('.kk-crumbs button').first().click();

@@ -142,6 +142,9 @@ function initStoryIpc() {
 		await mkdirp(copiesFolder(path));
 		shell.openPath(copiesFolder(path));
 	});
+	// КН-06: приложение игрока для «Попробовать» — текстом: страницу рядом (file://) окну не прочитать.
+	ipcMain.handle('k-player', () => readFile(resolve(__dirname, '../../../renderer/signaly-app/player.html'), 'utf8'));
+	ipcMain.on('k-mute', (event, value: boolean) => win?.webContents.setAudioMuted(value));
 	ipcMain.on('k-dirty', (event, value: boolean) => {
 		dirty = value;
 	});

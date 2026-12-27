@@ -893,19 +893,131 @@ body {
 	min-height: 0;
 }
 
-.kk-try-side {
-	overflow: auto;
-	width: 330px;
+.kk-try-left {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 10px;
+	min-width: 0;
 }
 
-.kk-try-side h3 {
+.kk-try-below {
+	display: flex;
+	flex: none;
+	gap: 14px;
+	height: clamp(170px, 25vh, 290px);
+}
+
+.kk-try-waits,
+.kk-try-log {
+	min-width: 0;
+	overflow: auto;
+}
+
+.kk-try-waits {
+	flex: 0 0 38%;
+}
+
+.kk-try-log {
+	border-left: 1px solid var(--kk-line);
+	flex: 1;
+	padding-left: 14px;
+}
+
+.kk-try-below h3 {
 	font: 600 14px var(--font-system);
+	margin: 0 0 6px;
+}
+
+.kk-wait {
+	align-items: center;
+	border-bottom: 1px solid var(--kk-line);
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	padding: 6px 0;
+}
+
+.kk-wait b {
+	flex: 1;
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+.kk-wait .kk-link,
+.kk-wait .kk-where {
+	flex: 0 0 100%;
+	overflow-wrap: anywhere;
+	text-align: left;
+}
+
+.kk-try-waits > .kk-row {
 	margin-top: 8px;
 }
 
-.kk-try-phone {
-	overflow: auto;
-	width: 420px;
+.kk-try-right {
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	gap: 10px;
+	width: clamp(300px, 24vw, 420px);
+}
+
+.kk-try-who {
+	display: flex;
+	gap: 10px;
+}
+
+.kk-try-who label {
+	color: var(--dark-gray);
+	flex: 1;
+	font-size: 12.5px;
+	min-width: 0;
+}
+
+.kk-try-who select {
+	display: block;
+	margin-top: 2px;
+	width: 100%;
+}
+
+.kk-phone {
+	align-items: flex-start;
+	display: flex;
+	flex: 1;
+	justify-content: center;
+	min-height: 0;
+	overflow: hidden;
+}
+
+.kk-phone-screen {
+	background: #000;
+	border-radius: 14px;
+	flex: none;
+	overflow: hidden;
+	position: relative;
+}
+
+.kk-phone-screen iframe {
+	border: 0;
+	display: block;
+	left: 0;
+	position: absolute;
+	top: 0;
+	transform-origin: 0 0;
+}
+
+.kk-try-scan .kk-input {
+	flex: 1;
+	min-width: 0;
+	width: 0;
+}
+
+.kk-try-scan > .kk-button {
+	margin-bottom: 8px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	width: 100%;
 }
 
 .kk-check {
@@ -921,8 +1033,25 @@ body {
 
 .kk-log li {
 	border-bottom: 1px solid var(--kk-line);
+	border-left: 4px solid transparent;
 	overflow-wrap: anywhere;
-	padding: 5px 0;
+	padding: 5px 0 5px 8px;
+}
+
+.kk-log .kk-from-terminal {
+	border-left-color: #2e9e57;
+}
+
+.kk-log .kk-from-phone {
+	border-left-color: #2f6fd0;
+}
+
+.kk-log .kk-from-center {
+	border-left-color: #a4adb5;
+}
+
+.kk-log .kk-from-you {
+	border-left-color: #d08a1f;
 }
 
 .kk-log time,
