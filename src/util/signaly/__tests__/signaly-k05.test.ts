@@ -1,5 +1,6 @@
 // Конструктор-05: «случайно», «Объявление», «Пульс», у картинки — «пока файла нет».
 import fs from 'fs';
+import {renameAnnounces} from '../signaly-announce';
 import {parseAction, writeAction} from '../signaly-actions';
 import {signalyEngineBlock} from '../signaly-engine';
 import {parseExpr, writeExpr} from '../signaly-logic';
@@ -21,6 +22,12 @@ it('действие «Объявление»', () => {
 	expect(writeAction({type: 'cascade'})).toBe('<<run setup.signaly.cascadeStart()>>');
 	expect(parseAction('<<sg-say $name>>').type).toBe('code');
 	['ru', 'en-US'].forEach(lang => expect(typeof locale(lang).actions.types.say).toBe('string'));
+});
+
+it('переименовали объявление — действия зовут новое имя', () => {
+	const names = new Map([['Сбор', 'Сбор «А»']]);
+
+	expect(renameAnnounces('<<sg-say "Сбор">> <<sg-say \'Сбор\'>> <<sg-say "Сборы">>', names)).toBe('<<sg-say "Сбор «А»">> <<sg-say "Сбор «А»">> <<sg-say "Сборы">>');
 });
 
 it('блоки: пульс и надпись вместо файла картинки', () => {

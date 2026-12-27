@@ -18,6 +18,7 @@ import {
 	newAnnounce,
 	readAnnounceGap,
 	readAnnounces,
+	renameAnnounces,
 	writeAnnounces
 } from '../../util/signaly/signaly-announce';
 import {knownVariables} from '../../util/signaly/signaly-variables';
@@ -45,6 +46,8 @@ export const SignalyAnnounceWindow: React.FC<{onClose: () => void; story: Story}
 	const variables = React.useMemo(() => knownVariables(story.passages), [story.passages]);
 	const passage = story.passages.find(p => p.tags.includes(announceTag)) ?? story.passages.find(p => p.name === announcePassageName);
 	const [rows, setRows] = React.useState<Announce[]>(() => readAnnounces(passage?.text ?? ''));
+	/** Имя, под которым объявление записано в истории, — чтобы переименовать и в действиях; у новых его нет. */
+	const was = React.useRef(new WeakMap<Announce, string>());
 	const [gap, setGap] = React.useState(() => readAnnounceGap(passage?.text ?? ''));
 	const [selected, setSelected] = React.useState(0);
 	const [saved, setSaved] = React.useState(true);
@@ -66,7 +69,18 @@ export const SignalyAnnounceWindow: React.FC<{onClose: () => void; story: Story}
 		setRows(next);
 		setSaved(false);
 	}
-	const set = (patch: Partial<Announce>) => change(rows.map((a, i) => (i === selected ? {...a, ...patch} : a)));
+	const set = (patch: Partial<Announce>) => change(
+			rows.map((a, i) => {
+				if (i !== selected) {
+					return a;
+				}
+
+				const next = {...a, ...patch};
+
+				was.current.set(next, was.current.get(a) ?? a.name);
+				return next;
+			})
+		);
 	const move = (by: number) => {
 		const next = rows.slice();
 
@@ -89,6 +103,21 @@ export const SignalyAnnounceWindow: React.FC<{onClose: () => void; story: Story}
 				storyId: story.id,
 				props: {name: announcePassageName, story: story.id, tags: [announceTag], text, ...freeSpot(story.passages)}
 			});
+		}
+
+		const names = new Map(rows.filter(a => was.current.has(a) && was.current.get(a) !== a.name).map(a => [was.current.get(a)!, a.name]));
+
+		// Прежнее имя ещё занято другим объявлением — действия относятся к нему.
+		rows.forEach(a => names.delete(a.name));
+		if (names.size) {
+			story.passages.forEach(p => {
+				const next = p === passage ? p.text : renameAnnounces(p.text, names);
+
+				if (next !== p.text) {
+					dispatch(updatePassage(story, p, {text: next}));
+				}
+			});
+			rows.forEach(a => was.current.delete(a));
 		}
 		setSaved(true);
 	}

@@ -123,6 +123,15 @@ export function readAnnounces(text: string): Announce[] {
 		});
 }
 
+/** Конструктор-05: объявление переименовали — действия «Объявление» зовут его новым именем. names: прежнее → новое. */
+export function renameAnnounces(text: string, names: Map<string, string>) {
+	return text.replace(/<<sg-say\s+("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')\s*>>/g, (all, word) => {
+		const next = names.get(plain(word) ?? '');
+
+		return next === undefined ? all : `<<sg-say ${arg(next)}>>`;
+	});
+}
+
 /** Условие — всегда в кавычках: $x без них движок подставил бы сразу, а не проверял каждый раз. */
 const quoted = (value: string) => (arg(value) === value ? `"${value}"` : arg(value));
 
