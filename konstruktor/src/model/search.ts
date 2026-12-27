@@ -161,15 +161,18 @@ function wikiTokens(text: string, base: number, names: Set<string>, out: Token[]
 						const link = name === 'link' || name === 'button';
 						const first = count === 0 && !word;
 						const known = names.has(normName(value));
+						// Подпись под QR-кодом: setup.signaly.qrShow("код", "подпись", …).
+						const caption = name === 'run' && /\bqrShow\(\s*"(?:\\.|[^"\\])*"\s*,\s*$/.test(text.slice(i, j));
 						const ref =
-							condMacros.test(name) || /setup\.|\$\w|passage\(\)|^media\//.test(value) || (word && refWords.test(word)) || (first && nameMacros.test(name)) || (name === 'sg-mark' && !word) || (link && count > 0);
+							!caption &&
+							(condMacros.test(name) || /setup\.|\$\w|passage\(\)|^media\//.test(value) || (word && refWords.test(word)) || (first && nameMacros.test(name)) || (name === 'sg-mark' && !word) || (link && count > 0));
 
 						if (isWords(value)) {
-							const label = fieldWords[word] ?? 'Текст';
+							const label = caption ? 'Подпись под QR-кодом' : (fieldWords[word] ?? 'Текст');
 
 							// Условие целиком — не имя: в списке ему не место.
 							if (!ref || (!condMacros.test(name) && !/setup\.|\$\w|passage\(\)/.test(value))) {
-								out.push({from: base + j + 1, how: 'quote', label, to: base + k, ...(ref || (known && !textWords.test(word) && !link && !first) ? {name: nameWhy} : {})});
+								out.push({from: base + j + 1, how: 'quote', label, to: base + k, ...(ref || (known && !caption && !textWords.test(word) && !link && !first) ? {name: nameWhy} : {})});
 							}
 						}
 						count++;
@@ -492,7 +495,7 @@ export function searchGame(passages: Passage[], query: string, o: SearchOptions,
 				how: 'wiki',
 				id: `${p.name}\u0001name${a}`,
 				label: event ? 'Имя события' : 'Имя экрана',
-				locked: 'имя экрана: кнопка «Переименовать» справа у самого экрана — она поменяет и ссылки',
+				locked: `имя ${event ? 'события' : 'экрана'}: кнопка «Переименовать» справа у него самого — она поменяет и ссылки`,
 				passage: p.name,
 				place: {at: 0, kind: 'screen', name: p.name},
 				title: p.name,

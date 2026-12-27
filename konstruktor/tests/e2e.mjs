@@ -964,6 +964,116 @@ await win.getByRole('dialog').first().waitFor({state: 'detached'});
 	check('отмена вернула прежнее', await saved(() => read().includes('Простой текст коридора.') && !read().includes(':: Склад агента ')));
 }
 
+/* ----- КН-11: «Проверка», поиск и замена, прогон главы, справка, новые окна ----- */
+{
+	const top = win.locator('.kk-top');
+	const nav = win.getByRole('navigation', {name: 'Что править'});
+	const quiet = async () => {
+		await win.waitForTimeout(1200);
+		await win.getByTestId('status').getByText(/записано|открыто/).waitFor();
+	};
+
+	// Проверка: щелчок открывает ту самую деталь.
+	await top.getByRole('button', {name: 'Проверка'}).click();
+
+	const lists = win.getByTestId('check-lists');
+
+	await lists.getByText(/Ошибок нет|Мешает/).waitFor();
+	await shot('16-проверка');
+	check('проверка: у каждой строки — место', (await lists.locator('button.kk-note').count()) > 5 && (await lists.locator('div.kk-note').count()) === (await lists.locator('[data-kind=files] div.kk-note').count()), await lists.innerText());
+	check('проверка — словами', !/<<|setup\.|undefined/.test(await lists.innerText()), await lists.innerText());
+
+	const missing = lists.locator('.kk-note', {hasText: /Событие «/}).first();
+	const lost = /«(.+)»/.exec(await missing.locator('b').innerText())[1];
+
+	await missing.click();
+	check('щелчок открыл это событие', (await win.locator('.kk-library [aria-current="true"]').first().innerText()).includes(lost));
+
+	// Поиск и замена — одной отменой.
+	await top.getByRole('button', {name: 'Найти…'}).click();
+
+	const find = win.getByTestId('find');
+	const before = read();
+
+	await find.getByLabel('Найти', {exact: true}).fill('вентиль');
+	await find.getByTestId('found-count').waitFor();
+	await wait(400);
+
+	const areas = await find.locator('.kk-found h3').allInnerTexts();
+
+	check('нашлось и на экранах, и в кодах', areas.includes('Экраны') && areas.includes('QR-коды'), areas.join());
+	check('имя события не меняется', (await find.locator('.kk-found-row input:disabled').count()) > 0);
+	await find.getByLabel('Заменить на').fill('кран');
+	await shot('17-поиск');
+	await find.getByRole('button', {name: /Заменить отмеченное/}).click();
+	await win.getByTestId('replaced').waitFor();
+	check('заменено, большие буквы — большими', await saved(() => read().includes('Кран закрыт.') && read().includes('"ВЕНТИЛЬ"') === false && read().includes('"qrName":"Кран"') && read().includes(':: Е: вентиль')), passage('Помпа'));
+	await win.getByLabel('Отменить').click();
+	check('одна отмена вернула всё', await saved(() => read() === before));
+	await find.locator('.kk-found-row .kk-note', {hasText: 'закрыт'}).first().click();
+	check('щелчок открыл экран', (await win.locator('.kk-title h1').first().innerText()) === 'Помпа');
+
+	// Новые окна: главы, вещества, психотесты — список, карточка, форма.
+	for (const [name, add, id] of [['Главы', '+ Глава', 'chapter-card'], ['Вещества', '+ Вещество', 'need-card'], ['Психотесты', '+ Тест', 'psy-card']]) {
+		await nav.getByText(name, {exact: true}).click();
+		await win.getByRole('button', {exact: true, name: add}).click();
+		check(`«${name}»: новая запись открыта`, await win.getByTestId(id).isVisible().catch(() => false) || (await win.getByTestId(id).waitFor().then(() => true, () => false)));
+		check(`«${name}»: форма без команд`, !/<<|setup\.|undefined|signaly\./.test(await win.getByTestId('library-form').innerText()), await win.getByTestId('library-form').innerText());
+		await quiet();
+	}
+	check('новое — в файле', /<<app-res>>/.test(read()) && /<<app-psy>>/.test(read()));
+
+	// Пакеты: «до игры» — в свою папку, прежний — в подпапку.
+	await top.getByRole('button', {name: 'Собрать игру'}).click();
+
+	const page = win.getByTestId('build');
+	const game = path.join(home, 'Папка игры');
+
+	await page.getByLabel(/и пакеты «до игры»/).check();
+	await page.getByRole('button', {name: /^Собрать/}).click();
+	await page.getByTestId('build-done').waitFor();
+
+	const packs = dir => (fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => f.endsWith('.sgpack')) : []);
+
+	check('в папке игры — один пакет, прежний — в подпапке', packs(game).length === 1 && packs(path.join(game, 'Прежние пакеты')).length === 1, [packs(game), packs(path.join(game, 'Прежние пакеты'))].join(' | '));
+
+	// Прогон главы: терминал и телефон идут сами, часы — быстрее.
+	await top.getByRole('button', {name: 'Прогнать главу'}).click();
+	await win.getByLabel('Скорость').selectOption('120');
+	await win.getByRole('button', {name: '▶ Прогнать'}).click();
+	await win.locator('.kk-run[data-phase="play"], .kk-run[data-phase="stop"]').waitFor({timeout: 90000});
+
+	const went = await win
+		.waitForFunction(() => document.querySelectorAll('.kk-run .kk-log li').length > 1 || document.querySelector('.kk-run').dataset.phase !== 'play', null, {timeout: 90000})
+		.then(() => true, () => false);
+
+	await shot('18-прогон');
+	check('прогон: телефон действует сам', went, await win.locator('.kk-run').innerText());
+
+	const place = win.locator('.kk-run .kk-note').first();
+
+	if (await place.count()) {
+		await place.click();
+		check('из прогона — к месту', (await win.locator('.kk-run').count()) === 0);
+	} else {
+		await win.getByRole('button', {name: 'Закончить'}).click();
+	}
+
+	// Справка: из каждого окна — своя страница с картинкой.
+	for (const name of ['Файлы', 'Правила', 'Вещества']) {
+		await nav.getByText(name, {exact: true}).click();
+		await win.keyboard.press('F1');
+		await win.getByTestId('help').waitFor();
+		await wait(300);
+		await shot(`20-${name}`);
+		check(`справка: «${name}»`, (await win.getByTestId('help').locator('h1').innerText()) === name && (await win.getByTestId('help').locator('img').evaluate(async x => (await x.decode().catch(() => undefined), x.naturalWidth))) > 600);
+		await win.getByRole('button', {name: '← Вернуться'}).click();
+		await wait(500);
+		await shot(`21-${name}`);
+	}
+	await shot('19-справка');
+}
+
 check('ошибок в программе нет', errors.length === 0, errors.join('\n'));
 await app.close();
 fs.rmSync(home, {force: true, maxRetries: 5, recursive: true, retryDelay: 300});

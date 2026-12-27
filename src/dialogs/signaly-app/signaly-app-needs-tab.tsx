@@ -32,7 +32,7 @@ const VarField: React.FC<{hint?: string; label: string; onChange: (v: string) =>
 			options={[
 				{label: l('res.varNone'), value: ''},
 				...(value && !items.some(v => v.name === value) ? [{label: l(personal ? 'res.varNotPersonal' : 'res.varNotShared', {name: value}), value}] : []),
-				...items.map(v => ({label: v.label ? `${v.label} ($${v.name})` : `$${v.name}`, value: v.name}))
+				...items.map(v => ({label: v.label || v.name, value: v.name}))
 			]}
 			value={value}
 		/>

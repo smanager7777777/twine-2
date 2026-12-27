@@ -90,7 +90,7 @@ export function unfinished(ix: UseIndex, passages: Array<{name: string; tags: st
 	ix.events.filter(name => isLost(ix, name)).forEach(name => {
 		const waits = usesOf(ix, {kind: 'event', name});
 
-		add(`Событие «${name}»`, `никто не присылает${waits.length ? `, а ждут: ${waits.slice(0, 3).map(u => `${u.what.toLowerCase()} «${u.title}»`).join(', ')}${waits.length > 3 ? ' и другие' : ''}` : ''}`, {id: name, kind: 'event'});
+		add(`Событие «${name}»`, `никто не присылает${waits.length ? `, а ждут: ${waits.slice(0, 3).map(u => `${/^QR/.test(u.what) ? u.what : u.what.toLowerCase()} «${u.title}»`).join(', ')}${waits.length > 3 ? ' и другие' : ''}` : ''}`, {id: name, kind: 'event'});
 	});
 	list(game.rules).forEach(r => add(`Правило «${r.name || 'без названия'}»`, ruleBad(r), {id: String(r.id), kind: 'rule'}));
 	(['notices', 'alarms', 'glitches'] as const).forEach(k =>

@@ -25,6 +25,7 @@ const many = (n: number, one: string, few: string, more: string) => `${n} ${n % 
 
 export const ChaptersLibrary: React.FC<Props & {onRun: () => void}> = ({game, id, ix, onGame, onOpen, onPick, onRun, onTryKind, table}) => {
 	const l = usePhoneL();
+	const [q, setQ] = React.useState('');
 	const list = listIn(game, 'chapters');
 	const at = Math.min(Math.max(0, Number(id || 1) - 1), list.length - 1);
 	const x = list[at];
@@ -34,7 +35,8 @@ export const ChaptersLibrary: React.FC<Props & {onRun: () => void}> = ({game, id
 		onPick(String(list.length + 1));
 	};
 	const flow = x && normFlow(x, at, list.length);
-	const own = (key: string) => listIn(game, key).filter(y => (Number(y.chapter) || 1) === at + 1).length;
+	// Файлы и коды лежат не в настройках телефонов, а в своих местах — считаем по игре целиком.
+	const own = (key: string) => listIn(ix.game, key).filter(y => (y.chapter === undefined || y.chapter === '' ? 1 : Number(y.chapter) || 0) === at + 1).length;
 	const uses = x?.code ? usesOf(ix, {code: String(x.code), id: '', kind: 'code'}).filter(u => u.what !== 'Глава') : [];
 	const title = (c: AppGame, i: number) => String(c.name || `Глава ${i + 1}`);
 
@@ -71,12 +73,12 @@ export const ChaptersLibrary: React.FC<Props & {onRun: () => void}> = ({game, id
 			current={x && String(at + 1)}
 			empty="Глав ещё нет."
 			form={x && <ChapterForm chapters={list} i={at} key={at} set={patch => put(list.map((y, k) => (k === at ? {...y, ...patch} : y)))} />}
-			groups={[{key: 'chapters', rows: list.map((c, i) => ({id: String(i + 1), note: i ? (c.code ? `код ${c.code}` : 'без кода перехода') : 'начало игры', title: title(c, i)})), title: 'Главы игры'}]}
+			groups={[{key: 'chapters', rows: list.map((c, i) => ({id: String(i + 1), note: i ? (c.code ? `код ${c.code}` : 'без кода перехода') : 'начало игры', title: title(c, i)})).filter(r => r.title.toLowerCase().includes(q.trim().toLowerCase())), title: 'Главы игры'}]}
 			onPick={onPick}
-			onSearch={() => undefined}
+			onSearch={setQ}
 			open
-			placeholder="Глав немного — искать не нужно"
-			search=""
+			placeholder="Найти главу"
+			search={q}
 			searchLabel="Найти главу"
 			tools={
 				x && (

@@ -31,7 +31,7 @@ export const FindView: React.FC<{ix: UseIndex; onOpen: (place: Place) => void; s
 	React.useEffect(() => {
 		memory = {...memory, area, exact, now, off: [...off], query, whole};
 	}, [area, exact, now, off, query, whole]);
-	React.useEffect(() => input.current?.select(), []);
+	React.useEffect(() => void input.current?.select(), []);
 
 	React.useEffect(() => {
 		const timer = setTimeout(() => {

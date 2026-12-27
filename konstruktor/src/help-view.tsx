@@ -13,7 +13,7 @@ export const HelpView: React.FC<{id: HelpId; onBack?: () => void; onPick: (id: H
 	const p = page(id);
 	const picture = pictures[`./help/${id}.webp`];
 
-	React.useEffect(() => top.current?.scrollTo(0, 0), [id]);
+	React.useEffect(() => void top.current?.scrollTo(0, 0), [id]);
 
 	return (
 		<>

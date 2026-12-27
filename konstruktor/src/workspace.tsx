@@ -680,7 +680,7 @@ const Editor: React.FC<{project: Project; story: Story}> = ({project, story}) =>
 				</header>
 				<nav aria-label="Что править" className="kk-views">
 					{views.map(([kind, label]) => (
-						<button aria-current={view.kind === kind} key={kind} onClick={() => show({kind})} type="button">
+						<button aria-current={view.kind === kind} key={kind} onClick={() => (setWindows(false), show({kind}))} type="button">
 							{label}
 						</button>
 					))}
