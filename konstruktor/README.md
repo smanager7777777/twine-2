@@ -11,9 +11,10 @@
 | `locales/ru.json` | подсказки конструктора поверх общих (без команд); накладывает `tools/build.mjs` |
 | `src/properties.tsx`, `cond-editor.tsx` | правый столбец; блоки, кнопки и эффекты правят формы Twine из `src/dialogs/passage-edit` |
 | `src/catalog-items.tsx` | каталог деталей с картинками |
-| `src/library-view.tsx`, `library-tasks.tsx`, `library-codes.tsx`, `library-events.tsx` | «Задания», «Коды», «События»: список, карточка словами, форма Twine; общее — `library.tsx`, черновик записи — `use-draft.ts` |
-| `src/model/uses.ts`, `phone-phrases.ts`, `try-start.ts` | «где используется»; действия, условия и карточки телефона словами; проба задания, кода и события |
-| `src/places.tsx` | что открывает щелчок в «Где используется»: файл — своим окном, правило, мини-игра, отсек — окном Twine на нужной записи |
+| `src/library-view.tsx`, `library-files.tsx`, `library-tasks.tsx`, `library-people.tsx`, `library-items.tsx`, `library-codes.tsx`, `library-rules.tsx`, `library-events.tsx` | окна вверху: список, карточка словами, форма Twine (`items` — предметы и отсеки, `rules` — правила и мини-игры); общее — `library.tsx`, черновик записи — `use-draft.ts`, списки внутри «Приложения» — `use-list.ts` |
+| `src/phone-field.tsx`, `src/phone-dom.ts` | текст телефона так, как его видит игрок: кнопки «Ж», «К», «З», заголовки, плашки; разметка приложения ↔ строки поля. В формы Twine приходит через `PhoneRichContext` |
+| `src/model/uses.ts`, `phone-phrases.ts`, `try-start.ts` | «где используется»; действия, условия и карточки телефона словами; проба любой записи телефона |
+| `src/places.tsx` | места без своего окна в конструкторе (вкладки «Приложения», объявления, музыка…) — окном Twine на нужной записи |
 | `src/try-panel.tsx` | «Попробовать»: терминал с этого экрана и рядом настоящий телефон (`public/signaly-app/player.html`), журнал между ними |
 | `src/try-net.ts` | сеть пробы: «сокет», память и камера страниц, вход телефона, состояние «до» (глава, прежние задания, события) |
 | `src/model/try-story.ts`, `phone-side.ts`, `wire.ts` | копия истории для пробы; чей телефон нужен детали и чем присылают событие; журнал словами |

@@ -1564,6 +1564,11 @@ body {
 	width: auto;
 }
 
+/* Пустая строка между абзацами — такой же просвет, как на телефоне. */
+.kk-file-phone .kk-phone-text > div:has(> br:only-child) {
+	line-height: 0.8;
+}
+
 .kk-file-phone .kk-phone-text:hover,
 .kk-file-phone .kk-phone-text:focus {
 	border-color: var(--ph-dim);

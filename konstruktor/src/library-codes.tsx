@@ -14,7 +14,7 @@ import {useDict} from './dict';
 import {Fact, Group, GroupList, PhoneText, Phrases, QrPicture, UseList} from './library';
 import {parseCond} from './model/cond';
 import {actionPhrase, condPhrase, plainText} from './model/names';
-import {codeActions, codeLimits, codeTool, PhoneNames, taskChapter} from './model/phone-phrases';
+import {codeActions, codeLimits, codeTool, PhoneNames} from './model/phone-phrases';
 import {Place, UseIndex, usesOf} from './model/uses';
 import {goodName} from './model/wire';
 
