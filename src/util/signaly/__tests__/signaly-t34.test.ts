@@ -6,7 +6,7 @@ import * as vm from 'vm';
 import {parseAction, writeNetAction} from '../signaly-actions';
 import {AppGame, gameToStory, StoryPassage, storyToGame} from '../signaly-app';
 import {storyAppProblems} from '../signaly-app-check';
-import {lightKeys, lightProblems, lightSources, normLight} from '../signaly-app-light';
+import {lightKeys, lightProblems, lightSources, normAssist, normLight} from '../signaly-app-light';
 import {actionTypes, appRefs} from '../signaly-app-model';
 import {AppLogic, runChapters} from '../signaly-app-run';
 import {readCodes} from '../signaly-codes';
@@ -125,4 +125,36 @@ it('«Прогнать главу»: какой свет когда', () => {
 
 	expect(one.light.map(x => `${x.at} ${x.flash ? '*' : ''}${x.title}`)).toEqual(['0 Первая', '5 Первая + Сбой', '9 *Искра', '9 Первая', '12 Первая + smoke', '16 Первая', '20 Первая + Искра', '30 Первая + Вечер, Искра']);
 	expect(runChapters(SG, same({...g, light: {on: false}}), {chapter: 1})[0].light.filter(x => !x.flash)).toEqual([]);
+});
+
+describe('вопросы ассистенту (П-183)', () => {
+	const on = {on: true, name: 'ГОЛОС', hint: 'Коротко.', from: 1, max: 90, pause: 0, hush: ['first', 'spark'], text: false};
+
+	it('умолчания и испорченные значения — как у приложения', () => {
+		[undefined, null, 'x', [], {}, {on: 1}, {on: true, max: 5, pause: '', from: -2, hush: 'x'}, {on: true, max: 'так', pause: 99999, hush: ['a', 'a', '', 'плохой ключ', null]}, on].forEach(v => expect(normAssist(same(v ?? null))).toEqual(same(SG.normAssist(same(v ?? null)))));
+	});
+
+	it('туда и обратно без потерь; «Проверка» говорит то же, что приложение', () => {
+		const g = same(SG.normalize(same({...game(), assist: on})));
+
+		expect(same(SG.normalize(same(storyToGame(passagesOf(g)).game))).assist).toEqual(g.assist);
+
+		const said = (x: AppGame) => {
+			const list: string[] = [];
+
+			lightProblems(x, t => list.push(`error ${t}`), t => list.push(`warn ${t}`));
+			return list.filter(t => /Ассистент/.test(t)).sort();
+		};
+		const theirs = (x: AppGame) =>
+			(same(SG.problems(x, {})) as Array<{level: string; text: string}>)
+				.map(y => `${y.level} ${y.text}`)
+				.filter(t => /Ассистент/.test(t))
+				.sort();
+		const bad = {...g, light: {...g.light, on: false}, assist: {...on, name: ' ', from: 9, hush: ['нет-такого']}};
+
+		expect(theirs(g)).toEqual([]);
+		expect(said(g)).toEqual([]);
+		expect(theirs(bad).length).toBe(4);
+		expect(said(bad)).toEqual(theirs(bad));
+	});
 });

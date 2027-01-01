@@ -155,7 +155,15 @@ await appWin().getByRole('group', {name: 'Горит, пока (все усло�
 await field('Что показывать прогрессом').selectOption('systems');
 await appWin().getByLabel(/^Ключ света: /).first().fill('first34');
 await win.screenshot({path: shot('light')});
+// С3-5: вопросы ассистенту — там же, внизу
+check('ассистент: сначала выключен', !(await field('Игроки могут спрашивать').isChecked()) && (await appWin().getByLabel('Как подписан ассистент', {exact: true}).count()) === 0);
+await field('Игроки могут спрашивать').check();
+await field('Как подписан ассистент').fill('ГОЛОС34');
+await appWin().getByRole('group', {name: 'Молчит, пока на ленте'}).getByText('Искра', {exact: true}).click();
+await field('Игроки могут спрашивать').scrollIntoViewIfNeeded();
+await win.screenshot({path: shot('assist')});
 await save();
+check('ассистент — в истории', general().assist?.on === true && general().assist.name === 'ГОЛОС34' && JSON.stringify(general().assist.hush) === '["spark"]', JSON.stringify(general().assist));
 check('свет — в истории', light().systems?.[0]?.key === 'sys1' && light().systems[0].v === 'pump34' && light().systems[0].row === 'НАСОС34' && light().moments?.[0]?.key === 'spark' && light().moments[0].when?.[0]?.var === 'pump34' && light().moments[0].when[0].value === '1' && light().total?.by === 'systems', JSON.stringify(light()));
 check('ключ главы', /"light":"first34"/.test(passageText('Приложение')));
 check('действие кода пакета не потеряно', /"type":"light","op":"flash","key":"spark","seconds":4/.test(passageText('Коды')) || /&quot;light&quot;/.test(storyFile()), passageText('Коды').slice(-900));

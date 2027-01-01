@@ -357,6 +357,21 @@ export class SgLight {
 	tell = false;
 	key = '';
 	off = false;
+	/** С3-5: ассистента в пробе нет — на вопрос телефон отвечает «молчит». */
+	ask = {
+		tell: false,
+		admin$() {},
+		ask$(x: any, _me: any, o: any) {
+			const answer = SgJson.map$('t', 'asst', 'list', []);
+
+			if (SgJson.s$(o, 'text') != null) {
+				answer.set('err', 'off');
+			}
+			x.send$(SgJson.str$(answer));
+		},
+		clear$() {},
+		view$: () => SgJson.map$('t', 'asks', 'list', [], 'on', false, 'quiet', false, 'live', 0)
+	};
 
 	constructor(private c: any) {}
 	static mine$() {

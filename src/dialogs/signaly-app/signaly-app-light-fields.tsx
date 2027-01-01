@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 import {AppGame} from '../../util/signaly/signaly-app';
-import {lightOps, lightSources, normLight} from '../../util/signaly/signaly-app-light';
+import {lightKeys, lightOps, lightSources, normAssist, normLight} from '../../util/signaly/signaly-app-light';
 import {CheckField, ChoiceField, TextField} from '../signaly-appearance/signaly-appearance-fields';
 import {AppRefsContext, Checks, NumField, usePhoneL} from './signaly-app-fields';
 
@@ -176,6 +176,36 @@ export const LightSub: React.FC<{game: AppGame; setGame: (game: AppGame) => void
 					{L.total.by && <TextField label={k('totalKey')} onChange={key => set({total: {...L.total, key}})} placeholder="total" value={L.total.key} />}
 					{L.total.by === 'var' && variable(k('totalVar'), L.total.v, v => set({total: {...L.total, v}}))}
 					{L.total.by === 'var' && <NumField label={k('totalMax')} min={1} onChange={max => set({total: {...L.total, max}})} value={L.total.max} />}
+				</>
+			)}
+			<AssistFields game={game} setGame={setGame} />
+		</>
+	);
+};
+
+/** Вопросы ассистенту с телефонов (П-183): стоят под «Светом» — отвечает та же программа. */
+const AssistFields: React.FC<{game: AppGame; setGame: (game: AppGame) => void}> = ({game, setGame}) => {
+	const l = usePhoneL();
+	const k = (key: string) => l(`scenes.assist.${key}`);
+	const A = normAssist(game.assist);
+	const set = (patch: AppGame) => setGame({...game, assist: {...A, ...patch}});
+	const keys = lightKeys(game);
+	const gone = A.hush.filter((x: string) => !keys.some(y => y.id === x));
+
+	return (
+		<>
+			<h5 className="signaly-block-subtitle">{k('title')}</h5>
+			<div className="signaly-field-hint">{k('hint')}</div>
+			<CheckField label={k('on')} onChange={on => set({on})} value={A.on} />
+			{A.on && (
+				<>
+					<TextField label={k('name')} onChange={name => set({name})} value={A.name} />
+					<TextField label={k('over')} onChange={hint => set({hint})} value={A.hint} />
+					<NumField hint={k('fromHint')} label={k('from')} onChange={from => set({from})} value={A.from} />
+					<NumField label={k('max')} max={400} min={20} onChange={max => set({max})} value={A.max} />
+					<NumField label={k('pause')} max={3600} onChange={pause => set({pause})} value={A.pause} />
+					<CheckField label={k('text')} onChange={text => set({text})} value={A.text} />
+					<Checks hint={k('hushHint')} items={[...keys.map(x => ({id: x.id, label: x.name})), ...gone.map((id: string) => ({id, label: l('res.gone', {id})}))]} label={k('hush')} onChange={hush => set({hush})} value={A.hush} />
 				</>
 			)}
 		</>

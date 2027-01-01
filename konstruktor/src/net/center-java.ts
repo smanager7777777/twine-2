@@ -1,4 +1,4 @@
-// Собрано из signaly-app (MIT): SgCenter.java, sha256 ad85320d0ba6c7e8, коммит 69a2e3d. Руками не править — node konstruktor/tools/center.mjs.
+// Собрано из signaly-app (MIT): SgCenter.java, sha256 92e2903316faabf0, коммит 4ac3339. Руками не править — node konstruktor/tools/center.mjs.
 /* eslint-disable */
 // @ts-nocheck
 import {J, SgJson, SgLight, SgWs} from './java';
@@ -103,6 +103,9 @@ if (SgJson.m$(J.Map_get(o, "act")) !== null && J.equals("master", SgJson.s$(me, 
 switch (t) {
 case "msg":
 this.msg$(c, me, o);
+break;
+case "asst":
+this.light.ask.ask$(c, me, o);
 break;
 case "set":
 this.setIn$(me, o);
@@ -244,6 +247,7 @@ J.Map_put(w, "acts", this.acts);
 J.Map_put(w, "scr", 1);
 J.Map_put(w, "flow", SgJson.map$("ev", this.evs, "fired", this.fired, "at", this.flowAt));
 J.Map_put(w, "light", this.light.view$());
+J.Map_put(w, "asks", this.light.ask.view$());
 }
 let kp = J.isString(acc) ? SgJson.m$(J.Map_get(this.keeps, acc)) : null;
 if (kp !== null && !J.equals(dev, SgJson.s$(kp, "dev"))) {
@@ -798,6 +802,7 @@ if (r !== null && J.equals("accs", SgJson.s$(r, "on")) && !J.equals(SgJson.str$(
 this.truthsReset$();
 this.light.sync$();
 this.light.tell = true;
+this.light.ask.tell = true;
 this.dirty = true;
 }
 autoOff$() {
@@ -936,6 +941,10 @@ if (J.equals("light", op)) {
 this.light.admin$(c, o);
 return;
 }
+if (J.equals("assist", op)) {
+this.light.ask.admin$(o);
+return;
+}
 if (J.equals("restore", op)) {
 this.restore$(SgJson.m$(J.Map_get(o, "data")));
 return;
@@ -1004,6 +1013,7 @@ r.upto = 0;
 this.dirty = true;
 this.sendLater$();
 this.light.sync$();
+this.light.ask.clear$();
 for (const x of J.each(this.conns)) x.send$(SgJson.str$(SgJson.map$("t", "reset", "epoch", this.epoch)));
 }
 else if (J.equals("drop", op)) {

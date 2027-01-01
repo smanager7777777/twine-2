@@ -94,6 +94,26 @@ export function lightKeys(game: AppGame): Array<{id: string; name: string}> {
 	return out;
 }
 
+/** С3-5 (П-183): вопросы ассистенту с телефона — поле пакета assist; отвечает вслух программа «Свет». */
+export function normAssist(raw: unknown): AppGame {
+	const x: AppGame = isObj(raw) && !Array.isArray(raw) ? raw : {};
+	const clamp = (v: unknown, from: number, to: number, none: number) => Math.max(from, Math.min(to, Math.round(Number(v)) || none));
+
+	return {
+		...x,
+		on: x.on === true,
+		name: String(x.name || 'АССИСТЕНТ'),
+		hint: String(x.hint || ''),
+		from: Math.max(0, Math.floor(Number(x.from)) || 0),
+		max: clamp(x.max, 20, 400, 200),
+		pause: x.pause === undefined || x.pause === null || x.pause === '' ? 30 : Math.max(0, Math.min(3600, Math.round(Number(x.pause)) || 0)),
+		hush: arr(x.hush)
+			.map(lightKey)
+			.filter((k, i, l) => k && l.indexOf(k) === i),
+		text: x.text !== false
+	};
+}
+
 /* ----- «Проверка» — как problems приложения ----- */
 
 type Say = (text: string, where: string) => void;
@@ -122,6 +142,23 @@ export function lightProblems(game: AppGame, err: Say, warn: Say) {
 			}
 		});
 
+	const A = normAssist(game.assist);
+
+	if (A.on) {
+		const keys = lightKeys(game).map(x => x.id);
+		const n = arr(game.chapters).length;
+
+		if (!A.name.trim()) {
+			err('Ассистент: нет имени.', s);
+		}
+		if (A.from > n) {
+			warn(`Ассистент: открывается с главы ${A.from}, а глав ${n}.`, s);
+		}
+		A.hush.forEach((k: string) => !keys.includes(k) && err(`Ассистент, «Молчит, пока на ленте…»: нет такого момента света («${k}»).`, s));
+		if (A.hush.length && !L.on) {
+			warn('Ассистент: свет выключен — сцен, на которых он молчит, центр не увидит.', s);
+		}
+	}
 	if (L.on) {
 		const seen = new Set<string>();
 
