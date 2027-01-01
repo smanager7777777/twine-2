@@ -46,7 +46,7 @@ ${row(1, 'а', 'б', 'в')}
 <</sg-decision>>
 
 :: Команды {"position":"700,0","size":"100,100"}
-<<link "ждать">><<sg-net final wait>><</link>> <<link "второй">><<sg-net final after 2>><</link>> <<link "любой">><<sg-net final after>><</link>> <<link "убрать">><<sg-net final off>><</link>> <<link "свет">><<sg-net light "spark" flash>><<sg-net light "spark" flash 5>><<sg-net light "spark" on>><<sg-net light "spark" off>><<sg-net light "ch1" scene>><<sg-net light auto>><</link>> <<link "вернулись">><<sg-net letterback>><</link>>
+<<link "ждать">><<sg-net final wait>><</link>> <<link "второй">><<sg-net final after 2>><</link>> <<link "любой">><<sg-net final after>><</link>> <<link "убрать">><<sg-net final off>><</link>> <<link "вернулись">><<sg-net letterback>><</link>> <<link "свет">><<sg-net light "spark" flash>><<sg-net light "spark" flash 5>><<sg-net light "spark" on>><<sg-net light "spark" off>><<sg-net light "ch1" scene>><<sg-net light auto>><</link>>
 `;
 
 fs.mkdirSync(path.join(gameDir, 'media/audio'), {recursive: true});
