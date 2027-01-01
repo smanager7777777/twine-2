@@ -44,6 +44,7 @@ import {AreaField} from './signaly-block-panel';
 import {Story} from '../../store/stories';
 import {codesTag, readCodes} from '../../util/signaly/signaly-codes';
 import {EventHint, eventHints} from '../../util/signaly/signaly-app-late';
+import {lightKeys} from '../../util/signaly/signaly-app-light';
 import {EventField} from '../signaly-app/signaly-event-field';
 import {storySheets} from '../../util/signaly/signaly-app-rooms';
 
@@ -142,7 +143,7 @@ export interface CondLists {
 	tracks?: string[];
 	folders?: string[];
 	/** Сессия 32: названия из данных приложения в истории — для «Телефонам: …». */
-	app?: {glitches: string[]; blocks: string[]; events: string[]; rooms?: Array<{id: string; name: string}>; hints?: EventHint[]; files?: Array<{id: string; name: string}>; trips?: Array<{id: string; name: string}>; sheets?: Array<{id: string; name: string}>};
+	app?: {glitches: string[]; blocks: string[]; events: string[]; rooms?: Array<{id: string; name: string}>; lights?: Array<{id: string; name: string}>; hints?: EventHint[]; files?: Array<{id: string; name: string}>; trips?: Array<{id: string; name: string}>; sheets?: Array<{id: string; name: string}>};
 	/** Конструктор-02: списки отметок истории и их строки. */
 	marks?: Array<{list: string; items: string[]}>;
 	/** Конструктор-05: имена объявлений терминала. */
@@ -189,6 +190,8 @@ function appLists(story: Story) {
 		// Конструктор-04: экспедиции и красные листы.
 		trips: (Array.isArray(game.trips) ? game.trips : []).map((x: any) => ({id: String(x?.id ?? ''), name: String(x?.name || x?.id || '')})).filter((x: {id: string}) => x.id), // eslint-disable-line @typescript-eslint/no-explicit-any
 		sheets: storySheets(story.passages),
+		// Экспресс С3-4: моменты света.
+		lights: lightKeys(game),
 		// Экспресс Т25: названия событий телефонов — подсказки.
 		hints: eventHints(game),
 		events: [...new Set(names((game.rules ?? []).filter((r: Record<string, unknown>) => r.on === 'event'), 'event'))]

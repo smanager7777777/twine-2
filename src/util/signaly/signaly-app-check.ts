@@ -9,6 +9,7 @@ import {normFlow} from './signaly-app-flow';
 import {needFiles, needProblems} from './signaly-app-needs';
 import {roomProblems} from './signaly-app-rooms';
 import {cascadeMismatch, cascadeRowsOf, lateFiles, lateProblems, lateScreens} from './signaly-app-late';
+import {lightProblems, lightScreens} from './signaly-app-light';
 import {sceneFiles, sceneProblems} from './signaly-app-scenes';
 import {badgeCode, blockEntries, toolOf, voiceNorm} from './signaly-app-model';
 import {packWays} from './signaly-app-ways';
@@ -549,6 +550,7 @@ export function appProblems(
 	sceneProblems(game, err, warn);
 	// Экспресс Т25 (П68–П70): планшеты, каскад, предмет на бейдж другого.
 	lateProblems(game, err, warn, blockPassage);
+	lightProblems(game, err, warn);
 	[...needFiles(game), ...sceneFiles(game), ...lateFiles(game)].forEach(f => files && !files.has(f.file) && err(`${f.what}: нет файла ${f.file}`, 'settings'));
 	dayProblems(game, (text, ref) => err(text, refWhere(ref)), (text, ref) => warn(text, refWhere(ref)));
 	// П49 (как SG.problems): перекос влияния считают телефоны, только когда есть назначающий.
@@ -599,6 +601,7 @@ export function storyAppProblems(passages: StoryPassage[], appFiles?: string[], 
 	});
 
 	// Экспресс Т27: письма, «цвета» и личное «после» — экраны терминала рядом с пакетом телефонов.
+	lightScreens(built.game, passages).forEach(p => list.push({level: 'warn' as const, text: p.text, passage: p.passage || settings}));
 	lateScreens(built.game, passages).forEach(p => list.push({level: 'warn' as const, text: p.text, passage: p.passage || settings}));
 
 	const music = passages.find(p => p.tags.includes('sg-music'))?.name ?? 'Музыка';

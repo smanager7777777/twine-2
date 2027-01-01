@@ -10,6 +10,7 @@ import {arg, plain} from './signaly-link-form';
 import {scanArgs} from './signaly-screen-blocks';
 import {sharedVariables} from './signaly-variables';
 import {EventHint, eventHints} from './signaly-app-late';
+import {lightKeys} from './signaly-app-light';
 import {moduleOwners} from './signaly-app-spyhack';
 import {headMore, missingStoryVars, withHeadMore} from './signaly-app-story';
 import {
@@ -430,7 +431,9 @@ export const actionTypes = [
 	'lock',
 	// Экспресс Т27 (П-170): финал, письма вернулись
 	'final',
-	'letterback'
+	'letterback',
+	// Экспресс С3-4 (П-181): свет на игре
+	'light'
 ];
 /** Эффекты сбоя «искажение экрана». */
 export const glitchEffects = [
@@ -637,6 +640,8 @@ export interface AppRefs {
 	deps: Array<{id: string; name: string}>;
 	/** Экспресс Т23 (К13): речь с телефонов. */
 	speeches?: Array<{id: string; name: string}>;
+	/** Экспресс С3-4: моменты света — ключ и название. */
+	lights?: Array<{id: string; name: string}>;
 	/** Экспресс Т25: названия событий телефонов — подсказки в полях «Событие». */
 	events?: EventHint[];
 	spy: AppGame;
@@ -705,6 +710,7 @@ export function appRefs(passages: StoryPassage[], table: CodeTable, settings?: A
 		rooms: list('rooms')
 			.filter((x: AppGame) => x && typeof x === 'object')
 			.map((x: AppGame) => ({id: String(x.id ?? ''), name: String(x.name || 'Отсек')})),
+		lights: lightKeys(game),
 		events: eventHints(whole),
 		spy: game.spy && typeof game.spy === 'object' ? game.spy : {},
 		shared: withStoryVars(passages, sharedVariables(passages.find(p => p.name === 'StoryInit')?.text ?? ''))

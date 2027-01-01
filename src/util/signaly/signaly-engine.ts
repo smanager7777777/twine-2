@@ -68,6 +68,8 @@
 //   записи держится столько, сколько его читать;
 // - Конструктор-05 (движок 69): setup.chance(1, 3) — случайно, жребий один на показ экрана; <<sg-pulse>> — рисунок сердцебиения;
 //   у картинки — alt "…" (что видно, пока файла нет);
+// - Экспресс С3-4 (движок 70; app/05, П-181): <<sg-net light "момент" flash [сек] | on | off | scene>>, <<sg-net light auto>> — свет на ленте
+//   через центр игры (ключи light:<момент>, lightscene); чем светить, решает программа «Свет»;
 // - Конструктор-01 (движок 65): замок по порядку <<sg-order>> — кнопки нажимают в заданном порядке;
 // - сессия 31 (движок 28, этап Т1 приложения): сеть с телефонами игроков — модуль signaly-net-module.ts
 //   (окно «Сеть» Ctrl+Shift+N и огонёк в углу), действие <<sg-net …>> «Телефонам: …», условие
@@ -108,7 +110,7 @@ import {tipBase} from './signaly-tip';
 const glitchBase = [...glitchRules(defaultGlitch, ':where(.glitchy)'), glitchKeyframes].join('\n');
 
 /** Версия движка. Увеличивать при каждом изменении кода ниже. */
-export const signalyEngineVersion = 69;
+export const signalyEngineVersion = 70;
 
 export const signalyEngineStart =
 	'/* ===== СИГНАЛЫ: движок терминала — не редактировать вручную ===== */';
@@ -3340,6 +3342,19 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 				break;
 			case 'letterback':
 				N.set('letterback', {at: N.now()});
+				break;
+			// Экспресс С3-4 (app/05, П-181): свет на ленте — ключи центра light:<момент> и lightscene; чем светить, решает программа «Свет».
+			case 'light':
+				if (a[1] === 'auto') {
+					N.set('lightscene', null);
+				} else if (a[2] === 'scene') {
+					N.set('lightscene', {key: String(a[1]), at: N.now()});
+				} else {
+					N.set(
+						'light:' + String(a[1]),
+						a[2] === 'off' ? null : a[2] === 'on' ? {at: N.now(), until: 0} : Number(a[3]) > 0 ? {at: N.now(), until: N.now() + Number(a[3]) * 1000} : {at: N.now(), ev: true}
+					);
+				}
 				break;
 			// Экспресс Т19: фильтр цензуры — снять, вернуть, не слушать N секунд.
 			case 'censor':

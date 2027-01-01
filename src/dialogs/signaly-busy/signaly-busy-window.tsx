@@ -263,6 +263,7 @@ const RunReport: React.FC<{name: (acc: string) => string; names: (list: string[]
 		...(run.optional.length ? [l('optional', {list: run.optional.join(', ')})] : []),
 		...(run.codesLeft.length ? [l('codesLeft', {list: run.codesLeft.join(', ')})] : []),
 		...(run.events.length ? [l('events', {list: run.events.map((e: RunEvent) => `${clock(e.at)}${e.to === undefined ? '' : `–${clock(e.to)}`} ${e.title}`).join('; ')})] : []),
+		...(run.light.length ? [l('light', {list: run.light.map(x => `${clock(x.at)} ${x.flash ? l('lightFlash', {title: x.title}) : x.title}`).join('; ')})] : []),
 		...(run.skipped.length ? [l('skipped', {list: run.skipped.join(', ')})] : [])
 	];
 	const part = (list: string[], className: string) => list.map((x, i) => <li className={className} key={`${className}${i}`}>{x}</li>);

@@ -48,6 +48,6 @@ try {
 fs.writeFileSync(
 	out,
 	`// Собрано из signaly-app (MIT): SgCenter.java, sha256 ${sha}${commit}. Руками не править — node konstruktor/tools/center.mjs.\n` +
-		`/* eslint-disable */\n// @ts-nocheck\nimport {J, SgJson, SgWs} from './java';\n\n${js.replace(/\/\* lib: .*\*\/\s*$/, '').trim()}\n\nexport {SgCenter};\n`
+		`/* eslint-disable */\n// @ts-nocheck\nimport {J, SgJson, SgLight, SgWs} from './java';\n\n${js.replace(/\/\* lib: .*\*\/\s*$/, '').trim()}\n\nexport {SgCenter};\n`
 );
 console.log(`ok ${path.relative(process.cwd(), out)} — ${(fs.statSync(out).size / 1024).toFixed(0)} КБ${commit}`);

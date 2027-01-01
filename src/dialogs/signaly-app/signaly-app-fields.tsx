@@ -11,6 +11,7 @@ import {spyKindKeys} from '../../util/signaly/signaly-app-games';
 import {actionTypes, appModules, AppRefs, defaultPalette, defaultVoice} from '../../util/signaly/signaly-app-model';
 import {roomRank, roomStatuses} from '../../util/signaly/signaly-app-rooms';
 import {CheckField, ChoiceField, TextField} from '../signaly-appearance/signaly-appearance-fields';
+import {LightAction} from './signaly-app-light-fields';
 import {EventField} from './signaly-event-field';
 import {PhoneRichContext, PhoneWordsContext, useVarLabel} from './signaly-phone-words';
 
@@ -524,6 +525,11 @@ export function newAction(type: string, self: boolean, refs: AppRefs, loud?: boo
 	if (type === 'lock') {
 		a.on = true;
 	}
+	// Экспресс С3-4 (П-181): свет — событие.
+	if (type === 'light') {
+		a.op = 'flash';
+		a.key = '';
+	}
 	// Экспресс Т27 (П-170): финал — сначала «ожидание решения».
 	if (type === 'final') {
 		a.st = 'wait';
@@ -898,6 +904,8 @@ const ActionBody: React.FC<{a: AppGame; hit?: boolean; self: boolean; set: (patc
 					)}
 				</>
 			);
+		case 'light':
+			return <LightAction a={a} set={set} />;
 		case 'letterback':
 			return <div className="signaly-field-hint">{l('act.letterbackHint')}</div>;
 		case 'topline':

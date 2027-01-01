@@ -23,6 +23,8 @@ export interface Dict {
 	/** id экспедиции → название; id красного листа → подпись. */
 	trips: Record<string, string>;
 	sheets: Record<string, string>;
+	/** Момент света (ключ) → название. */
+	lights?: Record<string, string>;
 }
 
 export const emptyDict: Dict = {vars: {}, events: {}, codes: {}, people: {}, files: {}, trips: {}, sheets: {}};
@@ -391,6 +393,11 @@ export function actionPhrase(a: Action, dict: Dict): Phrase {
 					return {what: /^\d+$/.test(a.a) ? `фильтр цензуры не слушает ${a.a} с` : `фильтр цензуры: ${a.a === 'on' ? 'вернуть' : 'снять у всех'}`, whom: 'всем телефонам'};
 				case 'lock':
 					return {what: a.a === 'off' ? 'снять блокировку приложений' : 'заблокировать приложения', whom: 'всем телефонам'};
+				case 'light':
+					return {
+						what: a.b === 'auto' ? 'свет: вернуть ходу игры' : `свет ${a.a ? `«${dict.lights?.[a.a] ?? a.a}»` : '— момент не выбран'}${a.b === 'on' ? ': включить' : a.b === 'off' ? ': убрать' : a.b === 'scene' ? ': показать именно этот' : a.sec ? ` на ${a.sec} с` : ': короткое событие'}`,
+						whom: 'ленте'
+					};
 				case 'letterback':
 					return {what: 'вернуть письма', whom: 'всем телефонам'};
 				default:

@@ -20,6 +20,7 @@ export const generalWords: Record<string, string> = {
 	ideo: 'Награды за особые задания',
 	influence: 'Влияние',
 	keyboard: 'Клавиатура у игроков',
+	light: 'Свет на ленте',
 	limits: 'Пределы счётчиков',
 	line: 'Горячая линия',
 	masterCode: 'Мастерский код',

@@ -6,7 +6,7 @@ import {publishStoryWithFormat} from '../../src/util/publish';
 import {Story} from '../../src/store/stories';
 import {formatWithNameAndVersion, loadFormatProperties, useStoryFormatsContext} from '../../src/store/story-formats';
 import type {AppGame} from '../../src/util/signaly/signaly-app';
-import {ChapterRun, clock as clockWords, RunAct, runChapters, RunStart, slowOf} from '../../src/util/signaly/signaly-app-run';
+import {ChapterRun, clock as clockWords, RunAct, runChapters, RunLight, RunStart, slowOf} from '../../src/util/signaly/signaly-app-run';
 import {bridge} from './bridge';
 import {useDict} from './dict';
 import {screenHeight, screenWidth} from './live-screen';
@@ -28,7 +28,7 @@ import {load, phoneHeight, phoneWidth, terminalCode} from './try-panel';
 type Phase = 'done' | 'idle' | 'play' | 'stop' | 'wait';
 
 /** Итог прошлого прогона: сходили к месту и вернулись — он на экране. */
-let memory: {acc?: string; chapter?: number; done?: string; findings: RunStop[]; speed: number; stay: boolean; stops: RunStop[]} = {findings: [], speed: 60, stay: true, stops: []};
+let memory: {acc?: string; chapter?: number; done?: string; findings: RunStop[]; lights?: RunLight[]; speed: number; stay: boolean; stops: RunStop[]} = {findings: [], speed: 60, stay: true, stops: []};
 let slots = 0;
 
 const speeds = [
@@ -66,6 +66,7 @@ export const RunView: React.FC<{baseUrl?: string; folder?: string; ix: UseIndex;
 	const [phase, setPhase] = React.useState<Phase>('idle');
 	const [error, setError] = React.useState('');
 	const [findings, setFindings] = React.useState(memory.findings);
+	const [lights, setLights] = React.useState(memory.lights ?? []);
 	const [stops, setStops] = React.useState(memory.stops);
 	const [done, setDone] = React.useState(memory.done ?? '');
 	const [log, setLog] = React.useState<RunLine[]>([]);
@@ -85,8 +86,8 @@ export const RunView: React.FC<{baseUrl?: string; folder?: string; ix: UseIndex;
 
 	options.current = {stay};
 	React.useEffect(() => {
-		memory = {acc, chapter, done, findings, speed, stay, stops};
-	}, [acc, chapter, done, findings, speed, stay, stops]);
+		memory = {acc, chapter, done, findings, lights, speed, stay, stops};
+	}, [acc, chapter, done, findings, lights, speed, stay, stops]);
 
 	const finish = () => {
 		live.current?.end();
@@ -144,6 +145,7 @@ export const RunView: React.FC<{baseUrl?: string; folder?: string; ix: UseIndex;
 			}).pop()!;
 
 			setFindings(runFindings(run, ix, person, name => isLost(ix, name)));
+			setLights(run.light);
 			// Предела у главы нет — четыре часа по умолчанию. Ждать их ни к чему: всё случилось — ещё четверть часа, и конец.
 			const own = Number(loaded.game.chapters?.[chapter - 1]?.limit) > 0;
 			const end = own ? run.length : Math.min(run.length, Math.ceil(Math.max(0, ...acts.map(a => a.at))) + 15);
@@ -397,6 +399,19 @@ export const RunView: React.FC<{baseUrl?: string; folder?: string; ix: UseIndex;
 						<>
 							<h3>По расчёту до конца главы не случится</h3>
 							<Stops label="По расчёту" onOpen={onOpen} stops={findings} />
+						</>
+					)}
+					{lights.length > 0 && (
+						<>
+							<h3>Свет по ходу главы</h3>
+							<ol aria-label="Свет по ходу главы" className="kk-log">
+								{lights.map((x, i) => (
+									<li key={i}>
+										<time>{clockWords(x.at)}</time> {x.flash ? `короткое событие «${x.title}»` : x.title}
+									</li>
+								))}
+							</ol>
+							<p className="kk-empty">Это центр игры сообщит программе «Свет»; чем светить, настроено в ней.</p>
 						</>
 					)}
 				</section>

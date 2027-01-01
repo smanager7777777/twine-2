@@ -1,7 +1,7 @@
-// Собрано из signaly-app (MIT): SgCenter.java, sha256 3bfde2e0d66b12d0, коммит ed8da79. Руками не править — node konstruktor/tools/center.mjs.
+// Собрано из signaly-app (MIT): SgCenter.java, sha256 ad85320d0ba6c7e8, коммит ac4ac58. Руками не править — node konstruktor/tools/center.mjs.
 /* eslint-disable */
 // @ts-nocheck
-import {J, SgJson, SgWs} from './java';
+import {J, SgJson, SgLight, SgWs} from './java';
 
 class SgCenter {
 static newEpoch$() {
@@ -29,11 +29,16 @@ return J.List_size(this.conns);
 }
 onOpen$(c) {
 {
-J.List_add(this.conns, c);
+if (SgLight.mine$(c)) this.light.open$(c);
+else J.List_add(this.conns, c);
 }
 }
 onClose$(c) {
 {
+if (SgLight.mine$(c)) {
+this.light.close$(c);
+return;
+}
 J.List_remove(this.conns, c);
 J.Map_remove(this.reps, c);
 J.Map_remove(this.gots, c);
@@ -63,7 +68,8 @@ return;
 }
 {
 try {
-this.handle$(c, o);
+if (SgLight.mine$(c)) this.light.text$(c, o);
+else this.handle$(c, o);
 } catch (e) {
 J.RuntimeException_printStackTrace(e);
 }
@@ -237,6 +243,7 @@ J.Map_put(w, "later", this.laterList$());
 J.Map_put(w, "acts", this.acts);
 J.Map_put(w, "scr", 1);
 J.Map_put(w, "flow", SgJson.map$("ev", this.evs, "fired", this.fired, "at", this.flowAt));
+J.Map_put(w, "light", this.light.view$());
 }
 let kp = J.isString(acc) ? SgJson.m$(J.Map_get(this.keeps, acc)) : null;
 if (kp !== null && !J.equals(dev, SgJson.s$(kp, "dev"))) {
@@ -487,11 +494,16 @@ if (J.equals("chapter", key) && value !== null && !J.equals(SgJson.str$(value), 
 if (J.Coll_removeIf(J.Map_values(this.timers), (x) => (SgJson.m$(x) !== null && J.Map_containsKey(SgJson.m$(x), "ch")))) this.tv++;
 this.evSeen$("@" + J.str(SgJson.l$(SgJson.m$(value), "n", 1)), J.Math_min(SgCenter.now$(), SgJson.l$(SgJson.m$(value), "at", SgCenter.now$())));
 }
+if (J.String_startsWith(key, "light:") && SgJson.b$(SgJson.m$(value), "ev")) {
+this.light.event$(J.String_substring(key, 6), SgJson.l$(SgJson.m$(value), "sec", 0));
+return;
+}
 if (value === null) J.Map_remove(this.state, key);
 else J.Map_put(this.state, key, value);
 this.dirty = true;
 let txt = SgJson.str$(SgJson.map$("t", "state", "key", key, "value", value, "by", from === null ? "center" : J.Map_get(from, "dev")));
 for (const x of J.each(this.conns)) x.send$(txt);
+this.light.sync$();
 this.fireRules$("state", key, value);
 if (side !== null) this.fireRules$("limit", key, side);
 }
@@ -784,6 +796,8 @@ let r = SgJson.m$(x);
 if (r !== null && J.equals("accs", SgJson.s$(r, "on")) && !J.equals(SgJson.str$(J.Map_get(r, "list")), SgJson.str$(J.Map_get(this.state, "accs")))) this.set$(null, "accs", J.Map_get(r, "list"));
 }
 this.truthsReset$();
+this.light.sync$();
+this.light.tell = true;
 this.dirty = true;
 }
 autoOff$() {
@@ -915,7 +929,11 @@ return J.StringBuffer_toString(b);
 admin$(c, o) {
 let op = SgJson.s$(o, "op");
 if (J.equals("dump", op)) {
-if (c !== null) c.send$(SgJson.str$(SgJson.map$("t", "dump", "id", J.Map_get(o, "id"), "data", SgCenter.fitDump$(this.snapshot$(), SgJson.b$(o, "light") ? 0 : Math.trunc(SgWs.MAX_FRAME / 2)))));
+if (c !== null) c.send$(SgJson.str$(SgJson.map$("t", "dump", "id", J.Map_get(o, "id"), "data", SgCenter.fitDump$(SgCenter.noKey$(this.snapshot$()), SgJson.b$(o, "light") ? 0 : Math.trunc(SgWs.MAX_FRAME / 2)))));
+return;
+}
+if (J.equals("light", op)) {
+this.light.admin$(c, o);
 return;
 }
 if (J.equals("restore", op)) {
@@ -985,6 +1003,7 @@ r.upto = 0;
 }
 this.dirty = true;
 this.sendLater$();
+this.light.sync$();
 for (const x of J.each(this.conns)) x.send$(SgJson.str$(SgJson.map$("t", "reset", "epoch", this.epoch)));
 }
 else if (J.equals("drop", op)) {
@@ -1057,6 +1076,7 @@ if (t - this.winAt >= 1000 && !J.Map_isEmpty(this.wins)) {
 this.winAt = t;
 for (const k of J.each(J.newArrayList(J.Map_keySet(this.wins)))) this.winUpdate$(k, t);
 }
+this.light.tick$();
 if (!this.dirty && !J.Map_isEmpty(this.gots)) this.flushGots$();
 if (t - this.repAt >= 2000) {
 this.repAt = t;
@@ -1118,7 +1138,11 @@ this.savedAt = SgCenter.now$();
 }
 load$() { }
 snapshot$() {
-return SgJson.map$("epoch", this.epoch, "seq", this.seq, "gen", this.gen, "state", this.state, "log", this.log, "claims", this.claims, "rules", this.rules, "timers", this.timers, "later", this.later, "vers", SgJson.map$("c", this.cv, "r", this.rv, "t", this.tv, "l", this.lv), "hist", this.hist, "taken", this.taken, "keeps", this.keeps, "acts", this.acts, "evs", this.evs, "fired", this.fired, "flowAt", this.flowAt, "at", SgCenter.now$());
+return SgJson.map$("epoch", this.epoch, "seq", this.seq, "gen", this.gen, "state", this.state, "log", this.log, "claims", this.claims, "rules", this.rules, "timers", this.timers, "later", this.later, "vers", SgJson.map$("c", this.cv, "r", this.rv, "t", this.tv, "l", this.lv), "hist", this.hist, "taken", this.taken, "keeps", this.keeps, "acts", this.acts, "evs", this.evs, "fired", this.fired, "flowAt", this.flowAt, "light", SgJson.map$("key", this.light.key, "off", this.light.off), "at", SgCenter.now$());
+}
+static noKey$(d) {
+J.Map_remove(d, "light");
+return d;
 }
 flowLoad$(d) {
 this.evs = SgJson.m$(J.Map_get(d, "evs")) !== null ? SgJson.m$(J.Map_get(d, "evs")) : J.newLinkedHashMap();
@@ -1216,6 +1240,7 @@ for (const x of J.each(J.newArrayList(this.conns))) {
 x.send$(txt);
 x.close$();
 }
+this.light.drop$();
 J.Map_clear(this.reps);
 let sl = this.staleListener;
 if (sl !== null) {
@@ -1272,6 +1297,7 @@ if (SgJson.s$(mm, "id") !== null) J.Map_put(this.ids, SgJson.s$(mm, "id"), SgJso
 J.Map_clear(this.signs);
 J.Map_clear(this.voices);
 this.truthsReset$();
+this.light.sync$();
 this.dirty = true;
 this.save$();
 for (const x of J.each(J.newArrayList(this.conns))) x.close$();
@@ -1338,6 +1364,7 @@ this.tv = 0;
 this.lv = 0;
 this.reps = J.newLinkedHashMap();
 this.repAt = 0;
+this.light = new SgLight(this);
 this.acts = J.newArrayList();
 this.actK = J.newArrayList();
 this.actTold = "";

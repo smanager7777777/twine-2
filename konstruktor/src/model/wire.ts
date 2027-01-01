@@ -2,6 +2,7 @@
 // Сообщения и ключи — протокол центра (signaly-app, docs/06_NETWORK.md). Служебное (связь, заряд, копии) не показывается.
 
 import type {AppGame} from '../../../src/util/signaly/signaly-app';
+import {lightKeys} from '../../../src/util/signaly/signaly-app-light';
 import {Dict} from './names';
 import {answersOf, normName} from './phone-side';
 
@@ -16,6 +17,8 @@ export interface WireNames {
 	file: (id: unknown) => string;
 	/** Ждёт ли кто-нибудь на телефонах этого события. */
 	hears: (name: unknown) => boolean;
+	/** Момент света — названием. */
+	light: (key: unknown) => string;
 	room: (id: unknown) => string;
 	task: (id: unknown) => string;
 	trip: (id: unknown) => string;
@@ -34,6 +37,7 @@ export function wireNames(game: AppGame, dict: Dict): WireNames {
 		return `«${found?.[field] || id}»`;
 	};
 	const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+	const lights = lightKeys(game);
 
 	return {
 		acc: who => {
@@ -58,6 +62,7 @@ export function wireNames(game: AppGame, dict: Dict): WireNames {
 		},
 		file: by('blocks', 'title'),
 		hears: name => answersOf(game, String(name)).any,
+		light: key => `«${lights.find(x => x.id === String(key))?.name ?? key}»`,
 		room: by('rooms', 'name'),
 		task: by('tasks', 'title'),
 		trip: by('trips', 'name'),
@@ -169,6 +174,8 @@ const keys: Record<string, KeyPhrase> = {
 	inter: v => (v ? `интерлюдия ${v.n}` : 'интерлюдия закончена'),
 	interdone: (v, id) => `интерлюдия ${id} закончена`,
 	line: (v, id, n) => `${n.acc(id)}: дозвон на горячую линию`,
+	light: (v, id, n) => (!v ? `свет: убрать ${n.light(id)}` : v.ev ? `свет: событие ${n.light(id)}` : `свет: включить ${n.light(id)}${v.until ? ' на время' : ''}`),
+	lightscene: (v, id, n) => (v?.key ? `свет: показать ${n.light(v.key)}` : 'свет: по ходу игры'),
 	lock: v => (v?.on ? 'приложения заблокированы' : 'приложения разблокированы'),
 	psydone: v => (v ? 'психотест проведён' : undefined),
 	reveal: (v, id, n) => {

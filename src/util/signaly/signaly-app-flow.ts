@@ -3,6 +3,7 @@
 // (normFlow, normInter, awayCfg приложения): те же поля и умолчания. Читают формы и сравнение пакетов.
 
 import type {AppGame} from './signaly-app';
+import {lightKey} from './signaly-app-light';
 
 /** Цвет экрана: '' — окно, как обычно; иначе — на весь экран. */
 export const screenColors = ['', 'white', 'black', 'red', 'blue'];
@@ -49,6 +50,8 @@ export function normFlow(c: AppGame, i: number, n: number): AppGame {
 		sub: String(c.sub || ''),
 		wipe: c.wipe === undefined || c.wipe === null ? i > 0 : !!c.wipe,
 		reboot: !!c.reboot,
+		// Экспресс С3-4 (П-181): момент света ('' — ch и номер).
+		light: lightKey(c.light),
 		inter: normInter(c.inter)
 	};
 }

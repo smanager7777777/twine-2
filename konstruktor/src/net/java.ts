@@ -351,4 +351,39 @@ export class Conn {
 	}
 }
 
+/** С3-4: дверь /light для программы «Свет» в пробе не нужна — сети у неё нет. Остаётся только то, что видно терминалу и телефонам:
+ *  «свет на время» кончается сам, короткое событие в состоянии не остаётся. Какой свет когда — «Прогнать главу» (SG.lightNow). */
+export class SgLight {
+	tell = false;
+	key = '';
+	off = false;
+
+	constructor(private c: any) {}
+	static mine$() {
+		return false;
+	}
+	static clean$(s: any) {
+		return String(nil(s) ?? '');
+	}
+	open$() {}
+	close$() {}
+	text$() {}
+	drop$() {}
+	sync$() {}
+	event$() {}
+	admin$() {}
+	view$() {
+		return SgJson.map$('t', 'light', 'key', false, 'on', false, 'list', [], 'now', null, 'bad', null);
+	}
+	tick$() {
+		for (const [key, v] of [...this.c.state]) {
+			const until = key.startsWith('light:') ? SgJson.l$(SgJson.m$(v), 'until', 0) : 0;
+
+			if (until > 0 && until <= J.System_currentTimeMillis()) {
+				this.c.set$(null, key, null);
+			}
+		}
+	}
+}
+
 export const SgWs = {MAX_FRAME: 8 * 1024 * 1024, RND: {}};

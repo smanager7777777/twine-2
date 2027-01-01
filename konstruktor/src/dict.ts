@@ -4,6 +4,7 @@ import * as React from 'react';
 import {Story} from '../../src/store/stories';
 import {appSettingsName, readSettings, storyToGame} from '../../src/util/signaly/signaly-app';
 import {eventHints} from '../../src/util/signaly/signaly-app-late';
+import {lightKeys} from '../../src/util/signaly/signaly-app-light';
 import {storySheets} from '../../src/util/signaly/signaly-app-rooms';
 import {codesTag, readCodes} from '../../src/util/signaly/signaly-codes';
 import {readVariables} from '../../src/util/signaly/signaly-variables';
@@ -14,7 +15,7 @@ export const DictContext = React.createContext<Dict>(emptyDict);
 export const useDict = () => React.useContext(DictContext);
 
 export function makeDict(story: Story): Dict {
-	const dict: Dict = {codes: {}, events: {}, files: {}, people: {}, sheets: {}, trips: {}, vars: {}};
+	const dict: Dict = {codes: {}, events: {}, files: {}, people: {}, lights: {}, sheets: {}, trips: {}, vars: {}};
 
 	readVariables(story.passages.find(p => p.name === 'StoryInit')?.text ?? '').variables.forEach(v => {
 		if (v.label) {
@@ -45,6 +46,7 @@ export function makeDict(story: Story): Dict {
 
 			(game.blocks ?? []).forEach((b: {id?: string; title?: string}) => b.id && (dict.files[b.id] = b.title || b.id));
 			(game.trips ?? []).forEach((x: {id?: string; name?: string}) => x.id && (dict.trips[x.id] = x.name || x.id));
+			lightKeys(game).forEach(x => (dict.lights![x.id] = x.name));
 			eventHints(game).forEach(h => {
 				// Своё пояснение события короче общего («действие «Событие»: …»).
 				const text = h.text || (h.key ? i18n.t(`signaly.phone.eventHints.${h.key.replace(/-/g, '_')}`, {name: ''}) : '');

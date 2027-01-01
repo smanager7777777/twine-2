@@ -47,6 +47,8 @@ import {MarkupContext} from './signaly-markup-context';
 import {CondEditorContext, CondListsContext, CondRows} from './signaly-logic-form';
 import {ScreenMusicFields} from './signaly-screen-music-form';
 import {EventField} from '../signaly-app/signaly-event-field';
+import {lightOps} from '../../util/signaly/signaly-app-light';
+import {LightMoment} from '../signaly-app/signaly-app-light-fields';
 
 type L = (key: string, options?: Record<string, unknown>) => string;
 
@@ -154,7 +156,7 @@ const NetActionFields: React.FC<{action: NetAction; l: L; codes?: boolean; onCha
 								? lists.app?.glitches[0] ?? ''
 								: '',
 						// текст уведомления и аварии — одно, заголовок окна блоков и отсчёта — другое
-						b: next === 'module' ? 'on' : next === 'room' ? 'open' : next === 'lock' ? 'ask' : sameB(op, next as NetOp) ? action.b : ''
+						b: next === 'module' ? 'on' : next === 'light' ? 'flash' : next === 'room' ? 'open' : next === 'lock' ? 'ask' : sameB(op, next as NetOp) ? action.b : ''
 					})
 				}
 				options={netOps.map(o => ({label: l(`net.ops.${o}`), value: o}))}
@@ -228,6 +230,10 @@ const NetActionFields: React.FC<{action: NetAction; l: L; codes?: boolean; onCha
 			{/* Экспресс Т27 (06, 203, 204): финал на телефонах; письма вернулись. */}
 			{op === 'final' && <ChoiceField hint={l('net.finalHint')} label={l('net.final')} onChange={a => onChange({a, b: ''})} options={['wait', 'after', 'off'].map(value => ({label: l(`net.finalN.${value}`), value}))} value={/^(after|off)$/.test(action.a) ? action.a : 'wait'} />}
 			{op === 'final' && action.a === 'after' && <ChoiceField label={l('net.finalEnd')} onChange={b => onChange({b: b === '0' ? '' : b})} options={['0', 'vote', '1', '2', '3'].map(value => ({label: l(`net.finalEnds.${value}`), value}))} value={action.b || '0'} />}
+			{/* Экспресс С3-4 (app/05, П-181): свет на ленте. */}
+			{op === 'light' && <ChoiceField hint={l('net.lightHint')} label={l('net.light')} onChange={b => onChange({b, sec: undefined, ...(b === 'auto' ? {a: ''} : {})})} options={lightOps.map(value => ({label: l(`net.lightN.${value}`), value}))} value={lightOps.includes(action.b) ? action.b : 'flash'} />}
+			{op === 'light' && action.b !== 'auto' && <LightMoment label={l('net.lightKey')} lights={lists.app?.lights ?? []} none={l('net.lightNone')} onChange={a => onChange({a})} value={action.a} />}
+			{op === 'light' && action.b === 'flash' && <TextField hint={l('net.lightSecHint')} label={l('net.seconds')} onChange={v => onChange({sec: Number(v.replace(/[^0-9]/g, '')) || undefined})} value={action.sec ? String(action.sec) : ''} />}
 			{op === 'letterback' && <div className="signaly-field-hint">{l('net.letterbackHint')}</div>}
 			{op === 'censor' && !/^(on|off)$/.test(action.a) && number(l('net.seconds'))}
 			{op === 'chapter' && number(l('net.chapter'))}

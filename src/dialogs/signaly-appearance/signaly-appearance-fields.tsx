@@ -263,11 +263,12 @@ export interface TextFieldProps {
 	/** Подсказки при наборе (Экспресс Т25): значение и пояснение. */
 	list?: Array<{label?: string; value: string}>;
 	onChange: (value: string) => void;
+	placeholder?: string;
 	value: string;
 }
 
 export const TextField: React.FC<TextFieldProps> = props => {
-	const {hint, label, list, onChange, value} = props;
+	const {hint, label, list, onChange, placeholder, value} = props;
 	const id = useFieldId();
 
 	return (
@@ -277,6 +278,7 @@ export const TextField: React.FC<TextFieldProps> = props => {
 				id={id}
 				list={list?.length ? `${id}-list` : undefined}
 				onChange={e => onChange(e.target.value)}
+				placeholder={placeholder}
 				value={value}
 			/>
 			{!!list?.length && (

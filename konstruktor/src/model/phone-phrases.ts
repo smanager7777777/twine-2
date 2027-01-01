@@ -3,6 +3,7 @@
 
 import type {AppGame} from '../../../src/util/signaly/signaly-app';
 import type {PhoneWords} from '../../../src/dialogs/signaly-app/signaly-phone-words';
+import {lightKeys} from '../../../src/util/signaly/signaly-app-light';
 import type {Dict} from './names';
 import {goodName} from './wire';
 
@@ -45,6 +46,7 @@ export function phoneNames(game: AppGame, dict: Dict, self = 'тому, кто �
 		return id ? `«${cut(fields.map(f => goodName(x?.[f])).find(Boolean) || id, 60)}»` : '(не выбрано)';
 	};
 	const person = (id: string) => String(list(game.accounts).find(a => String(a.id) === id)?.name || id);
+	const lights = lightKeys(game);
 	const people = (who: unknown, none = 'любой') => ids(who).map(person).join(', ') || none;
 	const whom = (a: AppGame, hasSelf: boolean) =>
 		a.to === 'hit'
@@ -149,6 +151,14 @@ export function phoneNames(game: AppGame, dict: Dict, self = 'тому, кто �
 				return {what: a.on === false ? 'снять блокировку приложений' : 'заблокировать приложения', whom: 'всем'};
 			case 'final':
 				return {what: a.st === 'after' ? 'финал: личное «после»' : a.st === 'off' ? 'финал: убрать' : 'финал: ожидание решения', whom: 'всем'};
+			case 'light': {
+				const name = lights.find(x => x.id === a.key)?.name ?? a.key;
+
+				return {
+					what: a.op === 'auto' ? 'свет: вернуть ходу игры' : `свет ${name ? `«${name}»` : '— момент не выбран'}${a.op === 'on' ? ': включить' : a.op === 'off' ? ': убрать' : a.op === 'scene' ? ': показать именно этот' : Number(a.seconds) ? ` на ${a.seconds} с` : ': короткое событие'}`,
+					whom: 'ленте'
+				};
+			}
 			case 'letterback':
 				return {what: 'письма вернулись', whom: 'всем'};
 			default:

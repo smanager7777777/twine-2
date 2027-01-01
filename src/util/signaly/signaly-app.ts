@@ -37,6 +37,7 @@ import {scanArgs} from './signaly-screen-blocks';
 import {normBtn, normGame} from './signaly-app-games';
 import {awayOf, normFlow} from './signaly-app-flow';
 import {normBox, normCabinet, normCensor, normDep, normRes, voiceStrict} from './signaly-app-needs';
+import {lightKey, normLight} from './signaly-app-light';
 import {normCascade, normFinal, normFlowers, normProtect, normTablet, normTablets, normTcam} from './signaly-app-late';
 import {normBag, normDuel, normPsy, normRest, normSpeech, normTheft, normTrip, sirenSecOf} from './signaly-app-scenes';
 import {codeRoomDefaults, normItem, normRoom, toolsOf} from './signaly-app-rooms';
@@ -1249,7 +1250,7 @@ function diffDefaults(game: AppGame): AppGame {
 		psy: g.psy.map((t: AppGame) => normPsy(t)),
 		// Экспресс Т23 (П-161): речь, сирена на телефоне, голосование окном.
 		speeches: g.speeches.map((x: AppGame) => normSpeech(x)),
-		alarms: (Array.isArray(g.alarms) ? g.alarms : []).map((x: AppGame) => ({...x, sirenSec: sirenSecOf(x)})),
+		alarms: (Array.isArray(g.alarms) ? g.alarms : []).map((x: AppGame) => ({...x, sirenSec: sirenSecOf(x), light: x.light === '-' ? '-' : lightKey(x.light)})),
 		votes: (Array.isArray(g.votes) ? g.votes : []).map((x: AppGame) => ({...x, win: !!x.win, quiet: !!x.quiet})),
 		// Экспресс Т25 (П-163…П-166): планшеты, каскад, предмет на бейдж другого, запреты.
 		tablets: normTablets(g.tablets),
@@ -1260,6 +1261,8 @@ function diffDefaults(game: AppGame): AppGame {
 		final: normFinal(g.final),
 		// Экспресс Т28 (П-172).
 		tcam: normTcam(g.tcam),
+		// Экспресс С3-4 (П-181): свет на игре.
+		light: normLight(g.light),
 		duel: normDuel(g.duel),
 		theft: normTheft(g.theft),
 		rest: normRest(g.rest),

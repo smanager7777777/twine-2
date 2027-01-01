@@ -101,6 +101,13 @@ export interface RunStep {
 	title: string;
 }
 
+/** Перемена света: с какой минуты и что — словами. */
+export interface RunLight {
+	at: number;
+	title: string;
+	flash?: boolean;
+}
+
 /** Общее событие: авария, отсчёт, голосование, уведомление всем. */
 export interface RunEvent {
 	at: number;
@@ -157,6 +164,8 @@ export interface ChapterRun {
 	codesLeft: string[];
 	/** Правила, которых прогон не проигрывает. */
 	skipped: string[];
+	/** С3-4: что центр в это время сообщает программе «Свет»: глава, что поверх неё; flash — короткое событие. Пусто — свет в пакете выключен. */
+	light: RunLight[];
 }
 
 interface Phone {
@@ -420,6 +429,27 @@ export function runChapters(SG: AppLogic, source: AppGame, options: Partial<RunO
 	}
 
 	/** Что телефон говорит центру — для прогона вживую. */
+	/* ----- свет: считает то же, что центр (SG.lightNow) ----- */
+	const lightRule = typeof SG.lightRule === 'function' ? SG.lightRule(game) : null;
+	const lightNames: string[][] = lightRule ? SG.lightKeys(game) : [];
+	const lightName = (key: string) => lightNames.find(x => x[0] === key)?.[1] ?? key;
+
+	function light() {
+		if (!lightRule) {
+			return;
+		}
+
+		// Аварию снимают фразой или с пульта — прогон этого не делает: через три минуты считаем снятой.
+		const v = SG.lightNow(lightRule, st.alarm?.on && now - (Number(st.alarm.at) || now) > 3 * minute ? {...st, alarm: null} : st, now);
+		const over = list(v.on).map(String).map(lightName);
+		const said = v.scene ? `${lightName(v.scene)} (показан рукой)` : lightName(v.chapter) + (over.length ? ` + ${over.join(', ')}` : '');
+		const last = run.light.filter(x => !x.flash).pop();
+
+		if (last?.title !== said) {
+			run.light.push({at: at(), title: said});
+		}
+	}
+
 	const say = (acc: string, msg: AppGame) => o.onAct?.({acc, at: at(), kind: 'send', msg});
 	const sayEvent = (acc: string, name: string) => say(acc, {body: {name}, kind: 'event', t: 'msg', to: ['all']});
 
@@ -439,6 +469,11 @@ export function runChapters(SG: AppLogic, source: AppGame, options: Partial<RunO
 	}
 
 	function setKey(key: string, value: unknown) {
+		if (key.startsWith('light:') && (value as AppGame | null)?.ev) {
+			run?.light.push({at: at(), flash: true, title: lightName(key.slice(6))});
+			return;
+		}
+
 		const before = st[key];
 
 		st[key] = value;
@@ -933,6 +968,7 @@ export function runChapters(SG: AppLogic, source: AppGame, options: Partial<RunO
 			planLeft: [],
 			optional: [],
 			codesLeft: [],
+			light: [],
 			skipped: list(game.rules)
 				.filter(r => (r.win || !['event', 'chapter', 'every', 'var', 'skew', 'dayend', 'interend', 'limit'].includes(String(r.on))) && inChapter(r))
 				.map(title)
@@ -967,11 +1003,13 @@ export function runChapters(SG: AppLogic, source: AppGame, options: Partial<RunO
 			}
 			system();
 			phones.forEach(step);
+			light();
 		}
 		now = start + length * minute;
 		finish(length);
 		phones.forEach(p => setKey(`dayend:${p.id}`, {ch, at: now}));
 		setKey(`daydone:${ch}`, true);
+		light();
 		out.push(run);
 		now += minute;
 	}

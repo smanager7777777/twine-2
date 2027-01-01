@@ -184,12 +184,13 @@ export interface MusicAction {
  *   <<sg-net lock on ask>> / <<sg-net lock off>>  после игры: заблокировать приложения (ask — спросить на терминале) (Экспресс Т25; 06, 867)
  *   <<sg-net final wait>> / final after 2 / final off  финал: «ожидание решения», личное «после» итога (0 — любой, vote — по решению), убрать (Экспресс Т27; 06, 204)
  *   <<sg-net letterback>>                         письма вернулись: у каждого, кто отправил, — «не доставлено» (Экспресс Т27; 06, 203)
+ *   <<sg-net light "момент" flash [5] | on | off | scene>> / light auto   свет на ленте: событие (на 5 с), включить, убрать, показать именно это, по ходу игры (С3-4)
  *   <<sg-net event "имя" once>>                   то же, но один раз за игру (Конструктор-02)
  *   <<sg-net event "имя">>                        событие для правил центра (вкладка «Сеть и события» → «Правила»)
  * Кому (уведомление, блоки, сбой, функция): всем (по умолчанию), to self — тому, кто ввёл код, to "3, 5" — номерам сотрудников.
  */
-export type NetOp = 'notify' | 'open' | 'glitch' | 'fix' | 'alarm' | 'alarmoff' | 'chapter' | 'countdown' | 'countdownoff' | 'module' | 'event' | 'room' | 'ask' | 'censor' | 'lock' | 'final' | 'letterback';
-export const netOps: NetOp[] = ['notify', 'open', 'glitch', 'fix', 'alarm', 'alarmoff', 'chapter', 'countdown', 'countdownoff', 'module', 'event', 'room', 'ask', 'censor', 'lock', 'final', 'letterback'];
+export type NetOp = 'notify' | 'open' | 'glitch' | 'fix' | 'alarm' | 'alarmoff' | 'chapter' | 'countdown' | 'countdownoff' | 'module' | 'event' | 'room' | 'ask' | 'censor' | 'lock' | 'final' | 'letterback' | 'light';
+export const netOps: NetOp[] = ['notify', 'open', 'glitch', 'fix', 'alarm', 'alarmoff', 'chapter', 'countdown', 'countdownoff', 'module', 'event', 'room', 'ask', 'censor', 'lock', 'final', 'letterback', 'light'];
 /** Команды, у которых есть «кому». */
 export const netPersonal: NetOp[] = ['notify', 'open', 'glitch', 'fix', 'module', 'ask'];
 export const netRoomStates = ['unknown', 'locked', 'open', 'better', 'truth'];
@@ -214,6 +215,8 @@ export interface NetAction {
 	/** Запрос (ask): события ответа. */
 	yes?: string;
 	no?: string;
+	/** Свет (light): сколько секунд длится событие; нет — как настроено в «Свете». */
+	sec?: number;
 	raw?: string;
 }
 
@@ -852,6 +855,14 @@ function parseNet(piece: string): NetAction | undefined {
 		}
 		return rest.length < 2 || a === undefined || b === undefined ? undefined : {...base, op, a, b, ...ends};
 	}
+	if (op === 'light') {
+		if (rest[0] === 'auto' && rest.length === 1) {
+			return {...base, op, a: '', b: 'auto'};
+		}
+		return a === undefined || !/^(flash|on|off|scene)$/.test(rest[1] ?? '') || rest.length > (rest[1] === 'flash' ? 3 : 2) || (rest.length === 3 && !/^\d+$/.test(rest[2]))
+			? undefined
+			: {...base, op, a, b: rest[1], ...(rest[2] ? {sec: Number(rest[2])} : {})};
+	}
 	if (rest.length > 2) {
 		return undefined;
 	}
@@ -935,6 +946,8 @@ export function writeNetAction(action: NetAction) {
 			return `<<sg-net final ${/^(after|off)$/.test(action.a) ? action.a : 'wait'}${action.a === 'after' && /^(?:[1-3]|vote)$/.test(action.b) ? ` ${action.b}` : ''}>>`;
 		case 'letterback':
 			return '<<sg-net letterback>>';
+		case 'light':
+			return action.b === 'auto' ? '<<sg-net light auto>>' : `<<sg-net light ${q(action.a)} ${/^(on|off|scene)$/.test(action.b) ? action.b : `flash${action.sec ? ` ${Math.round(action.sec)}` : ''}`}>>`;
 		case 'room':
 			return `<<sg-net room ${q(action.a)} ${netRoomStates.includes(action.b) ? action.b : 'open'}>>`;
 		case 'ask':
