@@ -46,7 +46,7 @@ ${row(1, 'а', 'б', 'в')}
 <</sg-decision>>
 
 :: Команды {"position":"700,0","size":"100,100"}
-<<link "ждать">><<sg-net final wait>><</link>> <<link "второй">><<sg-net final after 2>><</link>> <<link "любой">><<sg-net final after>><</link>> <<link "убрать">><<sg-net final off>><</link>> <<link "вернулись">><<sg-net letterback>><</link>>
+<<link "ждать">><<sg-net final wait>><</link>> <<link "второй">><<sg-net final after 2>><</link>> <<link "любой">><<sg-net final after>><</link>> <<link "убрать">><<sg-net final off>><</link>> <<link "свет">><<sg-net light "spark" flash>><<sg-net light "spark" flash 5>><<sg-net light "spark" on>><<sg-net light "spark" off>><<sg-net light "ch1" scene>><<sg-net light auto>><</link>> <<link "вернулись">><<sg-net letterback>><</link>>
 `;
 
 fs.mkdirSync(path.join(gameDir, 'media/audio'), {recursive: true});
@@ -221,6 +221,9 @@ await go('Команды');
 for (let i = 0; i < 5; i++) await page.click(`.passage a >> nth=${i}`);
 const cmd = await sent('final');
 check('<<sg-net final>>: wait, after 2, after, off; <<sg-net letterback>>', cmd.length === 4 && cmd[0].st === 'wait' && cmd[1].st === 'after' && cmd[1].end === 2 && cmd[2].st === 'after' && cmd[2].end === 0 && cmd[3] === null && (await sent('letterback')).length === 1, cmd);
+await page.locator('.passage a', {hasText: 'свет'}).click();
+const lit = [...(await sent('light:spark')), ...(await sent('lightscene'))];
+check('<<sg-net light>>: событие, на 5 с, включить, убрать, показать, по ходу игры', lit.length === 6 && lit[0].ev === true && lit[1].until - lit[1].at === 5000 && lit[2].until === 0 && lit[3] === null && lit[4].key === 'ch1' && lit[5] === null, lit);
 check('ошибок на странице нет', errors.length === 0, errors);
 await browser.close();
 console.log(results.every(Boolean) ? `ВСЁ ХОРОШО: ${results.length}/${results.length}` : `ЕСТЬ ОШИБКИ: ${results.filter(Boolean).length} из ${results.length}`);

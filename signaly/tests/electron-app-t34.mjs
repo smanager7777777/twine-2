@@ -171,10 +171,24 @@ await win.evaluate(() => {
 	const cm = document.querySelector('.CodeMirror').CodeMirror;
 
 	cm.setValue('<<link "Дальше">><<sg-net light "spark" flash 5>><</link>>');
-	cm.setCursor(0, 20);
-	cm.focus();
 });
-await win.waitForTimeout(1500);
+await win.waitForTimeout(500);
+const cmClick = async index => {
+	const at = await win.evaluate(i => {
+		const cm = document.querySelector('.passage-edit-contents .CodeMirror').CodeMirror;
+		const pos = cm.getDoc().posFromIndex(i);
+
+		cm.scrollIntoView(pos, 60);
+		const c = cm.charCoords(pos, 'window');
+
+		return {x: c.left + 2, y: (c.top + c.bottom) / 2};
+	}, index);
+
+	await win.mouse.click(at.x, at.y);
+	await win.waitForTimeout(400);
+};
+await cmClick(4);
+await win.waitForTimeout(1000);
 
 const panel = () => win.locator('.signaly-block-panel');
 const edit = async (label, act) => {
