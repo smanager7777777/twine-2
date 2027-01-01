@@ -1,4 +1,4 @@
-// Собрано из signaly-app (MIT): SgCenter.java, sha256 ad85320d0ba6c7e8, коммит ac4ac58. Руками не править — node konstruktor/tools/center.mjs.
+// Собрано из signaly-app (MIT): SgCenter.java, sha256 ad85320d0ba6c7e8, коммит 69a2e3d. Руками не править — node konstruktor/tools/center.mjs.
 /* eslint-disable */
 // @ts-nocheck
 import {J, SgJson, SgLight, SgWs} from './java';

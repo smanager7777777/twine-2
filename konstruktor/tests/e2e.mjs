@@ -1067,11 +1067,12 @@ await win.getByRole('dialog').first().waitFor({state: 'detached'});
 	await win.locator('.kk-run[data-phase="play"], .kk-run[data-phase="stop"]').waitFor({timeout: 90000});
 
 	const went = await win
-		.waitForFunction(() => document.querySelectorAll('.kk-run .kk-log li').length > 1 || document.querySelector('.kk-run').dataset.phase !== 'play', null, {timeout: 90000})
+		.waitForFunction(() => document.querySelectorAll('.kk-run .kk-try-log li').length > 1 || document.querySelector('.kk-run').dataset.phase !== 'play', null, {timeout: 90000})
 		.then(() => true, () => false);
 
 	await shot('18-прогон');
 	check('прогон: телефон действует сам', went, await win.locator('.kk-run').innerText());
+	check('прогон: какой свет когда — с начала главы', /^0:00 /.test((await win.getByRole('list', {name: 'Свет по ходу главы'}).locator('li').first().innerText().catch(() => '')).trim()), await win.locator('.kk-run-below').innerText());
 
 	const place = win.locator('.kk-run .kk-note').first();
 
