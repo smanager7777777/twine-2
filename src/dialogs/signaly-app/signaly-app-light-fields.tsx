@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 import {AppGame} from '../../util/signaly/signaly-app';
-import {lightKeys, lightOps, lightSources, normAssist, normLight} from '../../util/signaly/signaly-app-light';
+import {assistRooms, assistTask, lightKeys, lightOps, lightSources, normAssist, normLight} from '../../util/signaly/signaly-app-light';
 import {CheckField, ChoiceField, TextField} from '../signaly-appearance/signaly-appearance-fields';
 import {AppRefsContext, Checks, NumField, usePhoneL} from './signaly-app-fields';
 
@@ -157,6 +157,7 @@ export const LightSub: React.FC<{game: AppGame; setGame: (game: AppGame) => void
 								</details>
 							)}
 							<Conds label={k('urgent')} none={k('urgentNone')} onChange={urgent => item('systems', i, {urgent})} value={x.urgent} />
+							<TextField hint={l('scenes.assist.fixHint')} label={l('scenes.assist.fix')} onChange={fix => item('systems', i, {fix})} value={x.fix} />
 							<button className="signaly-button" onClick={() => set({systems: without(L.systems, i)})} type="button">
 								{k('systemOff')}
 							</button>
@@ -207,6 +208,23 @@ const AssistFields: React.FC<{game: AppGame; setGame: (game: AppGame) => void}> 
 					<CheckField label={k('text')} onChange={text => set({text})} value={A.text} />
 					<CheckField hint={k('turnHint')} label={k('turn')} onChange={turn => set({turn})} value={A.turn} />
 					<NumField hint={k('duckHint')} label={k('duck')} max={100} onChange={duck => set({duck})} value={A.duck} />
+					<h5 className="signaly-block-subtitle">{k('knows')}</h5>
+					<CheckField hint={k('knowHint')} label={k('know')} onChange={know => set({know})} value={A.know} />
+					{A.know && (
+						<>
+							<div className="signaly-field-hint">{l('scenes.assist.tasks', {n: arr(game.tasks).filter(t => assistTask(game, t)).length})}</div>
+							<NumField label={k('pctWork')} max={100} onChange={pctWork => set({pctWork})} value={A.pctWork} />
+							<NumField label={k('pctRepair')} max={100} onChange={pctRepair => set({pctRepair})} value={A.pctRepair} />
+							<NumField label={k('pctBroken')} max={100} onChange={pctBroken => set({pctBroken})} value={A.pctBroken} />
+							<NumField label={k('pctDrop')} max={100} onChange={pctDrop => set({pctDrop})} value={A.pctDrop} />
+							<NumField label={k('pctMin')} max={100} onChange={pctMin => set({pctMin})} value={A.pctMin} />
+							<NumField label={k('said')} max={60} onChange={said => set({said})} value={A.said} />
+						</>
+					)}
+					<h5 className="signaly-block-subtitle">{k('own')}</h5>
+					<ChoiceField hint={k('roomHint')} label={k('room')} onChange={room => set({room})} options={assistRooms.map(value => ({label: k(`rooms.${value}`), value}))} value={A.room} />
+					{A.room === 'light' && <NumField label={k('roomSec')} max={30} min={1} onChange={roomSec => set({roomSec})} value={A.roomSec} />}
+					{A.room === 'say' && <TextField label={k('roomSay')} onChange={roomSay => set({roomSay})} value={A.roomSay} />}
 					<Checks hint={k('hushHint')} items={[...keys.map(x => ({id: x.id, label: x.name})), ...gone.map((id: string) => ({id, label: l('res.gone', {id})}))]} label={k('hush')} onChange={hush => set({hush})} value={A.hush} />
 				</>
 			)}

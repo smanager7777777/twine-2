@@ -4408,6 +4408,12 @@
 					"asBusy": "Ассистент: прежний вопрос ещё ждёт",
 					"asSoon": "Ассистент: слишком часто",
 					"asOff": "Ассистент: выключен",
+					"asOwnOne": "Ассистент: своё задание (варианты — через |)",
+					"asOwnMany": "Ассистент: своих заданий несколько",
+					"asOwnWait": "Ассистент: своё ждёт назначения",
+					"asOwnNone": "Ассистент: своих заданий нет",
+					"asOwnSecret": "Ассистент: личное поручение",
+					"asOwnOpen": "Ассистент: кнопка «открыть»",
 					"sayRole": "Сбой: что произнести (вместо {роль})",
 					"inkAsk": "Цвета: вопрос",
 					"inkOk": "Цвета: верно",
@@ -5677,6 +5683,13 @@
 				"lowHint": "Перекос — доля «верхних» выше порога карточки «Назначение и влияние». Кто «нижний», запоминается, когда задание открылось.",
 				"ideo": "Special (ideological): the reward is below, in the task itself",
 				"ideoHint": "“Gratitude” — in the “Special tasks” card at the top of the window.",
+				"orc": "What the assistant may say about this task",
+				"orcHint": "Aloud — only shared tasks: two or more candidates, not special, not secret, with the text open. Anything closed is never sent to the assistant.",
+				"orcs": {
+					"no": "not aloud; the performer's phone gets the name and the first step",
+					"all": "may tell everyone while the task is open",
+					"secret": "secret: even the performer's phone gets no name"
+				},
 				"opt": "Optional: does not hold the end of the day until it opens (once open — it does)",
 				"optHint": "A personal task that does not open at once needs “not later than” (its own or the chapter’s) or this checkbox — otherwise the check shows an error.",
 				"endMode": "В конце главы (не выполнено)",
@@ -6302,7 +6315,29 @@
 					"duck": "Музыка терминала, пока он говорит, %",
 					"duckHint": "До скольких процентов становится тише. 100 — не трогать.",
 					"hush": "Молчит, пока на ленте",
-					"hushHint": "Вопросы ждут конца сцены, начатая речь обрывается."
+					"hushHint": "Вопросы ждут конца сцены, начатая речь обрывается.",
+					"fix": "Как чинить — словами для ассистента",
+					"fixHint": "Где, каким прибором, с чего начать, нужен ли второй. Скажет вслух, пока система не исправна. Кодов и ответов мини-игр здесь не пишите.",
+					"knows": "Что ассистент знает об игре",
+					"know": "Рассказывает об игре",
+					"knowHint": "Цикл на табло, глава, состояние систем, как чинить, общие задания, что объявил терминал. Остальное центр ему не передаёт.",
+					"tasks": "Заданий, о которых можно вслух: {{n}}. Отметка — у задания: «Ассистент об этом задании».",
+					"pctWork": "Система работает — процентов",
+					"pctRepair": "Ремонт не закончен — процентов",
+					"pctBroken": "Система сломана — процентов",
+					"pctDrop": "Сломанная теряет за 10 минут, %",
+					"pctMin": "Но не ниже, %",
+					"said": "Помнит объявления терминала, минут",
+					"own": "Вопрос о своём задании",
+					"room": "В комнате, когда спросили о своём задании",
+					"roomHint": "Ответ — буквами, только спросившему. Мастер меняет это посреди игры: пульт, карточка «АССИСТЕНТ».",
+					"rooms": {
+						"light": "только лента: горит, как при речи, без звука",
+						"say": "звучит фраза",
+						"none": "ничего"
+					},
+					"roomSec": "Лента горит, секунд",
+					"roomSay": "Что звучит"
 				}
 			},
 			"eventHints": {

@@ -1,4 +1,4 @@
-// Собрано из signaly-app (MIT): SgCenter.java, sha256 92e2903316faabf0, коммит 24d6f02. Руками не править — node konstruktor/tools/center.mjs.
+// Собрано из signaly-app (MIT): SgCenter.java, sha256 265503d27ac9b924, коммит 4ea170e. Руками не править — node konstruktor/tools/center.mjs.
 /* eslint-disable */
 // @ts-nocheck
 import {J, SgJson, SgLight, SgWs} from './java';
@@ -106,6 +106,9 @@ this.msg$(c, me, o);
 break;
 case "asst":
 this.light.ask.ask$(c, me, o);
+break;
+case "asown":
+this.light.ask.own$(c, me, o);
 break;
 case "set":
 this.setIn$(me, o);

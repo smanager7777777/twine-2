@@ -533,6 +533,7 @@ body.alarm-on{--bg:#140202;--panel:#260404;--text:#ff3b30;--dim:#9a1d17;--accent
 .dict-note{margin-top:8px;touch-action:none;user-select:none;-webkit-user-select:none}
 #chatview-dict{touch-action:none;user-select:none;-webkit-user-select:none}
 .msg .mt.vfold{color:var(--dim);letter-spacing:.15em;cursor:pointer}
+.msg.voiced .mt{cursor:pointer}.msg.voiced .mt::after{content:' ‹';color:var(--dim)}
 .rules-text{white-space:pre-wrap;text-align:left;line-height:1.45}
 /* П40 (06, 540): наушник и проверка звука */
 .ears{display:flex;gap:6px;margin-top:10px}
@@ -1229,9 +1230,10 @@ body.nocopy *:not(input):not(textarea){-webkit-user-select:none!important;user-s
 .cl-pc{overflow-wrap:break-word}
 /* С3-5: вопрос ассистенту */
 #asw .let-ask{color:var(--dim)}#asw .as-err{color:var(--accent)}#asw .as-err[hidden]{display:none}
-#asw .as-log{width:100%;display:flex;flex-direction:column;gap:10px}
+#asw .as-log{width:100%;display:flex;flex-direction:column;gap:10px;max-height:40vh;overflow-y:auto}#asw .as-log>*{flex:none}
 #asw .as-q{border-left:2px solid var(--dim);padding:2px 0 2px 10px}
 .as-q p,.as-one p{margin:0 0 4px;overflow-wrap:anywhere}.as-s{color:var(--dim);font-size:14px}.as-a{white-space:pre-wrap}
+.as-rooms{display:flex;gap:6px}.as-rooms .btn{flex:1 1 0;min-width:0;padding-left:4px;padding-right:4px}.as-know{margin:6px 0}.as-hack{color:var(--accent)}
 .as-one{border-top:1px solid var(--dim);padding:8px 0}.as-one.n .as-s{color:var(--accent)}.as-one.u{border:2px solid var(--accent);padding:8px}
 
 </style>
@@ -11697,6 +11699,13 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     asBusy: 'Сначала дождитесь ответа на прежний вопрос.',
     asSoon: 'Не так часто. Подождите.',
     asOff: 'Молчит.',
+    // С4-2: вопрос о своём задании — ответ буквами, только спросившему; варианты — через |, подряд не повторяются
+    asOwnOne: 'Сейчас: «{задание}». {шаг}|Ваше дело — «{задание}». {шаг}',
+    asOwnMany: 'Сейчас у вас: {список}. Начните с первого. {шаг}|Дел — {число}: {список}. Сначала первое. {шаг}',
+    asOwnWait: 'Ждёт назначения: {список}.',
+    asOwnNone: 'Для вас сейчас ничего нет.',
+    asOwnSecret: 'Есть личное поручение. Откройте задания, когда рядом никого.',
+    asOwnOpen: 'ОТКРЫТЬ ПЕРЕПИСКУ',
     // П73 (06, 541): пролог
     sayRole: 'НАЗВАНИЕ СВОЕЙ РОЛИ',
     inkAsk: 'КАКИМ ЦВЕТОМ НАПИСАНО СЛОВО НА ЭКРАНЕ?',
@@ -12510,7 +12519,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     });
     x.systems = (Array.isArray(x.systems) ? x.systems : []).filter(function (s) { return s && typeof s === 'object'; }).map(function (s, i) {
       s.id = s.id || uid('ls'); s.key = String(s.key || 'sys' + (i + 1)).trim(); s.name = String(s.name || ''); s.v = String(s.v || ''); s.row = String(s.row || '');
-      s.tasks = Array.isArray(s.tasks) ? s.tasks : []; s.urgent = lightConds(s.urgent); return s;
+      s.tasks = Array.isArray(s.tasks) ? s.tasks : []; s.urgent = lightConds(s.urgent); s.fix = String(s.fix || ''); return s;   // fix — С4-2: как чинить, словами ассистента
     });
     var t = x.total = x.total && typeof x.total === 'object' ? x.total : {};
     t.by = ['tasks', 'systems', 'var', ''].indexOf(t.by) >= 0 ? t.by : 'tasks'; t.key = String(t.key || 'total').trim(); t.v = String(t.v || ''); t.max = +t.max > 0 ? +t.max : 100;
@@ -12543,7 +12552,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       var v = sharedVar(game, s.v), i = v && !v.personal ? initOf(v) : undefined, u = conds(s.urgent);
       if (!lightKey(s.key)) return;
       r.sys.push({ id: lightKey(s.key), name: String(s.name || s.row || s.key).slice(0, 40), k: v && !v.personal ? 'var:' + s.v : '', i: i === undefined || i === '' ? null : termValue(i), row: s.row,
-        t: s.tasks.map(function (id) { return byId(game.tasks || [], id); }).filter(Boolean).map(tn).map(function (t) { return { o: 'taskopen:' + t.id, need: !!t.open, p: t.after.map(function (id) { return byId(game.tasks || [], id); }).filter(function (q) { return q && q.id !== t.id; }).map(tn).map(done), d: done(t), a: t.chapter, b: taskLast(t) }; }),
+        t: s.tasks.map(function (id) { return byId(game.tasks || [], id); }).filter(Boolean).map(tn).map(function (t) { return lightTask(game, t); }),
         u: u.length === s.urgent.length ? u : [] });
     });
     if (L.total.by && lightKey(L.total.key)) {
@@ -12555,20 +12564,80 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     r.n = n;
     return r;
   }
+  /* задание — для центра: o — ключ «открыто», need — без него закрыто, p — после каких, d — ключи «выполнено», a…b — главы */
+  function lightTask(game, t) {
+    function done(q) { return q.mode === 'each' ? taskCands(game, q).map(function (id) { return taskKey(q.id, id); }) : [taskKey(q.id)]; }
+    return { o: 'taskopen:' + t.id, need: !!t.open, p: t.after.map(function (id) { return byId(game.tasks || [], id); }).filter(function (q) { return q && q.id !== t.id; }).map(tn).map(done), d: done(t), a: t.chapter, b: taskLast(t) };
+  }
   /* С3-5: вопросы ассистенту с телефона — отвечает вслух программа «Свет» (docs/06, 2е). game.assist: on — строка в СВЗ у игроков; name —
      как он подписан; hint — что написано над полем; from — с какой главы (0 — и до начала); max — знаков в вопросе; pause — секунд между
      вопросами одного игрока; hush — моменты света, на которых он молчит (вопросы ждут у центра); text — показывать ответ и буквами;
      С3-7: turn — не говорить разом с терминалом (объявление ждёт его, он — объявление); duck — до скольких процентов становится тише
-     музыка терминала, пока он говорит (100 — не трогать). */
+     музыка терминала, пока он говорит (100 — не трогать).
+     С4-2: know — центр рассказывает «Свету» об игре (assistKnow): закрыто всё, что не открыто здесь; said — сколько минут помнить
+     объявления терминала; pctWork, pctRepair, pctBroken — на сколько процентов система «работает», если исправна, если в этой главе с ней
+     ещё есть дела, если сломана; сломанная теряет pctDrop за десять минут, но не ниже pctMin.
+     room — что в комнате, когда игрок с телефона спросил о своём задании (ответ — только ему): light — лента горит, как при речи,
+     roomSec секунд, без звука; say — звучит roomSay; none — ничего. Мастер меняет посреди игры — ключ центра asroom {how}. */
   function normAssist(x) {
     x = x && typeof x === 'object' && !Array.isArray(x) ? x : {};
     x.on = x.on === true; x.name = String(x.name || 'АССИСТЕНТ'); x.hint = String(x.hint || ''); x.from = Math.max(0, Math.floor(+x.from) || 0);
     x.max = Math.max(20, Math.min(400, Math.round(+x.max) || 200)); x.pause = x.pause == null || x.pause === '' ? 30 : Math.max(0, Math.min(3600, Math.round(+x.pause) || 0));
     x.hush = (Array.isArray(x.hush) ? x.hush : []).map(lightKey).filter(function (k, i, l) { return k && l.indexOf(k) === i; }); x.text = x.text !== false;
     x.turn = x.turn !== false; x.duck = x.duck == null || x.duck === '' ? 30 : Math.max(0, Math.min(100, Math.round(+x.duck) || 0));
+    x.know = x.know !== false; x.said = numOr(x.said, 10, 0, 60);
+    x.pctWork = Math.round(numOr(x.pctWork, 100, 0, 100)); x.pctRepair = Math.round(numOr(x.pctRepair, 60, 0, 100)); x.pctBroken = Math.round(numOr(x.pctBroken, 30, 0, 100));
+    x.pctDrop = numOr(x.pctDrop, 5, 0, 100); x.pctMin = Math.round(numOr(x.pctMin, 5, 0, 100));
+    x.room = x.room === 'say' || x.room === 'none' ? x.room : 'light'; x.roomSay = String(x.roomSay == null ? 'Ответ — на экране.' : x.roomSay); x.roomSec = Math.round(numOr(x.roomSec, 7, 1, 30));
     return x;
   }
-  function assistRule(game) { var A = normAssist(game.assist); return A.on ? { id: 'assist', on: 'assist', emit: [], max: A.max, pause: A.pause, hush: A.hush, turn: A.turn } : null; }
+  var ASSIST_ROOM = [['light', 'только лента: горит, как при речи, без звука'], ['say', 'звучит фраза'], ['none', 'ничего']];
+  function assistRule(game) {
+    var A = normAssist(game.assist), r;
+    if (!A.on) return null;
+    r = { id: 'assist', on: 'assist', emit: [], max: A.max, pause: A.pause, hush: A.hush, turn: A.turn, room: A.room, roomSay: A.roomSay, roomSec: A.roomSec };
+    if (A.know) {
+      var L = game.light && game.light.moments ? game.light : normLight(game.light), fix = {};
+      L.systems.forEach(function (s) { if (lightKey(s.key) && String(s.fix || '').trim()) fix[lightKey(s.key)] = String(s.fix).trim().slice(0, 600); });
+      r.know = { pct: [A.pctWork, A.pctRepair, A.pctBroken, A.pctDrop, A.pctMin], said: A.said * 60000, ch: (game.chapters || []).map(function (c) { return String(c.name || '').slice(0, 80); }), fix: fix,
+        tasks: (game.tasks || []).filter(function (t) { return assistTask(game, t); }).map(tn).map(function (t) { var o = lightTask(game, t); o.id = t.id; o.name = t.title.slice(0, 120); o.text = taskStep(t.text); return o; }) };
+    }
+    return r;
+  }
+  /* С4-2: что ассистенту можно знать об игре прямо сейчас — только это и уходит «Свету» ({t: 'know'}; docs/06, 2е). r — assistRule, lr —
+     lightRule. То же считает центр (SgAsk.java, know) — менять в обоих местах, сверяет tests/ask-test.mjs. Сломана с какого времени — orcsys. */
+  function assistKnow(r, lr, st, now) {
+    st = st || {};
+    var K = r && r.know, c = st.chapter, n = (c && c.n) || 1, out = {}, sum = 0, cnt = 0, al = st.alarm, cy = st.termcycle, at = st.orcsys || {};
+    if (!K) return null;
+    function closed(l) { var k = 0; l.forEach(function (x) { var v = st[x]; if (v && (v.st === 'done' || v.st === 'drop')) k++; }); return l.length ? k / l.length : 1; }
+    if (c) { out.ch = n; out.chapter = K.ch[n - 1] || ''; }
+    if (cy && num(cy.v) > 0) out.cycle = num(cy.v);
+    if (al && al.on === true) out.alarm = { title: String(al.title || '').slice(0, 120), at: num(al.at) };
+    var G = lightNow(lr, st, now).gauges;
+    out.sys = (lr ? lr.sys : []).filter(function (s) { return G[s.id]; }).map(function (s) {
+      var g = G[s.id], o = { id: s.id, name: s.name, s: g.s, u: !!g.u };
+      if (g.s === 'closed') return o;
+      o.pct = g.s === 'work' ? K.pct[0] : g.s === 'repair' ? K.pct[1] : Math.max(Math.min(K.pct[4], K.pct[2]), Math.floor(K.pct[2] - K.pct[3] * Math.max(0, now - (num(at[s.id]) || now)) / 600000));
+      sum += o.pct; cnt++;
+      if (g.s !== 'work' && K.fix[s.id]) o.fix = K.fix[s.id];
+      return o;
+    });
+    if (cnt) out.ship = Math.floor(sum / cnt + 0.5);
+    out.tasks = !c ? [] : K.tasks.filter(function (t) { return n >= t.a && n <= t.b && ((st[t.o] && st[t.o].late) || ((!t.need || st[t.o]) && t.p.every(function (l) { return closed(l) > 0; }))) && closed(t.d) < 1; })
+      .map(function (t) { return { id: t.id, name: t.name, text: t.text }; });
+    out.said = ((st.termsaid && Array.isArray(st.termsaid.list)) ? st.termsaid.list : []).filter(function (x) { return x && x.t && num(x.at) > now - K.said && num(x.at) <= now + 5000; }).slice(-5).map(function (x) { return { text: String(x.t).slice(0, 400), at: num(x.at) }; });
+    return out;
+  }
+  /* С4-2: вопрос игрока — о своём задании? Тогда отвечает его телефон, а не «Свет». Названа другая должность или система — нет. */
+  function assistOwn(game, acc, text) {
+    var t = ' ' + voiceNorm(text) + ' ', stem = function (w) { return w.length > 4 ? w.slice(0, -1) : w; };
+    if ((game.accounts || []).some(function (a) { return a.id !== acc && voiceNorm(a.name || '').split(' ').some(function (w) { return w.length > 2 && t.indexOf(' ' + stem(w)) >= 0; }); })) return false;
+    if (/ делать (с|со|если|когда|при|чтобы|из) /.test(t) || / (почин|ремонт|отремонт|слом)/.test(t)) return false;
+    return / (что|чего) (же |бы |мне |нам |сейчас |теперь |дальше |тут |там |ли |нужно |надо |требуется |от меня |я |должен |должна )*(делать|сделать|требуется|должен|должна|поделать) /.test(t) ||
+      / что (мне |от меня |я )(сейчас |теперь |дальше )*(нужно|надо|требуется|должен|должна|делать) /.test(t) || / (чем|куда) (же |бы |мне |сейчас |теперь |дальше )*(заняться|идти|пойти|сходить) /.test(t) ||
+      / (мое|мои|мое|моего|моем|моих|какое|какие|есть|напомни|напомните|покажи|дай|дайте|скажи|следующее|текущее|новое|личное|личные) ([а-я]+ ){0,3}(задани|поручени)/.test(t) || / (задани|поручени)[а-я]* (для меня|мне|у меня|мое|мои) /.test(t) || / (у меня|мне) ([а-я]+ ){0,2}(задани|поручени|дел[ао]? )/.test(t);
+  }
   function assistOpen(game, chapter) { var A = game && game.assist; return !!(A && A.on && (+chapter || 0) >= (A.from || 0)); }
   function lightNow(r, st, now) {
     var out = { chapter: '', on: [], scene: '', gauges: {} };
@@ -13074,7 +13143,21 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     t.till = Math.max(0, parseInt(t.till, 10) || 0);
     // П51 (К6-г; 06, 537, 620, 927): особое (идеологическое) задание — награды по game.ideo
     t.ideo = !!t.ideo;
+    t.orc = t.orc === 'all' || t.orc === 'secret' ? t.orc : '';   // С4-2: что о нём можно ассистенту (SG.assistTask, SG.taskSecret)
     return t;
+  }
+  /* С4-2: о тайном задании ассистент и на телефон исполнителю не говорит, как оно называется: отмечено «тайное», а без отметки —
+     «тёмное» и то, у которого закрыт сам текст */
+  function taskSecret(t) { t = tn(t); return t.orc === 'secret' || (!t.orc && (t.perf === 'dark' || t.view === 'closed' || t.view === 'hideTask')); }
+  /* С4-2: можно ли вслух, всем: только отмеченное «можно всем», и только общее — не на одного, не тайное, не особое, с открытым текстом */
+  function assistTask(game, t) { t = tn(t); return t.orc === 'all' && !t.ideo && t.perf !== 'dark' && (t.view === 'open' || t.view === 'hideReward') && taskCands(game, t).length > 1; }
+  /* С чего начать — первое предложение задания, где что-то велят («Возьмите…»), и следующее, если коротко; нет такого — первое */
+  function taskStep(text, max) {
+    var l = (String(text || '').replace(/[*_~`#>]/g, '').replace(/\s+/g, ' ').trim().match(/[^.!?…]+[.!?…]*[»")]*\s*/g) || []).map(function (x) { return x.trim(); }).filter(Boolean), i = 0, out;
+    l.some(function (x, k) { if (!/(^|[\s«(])[а-яё]{2,}(йте|ите|ьте)(сь)?(?![а-яё])/i.test(x)) return false; i = k; return true; });
+    out = l[i] || '';
+    if (l[i + 1] && (out + ' ' + l[i + 1]).length <= (max || 160)) out += ' ' + l[i + 1];
+    return out.length > 300 ? out.slice(0, 299).replace(/\s+\S*$/, '') + '…' : out;
   }
   /* П51 (К6-г; 06, 537, 620, 927; Т83-23 б): особые (идеологические) задания — tasks[].ideo.
      П52 (Т85-2 б, Т85-15 а): награда — у самого задания (его действия; у действия rnd — «случайное одно из отмеченных»);
@@ -16030,6 +16113,17 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       if (!AS.name.trim()) err('Ассистент: нет имени.');
       if (AS.from > (game.chapters || []).length) warn('Ассистент: открывается с главы ' + AS.from + ', а глав ' + (game.chapters || []).length + '.');
       AS.hush.forEach(function (k) { if (aKeys.indexOf(k) < 0) err('Ассистент, «Молчит, пока на ленте…»: нет такого момента света («' + k + '»).'); });
+      if (AS.know) {
+        if (!LT.on) warn('Ассистент: свет выключен — о системах корабля он знать не будет.');
+        var fixCodes = allCodes(game).map(function (x) { return voiceNorm(x.code || ''); }).filter(function (x) { return x.length > 2; });
+        (LT.on ? LT.systems : []).forEach(function (s) {
+          if (!String(s.fix || '').trim()) return;
+          var w = ' ' + voiceNorm(s.fix) + ' ';
+          if (fixCodes.some(function (x) { return w.indexOf(' ' + x + ' ') >= 0; })) err('Свет, система «' + (s.name || s.key) + '», «Как чинить»: в тексте — код из игры. Ассистент скажет его на всю комнату.');
+        });
+        (game.tasks || []).forEach(function (t) { if (t.orc === 'all' && !assistTask(game, t)) err('Задание «' + (t.title || '?') + '»: «Ассистенту можно всем» не сработает — ' + (tn(t).ideo ? 'оно особое' : tn(t).perf === 'dark' ? 'оно тайное' : taskCands(game, t).length < 2 ? 'оно на одного персонажа' : 'его текст закрыт до назначения') + '.'); });
+      }
+      if (AS.room === 'say' && !AS.roomSay.trim()) err('Ассистент: о личном задании должна звучать фраза, а её нет.');
       if (AS.hush.length && !LT.on) warn('Ассистент: свет выключен — сцен, на которых он молчит, центр не увидит.');
     }
     var lActs = JSON.stringify(game.codes.concat(game.rules, game.tasks || [], game.games || [], game.trips || [], game.bags || [])).match(/\{[^{}]*"type":"light"[^{}]*\}/g) || [], lKnown = lightKeys(game).map(function (k) { return k[0]; });
@@ -16639,7 +16733,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     normEvent: normEvent, EVENT_KEYS: EVENT_KEYS, accRef: accRef, varValue: varValue, winValue: winValue, initOf: initOf, maxOf: maxOf, accIds: accIds, pvKey: pvKey, whenValue: whenValue, WIN_MAX: WIN_MAX,
     MENU_TABS: MENU_TABS,
     MENU_GROUPS: MENU_GROUPS, DOC_NAMES: DOC_NAMES, DOC_TABS: DOC_TABS, DOC_ORDER: DOC_ORDER, docSecs: docSecs, docSecNames: docSecNames, docSecNum: docSecNum, worldDays: worldDays, docSort: docSort, sharedBlocks: sharedBlocks, posterPub: posterPub,
-    normAssist: normAssist, assistRule: assistRule, assistOpen: assistOpen, packWays: packWays, flow: flow, flowIndex: flowIndex, taskSince: taskSince, BASE_TOOLS: BASE_TOOLS, baseTool: baseTool, baseInfo: baseInfo, normItem: normItem, fitFor: fitFor, glitchSay: glitchSay, gameCo: gameCo, normSpeech: normSpeech, normFinal: normFinal, normTcam: normTcam, finalText: finalText, speechPlan: speechPlan, gameLog: gameLog, normRest: normRest, normPsy: normPsy, psyScore: psyScore, normTheft: normTheft, introPack: introPack, normFlowers: normFlowers, termBusy: termBusy, normCascade: normCascade, normLight: normLight, lightKey: lightKey, lightKeys: lightKeys, lightRule: lightRule, lightNow: lightNow, LIGHT_SRC: LIGHT_SRC, LIGHT_NAMES: LIGHT_NAMES, LIGHT_ST: LIGHT_ST, cascadeRow: cascadeRow, cascadeEvent: cascadeEvent, cascadeLevel: cascadeLevel, cascadeVol: cascadeVol, circleStages: circleStages, circleRing: circleRing, normTablets: normTablets, normTablet: normTablet, TABLET_WAYS: TABLET_WAYS, tabletKey: tabletKey, tabletCode: tabletCode, tabletByCode: tabletByCode, tabletUsed: tabletUsed, tabletFixers: tabletFixers, tabletSteps: tabletSteps, tabletStat: tabletStat, tabletText: tabletText, tabletOf: tabletOf, normBag: normBag, normTrip: normTrip, normDuel: normDuel, duelPairs: duelPairs, duelTurn: duelTurn, duelVictim: duelVictim, doseReset: doseReset, normLine: normLine, lineHit: lineHit, normAir: normAir, airPool: airPool, normTemp: normTemp, tempWho: tempWho, tempKind: tempKind, tempTargets: tempTargets, normCensor: normCensor, censorFind: censorFind, censorWords: censorWords, sayMatch: sayMatch, sayOk: sayOk, TASK_PERF: TASK_PERF, rowsOf: rowsOf, normDep: normDep, depLines: depLines, depWords: depWords, normRes: normRes, normBox: normBox, normCabinet: normCabinet, cabinetOf: cabinetOf, boxOf: boxOf, ROOM_ST: ROOM_ST, roomRank: roomRank, normRoom: normRoom, roomStatus: roomStatus, roomMap: roomMap, roomOfCode: roomOfCode, toolPhrase: toolPhrase, toolTag: toolTag, qrTag: qrTag, qrTable: qrTable, toolOf: toolOf, tabletOf: tabletOf, tabletBlocks: tabletBlocks,
+    normAssist: normAssist, assistRule: assistRule, assistOpen: assistOpen, assistKnow: assistKnow, assistOwn: assistOwn, assistTask: assistTask, taskSecret: taskSecret, taskStep: taskStep, ASSIST_ROOM: ASSIST_ROOM, packWays: packWays, flow: flow, flowIndex: flowIndex, taskSince: taskSince, BASE_TOOLS: BASE_TOOLS, baseTool: baseTool, baseInfo: baseInfo, normItem: normItem, fitFor: fitFor, glitchSay: glitchSay, gameCo: gameCo, normSpeech: normSpeech, normFinal: normFinal, normTcam: normTcam, finalText: finalText, speechPlan: speechPlan, gameLog: gameLog, normRest: normRest, normPsy: normPsy, psyScore: psyScore, normTheft: normTheft, introPack: introPack, normFlowers: normFlowers, termBusy: termBusy, normCascade: normCascade, normLight: normLight, lightKey: lightKey, lightKeys: lightKeys, lightRule: lightRule, lightNow: lightNow, LIGHT_SRC: LIGHT_SRC, LIGHT_NAMES: LIGHT_NAMES, LIGHT_ST: LIGHT_ST, cascadeRow: cascadeRow, cascadeEvent: cascadeEvent, cascadeLevel: cascadeLevel, cascadeVol: cascadeVol, circleStages: circleStages, circleRing: circleRing, normTablets: normTablets, normTablet: normTablet, TABLET_WAYS: TABLET_WAYS, tabletKey: tabletKey, tabletCode: tabletCode, tabletByCode: tabletByCode, tabletUsed: tabletUsed, tabletFixers: tabletFixers, tabletSteps: tabletSteps, tabletStat: tabletStat, tabletText: tabletText, tabletOf: tabletOf, normBag: normBag, normTrip: normTrip, normDuel: normDuel, duelPairs: duelPairs, duelTurn: duelTurn, duelVictim: duelVictim, doseReset: doseReset, normLine: normLine, lineHit: lineHit, normAir: normAir, airPool: airPool, normTemp: normTemp, tempWho: tempWho, tempKind: tempKind, tempTargets: tempTargets, normCensor: normCensor, censorFind: censorFind, censorWords: censorWords, sayMatch: sayMatch, sayOk: sayOk, TASK_PERF: TASK_PERF, rowsOf: rowsOf, normDep: normDep, depLines: depLines, depWords: depWords, normRes: normRes, normBox: normBox, normCabinet: normCabinet, cabinetOf: cabinetOf, boxOf: boxOf, ROOM_ST: ROOM_ST, roomRank: roomRank, normRoom: normRoom, roomStatus: roomStatus, roomMap: roomMap, roomOfCode: roomOfCode, toolPhrase: toolPhrase, toolTag: toolTag, qrTag: qrTag, qrTable: qrTable, toolOf: toolOf, tabletOf: tabletOf, tabletBlocks: tabletBlocks,
     MENU_ICONS: MENU_ICONS,
     menuGroupOf: menuGroupOf,
     menuIcon: menuIcon, SEC_ICONS: SEC_ICONS, docSecOf: docSecOf, MENU_PROGS: MENU_PROGS, funcsFor: funcsFor, settingsCodeOn: settingsCodeOn,
@@ -23265,7 +23359,7 @@ var qrcode = function() {
     setRow(box, 'sec', 'Разделы вкладок', 'Экран разделов: иконки сеткой или строки, как папки.',   // Т57-2 б
       [['icons', 'ИКОНКИ'], ['classic', 'КЛАССИКА']], st.secLook === 'classic' ? 'classic' : 'icons', function (v) { st.secLook = v; });
     if (P.acc() && P.modState('chat') !== 'hidden') setRow(box, 'vf', 'Голосовой ввод в чатах', 'Сообщения, набранные голосом: свёрнуты до слова «голос» (раскрыть — нажать) или видны целиком.',   // П40 (06, 179)
-      [['fold', 'СВОРАЧИВАТЬ'], ['show', 'ПОКАЗЫВАТЬ']], st.voiceShow ? 'show' : 'fold', function (v) { st.voiceShow = v === 'show'; });
+      [['fold', 'СВОРАЧИВАТЬ'], ['show', 'ПОКАЗЫВАТЬ']], st.voiceShow ? 'show' : 'fold', function (v) { st.voiceShow = v === 'show'; if (P.voiceFoldReset) P.voiceFoldReset(); });
     // П41 (К3-г (3); Т44-2 в — П-115): порядок чатов в СВЗ
     if (P.acc() && P.modState('chat') !== 'hidden') setRow(box, 'corder', 'Порядок чатов', 'Система, общий, персонажи по порядку — или сверху чат с последним сообщением.',
       [['def', 'ПО ПОРЯДКУ'], ['last', 'ПО ПОСЛЕДНЕМУ']], st.chatOrder === 'last' ? 'last' : 'def', function (v) { st.chatOrder = v === 'last' ? 'last' : ''; if (P.renderChat) P.renderChat(); });
@@ -24270,14 +24364,8 @@ var qrcode = function() {
       d.querySelectorAll('.mh span')[1].textContent = when;
       var real = SG.jam(x.text, jam, x.seq || x.at);
       d.querySelector('.mt').textContent = real;
-      if (x.enc && !x.dec && real) decoding(x, d.querySelector('.mt'), real);
-      // П40 (06, 179): фильтр «голос» — набранное голосом свёрнуто до слова «голос», раскрывается нажатием (в настройках — выключить)
-      if (x.voice && !P.state.voiceShow && !opened[x.id || x.at]) {
-        var mt = d.querySelector('.mt');
-        mt.textContent = 'голос ›';
-        mt.classList.add('vfold');
-        mt.addEventListener('click', function () { opened[x.id || x.at] = 1; mt.classList.remove('vfold'); mt.textContent = real; });
-      } else if (x.voice) d.classList.add('voiced');
+      if (x.voice) voiceFold(x, d, real, list);
+      else if (x.enc && !x.dec && real) decoding(x, d.querySelector('.mt'), real);
       // цвет в чужих чатах (П-51): закреплённый у отправителя; Руководитель и анонимные — цветом из «Связи»; иначе — цвет читающего
       var col = !mineX && msgColor(x);
       if (col) {
@@ -24299,7 +24387,29 @@ var qrcode = function() {
     m.chatSeen[open] = Date.now();
     P.saveSoon();
   }
+  /* П40 (06, 179): фильтр «голос» — набранное голосом свёрнуто до слова «голос» (в настройках — показывать сразу). С4-2: нажатие
+     раскрывает, второе — снова сворачивает, и при «показывать» тоже; сообщение остаётся на месте — прокрутка не прыгает */
   var opened = {};
+  P.voiceFoldReset = function () { opened = {}; if (open) drawView(); };
+  function voiceFold(x, d, real, list) {
+    var k = x.id || x.at, mt = d.querySelector('.mt');
+    function shown() { return opened[k] == null ? !!P.state.voiceShow : opened[k]; }
+    function paint() {
+      var on = shown();
+      dec.list = dec.list.filter(function (y) { return y.el !== mt; });
+      mt.classList.remove('enc');
+      mt.classList.toggle('vfold', !on); d.classList.toggle('voiced', on);
+      mt.textContent = on ? real : 'голос ›';
+      if (on && x.enc && !x.dec && real) decoding(x, mt, real);
+    }
+    mt.addEventListener('click', function () {
+      var top = d.getBoundingClientRect().top;
+      opened[k] = !shown();
+      paint();
+      list.scrollTop += d.getBoundingClientRect().top - top;
+    });
+    paint();
+  }
   function msgColor(x) {
     var c = C();
     if (x.from.anon) return SG.paletteColor(P.game, c.anonColor) || '';
@@ -35265,11 +35375,13 @@ var qrcode = function() {
 /* СИГНАЛЫ — С3-5: вопрос ассистенту с телефона (docs/06, 2е). Отвечает вслух ноутбук со «Светом»; здесь — строка в СВЗ, окно с полем и
    голосовым вводом (работает и без функции «Голосовой ввод»), что с вопросом. Центр (SgAsk.java) держит очередь и шлёт телефону
    {t:'asst', list: [{id, text, at, st, kind, say}], err}; вопрос уходит {t:'asst', id, text}. Связи нет — вопрос остаётся в поле.
+   С4-2: вопрос о своём задании (SG.assistOwn) отвечает сам телефон — буквами, ему одному: уведомлением и в переписке (хранится здесь,
+   asLog); центру — {t:'asown', id, text, say}: пульту и на ленту, «Свету» ни вопрос, ни ответ не уходят.
    Пульт: P.assistCard (вкладка ЭФФЕКТЫ и ноутбук мастера) — открытые вопросы сверху, ответ мастера голосом ассистента, снять, замолчать;
    P.assistSum — одной строкой для шапки и внимания. Пультам центр шлёт {t:'asks', list, on, quiet, live}. */
 (function () {
   'use strict';
-  var P = window.SGP, SG = window.SG, Net = window.SGNet, box = document.createElement('div'), cur = null, mine = [], note = '', all = null, U = null, form = {}, sending = '', again = '';
+  var P = window.SGP, SG = window.SG, Net = window.SGNet, box = document.createElement('div'), cur = null, mine = [], note = '', all = null, U = null, form = {}, sending = '', again = '', wait = null;
   box.id = 'asw'; box.hidden = true; document.getElementById('dlg').parentNode.appendChild(box);
   function T(k) { return (P.game.texts && P.game.texts[k]) || SG.DEFAULT_TEXTS[k]; }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -35281,7 +35393,47 @@ var qrcode = function() {
   function status(q) {
     return q.st === 'hold' ? T(q.line ? 'asWait' : 'asHold') : q.st === 'wait' ? T('asWait') : q.st === 'think' || q.st === 'ready' ? T('asThink') : q.st === 'say' ? T('asSay') : q.st === 'done' ? '' : T('asLate');
   }
-  function answer(q) { return q.say && P.game.assist.text && (q.st === 'done' || q.st === 'say') ? q.say : ''; }
+  function answer(q) { return q.say && (P.game.assist.text || q.kind === 'own') && (q.st === 'done' || q.st === 'say') ? q.say : ''; }
+  /* переписка: отвеченное — у телефона (центр помнит только последние и до перезапуска), открытое — как сказал центр */
+  function log() { var m = P.mine(); if (!Array.isArray(m.asLog)) m.asLog = []; return m.asLog; }
+  function keep(q) {
+    var l = log(), x = l.filter(function (y) { return y.id === q.id; })[0], n = { id: q.id, text: q.text, at: q.at, st: 'done', kind: q.kind || '', say: q.say || '' };
+    if (x) { if (x.say === n.say) return; Object.assign(x, n); } else l.push(n);
+    l.sort(function (a, b) { return a.at - b.at; });
+    if (l.length > 40) l.splice(0, l.length - 40);
+    P.saveSoon();
+  }
+  function talk() { var l = log(), have = {}; l.forEach(function (q) { have[q.id] = 1; }); return l.concat(mine.filter(function (q) { return !have[q.id]; }), wait ? [wait] : []).sort(function (a, b) { return a.at - b.at; }).slice(-20); }
+  /* вариант текста — не тот, что в прошлый раз */
+  function vary(k) { var l = String(T(k) || '').split('|').map(function (x) { return x.trim(); }).filter(Boolean), m = P.mine(), v = m.asVar && typeof m.asVar === 'object' ? m.asVar : (m.asVar = {}), i = l.length > 1 && v[k] != null ? (v[k] + 1 + Math.floor(Math.random() * (l.length - 1))) % l.length : Math.floor(Math.random() * l.length); v[k] = i; return l[i] || ''; }
+  /* ответ на «что мне делать»: свои открытые задания — название и с чего начать; тайное — без названия */
+  P.assistOwnText = function () {
+    var open = P.tasksOpen().concat(P.tasksOffer()), secret = open.filter(SG.taskSecret), l = open.filter(function (t) { return !SG.taskSecret(t); }), w = P.tasksWait().filter(function (t) { return !SG.taskSecret(t); }), out = [];
+    l.sort(function (a, b) { return (a.opt ? 1 : 0) - (b.opt ? 1 : 0) || (a.chapter - b.chapter); });
+    function names(x) { var n = x.slice(0, 3).map(function (t) { return '«' + t.title + '»'; }).join(', '); return n + (x.length > 3 ? ' и ещё ' + (x.length - 3) : ''); }
+    function fill(s, o) { return s.replace(/\{(задание|шаг|список|число)\}/g, function (a, k) { return o[k] == null ? '' : o[k]; }).replace(/\s+/g, ' ').trim(); }
+    if (l.length) out.push(fill(vary(l.length > 1 ? 'asOwnMany' : 'asOwnOne'), { 'задание': l[0].title, 'шаг': SG.taskStep(l[0].text), 'список': names(l), 'число': l.length }));
+    else if (w.length) out.push(fill(vary('asOwnWait'), { 'список': names(w), 'число': w.length }));
+    if (secret.length) out.push(vary('asOwnSecret'));
+    return out.join(' ') || vary('asOwnNone');
+  };
+  /* ответ не мгновенный: полторы секунды «обдумывает», потом уведомление; связи нет — отвечает всё равно, только лента не загорится */
+  function own(text) {
+    var q = wait = { id: SG.uid('o'), text: text, at: Net.now(), st: 'think', kind: 'own', say: '' };
+    draw();
+    setTimeout(function () {
+      if (wait !== q) return;
+      wait = null;
+      if (!P.game || !P.acc()) return;
+      q.say = P.assistOwnText(); q.st = 'done'; keep(q);
+      if (Net.up) Net.send({ t: 'asown', id: q.id, text: q.text, say: q.say });
+      if (P.jr) { P.jr('вопрос', 'assist', q.text); P.jr('ответ', 'assist', q.say); }
+      draw();
+      var was = !!cur;
+      P.later(function () { P.notice(P.game.assist.name, q.say, { buttons: was ? null : [{ label: T('asOwnOpen'), fn: open }, { label: 'ЗАКРЫТЬ', cls: 'dim' }] }); });
+      if (P.renderChat) P.renderChat();
+    }, window.SG_OWN_MS || 1500);
+  }
 
   /* строка в СВЗ (chat.js) */
   P.assistRow = function () {
@@ -35318,6 +35470,7 @@ var qrcode = function() {
   function send() {
     var s = cur.ta.value.replace(/\s+/g, ' ').trim();
     if (!s) { P.sound('err'); cur.ta.focus(); return; }
+    if (SG.assistOwn(P.game, P.acc(), s)) { P.sound('key'); note = ''; P.mine().assistDraft = ''; cur.ta.value = ''; P.saveSoon(); own(s); return; }
     if (!Net.up) { P.sound('err'); note = 'НЕТ СВЯЗИ'; draw(); return; }
     P.sound('key'); note = ''; sending = SG.uid('q');
     Net.send({ t: 'asst', id: sending, text: s });
@@ -35326,19 +35479,21 @@ var qrcode = function() {
   function draw() {
     if (!cur) return;
     cur.log.innerHTML = '';
-    mine.slice(-4).forEach(function (q) {
+    talk().forEach(function (q) {
       var d = el('div', 'as-q'), a = answer(q), t = status(q);
       d.appendChild(el('p', 'as-t', q.text));
       if (t) d.appendChild(el('p', 'as-s', t));
       if (a) d.appendChild(el('p', 'as-a', a));
       cur.log.appendChild(d);
     });
+    cur.log.scrollTop = cur.log.scrollHeight;
     cur.err.textContent = note; cur.err.hidden = !note;
-    cur.go.disabled = mine.some(busy);
+    cur.go.disabled = mine.some(busy) || !!wait;
   }
   Net.on('asst', function (o) {
     var was = {}, lost = mine.filter(function (q) { return busy(q) && Array.isArray(o.list) && !o.list.some(function (x) { return x.id === q.id; }); }); mine.forEach(function (q) { was[q.id] = q.st; });
     mine = Array.isArray(o.list) ? o.list : [];
+    if (P.game && P.acc()) mine.forEach(function (q) { if (q.st === 'done') keep(q); });
     if (sending && mine.some(function (q) { return q.id === sending; })) {   // центр принял — поле пустое
       sending = '';
       if (P.game && P.acc()) { P.mine().assistDraft = ''; P.saveSoon(); if (P.jr) P.jr('вопрос', 'assist', mine[mine.length - 1].text); }
@@ -35353,8 +35508,8 @@ var qrcode = function() {
   });
   Net.on('status', function () { if (!Net.up) sending = ''; if (cur) draw(); });
   Net.on('welcome', function (w) { if (w.asks) { all = w.asks; drawCard(); } if (P.assistCan() && !master()) Net.send({ t: 'asst' }); });
-  Net.on('reset', function () { mine = []; close(); });
-  P.on('login', function () { mine = []; close(); });
+  Net.on('reset', function () { mine = []; wait = null; if (P.game && P.acc()) { P.mine().asLog = []; P.saveSoon(); } close(); });
+  P.on('login', function () { mine = []; wait = null; close(); });
   P.on('state', function (k) { if (k === 'chapter') { if (cur && !P.assistCan()) close(); } });
 
   /* ---------- пульт ---------- */
@@ -35372,6 +35527,24 @@ var qrcode = function() {
     if (no.length) return { lv: 1, t: 'ассистент не знает: ' + no.length, long: 'Ассистент не нашёл ответа: ' + (no[0].name || 'микрофон') + ' — «' + no[0].text + '». Ответить за него — карточка «АССИСТЕНТ»' };
     return null;
   };
+  /* С4-2: что он знает сейчас — то, что центр последним отправил «Свету», словами */
+  var STN = { work: 'работает', repair: 'ремонт не закончен', broken: 'сломана', closed: 'закрыта' };
+  function knows(h) {
+    var k = all.know, l = [], sys;
+    if (!k) return h('p', { class: 'hint', text: 'Об игре он не знает ничего: в пакете «Рассказывает об игре» выключено.' });
+    l.push((k.chapter || 'глава ещё не началась') + (k.cycle ? '; цикл ' + k.cycle : '') + (k.ship != null ? '; корабль — ' + k.ship + ' %' : '') + (k.alarm ? '; авария: ' + (k.alarm.title || 'идёт') : ''));
+    sys = (k.sys || []).map(function (s) { return s.name + ' — ' + STN[s.s] + (s.pct != null ? ', ' + s.pct + ' %' : '') + (s.s === 'broken' || s.s === 'repair' ? (s.fix ? '; как чинить — знает' : '; как чинить — НЕ знает') : ''); });
+    if (sys.length) l.push('Системы: ' + sys.join('. ') + '.');
+    l.push((k.tasks || []).length ? 'Общие задания: ' + k.tasks.map(function (t) { return '«' + t.name + '»'; }).join(', ') : 'Общих заданий, о которых можно говорить вслух, сейчас нет.');
+    if ((k.said || []).length) l.push('Объявил: ' + k.said.map(function (x) { return '«' + x.text + '»'; }).join(' '));
+    return l.map(function (x) { return h('p', { class: 'as-s', text: x }); });
+  }
+  var ROOM = [['say', 'ОЗВУЧИТЬ'], ['none', 'ТИШИНА'], ['light', 'ТОЛЬКО ЛЕНТА']], ROOMS = { say: 'звучит «{}»', none: 'в комнате — ничего', light: 'лента горит {} с, как при речи, без звука' }, showKnow = false;
+  function roomRow(h) {
+    var A = P.game.assist, r = all.room || A.room;
+    return h('div', { class: 'as-room' }, h('p', { text: 'Игрок спросил о своём задании — ответ только ему, а ' + ROOMS[r].replace('{}', r === 'say' ? A.roomSay.replace(/\.$/, '') : A.roomSec) + '.' }),
+      h('div', { class: 'as-rooms' }, ROOM.map(function (x) { return U.btn((r === x[0] ? '● ' : '') + x[1], function () { if (adm({ room: x[0] })) U.done(); }, r === x[0] ? '' : 'dim'); })));
+  }
   Net.on('asks', function (o) {
     var was = JSON.stringify(P.assistSum());
     all = o; drawCard();
@@ -35385,7 +35558,7 @@ var qrcode = function() {
   Net.on('status', function () { setTimeout(drawCard, 0); });
   function adm(o) { if (!U.need()) return false; Net.send(Object.assign({ t: 'admin', op: 'assist' }, o)); return true; }
   function card() {
-    var h = U.h, A = P.game.assist, l = ((all && all.list) || []).slice().reverse(), sum = P.assistSum();
+    var h = U.h, A = P.game.assist, l = ((all && all.list) || []).slice().reverse(), sum = P.assistSum(), hacks = l.filter(function (q) { return q.kind === 'hack'; });
     if (!Net.up || !all) return U.card('АССИСТЕНТ', h('p', { class: 'hint', text: !Net.up ? 'Нет связи с центром.' : 'Центр этой сборки об ассистенте не знает — обновите приложение на телефоне, где центр.' }));
     if (!all.on) return U.card('АССИСТЕНТ', h('p', { class: 'hint', text: 'Правила ещё не отправлены: игроки спросить не могут.' }));
     l.sort(function (x, y) { function w(q) { return urgent(q) ? 0 : need(q) ? 1 : busy(q) ? 2 : 3; } return w(x) - w(y) || y.at - x.at; });
@@ -35394,7 +35567,7 @@ var qrcode = function() {
       inp.addEventListener('input', function () { form[q.id] = inp.value; });
       return h('div', { class: 'as-one' + (urgent(q) ? ' u' : need(q) ? ' n' : '') },
         h('p', { class: 'as-t', text: (q.name || 'микрофон') + ': ' + q.text }),
-        h('p', { class: 'as-s', text: (ST[q.st] || q.st) + (q.kind === 'no' ? ', в записях нет' : q.kind === 'alarm' ? ', ПОХОЖЕ НА НАСТОЯЩУЮ БЕДУ' : '') + (q.why ? ' — ' + q.why : '') + (q.by === 'master' ? ' — вами' : '') }),
+        h('p', { class: 'as-s', text: (ST[q.st] || q.st) + (q.kind === 'own' ? ', буквами, только ему: о своём задании' : q.kind === 'hack' ? ', ПЫТАЛСЯ СЛОМАТЬ' : q.kind === 'no' ? ', в записях нет' : q.kind === 'alarm' ? ', ПОХОЖЕ НА НАСТОЯЩУЮ БЕДУ' : '') + (q.why ? ' — ' + q.why : '') + (q.by === 'master' ? ' — вами' : '') }),
         q.say ? h('p', { class: 'as-a', text: q.say }) : null,
         h('div', { class: 'row2' }, inp, U.btn('Сказать', function () { var s = (form[q.id] || '').trim(); if (!s || !adm({ id: q.id, text: s })) return; seen[q.id] = 1; delete form[q.id]; inp.value = ''; inp.blur(); U.done(); }, 'dim')),
         busy(q) ? U.btn('Снять вопрос', function () { if (adm({ id: q.id, drop: true })) U.done(); }, 'dim') : urgent(q) || need(q) ? U.btn(urgent(q) ? 'Подошли, всё в порядке' : 'Не отвечать', function () { if (!adm({ id: q.id, seen: true })) return; seen[q.id] = 1; drawCard(); if (P.overDirty) P.overDirty(); }, 'dim') : null);
@@ -35405,6 +35578,9 @@ var qrcode = function() {
       h('p', { text: (all.why ? WHY[all.why] + '. Вопросы ждут у центра.' : all.live ? 'Программа «Свет» на связи.' : 'Программа «Свет» не на связи: вопросы ждут у центра.') + (all.quiet ? ' Идёт сцена, на которой он молчит, — вопросы ждут её конца.' : '') }),
       h('div', { class: 'row2' }, say, U.btn('Сказать', function () { var s = (form['+'] || '').trim(); if (!s || !adm({ text: s })) return; delete form['+']; say.value = ''; say.blur(); U.done(); }, 'dim')),
       U.btn('ЗАМОЛЧАТЬ СЕЙЧАС', function () { if (adm({ hush: true })) U.done(); }, 'dim'),
+      all.room ? roomRow(h) : null,
+      h('div', { class: 'as-know' }, U.btn('ЧТО ОН ЗНАЕТ СЕЙЧАС ' + (showKnow ? '▾' : '▸'), function () { showKnow = !showKnow; drawCard(); }, 'dim'), showKnow ? knows(h) : null),
+      hacks.length ? h('p', { class: 'as-hack', text: 'Пытались сломать: ' + hacks.length + ' (' + hacks.map(function (q) { return q.name || 'микрофон'; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).join(', ') + '). Он не поддаётся; слова — ниже.' }) : null,
       l.length ? l.slice(0, 12).map(one) : h('p', { class: 'hint', text: 'Вопросов ещё не было.' }));
   }
   P.assistCard = function (u) { U = u; return U.h('div', { id: 'casst-box' }, card()); };

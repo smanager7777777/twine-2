@@ -93,6 +93,8 @@ export function normTask(raw: unknown): AppGame {
 		opt: !!t.opt,
 		till: Math.max(0, parseInt(t.till, 10) || 0),
 		ideo: !!t.ideo,
+		// С4-2 (П-185): что об этом задании можно ассистенту: '' — нельзя, all — всем вслух, secret — тайное.
+		orc: t.orc === 'all' || t.orc === 'secret' ? t.orc : '',
 		// Экспресс Т24: сколько минут занимает — только для «Карты занятости»; телефоны его не читают (0 — нет, не пишется).
 		...(t.takes === undefined ? {} : {takes: Number(t.takes) > 0 ? Number(t.takes) : undefined}),
 		// Экспресс Т19 (П-154, П-155): осмотр и особое задание, которое ведёт приложение.

@@ -73,6 +73,8 @@
 // - Экспресс С3-7 (движок 71; app/05, П-184): терминал и ассистент из колонок не говорят разом — объявление голосом ждёт его, музыка
 //   терминала пока тише (поля ассистента в пакете), терминал говорит сам — ключ termsay; аварийный режим и обратный отсчёт с пульта
 //   мастера видны и на терминале — полосой вверху;
+// - Экспресс С4-2 (движок 72; app/05, П-185): терминал сообщает центру, что у него на табло (ключ termcycle) и что он объявил (termsaid, последние
+//   шесть), — ассистент отвечает, какой цикл, и не спорит с объявлениями;
 // - Конструктор-01 (движок 65): замок по порядку <<sg-order>> — кнопки нажимают в заданном порядке;
 // - сессия 31 (движок 28, этап Т1 приложения): сеть с телефонами игроков — модуль signaly-net-module.ts
 //   (окно «Сеть» Ctrl+Shift+N и огонёк в углу), действие <<sg-net …>> «Телефонам: …», условие
@@ -113,7 +115,7 @@ import {tipBase} from './signaly-tip';
 const glitchBase = [...glitchRules(defaultGlitch, ':where(.glitchy)'), glitchKeyframes].join('\n');
 
 /** Версия движка. Увеличивать при каждом изменении кода ниже. */
-export const signalyEngineVersion = 71;
+export const signalyEngineVersion = 72;
 
 export const signalyEngineStart =
 	'/* ===== СИГНАЛЫ: движок терминала — не редактировать вручную ===== */';
@@ -366,6 +368,47 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			N.set('termsay', until ? {until: until, at: now} : null);
 		}
 		assistSaid = until;
+	}
+
+	/* С4-2 (движок 72; app/05, П-185): termcycle {v: "01250", at} — цикл на табло; termsaid {list: [{t, at}]} — что объявлено вслух, последние
+	   шесть. Ответ центра приходит не сразу: отправленное помним сами, не дошло — через 8 секунд ещё раз. */
+	var assistSent = {v: '', at: 0};
+	var assistList = null;
+
+	function assistKnows() {
+		var a = assistConf();
+
+		return a && a.know !== false && window.SgTermNet && window.SgTermNet.state ? window.SgTermNet : null;
+	}
+
+	function assistSay(text) {
+		var N = assistKnows();
+		var t = String(text === undefined || text === null ? '' : text).replace(/\s+/g, ' ').trim().slice(0, 400);
+
+		if (!N || !t) {
+			return;
+		}
+
+		var old = N.state.termsaid && Array.isArray(N.state.termsaid.list) ? N.state.termsaid.list : [];
+
+		// два объявления подряд: первое до центра ещё не дошло
+		if (assistList && assistList.length && !old.some(function (x) {
+			return x && x.at === assistList[assistList.length - 1].at;
+		}) && N.now() - assistList[assistList.length - 1].at < 8000) {
+			old = assistList;
+		}
+		assistList = old.concat({t: t, at: N.now()}).slice(-6);
+		N.set('termsaid', {list: assistList});
+	}
+
+	function assistCycle(value) {
+		var N = assistKnows();
+
+		if (!N || !value || (N.state.termcycle && N.state.termcycle.v === value) || (assistSent.v === value && Date.now() - assistSent.at < 8000)) {
+			return;
+		}
+		assistSent = {v: value, at: Date.now()};
+		N.set('termcycle', {v: value, at: N.now()});
 	}
 
 	// Объявление готово, а ассистент ещё говорит: подождать. Дольше 30 с не ждём — счёт с первой попытки.
@@ -6148,6 +6191,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 			N.set('speech', {id: String(a.speech), at: N.now()});
 		}
 		saveVars();
+		assistSay(a.text);
 		sayShow(a, mute);
 		if (a.music === 'pause' && musState().playing && musState().cur) {
 			// терминал перезапустили — музыку, как всегда после сбоя, включает мастер
@@ -14845,6 +14889,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		var target = cycleTarget(t);
 
 		if (target !== null) {
+			assistCycle(target);
 			if (store.cycle === undefined) {
 				store.cycle = target;
 				store.seen = target;

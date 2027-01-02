@@ -131,7 +131,7 @@ describe('вопросы ассистенту (П-183)', () => {
 	const on = {on: true, name: 'ГОЛОС', hint: 'Коротко.', from: 1, max: 90, pause: 0, hush: ['first', 'spark'], text: false, turn: false, duck: 0};
 
 	it('умолчания и испорченные значения — как у приложения', () => {
-		[undefined, null, 'x', [], {}, {on: 1}, {on: true, max: 5, pause: '', from: -2, hush: 'x'}, {on: true, max: 'так', pause: 99999, hush: ['a', 'a', '', 'плохой ключ', null], duck: 'так', turn: 0}, {on: true, duck: 250}, {on: true, duck: ''}, on].forEach(v => expect(normAssist(same(v ?? null))).toEqual(same(SG.normAssist(same(v ?? null)))));
+		[undefined, null, 'x', [], {}, {on: 1}, {on: true, max: 5, pause: '', from: -2, hush: 'x'}, {on: true, max: 'так', pause: 99999, hush: ['a', 'a', '', 'плохой ключ', null], duck: 'так', turn: 0}, {on: true, duck: 250}, {on: true, duck: ''}, {on: true, know: false, said: 99, pctWork: 'х', pctRepair: 50.6, pctBroken: -4, pctDrop: 2.5, pctMin: '', room: 'say', roomSay: '', roomSec: 400}, {on: true, room: 'нет', roomSay: null, roomSec: 0}, on].forEach(v => expect(normAssist(same(v ?? null))).toEqual(same(SG.normAssist(same(v ?? null)))));
 	});
 
 	it('туда и обратно без потерь; «Проверка» говорит то же, что приложение', () => {
@@ -154,7 +154,14 @@ describe('вопросы ассистенту (П-183)', () => {
 
 		expect(theirs(g)).toEqual([]);
 		expect(said(g)).toEqual([]);
-		expect(theirs(bad).length).toBe(4);
+		expect(theirs(bad).length).toBe(5);
 		expect(said(bad)).toEqual(theirs(bad));
+		// С4-2 (П-185): код в «Как чинить», отметка, которая не сработает, пустая фраза
+		const t = (id: string, x: AppGame) => ({id, title: id, chapter: 1, mode: 'team', orc: 'all', ...x});
+		const worse = same(SG.normalize(same({...g, codes: [{id: 'k', code: 'XYZ 777', actions: []}], assist: {...on, room: 'say', roomSay: ''}, light: {...g.light, systems: [{key: 'sys9', name: 'Насос', v: g.light.systems[0]?.v || '', fix: 'Введите xyz-777'}]}, tasks: [t('общее', {}), t('особое', {ideo: true}), t('тёмное', {perf: 'dark', perfText: 'а'}), t('закрытое', {view: 'closed'}), t('личное', {who: [g.accounts[0].id]})]})));
+
+		expect(theirs(worse).filter(x => /^error/.test(x)).length).toBe(6);
+		expect(said(worse)).toEqual(theirs(worse));
+		expect(same(storyToGame(passagesOf(worse)).game.tasks).map((x: AppGame) => x.orc)).toEqual(['all', 'all', 'all', 'all', 'all']);
 	});
 });

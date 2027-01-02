@@ -2,7 +2,7 @@
 // происходит, ключами моментов; чем светить, решает «Свет». Своя реализация формата (normLight, lightKeys, problems приложения).
 
 import type {AppGame} from './signaly-app';
-import {uid} from './signaly-app-model';
+import {uid, voiceNorm} from './signaly-app-model';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const arr = (x: unknown): any[] => (Array.isArray(x) ? x : []);
@@ -63,7 +63,8 @@ export function normLight(raw: unknown): AppGame {
 				v: String(s.v || ''),
 				row: String(s.row || ''),
 				tasks: arr(s.tasks),
-				urgent: conds(s.urgent)
+				urgent: conds(s.urgent),
+				fix: String(s.fix || '')
 			})),
 		total: {...t, by: ['tasks', 'systems', 'var', ''].includes(t.by) ? t.by : 'tasks', key: String(t.key || 'total').trim(), v: String(t.v || ''), max: Number(t.max) > 0 ? Number(t.max) : 100}
 	};
@@ -94,10 +95,22 @@ export function lightKeys(game: AppGame): Array<{id: string; name: string}> {
 	return out;
 }
 
+/** С4-2 (П-185): что в комнате, когда игрок спросил о своём задании. */
+export const assistRooms = ['light', 'say', 'none'];
+
+/** С4-2: можно ли назвать задание вслух — только отмеченное, общее, не особое, не тайное и с открытым текстом (SG.assistTask). */
+export function assistTask(game: AppGame, t: AppGame): boolean {
+	const ids = arr(game.accounts).map(a => a?.id);
+	const who = arr(t.who).filter(id => ids.includes(id));
+
+	return t.orc === 'all' && !t.ideo && t.perf !== 'dark' && !['hideTask', 'closed'].includes(t.view) && (arr(t.who).length ? who : ids).length > 1;
+}
+
 /** С3-5 (П-183): вопросы ассистенту с телефона — поле пакета assist; отвечает вслух программа «Свет». */
 export function normAssist(raw: unknown): AppGame {
 	const x: AppGame = isObj(raw) && !Array.isArray(raw) ? raw : {};
 	const clamp = (v: unknown, from: number, to: number, none: number) => Math.max(from, Math.min(to, Math.round(Number(v)) || none));
+	const num = (v: unknown, none: number, from: number, to: number) => (v === '' || v === null || v === undefined || !isFinite(Number(v)) ? none : Math.max(from, Math.min(to, Number(v))));
 
 	return {
 		...x,
@@ -112,7 +125,17 @@ export function normAssist(raw: unknown): AppGame {
 			.filter((k, i, l) => k && l.indexOf(k) === i),
 		text: x.text !== false,
 		turn: x.turn !== false,
-		duck: x.duck === undefined || x.duck === null || x.duck === '' ? 30 : Math.max(0, Math.min(100, Math.round(Number(x.duck)) || 0))
+		duck: x.duck === undefined || x.duck === null || x.duck === '' ? 30 : Math.max(0, Math.min(100, Math.round(Number(x.duck)) || 0)),
+		know: x.know !== false,
+		said: num(x.said, 10, 0, 60),
+		pctWork: Math.round(num(x.pctWork, 100, 0, 100)),
+		pctRepair: Math.round(num(x.pctRepair, 60, 0, 100)),
+		pctBroken: Math.round(num(x.pctBroken, 30, 0, 100)),
+		pctDrop: num(x.pctDrop, 5, 0, 100),
+		pctMin: Math.round(num(x.pctMin, 5, 0, 100)),
+		room: assistRooms.includes(x.room) ? x.room : 'light',
+		roomSay: String(x.roomSay ?? 'Ответ — на экране.'),
+		roomSec: Math.round(num(x.roomSec, 7, 1, 30))
 	};
 }
 
@@ -157,6 +180,46 @@ export function lightProblems(game: AppGame, err: Say, warn: Say) {
 			warn(`Ассистент: открывается с главы ${A.from}, а глав ${n}.`, s);
 		}
 		A.hush.forEach((k: string) => !keys.includes(k) && err(`Ассистент, «Молчит, пока на ленте…»: нет такого момента света («${k}»).`, s));
+		if (A.know) {
+			if (!L.on) {
+				warn('Ассистент: свет выключен — о системах корабля он знать не будет.', s);
+			}
+
+			const codes = new Set<string>();
+			const walk = (x: unknown) => {
+				if (Array.isArray(x)) {
+					x.forEach(walk);
+				} else if (isObj(x)) {
+					Object.entries(x).forEach(([key, v]) => {
+						if (typeof v === 'string' && /^(code|login|badge|masterCode|settingsCode)$/.test(key) && voiceNorm(v).length > 2) {
+							codes.add(voiceNorm(v));
+						} else {
+							walk(v);
+						}
+					});
+				}
+			};
+
+			walk(game);
+			(L.on ? L.systems : []).forEach((x: AppGame) => {
+				const text = ` ${voiceNorm(x.fix)} `;
+
+				if (x.fix.trim() && Array.from(codes).some(c => text.includes(` ${c} `))) {
+					err(`Свет, система «${x.name || x.key}», «Как чинить»: в тексте — код из игры. Ассистент скажет его на всю комнату.`, s);
+				}
+			});
+			arr(game.tasks).forEach(t => {
+				if (t?.orc === 'all' && !assistTask(game, t)) {
+					const ids = arr(game.accounts).map(a => a?.id);
+					const n = arr(t.who).length ? arr(t.who).filter(id => ids.includes(id)).length : ids.length;
+
+					err(`Задание «${t.title || '?'}»: «Ассистенту можно всем» не сработает — ${t.ideo ? 'оно особое' : t.perf === 'dark' ? 'оно тайное' : n < 2 ? 'оно на одного персонажа' : 'его текст закрыт до назначения'}.`, s);
+				}
+			});
+		}
+		if (A.room === 'say' && !A.roomSay.trim()) {
+			err('Ассистент: о личном задании должна звучать фраза, а её нет.', s);
+		}
 		if (A.hush.length && !L.on) {
 			warn('Ассистент: свет выключен — сцен, на которых он молчит, центр не увидит.', s);
 		}

@@ -103,6 +103,7 @@ export const TaskForm: React.FC<TaskFormProps> = ({chapterMin, problems, set, ta
 				<CheckField hint={l('tasks.lowHint')} label={l(x.mode === 'one' ? 'tasks.lowOne' : 'tasks.low')} onChange={low => set({low})} value={!!x.low} />
 				<NumField hint={l('tasks.takesHint')} label={l('tasks.takes')} min={0} onChange={takes => set({takes: takes > 0 ? takes : undefined})} value={Number(x.takes) || 0} />
 				<CheckField hint={l('tasks.ideoHint')} label={l('tasks.ideo')} onChange={ideo => set({ideo})} value={!!x.ideo} />
+				<ChoiceField hint={l('tasks.orcHint')} label={l('tasks.orc')} onChange={orc => set({orc})} options={['', 'all', 'secret'].map(value => ({label: l(`tasks.orcs.${value || 'no'}`), value}))} value={String(x.orc || '')} />
 			</fieldset>
 			<fieldset className="signaly-block-row">
 				<legend>{l('tasks.openLegend')}</legend>
