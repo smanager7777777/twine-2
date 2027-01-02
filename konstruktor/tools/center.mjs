@@ -21,7 +21,7 @@ if (process.argv.includes('--check')) {
 }
 
 // Файл центра в пробе не нужен: чтение, запись и запуск из командной строки — пустые.
-const empty = ['main', 'writeFile', 'write', 'load', 'start'].map(name => `SgCenter.${name}`).join(',');
+const empty = ['main', 'writeFile', 'write', 'load', 'start', 'formerLoop'].map(name => `SgCenter.${name}`).join(',');
 const open = ['tree', 'code', 'api', 'util'].flatMap(name => ['--add-exports', `jdk.compiler/com.sun.tools.javac.${name}=ALL-UNNAMED`]);
 const files = fs.readdirSync(net).filter(name => name.endsWith('.java')).map(name => path.join(net, name));
 const js = execFileSync(

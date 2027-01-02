@@ -1,4 +1,4 @@
-// Собрано из signaly-app (MIT): SgCenter.java, sha256 265503d27ac9b924, коммит 4ea170e. Руками не править — node konstruktor/tools/center.mjs.
+// Собрано из signaly-app (MIT): SgCenter.java, sha256 25bfca3828b89b14, коммит c360f4c. Руками не править — node konstruktor/tools/center.mjs.
 /* eslint-disable */
 // @ts-nocheck
 import {J, SgJson, SgLight, SgWs} from './java';
@@ -8,6 +8,7 @@ static newEpoch$() {
 return J.str(J.Long_toString(J.System_currentTimeMillis(), 36)) + J.str(J.Integer_toString(J.SecureRandom_nextInt(SgWs.RND, 1296), 36));
 }
 start$(port) { }
+formerLoop$() { }
 port$() {
 return this.server === null ? 0 : this.server.port$();
 }
@@ -200,6 +201,7 @@ if (cn <= was) return false;
 J.Map_remove(this.taken, k);
 J.Map_put(this.taken, k, cn);
 while (J.Map_size(this.taken) > 300) J.Map_remove(this.taken, J.Iterator_next(J.Coll_iterator(J.Map_keySet(this.taken))));
+this.nv++;
 return true;
 }
 flushGots$() {
@@ -282,6 +284,9 @@ r.cv = SgJson.l$(rp, "cv", -1);
 r.rv = SgJson.l$(rp, "rv", -1);
 r.tv = SgJson.l$(rp, "tv", -1);
 r.lv = SgJson.l$(rp, "lv", -1);
+r.all = SgJson.l$(rp, "fn", -1) !== J.Map_size(this.fired);
+let ks = SgJson.m$(J.Map_get(rp, "ks"));
+if (ks !== null) for (const k of J.each(J.Map_keySet(ks))) J.Map_put(r.ks, k, SgJson.l$(ks, k, 0));
 }
 for (const x of J.each(this.log)) {
 let mm = SgJson.m$(x);
@@ -478,6 +483,7 @@ ruleFired$(id) {
 if (id === null) return;
 J.Map_put(this.fired, id, SgCenter.now$());
 J.Map_put(this.firedNew, id, SgCenter.now$());
+for (const r of J.each(J.Map_values(this.reps))) J.Map_put(r.fired, id, SgCenter.now$());
 }
 set$(from, key, value) {
 if (key === null) return;
@@ -1012,6 +1018,9 @@ this.lv++;
 for (const r of J.each(J.Map_values(this.reps))) {
 J.List_clear(r.pending);
 r.upto = 0;
+J.Map_clear(r.fired);
+J.Map_clear(r.ks);
+r.all = true;
 }
 this.dirty = true;
 this.sendLater$();
@@ -1095,6 +1104,7 @@ if (t - this.repAt >= 2000) {
 this.repAt = t;
 for (const e of J.each(J.newArrayList(J.Map_entrySet(this.reps)))) this.flushRep$(J.Entry_getKey(e), J.Entry_getValue(e));
 }
+else for (const e of J.each(J.newArrayList(J.Map_entrySet(this.reps)))) if (!J.List_isEmpty(J.Entry_getValue(e).pending)) this.flushLog$(J.Entry_getKey(e), J.Entry_getValue(e));
 } catch (e) {
 J.RuntimeException_printStackTrace(e);
 }
@@ -1151,7 +1161,7 @@ this.savedAt = SgCenter.now$();
 }
 load$() { }
 snapshot$() {
-return SgJson.map$("epoch", this.epoch, "seq", this.seq, "gen", this.gen, "state", this.state, "log", this.log, "claims", this.claims, "rules", this.rules, "timers", this.timers, "later", this.later, "vers", SgJson.map$("c", this.cv, "r", this.rv, "t", this.tv, "l", this.lv), "hist", this.hist, "taken", this.taken, "keeps", this.keeps, "acts", this.acts, "evs", this.evs, "fired", this.fired, "flowAt", this.flowAt, "light", SgJson.map$("key", this.light.key, "off", this.light.off), "at", SgCenter.now$());
+return SgJson.map$("epoch", this.epoch, "seq", this.seq, "gen", this.gen, "state", this.state, "log", this.log, "claims", this.claims, "rules", this.rules, "timers", this.timers, "later", this.later, "vers", SgJson.map$("c", this.cv, "r", this.rv, "t", this.tv, "l", this.lv), "hist", this.hist, "former", this.former, "taken", this.taken, "keeps", this.keeps, "acts", this.acts, "evs", this.evs, "fired", this.fired, "flowAt", this.flowAt, "light", SgJson.map$("key", this.light.key, "off", this.light.off), "at", SgCenter.now$());
 }
 static noKey$(d) {
 J.Map_remove(d, "light");
@@ -1193,6 +1203,20 @@ return out;
 }
 static fitDumpForTest$(d, max) {
 return SgCenter.fitDump$(d, max);
+}
+flushLog$(c, r) {
+if (!c.isOpen$()) {
+J.Map_remove(this.reps, c);
+return;
+}
+let out = J.newArrayList();
+let bytes = 0;
+while (!J.List_isEmpty(r.pending) && (J.List_isEmpty(out) || bytes < SgCenter.REP_BYTES)) {
+let mm = J.List_removeAt(r.pending, 0);
+bytes += J.String_length(SgJson.str$(mm));
+J.List_add(out, mm);
+}
+c.send$(SgJson.str$(SgJson.map$("t", "rep", "log", out, "seq", this.seq, "gen", this.gen)));
 }
 flushRep$(c, r) {
 if (!c.isOpen$()) {
@@ -1236,6 +1260,28 @@ J.Map_put(o, "lv", this.lv);
 r.lv = this.lv;
 any = true;
 }
+if (r.nv < this.nv) {
+J.Map_put(o, "taken", this.taken);
+r.nv = this.nv;
+any = true;
+}
+if (r.all) {
+J.Map_put(o, "fired", this.fired);
+J.Map_put(o, "firedAll", true);
+J.Map_put(o, "flowAt", this.flowAt);
+any = true;
+}
+else if (!J.Map_isEmpty(r.fired)) {
+J.Map_put(o, "fired", J.newLinkedHashMap(r.fired));
+any = true;
+}
+r.all = false;
+J.Map_clear(r.fired);
+let ks = this.keepsFor$(r);
+if (!J.Map_isEmpty(ks)) {
+J.Map_put(o, "keeps", ks);
+any = true;
+}
 if (J.List_isEmpty(r.pending) && r.upto < this.seq) {
 r.upto = this.seq;
 J.Map_put(o, "upto", this.seq);
@@ -1245,6 +1291,25 @@ if (!any) return;
 J.Map_put(o, "seq", this.seq);
 J.Map_put(o, "gen", this.gen);
 c.send$(SgJson.str$(o));
+}
+keepsFor$(r) {
+let out = J.newLinkedHashMap();
+for (const e of J.each(J.Map_entrySet(this.keeps))) {
+let at = SgJson.l$(SgJson.m$(J.Entry_getValue(e)), "at", 0);
+if (SgCenter.now$() - at < SgCenter.KEEP_OFF || J.equals(J.Long_valueOf(at), J.Map_get(r.ks, J.Entry_getKey(e)))) continue;
+let up = false;
+for (const x of J.each(this.conns)) {
+let q = SgJson.m$(x.tag);
+if (q !== null && J.equals(J.Entry_getKey(e), SgJson.s$(q, "acc"))) {
+up = true;
+break;
+}
+}
+if (up) continue;
+J.Map_put(out, J.Entry_getKey(e), J.Entry_getValue(e));
+J.Map_put(r.ks, J.Entry_getKey(e), at);
+}
+return out;
 }
 becomeStale$(newer) {
 this.stale = true;
@@ -1375,9 +1440,12 @@ this.cv = 0;
 this.rv = 0;
 this.tv = 0;
 this.lv = 0;
+this.nv = 0;
 this.reps = J.newLinkedHashMap();
 this.repAt = 0;
 this.light = new SgLight(this);
+this.former = J.newArrayList();
+this.formerEvery = 20000;
 this.acts = J.newArrayList();
 this.actK = J.newArrayList();
 this.actTold = "";
@@ -1401,12 +1469,17 @@ this.cv = -1;
 this.rv = -1;
 this.tv = -1;
 this.lv = -1;
+this.nv = -1;
+this.all = true;
 this.pending = J.newArrayList();
+this.fired = J.newLinkedHashMap();
+this.ks = J.newLinkedHashMap();
 }
 }
 SgCenter.PORT = 8790;
 SgCenter.LOG_MAX = 4000;
 SgCenter.SEQ_GAP = 1000;
+SgCenter.KEEP_OFF = 60000;
 SgCenter.REP_BYTES = 400 * 1024;
 SgCenter.ACT_SAME = 4000;
 SgCenter.MUST = J.newHashSet(J.Arrays_asList("open", "module", "app"));

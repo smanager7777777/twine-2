@@ -26404,7 +26404,8 @@ var qrcode = function() {
       P.tally(v).map(function (n, i) { return h('div', { text: v.options[i] + ': ' + n }); })) : null;
     box.appendChild(card('ГОЛОСОВАНИЕ', g.votes.length ? [h('label', { class: 'field' }, 'Какое', vs),
       btn('Начать сейчас', function () { if (!need()) return; P.doActions([{ type: 'vote', vote: vs.value || g.votes[0].id }]); done('НАЧАТО'); })] :
-      h('p', { class: 'hint', text: 'Голосования задаются в редакторе (вкладка «Сеть и события»).' }), res));
+      h('p', { class: 'hint', text: 'Голосования задаются в редакторе (вкладка «Сеть и события»).' }), res,
+      v && v.on ? btn('Закончить и посчитать голоса', function () { if (!need()) return; P.voteStop(); done('ЗАКОНЧЕНО'); }, 'dim') : null));   // С5-5: голосование терминала или правила, которое само не закрылось
 
   }
   function pVars(box) {
@@ -26730,6 +26731,7 @@ var qrcode = function() {
     if (mode !== 'cards') box.appendChild(gr);
     if (mode === 'scr') { P.screens.grid(gr, P.screenBig); return; }
     if (mode === 'flow') { P.flowView(gr); return; }
+    P.stalls().forEach(function (q) { box.appendChild(U.h('button', { class: 'btn ov-wait ov-stall lv' + q.lv, 'data-stall': q.k, text: 'ЗАСТРЯЛО. ' + q.t, on: { click: function () { P.stallOpen(q.k); } } })); });   // С5-5
     if (w.length) box.appendChild(U.h('button', { class: 'btn ov-wait', text: 'ЖДУТ НАЗНАЧЕНИЯ: ' + w.length, on: { click: function () { P.consoleGo('tasks', 'ЗАДАНИЯ'); } } }));
     var lt = P.lightSum && P.lightSum();   // С3-2: лента без связи, перехвачена, аварийный свет
     if (lt && lt.lv) box.appendChild(U.h('button', { class: 'btn ov-wait ov-light', text: 'СВЕТ. ' + lt.long + '.', on: { click: function () { P.consoleGo('effects', 'СВЕТ'); } } }));
@@ -26762,7 +26764,7 @@ var qrcode = function() {
     else P.consoleGo('phones', 'ТЕЛЕФОНЫ');
   };
   ['peers', 'ui', 'welcome', 'status'].forEach(function (k) { Net.on(k, changed); });
-  Net.on('state', function (k) { if (/^(chapter$|task|idle:|rest:|auto:|day|dep:|take:|issued:|inter)/.test(k)) changed(); });
+  Net.on('state', function (k) { if (/^(chapter$|task|idle:|rest:|auto|day|dep:|take:|issued:|inter|vote$|final$|trip|alarm$|cascade$|duel$|scene$)/.test(k)) changed(); });
   setInterval(function () { if (openTab() || P.overChanged) changed(); }, 15000);
 })();
 
@@ -27361,6 +27363,75 @@ var qrcode = function() {
   P.flowOff = function () { view = null; };
   /* для ноутбука: сколько не сработало вовремя */
   P.flowStat = function () { return isMaster() && P.game ? { late: P.flow().lists().late.filter(function (x) { return !x.tech; }).length } : { late: 0 }; };
+})();
+
+</script>
+<script>
+/* СИГНАЛЫ — С5-5: «ЗАСТРЯЛО» — что держит всех дольше обычного и какой кнопкой это отпустить. Пульт мастера на телефоне
+   (ОБЗОР, вверху) и на ноутбуке (строка внимания). Не новая механика: те же состояния центра и те же действия, что в карточках
+   пульта, — здесь они собраны в одном месте, с объяснением. Сроки — с запасом: обычный ход игры сюда не попадает.
+   P.stalls() → [{k, lv: 1 | 2, t — строка, long — объяснение, btns: [[надпись, что сделать]], go: [вкладка, карточка]}]; P.stallOpen(k) — окно. */
+(function () {
+  'use strict';
+  var P = window.SGP, SG = window.SG, Net = window.SGNet;
+  /* минут: после какого срока считать, что само уже не отпустит */
+  var LIM = P.STALL = { vote: 1, final: 15, tripWait: 8, trip: 40, alarm: 20, cascade: 8, duel: 12, scene: 12, inter: 10, day: 10, term: 2 };
+  function S() { return Net.state || {}; }
+  function min(t) { return Math.floor((Net.now() - t) / 60000); }
+  function long(t, lim) { return +t > 0 && Net.now() - t > lim * 60000; }
+  function name(id) { var a = SG.byId(P.game.accounts || [], id); return a ? a.name : id; }
+  function names(l) { return l.map(name).join(', '); }
+  function tripWho(x) { return (x.who.length ? x.who : P.game.accounts.filter(function (a) { return !a.tester; }).map(function (a) { return a.id; })).filter(function (id) { return !S()['auto:' + id]; }); }
+  /* закончить голосование: голоса, что есть, посчитать — как это сделал бы центр или терминал в срок */
+  P.voteStop = function () {
+    var v = S().vote;
+    if (!v || !v.on) return;
+    Net.set('vote', Object.assign({}, v, { on: false }));
+    if (v.term) Net.msg(['role:terminal', 'role:master'], 'vote-close', { id: v.id, term: v.term, options: v.options || [] });
+  };
+  P.stalls = function () {
+    var g = P.game, s = S(), l = [], n = (s.chapter || {}).n || 1, x, v;
+    if (!g || !Net.up) return l;
+    function add(k, lv, t, txt, btns, go) { l.push({ k: k, lv: lv, t: t, long: txt, btns: btns || [], go: go }); }
+    (Net.peers || []).forEach(function (p) {
+      if (p.role === 'terminal' && !p.online && long(p.last, LIM.term) && !l.some(function (q) { return q.k === 'term'; }) && !(Net.peers || []).some(function (q) { return q.role === 'terminal' && q.online; })) {
+        add('term', 2, 'ТЕРМИНАЛ БЕЗ СВЯЗИ ' + min(p.last) + ' МИН', 'Объявления, видео и сцены терминала сейчас не идут. Откройте игру на ноутбуке снова — продолжит с того же экрана и сам найдёт центр. Закрыть игру на ноутбуке не страшно: сделанное не теряется. Не открывается — события, которых он не шлёт, можно сделать вручную: «Ход главы».', [], ['flow']);
+      }
+    });
+    v = s.vote;
+    if (v && v.on && long(v.until || v.at, v.until ? LIM.vote : LIM.final)) add('vote', 2, 'ГОЛОСОВАНИЕ НЕ ЗАКРЫЛОСЬ', 'Срок «' + (v.title || 'голосования') + '» вышел, а оно ещё идёт: тот, кто его начал, без связи. «Закончить» — посчитать голоса, которые есть.', [['ЗАКОНЧИТЬ', P.voteStop]], ['chapter', 'ГОЛОСОВАНИЕ']);
+    v = s.final;
+    if (v && v.st === 'wait' && !(s.vote && s.vote.on) && long(v.at, LIM.final)) add('final', 1, 'ТЕЛЕФОНЫ ЧЁРНЫЕ ' + min(v.at) + ' МИН', 'На всех телефонах — чёрный экран ожидания. Если на терминале сейчас решают последний вопрос, так и должно быть. Если сцена давно кончилась — верните телефоны.', [['ТЕЛЕФОНЫ ОБЫЧНЫЕ', function () { Net.set('final', null); }]], ['tasks', 'ФИНАЛ']);
+    v = s.trip; x = v && v.id ? SG.byId(g.trips || [], v.id) : null;
+    if (x && v.st !== 'on' && long(v.at, LIM.tripWait)) {
+      var no = tripWho(x).filter(function (id) { var q = s['tripok:' + id]; return !(q && q.id === x.id); });
+      add('trip', 1, 'ЭКСПЕДИЦИЯ ЖДЁТ: ' + names(no), 'Все собрались, а эти персонажи «готов» не нажали: ' + names(no) + '. Попросите их отсканировать вход — или начните без них.', [['НАЧАТЬ БЕЗ ОСТАЛЬНЫХ', function () { if (P.tripStart) P.tripStart(x); }]], ['tasks', 'ЭКСПЕДИЦИЯ']);
+    } else if (x && v.st === 'on' && long(v.at, LIM.trip)) add('trip', 1, 'ЭКСПЕДИЦИЯ ИДЁТ ' + min(v.at) + ' МИН', 'Точку не находят, или отметка на нескольких не сходится: сканировать надо вместе, за десять секунд. «Завершить» — считать пройденной, всё, что она даёт, придёт.', [['ЗАВЕРШИТЬ', function () { if (P.tripFinish) P.tripFinish(x); }]], ['tasks', 'ЭКСПЕДИЦИЯ']);
+    v = s.alarm;
+    if (v && v.on && long(v.at, LIM.alarm)) add('alarm', 1, 'АВАРИЯ ВКЛЮЧЕНА ' + min(v.at) + ' МИН', 'Сирена и красный экран держатся дольше обычного. Выключить — телефоны и лента вернутся к главе.', [['ВЫКЛЮЧИТЬ', function () { P.doActions([{ type: 'alarm', on: false }]); }]], ['effects', 'АВАРИЙНЫЙ РЕЖИМ']);
+    v = s.cascade;
+    if (v && v.on && !v.end && long(v.at, (+v.limit || 10) + LIM.cascade)) add('cascade', 2, 'КАСКАД НЕ КОНЧАЕТСЯ', 'Каскад ведёт терминал: проверьте, что игра на ноутбуке открыта. Телефон того, кто чинит, не работает — засчитайте ремонт за него.', [], ['tasks', 'КАСКАД']);
+    v = s.duel;
+    if (v && v.id && !v.win && long(v.at || v.id, LIM.duel)) add('duel', 1, 'ПОТАСОВКА НЕ КОНЧАЕТСЯ', 'Кто-то из пары не отвечает. Прекратить — игра пойдёт дальше без победителя.', [['ПРЕКРАТИТЬ', function () { Net.set('duel', null); Net.set('scene', null); Net.set('duelreq', null); }]], ['tasks', 'ПОТАСОВКА']);
+    v = s.scene;
+    if (v && v.st && long(v.at, LIM.scene)) add('scene', 1, 'СЦЕНА ПОСЛЕ ВЫСТРЕЛА ЗАТЯНУЛАСЬ', 'Телефон того, с кем сцена, не отвечает. «Дальше» — следующий шаг сцены.', [['ДАЛЬШЕ', function () { if (P.sceneSkip) P.sceneSkip(); }]], ['tasks', 'ПОТАСОВКА']);
+    v = SG.interNow(s, n);
+    if (v) { var f = SG.chapterFlow(g, n).inter, w = SG.interWaiting(g, s, n); if (w.length && w.length < P.game.accounts.length && long(v.at, (+f.autoMin || +f.btnMin || 15) + LIM.inter)) add('inter', 1, 'ИНТЕРЛЮДИЯ ЖДЁТ: ' + names(w), 'Остальные готовы, эти — нет: ' + names(w) + '. Закончить интерлюдию можно в «Ходе главы».', [], ['chapter', 'ХОД ГЛАВЫ']); }
+    else if (!s['daydone:' + n]) {
+      var d = SG.dayWaiting(g, s, n), ends = Object.keys(s).filter(function (k) { return /^dayend:/.test(k) && s[k] && s[k].ch === n; }).map(function (k) { return +s[k].at || 0; });
+      if (ends.length >= 3 && d.length && long(Math.max.apply(null, ends), LIM.day)) add('day', 1, 'КОНЕЦ ДНЯ ЖДЁТ: ' + names(d), 'Остальные день закончили, эти — нет: ' + names(d) + '. Завершить день за всех или поставить кого-то в авторежим — в карточке «День и авторежим».', [], ['tasks', 'ДЕНЬ И АВТОРЕЖИМ']);
+    }
+    if (s.auto === false) add('auto', 1, 'АВТОМАТИКА ВЫКЛЮЧЕНА', 'Правила по времени и события сами не срабатывают: глава не пойдёт дальше, пока вы не включите автоматику или не сделаете всё вручную.', [['ВКЛЮЧИТЬ', function () { Net.set('auto', true); }]], ['vars', 'АВТОМАТИКА И ТЕРМИНАЛ']);
+    return l;
+  };
+  P.stallOpen = function (k) {
+    var q = P.stalls().filter(function (x) { return x.k === k; })[0], U = P.consoleApi;
+    if (!q) { P.dialog({ title: 'УЖЕ ОТПУСТИЛО', text: 'Игра пошла дальше сама.' }); return; }
+    var b = q.btns.map(function (x) { return { label: x[0], fn: function () { if (!U.need()) return; P.asAct('ЗАСТРЯЛО · ' + x[0], x[1]); U.done(x[0]); } }; });
+    if (q.go) b.push({ label: 'ПОКАЗАТЬ НА ПУЛЬТЕ', cls: 'dim', fn: function () { if (q.go[0] === 'flow') P.flowGo(); else P.consoleGo(q.go[0], q.go[1]); } });
+    b.push({ label: 'ПОДОЖДАТЬ', cls: 'dim' });
+    P.dialog({ title: q.t, text: q.long, buttons: b });
+  };
 })();
 
 </script>
@@ -34259,6 +34330,8 @@ var qrcode = function() {
     if (l.length && l.every(Boolean) && P.leadOf(who(x), Math.max.apply(null, l))) finish(x);
   }
   P.tripStep = step;   // проверки
+  P.tripStart = function (x) { start(x); };      // С5-5: пульт, «застряло»
+  P.tripFinish = function (x) { finish(x); };
   function point(x, k) {
     var v = S().trip, i = -1;
     x.points.forEach(function (p, j) { if (i < 0 && SG.norm(p.code) === k && (!p.who.length || p.who.indexOf(me()) >= 0)) i = j; });

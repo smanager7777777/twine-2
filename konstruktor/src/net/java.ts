@@ -161,6 +161,7 @@ export const J = {
 	List_sort: (l: any[], f: (a: any, b: any) => number) => void l.sort(f),
 	List_subList: (l: any[], from: number, to: number) => new Sub(l, from, to),
 	Long_compare: (a: number, b: number) => (a < b ? -1 : a > b ? 1 : 0),
+	Long_valueOf: (v: number) => v,
 	Long_parseLong: (s: string) => {
 		if (!/^[-+]?\d{1,18}$/.test(need(s))) {
 			throw new Error(`NumberFormatException: ${s}`);
