@@ -958,7 +958,7 @@
      считает центр (SgLight.java); менять — в обоих местах, сверяет tests/net-test.mjs. */
   var LIGHT_SRC = [['pro', 'Пролог (глава ещё не началась)', 'prologue'], ['inter', 'Интерлюдия', 'interlude'], ['fin', 'Финал', 'finale'],
     ['eve', 'Пауза после конца дня', 'evening'], ['alarm', 'Аварийный режим у всех', 'alarm'], ['trip', 'Экспедиция', 'expedition'], ['casc', 'Каскад поломок', 'alarm']];
-  var LIGHT_NAMES = { prologue: 'Пролог', interlude: 'Интерлюдия', finale: 'Финал', evening: 'Вечер', alarm: 'Тревога', expedition: 'Экспедиция', failure: 'Сбой не устранён' };
+  var LIGHT_NAMES = { prologue: 'Пролог', interlude: 'Интерлюдия', finale: 'Финал', evening: 'Вечер', alarm: 'Тревога', expedition: 'Экспедиция', cascade: 'Каскад', failure: 'Сбой не устранён' };
   var LIGHT_ST = { work: 'работает', repair: 'ремонтировалась', broken: 'требует ремонта', closed: 'не открыта' };
   function lightKey(v) { v = String(v == null ? '' : v).trim(); return /^[\wа-яё.:-]{1,40}$/i.test(v) ? v : ''; }
   function lightConds(l) { return (Array.isArray(l) ? l : []).filter(function (w) { return w && typeof w === 'object'; }).map(function (w) { w.var = String(w.var || ''); w.op = w.op || '='; if (w.value == null) w.value = ''; return w; }); }

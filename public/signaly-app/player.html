@@ -12506,7 +12506,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
      считает центр (SgLight.java); менять — в обоих местах, сверяет tests/net-test.mjs. */
   var LIGHT_SRC = [['pro', 'Пролог (глава ещё не началась)', 'prologue'], ['inter', 'Интерлюдия', 'interlude'], ['fin', 'Финал', 'finale'],
     ['eve', 'Пауза после конца дня', 'evening'], ['alarm', 'Аварийный режим у всех', 'alarm'], ['trip', 'Экспедиция', 'expedition'], ['casc', 'Каскад поломок', 'alarm']];
-  var LIGHT_NAMES = { prologue: 'Пролог', interlude: 'Интерлюдия', finale: 'Финал', evening: 'Вечер', alarm: 'Тревога', expedition: 'Экспедиция', failure: 'Сбой не устранён' };
+  var LIGHT_NAMES = { prologue: 'Пролог', interlude: 'Интерлюдия', finale: 'Финал', evening: 'Вечер', alarm: 'Тревога', expedition: 'Экспедиция', cascade: 'Каскад', failure: 'Сбой не устранён' };
   var LIGHT_ST = { work: 'работает', repair: 'ремонтировалась', broken: 'требует ремонта', closed: 'не открыта' };
   function lightKey(v) { v = String(v == null ? '' : v).trim(); return /^[\wа-яё.:-]{1,40}$/i.test(v) ? v : ''; }
   function lightConds(l) { return (Array.isArray(l) ? l : []).filter(function (w) { return w && typeof w === 'object'; }).map(function (w) { w.var = String(w.var || ''); w.op = w.op || '='; if (w.value == null) w.value = ''; return w; }); }
@@ -27419,7 +27419,7 @@ var qrcode = function() {
     if (v) { var f = SG.chapterFlow(g, n).inter, w = SG.interWaiting(g, s, n); if (w.length && w.length < P.game.accounts.length && long(v.at, (+f.autoMin || +f.btnMin || 15) + LIM.inter)) add('inter', 1, 'ИНТЕРЛЮДИЯ ЖДЁТ: ' + names(w), 'Остальные готовы, эти — нет: ' + names(w) + '. Закончить интерлюдию можно в «Ходе главы».', [], ['chapter', 'ХОД ГЛАВЫ']); }
     else if (!s['daydone:' + n]) {
       var d = SG.dayWaiting(g, s, n), ends = Object.keys(s).filter(function (k) { return /^dayend:/.test(k) && s[k] && s[k].ch === n; }).map(function (k) { return +s[k].at || 0; });
-      if (ends.length >= 3 && d.length && long(Math.max.apply(null, ends), LIM.day)) add('day', 1, 'КОНЕЦ ДНЯ ЖДЁТ: ' + names(d), 'Остальные день закончили, эти — нет: ' + names(d) + '. Завершить день за всех или поставить кого-то в авторежим — в карточке «День и авторежим».', [], ['tasks', 'ДЕНЬ И АВТОРЕЖИМ']);
+      if (ends.length >= 3 && d.length && long(Math.max.apply(null, ends), LIM.day)) add('day', 1, 'КОНЕЦ ДНЯ ЖДЁТ: ' + names(d), 'Остальные день закончили, эти — нет: ' + names(d) + '. Завершить день за всех или поставить кого-то в авторежим — в карточке «День и авторежим».', [], ['chapter', 'ДЕНЬ И АВТОРЕЖИМ']);
     }
     if (s.auto === false) add('auto', 1, 'АВТОМАТИКА ВЫКЛЮЧЕНА', 'Правила по времени и события сами не срабатывают: глава не пойдёт дальше, пока вы не включите автоматику или не сделаете всё вручную.', [['ВКЛЮЧИТЬ', function () { Net.set('auto', true); }]], ['vars', 'АВТОМАТИКА И ТЕРМИНАЛ']);
     return l;

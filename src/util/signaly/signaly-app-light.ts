@@ -20,6 +20,7 @@ export const lightSources: Array<[string, string]> = [
 ];
 export const lightNames: Record<string, string> = {
 	alarm: 'Тревога',
+	cascade: 'Каскад',
 	evening: 'Вечер',
 	expedition: 'Экспедиция',
 	failure: 'Сбой не устранён',
