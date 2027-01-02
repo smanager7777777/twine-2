@@ -70,6 +70,8 @@
 //   у картинки — alt "…" (что видно, пока файла нет);
 // - Экспресс С3-4 (движок 70; app/05, П-181): <<sg-net light "момент" flash [сек] | on | off | scene>>, <<sg-net light auto>> — свет на ленте
 //   через центр игры (ключи light:<момент>, lightscene); чем светить, решает программа «Свет»;
+// - Экспресс С3-7 (движок 71; app/05, П-184): терминал и ассистент из колонок не говорят разом — объявление голосом ждёт его, музыка
+//   терминала пока тише (поля ассистента в пакете), терминал говорит сам — ключ termsay;
 // - Конструктор-01 (движок 65): замок по порядку <<sg-order>> — кнопки нажимают в заданном порядке;
 // - сессия 31 (движок 28, этап Т1 приложения): сеть с телефонами игроков — модуль signaly-net-module.ts
 //   (окно «Сеть» Ctrl+Shift+N и огонёк в углу), действие <<sg-net …>> «Телефонам: …», условие
@@ -110,7 +112,7 @@ import {tipBase} from './signaly-tip';
 const glitchBase = [...glitchRules(defaultGlitch, ':where(.glitchy)'), glitchKeyframes].join('\n');
 
 /** Версия движка. Увеличивать при каждом изменении кода ниже. */
-export const signalyEngineVersion = 70;
+export const signalyEngineVersion = 71;
 
 export const signalyEngineStart =
 	'/* ===== СИГНАЛЫ: движок терминала — не редактировать вручную ===== */';
@@ -317,10 +319,92 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 	var censorOwn = {};
 	var censorAlien = 0;
 
+	/* С3-7 (движок 71; app/05, П-184): ассистент (программа «Свет», колонки ноутбука) и терминал говорят по очереди. Ключи центра:
+	   asay {until} — говорит ассистент: объявление голосом ждёт его, не дольше 30 с, музыка терминала — тише (assist.duck, %);
+	   termsay {until} — говорит терминал: ассистент думает дальше, но не начинает. Ассистента в пакете нет — ничего не меняется. */
+	var assistTalk = [];
+	var assistSaid = 0;
+	var assistWait = 0;
+	var assistDucks = false;
+
+	function assistConf() {
+		var a = packGeneral().assist;
+
+		return !preview && a && a.on === true ? a : null;
+	}
+
+	function assistSays() {
+		var N = window.SgTermNet;
+		var v = N && N.state && N.state.asay;
+
+		return !!(v && v.until > N.now());
+	}
+
+	function assistTell(audio, sec) {
+		var N = window.SgTermNet;
+		var a = assistConf();
+
+		if (!a || a.turn === false || !N || !N.state) {
+			return;
+		}
+
+		var now = N.now();
+
+		assistTalk = assistTalk.filter(function (x) {
+			return x.audio !== audio && x.until > now;
+		});
+		if (sec > 0) {
+			assistTalk.push({audio: audio, until: now + Math.round(sec * 1000)});
+		}
+
+		var until = assistTalk.reduce(function (m, x) {
+			return Math.max(m, x.until);
+		}, 0);
+
+		if (until !== assistSaid && (until || assistSaid > now)) {
+			N.set('termsay', until ? {until: until, at: now} : null);
+		}
+		assistSaid = until;
+	}
+
+	// Объявление готово, а ассистент ещё говорит: подождать. Дольше 30 с не ждём — счёт с первой попытки.
+	function assistHolds(a) {
+		var conf = assistConf();
+
+		if (!conf || conf.turn === false || !(a.audio || a.speech) || !assistSays()) {
+			assistWait = 0;
+			return false;
+		}
+		assistWait = assistWait || Date.now();
+		return Date.now() - assistWait < 30000;
+	}
+
+	// Музыка терминала, пока он говорит: «звук», который кончается вместе с его словами (duckStart).
+	function assistDuck() {
+		var conf = assistConf();
+		var level = conf ? (conf.duck === undefined || conf.duck === '' ? 30 : Number(conf.duck)) : 100;
+
+		if (assistDucks || !conf || !(level < 100) || !assistSays()) {
+			return;
+		}
+		assistDucks = true;
+		duckWith({
+			ended: false,
+			get paused() {
+				if (assistSays()) {
+					return false;
+				}
+				assistDucks = false;
+				return true;
+			}
+		}, ':playing', level);
+	}
+
 	function speakHold(audio) {
 		var hold = function (sec) {
 			var N = window.SgTermNet;
 
+			assistTell(audio, sec);
 			if (censorHas === null) {
 				censorHas = Story.filter(function (p) {
 					return p.tags.indexOf('app-settings') !== -1 && /"censor":\{[^{}]*"on":true/.test(p.text);
@@ -6256,7 +6340,8 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 				return due[x.name] - due[y.name];
 			})[0];
 
-			if (next) {
+			if (next && !assistHolds(next)) {
+				assistWait = 0;
 				sayStart(next);
 				changed = false;
 			}
@@ -6298,6 +6383,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		});
 	}
 	setInterval(sayTick, 500);
+	setInterval(assistDuck, 300);
 	setup.signaly.sayTick = sayTick;
 	setup.signaly.sayNow = function () {
 		return sayNow ? {name: sayNow.a.name, over: !!sayNow.over, music: sayNow.music || '', mute: !!sayNow.mute, playing: !!sayNow.audio && !sayNow.audio.paused} : null;
@@ -16746,7 +16832,10 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 	}
 
 	function duckStart(src, who, percent) {
-		var audio = signalFor(String(src));
+		duckWith(signalFor(String(src)), who, percent);
+	}
+
+	function duckWith(audio, who, percent) {
 		var level = Number(percent);
 
 		duckList = duckList.filter(function (d) {
