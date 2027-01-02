@@ -110,7 +110,9 @@ export function normAssist(raw: unknown): AppGame {
 		hush: arr(x.hush)
 			.map(lightKey)
 			.filter((k, i, l) => k && l.indexOf(k) === i),
-		text: x.text !== false
+		text: x.text !== false,
+		turn: x.turn !== false,
+		duck: x.duck === undefined || x.duck === null || x.duck === '' ? 30 : Math.max(0, Math.min(100, Math.round(Number(x.duck)) || 0))
 	};
 }
 

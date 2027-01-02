@@ -205,6 +205,8 @@ const AssistFields: React.FC<{game: AppGame; setGame: (game: AppGame) => void}> 
 					<NumField label={k('max')} max={400} min={20} onChange={max => set({max})} value={A.max} />
 					<NumField label={k('pause')} max={3600} onChange={pause => set({pause})} value={A.pause} />
 					<CheckField label={k('text')} onChange={text => set({text})} value={A.text} />
+					<CheckField hint={k('turnHint')} label={k('turn')} onChange={turn => set({turn})} value={A.turn} />
+					<NumField hint={k('duckHint')} label={k('duck')} max={100} onChange={duck => set({duck})} value={A.duck} />
 					<Checks hint={k('hushHint')} items={[...keys.map(x => ({id: x.id, label: x.name})), ...gone.map((id: string) => ({id, label: l('res.gone', {id})}))]} label={k('hush')} onChange={hush => set({hush})} value={A.hush} />
 				</>
 			)}

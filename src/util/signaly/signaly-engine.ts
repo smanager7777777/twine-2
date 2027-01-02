@@ -70,6 +70,9 @@
 //   у картинки — alt "…" (что видно, пока файла нет);
 // - Экспресс С3-4 (движок 70; app/05, П-181): <<sg-net light "момент" flash [сек] | on | off | scene>>, <<sg-net light auto>> — свет на ленте
 //   через центр игры (ключи light:<момент>, lightscene); чем светить, решает программа «Свет»;
+// - Экспресс С3-7 (движок 71; app/05, П-184): терминал и ассистент из колонок не говорят разом — объявление голосом ждёт его, музыка
+//   терминала пока тише (поля ассистента в пакете), терминал говорит сам — ключ termsay; аварийный режим и обратный отсчёт с пульта
+//   мастера видны и на терминале — полосой вверху;
 // - Конструктор-01 (движок 65): замок по порядку <<sg-order>> — кнопки нажимают в заданном порядке;
 // - сессия 31 (движок 28, этап Т1 приложения): сеть с телефонами игроков — модуль signaly-net-module.ts
 //   (окно «Сеть» Ctrl+Shift+N и огонёк в углу), действие <<sg-net …>> «Телефонам: …», условие
@@ -110,7 +113,7 @@ import {tipBase} from './signaly-tip';
 const glitchBase = [...glitchRules(defaultGlitch, ':where(.glitchy)'), glitchKeyframes].join('\n');
 
 /** Версия движка. Увеличивать при каждом изменении кода ниже. */
-export const signalyEngineVersion = 70;
+export const signalyEngineVersion = 71;
 
 export const signalyEngineStart =
 	'/* ===== СИГНАЛЫ: движок терминала — не редактировать вручную ===== */';
@@ -317,10 +320,92 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 	var censorOwn = {};
 	var censorAlien = 0;
 
+	/* С3-7 (движок 71; app/05, П-184): ассистент (программа «Свет», колонки ноутбука) и терминал говорят по очереди. Ключи центра:
+	   asay {until} — говорит ассистент: объявление голосом ждёт его, не дольше 30 с, музыка терминала — тише (assist.duck, %);
+	   termsay {until} — говорит терминал: ассистент думает дальше, но не начинает. Ассистента в пакете нет — ничего не меняется. */
+	var assistTalk = [];
+	var assistSaid = 0;
+	var assistWait = 0;
+	var assistDucks = false;
+
+	function assistConf() {
+		var a = packGeneral().assist;
+
+		return !preview && a && a.on === true ? a : null;
+	}
+
+	function assistSays() {
+		var N = window.SgTermNet;
+		var v = N && N.state && N.state.asay;
+
+		return !!(v && v.until > N.now());
+	}
+
+	function assistTell(audio, sec) {
+		var N = window.SgTermNet;
+		var a = assistConf();
+
+		if (!a || a.turn === false || !N || !N.state) {
+			return;
+		}
+
+		var now = N.now();
+
+		assistTalk = assistTalk.filter(function (x) {
+			return x.audio !== audio && x.until > now;
+		});
+		if (sec > 0) {
+			assistTalk.push({audio: audio, until: now + Math.round(sec * 1000)});
+		}
+
+		var until = assistTalk.reduce(function (m, x) {
+			return Math.max(m, x.until);
+		}, 0);
+
+		if (until !== assistSaid && (until || assistSaid > now)) {
+			N.set('termsay', until ? {until: until, at: now} : null);
+		}
+		assistSaid = until;
+	}
+
+	// Объявление готово, а ассистент ещё говорит: подождать. Дольше 30 с не ждём — счёт с первой попытки.
+	function assistHolds(a) {
+		var conf = assistConf();
+
+		if (!conf || conf.turn === false || !(a.audio || a.speech) || !assistSays()) {
+			assistWait = 0;
+			return false;
+		}
+		assistWait = assistWait || Date.now();
+		return Date.now() - assistWait < 30000;
+	}
+
+	// Музыка терминала, пока он говорит: «звук», который кончается вместе с его словами (duckStart).
+	function assistDuck() {
+		var conf = assistConf();
+		var level = conf ? (conf.duck === undefined || conf.duck === '' ? 30 : Number(conf.duck)) : 100;
+
+		if (assistDucks || !conf || !(level < 100) || !assistSays()) {
+			return;
+		}
+		assistDucks = true;
+		duckWith({
+			ended: false,
+			get paused() {
+				if (assistSays()) {
+					return false;
+				}
+				assistDucks = false;
+				return true;
+			}
+		}, ':playing', level);
+	}
+
 	function speakHold(audio) {
 		var hold = function (sec) {
 			var N = window.SgTermNet;
 
+			assistTell(audio, sec);
 			if (censorHas === null) {
 				censorHas = Story.filter(function (p) {
 					return p.tags.indexOf('app-settings') !== -1 && /"censor":\{[^{}]*"on":true/.test(p.text);
@@ -5972,7 +6057,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		var full = el.getBoundingClientRect();
 		var y = f.top;
 
-		['timer', 'vote'].forEach(function (k) {
+		['alarm', 'count', 'timer', 'vote'].forEach(function (k) {
 			var bar = topBars[k];
 
 			if (!bar) {
@@ -6231,6 +6316,52 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		}
 	}
 
+	/* С3-7 (движок 71): общая авария и обратный отсчёт с пульта мастера (или из правила) — у телефонов на экране, у «Света» на ленте,
+	   а на терминале их не было видно. Теперь — полоса над экраном: ничего не закрывает, экран ниже на её высоту. Отсчёт самого
+	   терминала (line) идёт своей полосой; авария одному телефону (alarm@…) — не сюда. */
+	var wallBars = {alarm: null, count: null};
+
+	function wallBar(kind, text, num) {
+		var el = wallBars[kind];
+
+		if (!text && !num) {
+			if (el) {
+				el.remove();
+				wallBars[kind] = null;
+				topBar(kind, null);
+			}
+			return;
+		}
+		if (!el) {
+			el = wallBars[kind] = $('<div class="sg-wall-bar"><span class="sg-wall-text"></span><span class="sg-wall-num"></span></div>').addClass('sg-wall-' + kind).attr('role', kind === 'alarm' ? 'alert' : 'timer').appendTo(document.body)[0];
+		}
+
+		var was = el.firstChild.textContent;
+
+		$(el).find('.sg-wall-text').text(text);
+		$(el).find('.sg-wall-num').text(num);
+		if (topBars[kind] === el && was !== text) {
+			topPlace();
+		}
+		topBar(kind, el);
+	}
+
+	function wallTick() {
+		if (preview || !started || restoring || !State.passage) {
+			return;
+		}
+
+		var st = netState();
+		var N = window.SgTermNet;
+		var a = st.alarm;
+		var c = st.countdown;
+		var left = c && c.on === true && !c.line && N ? Math.ceil((Number(c.until) - N.now()) / 1000) : 0;
+
+		wallBar('alarm', a && a.on === true ? String(a.title || 'АВАРИЙНЫЙ РЕЖИМ') + (a.text ? '. ' + a.text : '') : '', '');
+		wallBar('count', left > 0 ? String(c.title || '') : '', left > 0 ? Math.floor(left / 60) + ':' + ('0' + (left % 60)).slice(-2) : '');
+	}
+	setInterval(wallTick, 500);
+
 	function sayTick() {
 		if (preview || !started || restoring || !State.passage || (Engine.isIdle && !Engine.isIdle()) || !sayList().length) {
 			return;
@@ -6256,7 +6387,8 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 				return due[x.name] - due[y.name];
 			})[0];
 
-			if (next) {
+			if (next && !assistHolds(next)) {
+				assistWait = 0;
 				sayStart(next);
 				changed = false;
 			}
@@ -6298,6 +6430,7 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		});
 	}
 	setInterval(sayTick, 500);
+	setInterval(assistDuck, 300);
 	setup.signaly.sayTick = sayTick;
 	setup.signaly.sayNow = function () {
 		return sayNow ? {name: sayNow.a.name, over: !!sayNow.over, music: sayNow.music || '', mute: !!sayNow.mute, playing: !!sayNow.audio && !sayNow.audio.paused} : null;
@@ -6308,6 +6441,11 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 		'.sg-say-big .sg-say-text { box-sizing: border-box; font-size: 6vh; font-weight: bold; padding: 0 1em; width: var(--sg-in-w); line-height: 1.35; text-shadow: 0 0 2vh currentColor; }\n' +
 		'.sg-say-line { background: rgba(0, 0, 0, 0.9); border: 2px solid currentColor; box-sizing: border-box; padding: 0.6em 1em; }\n' +
 		'.sg-say-line .sg-say-text { font-size: 1.1em; line-height: 1.3; overflow-wrap: anywhere; }\n' +
+		'.sg-wall-bar { align-items: center; background: #140000; border: 3px solid #ff2211; box-sizing: border-box; color: #ff2211; display: flex; font-size: 3vh; font-weight: bold; gap: 0 1em; justify-content: center; letter-spacing: 0.06em; line-height: 1.25; padding: 0.35em 1em; pointer-events: none; position: fixed; text-align: center; z-index: 2147480900; }\n' +
+		'.sg-wall-text { overflow-wrap: anywhere; }\n' +
+		'.sg-wall-num { flex: none; font-size: 6vh; font-variant-numeric: tabular-nums; line-height: 1; }\n' +
+		'.sg-wall-alarm { animation: sg-wall-beat 2s ease-in-out infinite; }\n' +
+		'@keyframes sg-wall-beat { 50% { background: #4a0000; } }\n' +
 		'.sg-say-timer { align-items: center; background: #140000; border: 3px solid #ff2211; box-sizing: border-box; color: #ff2211; display: flex; gap: 0 1em; justify-content: space-evenly; left: 0; padding: 1vh 0.8em; pointer-events: none; position: fixed; right: 0; text-align: center; top: 0; z-index: 2147481500; }\n' +
 		'.sg-say-timer-text { flex: 0 1 auto; font-size: 3.5vh; letter-spacing: 0.08em; line-height: 1.25; min-width: 0; }\n' +
 		'.sg-say-timer-num { flex: none; font-size: 16vh; font-variant-numeric: tabular-nums; font-weight: bold; line-height: 1; text-shadow: 0 0 3vh currentColor; }\n' +
@@ -16746,7 +16884,10 @@ const engineBody = String.raw`/* Версия движка: ${signalyEngineVersi
 	}
 
 	function duckStart(src, who, percent) {
-		var audio = signalFor(String(src));
+		duckWith(signalFor(String(src)), who, percent);
+	}
+
+	function duckWith(audio, who, percent) {
 		var level = Number(percent);
 
 		duckList = duckList.filter(function (d) {

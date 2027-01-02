@@ -128,10 +128,10 @@ it('«Прогнать главу»: какой свет когда', () => {
 });
 
 describe('вопросы ассистенту (П-183)', () => {
-	const on = {on: true, name: 'ГОЛОС', hint: 'Коротко.', from: 1, max: 90, pause: 0, hush: ['first', 'spark'], text: false};
+	const on = {on: true, name: 'ГОЛОС', hint: 'Коротко.', from: 1, max: 90, pause: 0, hush: ['first', 'spark'], text: false, turn: false, duck: 0};
 
 	it('умолчания и испорченные значения — как у приложения', () => {
-		[undefined, null, 'x', [], {}, {on: 1}, {on: true, max: 5, pause: '', from: -2, hush: 'x'}, {on: true, max: 'так', pause: 99999, hush: ['a', 'a', '', 'плохой ключ', null]}, on].forEach(v => expect(normAssist(same(v ?? null))).toEqual(same(SG.normAssist(same(v ?? null)))));
+		[undefined, null, 'x', [], {}, {on: 1}, {on: true, max: 5, pause: '', from: -2, hush: 'x'}, {on: true, max: 'так', pause: 99999, hush: ['a', 'a', '', 'плохой ключ', null], duck: 'так', turn: 0}, {on: true, duck: 250}, {on: true, duck: ''}, on].forEach(v => expect(normAssist(same(v ?? null))).toEqual(same(SG.normAssist(same(v ?? null)))));
 	});
 
 	it('туда и обратно без потерь; «Проверка» говорит то же, что приложение', () => {

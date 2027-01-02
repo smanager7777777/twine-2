@@ -160,10 +160,13 @@ check('ассистент: сначала выключен', !(await field('Иг
 await field('Игроки могут спрашивать').check();
 await field('Как подписан ассистент').fill('ГОЛОС34');
 await appWin().getByRole('group', {name: 'Молчит, пока на ленте'}).getByText('Искра', {exact: true}).click();
+await field('Не говорить разом с терминалом').uncheck();
+await field('Музыка терминала, пока он говорит, %').fill('15');
 await field('Игроки могут спрашивать').scrollIntoViewIfNeeded();
 await win.screenshot({path: shot('assist')});
 await save();
 check('ассистент — в истории', general().assist?.on === true && general().assist.name === 'ГОЛОС34' && JSON.stringify(general().assist.hush) === '["spark"]', JSON.stringify(general().assist));
+check('С3-7: по очереди с терминалом и тише музыка — в истории', general().assist.turn === false && general().assist.duck === 15, JSON.stringify(general().assist));
 check('свет — в истории', light().systems?.[0]?.key === 'sys1' && light().systems[0].v === 'pump34' && light().systems[0].row === 'НАСОС34' && light().moments?.[0]?.key === 'spark' && light().moments[0].when?.[0]?.var === 'pump34' && light().moments[0].when[0].value === '1' && light().total?.by === 'systems', JSON.stringify(light()));
 check('ключ главы', /"light":"first34"/.test(passageText('Приложение')));
 check('действие кода пакета не потеряно', /"type":"light","op":"flash","key":"spark","seconds":4/.test(passageText('Коды')) || /&quot;light&quot;/.test(storyFile()), passageText('Коды').slice(-900));
