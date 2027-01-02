@@ -23,7 +23,7 @@ describe('событие «окно-сообщение» (popup)', () => {
 	});
 
 	it('движок 33 знает слово popup и показывает окно', () => {
-		expect(signalyEngineVersion).toBe(72);
+		expect(signalyEngineVersion).toBe(73);
 		const engine = signalyEngineBlock();
 
 		expect(engine).toContain('(repeat|stay|popup|ack|delay|priority)');

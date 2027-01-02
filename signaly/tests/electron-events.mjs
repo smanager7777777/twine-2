@@ -237,7 +237,7 @@ await win.waitForTimeout(1000);
 const file = storyFile();
 const admin = passageIn(file, 'Admin');
 
-check('движок 72', file.includes('Версия движка: 72'));
+check('движок 73', file.includes('Версия движка: 73'));
 check('в истории: пассаж Admin с тегом sg-event и командой первой строкой', /tags="sg-event"/.test(admin.tag) && admin.text.startsWith('<<sg-event setup.visits("Start") gt 0'), `${admin.tag} ${admin.text.slice(0, 80)}`);
 
 /* 4. Окно «Коды»: код из условия спрашивает личный код */

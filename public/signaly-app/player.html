@@ -19962,12 +19962,20 @@ var qrcode = function() {
     }
     function one(i) {
       live++;
-      var w, t, fin = false;
-      function end(ok) { if (fin) return; fin = true; clearTimeout(t); try { w.close(); } catch (e) { /* уже */ } live--; res[i] = ok; check(); pump(); }
-      try { w = new WebSocket(list[i]); } catch (e) { live--; res[i] = false; check(); pump(); return; }
+      var w = null, t, fin = false;
+      function end(ok) { if (fin) return; fin = true; clearTimeout(t); if (w) try { w.close(); } catch (e) { /* уже */ } live--; res[i] = ok; check(); pump(); }
+      function ask(ms) {
+        if (fin) return;
+        clearTimeout(t);
+        try { w = new WebSocket(list[i]); } catch (e) { end(false); return; }
+        t = setTimeout(function () { end(false); }, ms);
+        w.onopen = function () { end(true); };
+        w.onerror = function () { end(false); };
+      }
+      // С5-1: сначала обычный запрос (центр отвечает строкой): WebSocket при переборе адресов браузер придерживает до 5 с, и центр не находился
+      if (!window.fetch) { ask(1500); return; }
       t = setTimeout(function () { end(false); }, 1500);
-      w.onopen = function () { end(true); };
-      w.onerror = function () { end(false); };
+      window.fetch(list[i].replace(/^ws/, 'http').replace(/\/*$/, '/'), { mode: 'no-cors', cache: 'no-store' }).then(function () { ask(7000); }, function () { end(false); });
     }
     function pump() { while (!over && live < 32 && next < list.length) one(next++); }
     pump();
@@ -34878,26 +34886,37 @@ var qrcode = function() {
   function S() { return Net.state || {}; }
   function master() { return !!(P.state && P.state.masterDev); }
   function kept() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
-  function keep(k) { try { if (k) localStorage.setItem(KEY, JSON.stringify({ epoch: Net.epoch, key: k })); else localStorage.removeItem(KEY); } catch (e) { /* нет места — до перезапуска центр помнит сам */ } }
+  function keep(k) { try { if (k) localStorage.setItem(KEY, JSON.stringify({ epoch: Net.epoch, key: k, kid: (info && info.kid) || '' })); else localStorage.removeItem(KEY); } catch (e) { /* нет места — до перезапуска центр помнит сам */ } }
   P.lightInfo = function () { return info; };
+  /* С5-1: ключ создают на одном пульте, а вернуть его новому центру может понадобиться с другого (сел телефон мастера — центр и пульт разом):
+     каждый пульт держит у себя нынешний ключ; отпечаток (kid) другой — спросить. */
+  var askedKid = '';
+  function learn() {
+    if (!info || !info.key || !master()) return;
+    var k = kept(), kid = info.kid || '1';
+    if (k && k.epoch === Net.epoch && (k.kid || '') === (info.kid || '')) return;
+    if (askedKid === Net.epoch + kid) return;
+    askedKid = Net.epoch + kid;
+    Net.send({ t: 'admin', op: 'light', show: true });
+  }
 
   function got(o) {
     if (o.err) { P.dialog({ title: 'КЛЮЧ КОРОТКИЙ', warn: true, text: 'Нужно от 8 до 40 латинских букв и цифр. Пробелы и дефисы не считаются.' }); return; }
     var was = P.lightSum();
     info = o;
     if (o.off && !o.key) keep('');
-    if (o.secret) { keep(o.secret); if (asked) { asked = false; show(o.secret); } }
+    if (o.secret) { keep(o.secret); if (asked) { asked = false; show(o.secret); } } else learn();
     draw();
     if (JSON.stringify(was) !== JSON.stringify(P.lightSum()) && P.overDirty) P.overDirty();
   }
   Net.on('light', got);
   Net.on('welcome', function (w) {
-    info = w.light || null;
+    info = w.light || null; askedKid = '';
     if (!info || !master()) { draw(); return; }
     var k = kept();
     if (info.off) keep('');
     else if (!info.key && k && k.epoch === Net.epoch && k.key) Net.send({ t: 'admin', op: 'light', key: k.key });
-    else if (info.key && !(k && k.epoch === Net.epoch)) Net.send({ t: 'admin', op: 'light', show: true });
+    else learn();
     draw();
   });
 

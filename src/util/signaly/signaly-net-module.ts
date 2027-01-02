@@ -66,7 +66,10 @@ export const signalyNetModule = String.raw`/* СИГНАЛЫ — сетевой 
     var w;
     try { w = new W.WebSocket(N.url); } catch (e) { retry(); return; }
     ws = w;
+    // С5-1: прежний телефон-центр ушёл из сети — адрес молчит, и подключение висело бы минутами: через 9 с это неудача
+    var slow = setTimeout(function () { if (ws === w && w.readyState === 0) try { w.close(); } catch (e) {} }, 9000);
     w.onopen = function () {
+      clearTimeout(slow);
       heard = Date.now();
       fails = 0;
       w.send(JSON.stringify({ t: 'hello', role: 'terminal', dev: N.dev, acc: null, name: N.name, ver: 'term-net-2', epoch: N.epoch, since: N.seq, gen: N.gen || undefined }));
@@ -78,7 +81,7 @@ export const signalyNetModule = String.raw`/* СИГНАЛЫ — сетевой 
       }, 8000);
     };
     w.onmessage = function (e) { heard = Date.now(); var o; try { o = JSON.parse(e.data); } catch (x) { return; } got(o); };
-    w.onclose = function () { if (ws !== w) return; ws = null; clearInterval(pinger); var was = N.on; N.on = false; if (!was) fails++; if (was) fire('status'); retry(); };
+    w.onclose = function () { clearTimeout(slow); if (ws !== w) return; ws = null; clearInterval(pinger); var was = N.on; N.on = false; if (!was) fails++; if (was) fire('status'); retry(); };
     w.onerror = function () {};
   }
   function retry() {
@@ -309,23 +312,40 @@ export const signalyNetModule = String.raw`/* СИГНАЛЫ — сетевой 
     for (var i = 0; i < 256; i++) l.push('192.168.' + i + '.1');
     return l;
   };
+  /* С5-1: поиск центра, который подняли на другом телефоне. Chrome задерживает каждый новый WebSocket до 5 с, когда много подключений
+     не удалось или ещё ждут, — при переборе сотен адресов срок истекал раньше, чем дело доходило до центра, и терминал его не находил.
+     Поэтому адреса спрашиваем обычным запросом (центр отвечает на него строкой; запросы Chrome не придерживает) и только ответившему
+     открываем WebSocket. Не ответил никто и очень быстро — запросы запрещены или адреса отказывают: перебор по-старому. */
+  function askWs(host, ms, cb) {
+    var w = null, t, over = false;
+    function end(ok) { if (over) return; over = true; clearTimeout(t); try { w.close(); } catch (e) {} cb(ok); }
+    try { w = new W.WebSocket(N.norm(host)); } catch (e) { cb(false); return; }
+    t = setTimeout(function () { end(false); }, ms);
+    w.onopen = function () { end(true); };
+    w.onerror = function () { end(false); };
+  }
+  function askHttp(host, cb) {
+    var over = false, c = W.AbortController ? new W.AbortController() : null, t;
+    function end(ok) { if (over) return; over = true; clearTimeout(t); if (ok) askWs(host, 7000, cb); else { if (c) try { c.abort(); } catch (e) {} cb(false); } }
+    t = setTimeout(function () { end(false); }, 1500);
+    try { W.fetch(N.norm(host).replace(/^ws/, 'http').replace(/\/*$/, '/'), { mode: 'no-cors', cache: 'no-store', credentials: 'omit', signal: c ? c.signal : undefined }).then(function () { end(true); }, function () { end(false); }); } catch (e) { end(false); }
+  }
   N.find = function (done, list) {
-    list = (list || N.candidates()).slice(); var found = false, live = 0;
-    function one(host) {
-      live++;
-      var w, t;
-      function end(ok) { if (!w) return; clearTimeout(t); try { w.close(); } catch (e) {} w = null; live--; if (ok && !found) { found = true; done(host); } next(); }
-      try { w = new W.WebSocket(N.norm(host)); } catch (e) { live--; next(); return; }
-      t = setTimeout(function () { end(false); }, 1500);
-      w.onopen = function () { end(true); };
-      w.onerror = function () { end(false); };
+    list = (list || N.candidates()).slice();
+    function sweep(ask, none) {
+      var l = list.slice(), found = false, live = 0;
+      function one(host) { live++; ask(host, function (ok) { live--; if (ok && !found) { found = true; done(host); } next(); }); }
+      function next() {
+        if (found) return;
+        while (!found && live < 48 && l.length) one(l.shift());
+        if (!found && !live && !l.length) { found = true; none(); }
+      }
+      next();
     }
-    function next() {
-      if (found) return;
-      while (live < 48 && list.length) one(list.shift());
-      if (!live && !list.length) done(null);
-    }
-    next();
+    function old() { sweep(function (h, cb) { askWs(h, 1500, cb); }, function () { done(null); }); }
+    if (!W.fetch) { old(); return; }
+    var t0 = Date.now();
+    sweep(askHttp, function () { if (Date.now() - t0 < 1400) old(); else done(null); });
   };
 
   /* ---------- QR «СЕТЬ» с камеры ноутбука (jsQR, если вставлен, или BarcodeDetector) ---------- */
