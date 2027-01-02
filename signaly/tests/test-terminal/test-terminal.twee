@@ -18,7 +18,7 @@
 
 :: StoryScript [script]
 /* ===== СИГНАЛЫ: движок терминала — не редактировать вручную ===== */
-/* Версия движка: 71. Обновляется программой «Twine СИГНАЛЫ».
+/* Версия движка: 72. Обновляется программой «Twine СИГНАЛЫ».
    Настройки — в окне «Оформление терминала» (они лежат в таблице стилей).
    Свой код пишите ниже конца этого блока. */
 (function () {
@@ -63,7 +63,7 @@
 	// Предпросмотр в программе: без стартового экрана, автокопии и защиты.
 	var preview = window.SIGNALY_PREVIEW;
 
-	setup.signaly = {engine: 71, preview: !!preview};
+	setup.signaly = {engine: 72, preview: !!preview};
 
 	// Русские служебные надписи SugarCube (этап 6, ответ 4А). Код автора стоит
 	// ниже движка, поэтому его надписи главнее.
@@ -264,6 +264,47 @@
 			N.set('termsay', until ? {until: until, at: now} : null);
 		}
 		assistSaid = until;
+	}
+
+	/* С4-2 (движок 72; app/05, П-185): termcycle {v: "01250", at} — цикл на табло; termsaid {list: [{t, at}]} — что объявлено вслух, последние
+	   шесть. Ответ центра приходит не сразу: отправленное помним сами, не дошло — через 8 секунд ещё раз. */
+	var assistSent = {v: '', at: 0};
+	var assistList = null;
+
+	function assistKnows() {
+		var a = assistConf();
+
+		return a && a.know !== false && window.SgTermNet && window.SgTermNet.state ? window.SgTermNet : null;
+	}
+
+	function assistSay(text) {
+		var N = assistKnows();
+		var t = String(text === undefined || text === null ? '' : text).replace(/\s+/g, ' ').trim().slice(0, 400);
+
+		if (!N || !t) {
+			return;
+		}
+
+		var old = N.state.termsaid && Array.isArray(N.state.termsaid.list) ? N.state.termsaid.list : [];
+
+		// два объявления подряд: первое до центра ещё не дошло
+		if (assistList && assistList.length && !old.some(function (x) {
+			return x && x.at === assistList[assistList.length - 1].at;
+		}) && N.now() - assistList[assistList.length - 1].at < 8000) {
+			old = assistList;
+		}
+		assistList = old.concat({t: t, at: N.now()}).slice(-6);
+		N.set('termsaid', {list: assistList});
+	}
+
+	function assistCycle(value) {
+		var N = assistKnows();
+
+		if (!N || !value || (N.state.termcycle && N.state.termcycle.v === value) || (assistSent.v === value && Date.now() - assistSent.at < 8000)) {
+			return;
+		}
+		assistSent = {v: value, at: Date.now()};
+		N.set('termcycle', {v: value, at: N.now()});
 	}
 
 	// Объявление готово, а ассистент ещё говорит: подождать. Дольше 30 с не ждём — счёт с первой попытки.
@@ -6046,6 +6087,7 @@
 			N.set('speech', {id: String(a.speech), at: N.now()});
 		}
 		saveVars();
+		assistSay(a.text);
 		sayShow(a, mute);
 		if (a.music === 'pause' && musState().playing && musState().cur) {
 			// терминал перезапустили — музыку, как всегда после сбоя, включает мастер
@@ -14743,6 +14785,7 @@
 		var target = cycleTarget(t);
 
 		if (target !== null) {
+			assistCycle(target);
 			if (store.cycle === undefined) {
 				store.cycle = target;
 				store.seen = target;
@@ -17774,7 +17817,7 @@ body { background: #000; display: block; }
 
 
 :: Начало {"position":"0,200","size":"100,100"}
-ТЕСТ ТЕРМИНАЛА — сборка: С3-7 (движок 71)
+ТЕСТ ТЕРМИНАЛА — сборка: Экспресс С4-4, 02.01.2027 (движок 72)
 Пакет телефонов: test-net-pack из релиза signaly-app (П20). Центр — мастерский телефон; терминал: Ctrl+Shift+N → адрес центра или «QR камерой».
 
 НОВОЕ В СБОРКЕ:

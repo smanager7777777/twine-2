@@ -32,7 +32,13 @@ const passages = assist => `
 <<sg-announce "Голос второй" manual text "Проверка голоса" audio "${voice}" view line>>
 <<sg-announce "Молча" manual text "Проверка строки" view line seconds 1>>
 
-:: Проба [t-blue] {"position":"200,300","size":"100,100"}
+${assist.on ? `:: Строка [sg-ticker] {"position":"300,300","size":"100,100"}
+<<sg-ticker screen "Проба">>
+<<sg-cycle var "$probecyc" spin 1 gap 0.1>>
+<<sg-cycle-at 0 "00007">>
+<<sg-cycle-at 1 "01250">>
+
+` : ''}:: Проба [t-blue] {"position":"200,300","size":"100,100"}
 Экран пробы.
 `;
 const results = [];
@@ -84,6 +90,12 @@ const loud = page => page.evaluate(() => Math.round(SugarCube.SimpleAudio.tracks
 	const page = await open('on', {on: true, name: 'Проба', turn: true, duck: 25, hint: 'Скобки {{имя}} — не помеха'});
 
 	check('музыка играет как обычно', (await loud(page)) === 100, await loud(page));
+	// С4-2 (движок 72): цикл на табло — центру, при каждой смене один раз
+	const key = k => page.evaluate(x => window.SgTermNet.state[x] || null, k);
+	// отправленное до подмены центра помнится 8 секунд
+	check('цикл на табло — центру', await until(page, () => (window.SgTermNet.state.termcycle || {}).v === '00007', null, 12000), await key('termcycle'));
+	await page.evaluate(() => { SugarCube.State.variables.probecyc = 1; });
+	check('цикл сменился — центр знает', await until(page, () => (window.SgTermNet.state.termcycle || {}).v === '01250', null, 4000), await key('termcycle'));
 	await page.evaluate(() => { talk(4000); say('Голос'); });
 	check('ассистент говорит — музыка терминала тише, до 25 %', await until(page, () => Math.round(SugarCube.SimpleAudio.tracks.get('assist-probe').audio.volume * 100) === 25), await loud(page));
 	await page.waitForTimeout(900);
@@ -103,6 +115,7 @@ const loud = page => page.evaluate(() => Math.round(SugarCube.SimpleAudio.tracks
 	await page.evaluate(() => { talk(5000); say('Молча'); });
 	check('объявление без голоса ассистента не ждёт', await until(page, () => (SugarCube.setup.signaly.sayNow() || {}).name === 'Молча', null, 2000), await now(page));
 	await until(page, () => !SugarCube.setup.signaly.sayNow());
+	check('что объявил терминал — центру, по порядку', await page.evaluate(() => JSON.stringify(((window.SgTermNet.state.termsaid || {}).list || []).map(x => x.t))) === JSON.stringify(['Проверка голоса', 'Проверка строки', 'Проверка строки']), await key('termsaid'));
 	// авария и отсчёт с пульта мастера — полосой над экраном, экран ниже на её высоту
 	const top = () => page.evaluate(() => { const b = [...document.querySelectorAll('.sg-wall-bar')].map(x => x.getBoundingClientRect()); const f = document.querySelector('#passages').getBoundingClientRect(); return {n: b.length, text: [...document.querySelectorAll('.sg-wall-bar')].map(x => x.textContent).join('|'), free: b.every(x => x.bottom <= f.top + 1), inside: b.every(x => x.left >= f.left - 1 && x.right <= f.right + 1), top: Math.round(f.top), bottom: Math.round(f.bottom)}; });
 	const was = await top();
@@ -125,12 +138,13 @@ const loud = page => page.evaluate(() => Math.round(SugarCube.SimpleAudio.tracks
 	await page.evaluate(() => { back(); talk(0); });
 	await page.close();
 }
-for (const [name, assist, what] of [['off', {on: false, duck: 25}, 'ассистент в пакете выключен'], ['turn', {on: true, turn: false, duck: 100}, '«не говорить разом» выключено, музыку не трогать']]) {
+for (const [name, assist, what] of [['quiet', {on: true, turn: false, duck: 100, know: false}, '«рассказывает об игре» выключено'], ['off', {on: false, duck: 25}, 'ассистент в пакете выключен'], ['turn', {on: true, turn: false, duck: 100}, '«не говорить разом» выключено, музыку не трогать']]) {
 	const page = await open(name, assist);
 
 	await page.evaluate(() => { talk(6000); say('Голос'); });
 	check(what + ' — объявление не ждёт', await until(page, () => (SugarCube.setup.signaly.sayNow() || {}).name === 'Голос', null, 2000), await now(page));
 	await page.waitForTimeout(700);
+	check(what + ' — что объявлено, знает центр только с ассистентом', (await page.evaluate(() => !!window.SgTermNet.state.termsaid)) === (assist.on && assist.know !== false), await page.evaluate(() => window.SgTermNet.state.termsaid));
 	check(what + ' — музыка прежняя, termsay не пишется', (await loud(page)) === 100 && (await page.evaluate(() => sent.length)) === 0, [await loud(page), await page.evaluate(() => sent)]);
 	await page.close();
 }

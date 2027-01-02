@@ -199,7 +199,7 @@ describe('движок 37: уровень ремонта и пул радио д
 	it('версия и код', () => {
 		const block = signalyEngineBlock();
 
-		expect(signalyEngineVersion).toBe(71);
+		expect(signalyEngineVersion).toBe(72);
 		expect(block).toContain("N.set('radio', v)");
 		expect(block).toContain('radioMark(name)');
 		expect(block).toContain('setup.signaly.radioReport = radioReport');

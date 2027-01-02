@@ -137,7 +137,7 @@ let t = text('Цель');
 
 check('первая строка — команда, текст остался', t === '<<sg-article>>\\\nТекст статьи', t);
 check('тег sg-article', /tags="[^"]*sg-article/.test(passageIn(storyFile(), 'Цель').tag), passageIn(storyFile(), 'Цель').tag);
-check('движок 71 поставлен', storyFile().includes('Версия движка: 71'));
+check('движок 72 поставлен', storyFile().includes('Версия движка: 72'));
 check('подсказка с именем экрана', (await panel().getByText('Пусто — как имя экрана («Цель»)').count()) === 1);
 
 await fill('Название в списке', 'Гибернация');
