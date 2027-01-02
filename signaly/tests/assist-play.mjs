@@ -103,6 +103,19 @@ const loud = page => page.evaluate(() => Math.round(SugarCube.SimpleAudio.tracks
 	await page.evaluate(() => { talk(5000); say('Молча'); });
 	check('объявление без голоса ассистента не ждёт', await until(page, () => (SugarCube.setup.signaly.sayNow() || {}).name === 'Молча', null, 2000), await now(page));
 	await until(page, () => !SugarCube.setup.signaly.sayNow());
+	// авария и отсчёт с пульта мастера — полосой над экраном, экран ниже на её высоту
+	const top = () => page.evaluate(() => { const b = [...document.querySelectorAll('.sg-wall-bar')].map(x => x.getBoundingClientRect()); const f = document.querySelector('#passages').getBoundingClientRect(); return {n: b.length, text: [...document.querySelectorAll('.sg-wall-bar')].map(x => x.textContent).join('|'), free: b.every(x => x.bottom <= f.top + 1), inside: b.every(x => x.left >= f.left - 1 && x.right <= f.right + 1), top: Math.round(f.top), bottom: Math.round(f.bottom)}; });
+	const was = await top();
+	await page.evaluate(() => { window.SgTermNet.state.alarm = {on: true, title: 'ПРОБНАЯ ТРЕВОГА', text: 'Всем к выходу', full: true}; });
+	await until(page, () => document.querySelectorAll('.sg-wall-bar').length === 1);
+	const one = await top();
+	check('авария с пульта видна на терминале, экран не закрыт', /ПРОБНАЯ ТРЕВОГА. Всем к выходу/.test(one.text) && one.free && one.inside && one.top > was.top && one.bottom === was.bottom, [was, one]);
+	await page.evaluate(() => { const N = window.SgTermNet; N.state.countdown = {on: true, title: 'ДО ОТБОЯ', until: N.now() + 65000}; });
+	await until(page, () => document.querySelectorAll('.sg-wall-bar').length === 2);
+	const two = await top();
+	check('обратный отсчёт с пульта — под ней, со временем', /ДО ОТБОЯ1:0\d/.test(two.text) && two.free && two.top > one.top, two);
+	await page.evaluate(() => { const N = window.SgTermNet; N.state.alarm = {on: false}; N.state.countdown = {on: true, line: true, title: 'СВОЙ', until: N.now() + 65000}; });
+	check('сняли — полос нет, экран прежний; отсчёт самого терминала — не второй раз', await until(page, () => !document.querySelector('.sg-wall-bar')) && (await top()).top === was.top, await top());
 	// вечно не ждём: 30 секунд — по часам страницы
 	await page.evaluate(() => { talk(600000); say('Голос второй'); });
 	await page.waitForTimeout(900);

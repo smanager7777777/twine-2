@@ -5955,7 +5955,7 @@
 		var full = el.getBoundingClientRect();
 		var y = f.top;
 
-		['timer', 'vote'].forEach(function (k) {
+		['alarm', 'count', 'timer', 'vote'].forEach(function (k) {
 			var bar = topBars[k];
 
 			if (!bar) {
@@ -6214,6 +6214,52 @@
 		}
 	}
 
+	/* С3-7 (движок 71): общая авария и обратный отсчёт с пульта мастера (или из правила) — у телефонов на экране, у «Света» на ленте,
+	   а на терминале их не было видно. Теперь — полоса над экраном: ничего не закрывает, экран ниже на её высоту. Отсчёт самого
+	   терминала (line) идёт своей полосой; авария одному телефону (alarm@…) — не сюда. */
+	var wallBars = {alarm: null, count: null};
+
+	function wallBar(kind, text, num) {
+		var el = wallBars[kind];
+
+		if (!text && !num) {
+			if (el) {
+				el.remove();
+				wallBars[kind] = null;
+				topBar(kind, null);
+			}
+			return;
+		}
+		if (!el) {
+			el = wallBars[kind] = $('<div class="sg-wall-bar"><span class="sg-wall-text"></span><span class="sg-wall-num"></span></div>').addClass('sg-wall-' + kind).attr('role', kind === 'alarm' ? 'alert' : 'timer').appendTo(document.body)[0];
+		}
+
+		var was = el.firstChild.textContent;
+
+		$(el).find('.sg-wall-text').text(text);
+		$(el).find('.sg-wall-num').text(num);
+		if (topBars[kind] === el && was !== text) {
+			topPlace();
+		}
+		topBar(kind, el);
+	}
+
+	function wallTick() {
+		if (preview || !started || restoring || !State.passage) {
+			return;
+		}
+
+		var st = netState();
+		var N = window.SgTermNet;
+		var a = st.alarm;
+		var c = st.countdown;
+		var left = c && c.on === true && !c.line && N ? Math.ceil((Number(c.until) - N.now()) / 1000) : 0;
+
+		wallBar('alarm', a && a.on === true ? String(a.title || 'АВАРИЙНЫЙ РЕЖИМ') + (a.text ? '. ' + a.text : '') : '', '');
+		wallBar('count', left > 0 ? String(c.title || '') : '', left > 0 ? Math.floor(left / 60) + ':' + ('0' + (left % 60)).slice(-2) : '');
+	}
+	setInterval(wallTick, 500);
+
 	function sayTick() {
 		if (preview || !started || restoring || !State.passage || (Engine.isIdle && !Engine.isIdle()) || !sayList().length) {
 			return;
@@ -6293,6 +6339,11 @@
 		'.sg-say-big .sg-say-text { box-sizing: border-box; font-size: 6vh; font-weight: bold; padding: 0 1em; width: var(--sg-in-w); line-height: 1.35; text-shadow: 0 0 2vh currentColor; }\n' +
 		'.sg-say-line { background: rgba(0, 0, 0, 0.9); border: 2px solid currentColor; box-sizing: border-box; padding: 0.6em 1em; }\n' +
 		'.sg-say-line .sg-say-text { font-size: 1.1em; line-height: 1.3; overflow-wrap: anywhere; }\n' +
+		'.sg-wall-bar { align-items: center; background: #140000; border: 3px solid #ff2211; box-sizing: border-box; color: #ff2211; display: flex; font-size: 3vh; font-weight: bold; gap: 0 1em; justify-content: center; letter-spacing: 0.06em; line-height: 1.25; padding: 0.35em 1em; pointer-events: none; position: fixed; text-align: center; z-index: 2147480900; }\n' +
+		'.sg-wall-text { overflow-wrap: anywhere; }\n' +
+		'.sg-wall-num { flex: none; font-size: 6vh; font-variant-numeric: tabular-nums; line-height: 1; }\n' +
+		'.sg-wall-alarm { animation: sg-wall-beat 2s ease-in-out infinite; }\n' +
+		'@keyframes sg-wall-beat { 50% { background: #4a0000; } }\n' +
 		'.sg-say-timer { align-items: center; background: #140000; border: 3px solid #ff2211; box-sizing: border-box; color: #ff2211; display: flex; gap: 0 1em; justify-content: space-evenly; left: 0; padding: 1vh 0.8em; pointer-events: none; position: fixed; right: 0; text-align: center; top: 0; z-index: 2147481500; }\n' +
 		'.sg-say-timer-text { flex: 0 1 auto; font-size: 3.5vh; letter-spacing: 0.08em; line-height: 1.25; min-width: 0; }\n' +
 		'.sg-say-timer-num { flex: none; font-size: 16vh; font-variant-numeric: tabular-nums; font-weight: bold; line-height: 1; text-shadow: 0 0 3vh currentColor; }\n' +
