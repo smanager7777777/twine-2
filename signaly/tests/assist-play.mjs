@@ -136,5 +136,5 @@ for (const [name, assist, what] of [['off', {on: false, duck: 25}, 'ассист
 }
 check('ошибок на страницах нет', !errors.length, errors);
 await browser.close();
-console.log(`${results.filter(x => x).length}/${results.length}`);
+console.log(`${results.filter(x => x).length}/${results.length} проверок пройдено`);
 process.exit(results.every(x => x) ? 0 : 1);
